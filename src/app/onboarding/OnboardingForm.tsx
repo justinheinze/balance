@@ -11,6 +11,7 @@ import {
   countForPreparer, saidNo, summarizeStep, TAX_STEP_QUESTIONS, taxQuestionApplies, teamChoices, termsFor, visibleSteps, type Answers, type OnboardingStep,
 } from "@/core/onboarding-steps";
 import { BUSINESS_TYPE_INFO, BUSINESS_TYPES } from "@/core/business-types";
+import { WORK_LOCATION_LABELS, WORK_LOCATIONS } from "@/core/home-mileage";
 import { AI_FEATURE_KEYS, AI_FEATURES } from "@/core/assist";
 import { SourcesQuestions } from "@/components/SourcesQuestions";
 import type { SourceChoices } from "@/lib/sources";
@@ -194,6 +195,18 @@ export function OnboardingForm({ defaultTimeZone, sources, demoMode = false }: {
               <label className="choice" key={t}>
                 <input type="radio" name="businessType" value={t} required />
                 <span>{BUSINESS_TYPE_INFO[t].label}<span className="hint block">{BUSINESS_TYPE_INFO[t].hint}</span></span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Where do you see clients?</legend>
+          <p className="hint">Pick all that apply, or leave them blank if you&apos;re not sure yet.</p>
+          <div className="options">
+            {WORK_LOCATIONS.map((w) => (
+              <label className="choice" key={w}>
+                <input type="checkbox" name="workLocations" value={w} />
+                <span>{WORK_LOCATION_LABELS[w].label}<span className="hint block">{WORK_LOCATION_LABELS[w].hint}</span></span>
               </label>
             ))}
           </div>

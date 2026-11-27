@@ -14,6 +14,8 @@ import { salesTaxReport } from "../reports/sales-tax";
 import { app, closePools, hasDb, newBusiness, owner } from "../../../tests/helpers/db";
 import { generateDemoBooks, type DemoInput } from "./generate";
 import { BUSINESS_TYPES } from "../business-types";
+import { loadHomeAndMileage } from "../home-mileage";
+import { loadPreparerQuestions } from "../preparer";
 import { DemoError, seedDemoBusiness } from "./index";
 
 const NOW = new Date("2026-11-27T21:30:00Z"); // a Friday afternoon in Chicago
@@ -23,7 +25,7 @@ function fakeInput(over: Partial<DemoInput["profile"]> = {}, tax: Partial<DemoIn
     "exp_phone", "exp_bank_fees", "eq_draws", "cogs_retail", "exp_linens", "exp_cleaning", "exp_supplies", "exp_professional",
     "exp_licenses", "asset_equipment", "exp_education", "exp_meals", "liab_tips", "exp_contractors", "exp_wages", "exp_payroll_tax",
     "eq_estimated_tax", "inc_hair", "inc_hair_color", "exp_tools", "inc_beauty", "inc_beauty_addons", "inc_classes", "inc_training",
-    "exp_music", "inc_services", "inc_services_other"];
+    "exp_music", "inc_services", "inc_services_other", "exp_booth_rent", "home_rent", "home_utilities", "home_insurance", "home_repairs", "home_taxes"];
   return {
     businessId: "00000000-0000-4000-8000-000000000001", userId: "00000000-0000-4000-8000-000000000002",
     timeZone: "America/Chicago", currency: "USD", now: NOW,
@@ -79,6 +81,20 @@ describe("sample books", () => {
     expect(names).toContain("Sample Salon Supply");
     expect(names.some((n) => /massage/i.test(n))).toBe(false);
     expect(JSON.stringify(salon.rows.client_packages)).not.toMatch(/massage/i);
+  }, 60_000);
+
+  it("pays home bills and logs miles for an in-home business, and no studio rent", () => {
+    const input = fakeInput();
+    const keyOf = new Map(Object.entries(input.categories).map(([k, v]) => [v, k]));
+    const home = generateDemoBooks({ ...input, profile: { ...input.profile, businessType: "hair", workLocations: ["home", "clients"] } });
+    const keys = new Set(home.rows.expense_lines.map((l) => keyOf.get(l.category_id as string)));
+    expect(keys.has("exp_rent")).toBe(false);
+    expect(keys.has("home_rent") && keys.has("home_utilities")).toBe(true);
+    expect(home.rows.mileage_trips.length).toBeGreaterThan(50);
+    expect(home.rows.home_office_facts.length).toBeGreaterThan(0);
+    const studio = generateDemoBooks(input);
+    expect(studio.rows.mileage_trips).toHaveLength(0);
+    expect(new Set(studio.rows.expense_lines.map((l) => keyOf.get(l.category_id as string))).has("exp_rent")).toBe(true);
   }, 60_000);
 
   it("is repeatable and never runs past now", () => {
@@ -190,6 +206,36 @@ describe.skipIf(!hasDb)("sample business in the database", () => {
       expect(text).toContain("Color and chemical services");
       expect(text).not.toMatch(/massage/i);
     });
+  }, 120_000);
+
+  it("fills an in-home hair salon with home facts and miles for the preparer", async () => {
+    const biz = await newBusiness("Sample Home Hair Studio (fake)", "hair");
+    await owner().query(`UPDATE business_profiles SET ${FULL}, work_locations = '{home,clients}', onboarding_completed_at = now() WHERE business_id = $1`, [biz.businessId]);
+    const actor = { userId: biz.ownerUserId, businessId: biz.businessId };
+    const ledger = new Ledger(app());
+    await ledger.tx(actor, async (db) => {
+      await db.query("SELECT app.seed_home_categories($1)", [biz.businessId]);
+      await db.query("SELECT app.mark_demo_business($1)", [biz.businessId]);
+      await seedDemoBusiness(db, actor, { now: NOW });
+    });
+    await ledger.tx(actor, async (db) => {
+      const pnl = await pnlReport(db, biz.businessId, { from: "2026-01-01", to: "2027-01-01" });
+      const text = JSON.stringify(pnl);
+      expect(text).toContain("Home: rent or mortgage interest (whole home)");
+      const h = await loadHomeAndMileage(db, biz.businessId, 2026);
+      expect(h.totalMiles).toBeGreaterThan(100);
+      expect(h.facts?.workspaceSqFt).toBe(180);
+      expect(h.homeCosts.find((c) => c.name.startsWith("Home: rent"))!.amountMinor).toBeGreaterThan(0);
+      const q = await loadPreparerQuestions(db, biz.businessId);
+      const topics = q.questions.map((x) => x.topic);
+      expect(topics).toContain("home_office");
+      expect(topics).toContain("vehicle");
+      expect(q.questions.find((x) => x.topic === "home_office")!.currentSetting).toContain("workspace 180 sq ft");
+    });
+    // Starting over removes the facts and the log with everything else.
+    await ledger.tx(actor, (db) => db.query("SELECT app.purge_demo_business($1)", [biz.businessId]));
+    const left = await owner().query("SELECT (SELECT count(*) FROM mileage_trips WHERE business_id = $1)::int + (SELECT count(*) FROM home_office_facts WHERE business_id = $1)::int AS n", [biz.businessId]);
+    expect(left.rows[0].n).toBe(0);
   }, 120_000);
 
   it("works for a cash-only owner with no bank feed", async () => {

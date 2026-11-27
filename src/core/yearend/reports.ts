@@ -1,6 +1,7 @@
 // Every report in the year-end package, as tables. Each one reads the same
 // core function as its screen, so the package and the app always agree.
 
+import { loadHomeAndMileage } from "../home-mileage";
 import { headingTerms, loadTerms } from "../business-types";
 import type pg from "pg";
 import { contractorPayments, practitionerSummary } from "../practitioners";
@@ -24,6 +25,8 @@ export interface PackageOptions {
   practitioners: boolean;
   /** Card payments reach the bank as processor deposits. */
   deposits: boolean;
+  /** The business works from home or travels to clients. */
+  homeOrRoad?: boolean;
 }
 
 const n = (i: number) => String(i).padStart(2, "0");
@@ -202,6 +205,41 @@ export async function packageReports(
     }],
     notes: ["Not a tax calculation. The set-aside figure is the owner's chosen rate times year-to-date profit."],
   });
+
+  if (opts.homeOrRoad) {
+    const h = await loadHomeAndMileage(db, businessId, year);
+    const f = h.facts;
+    const yesNo = (v: boolean | null) => (v === null ? "Not sure" : v ? "Yes" : "No");
+    add({
+      name: "Home and mileage", title: "Home workspace and mileage", subtitle: `${year}. Facts recorded by the owner.`,
+      sections: [
+        {
+          heading: "Home workspace",
+          columns: [{ label: "Fact", weight: 2 }, { label: "Recorded" }],
+          rows: [
+            ["Workspace (sq ft)", f?.workspaceSqFt != null ? String(f.workspaceSqFt) : "Not given"],
+            ["Whole home (sq ft)", f?.homeSqFt != null ? String(f.homeSqFt) : "Not given"],
+            ["Months used", f?.monthsUsed != null ? String(f.monthsUsed) : "Not given"],
+            ["Used only for the business", yesNo(f?.usedOnlyForBusiness ?? null)],
+            ...(f?.note ? [["Owner's note", f.note]] : []),
+          ],
+        },
+        {
+          heading: "Whole-home costs, full amounts",
+          columns: [{ label: "Category", weight: 2 }, { label: "Total", num: true }],
+          rows: h.homeCosts.map((c) => [c.name, money(c.amountMinor)]),
+          total: ["Total", money(h.homeCosts.reduce((s, c) => s + c.amountMinor, 0))],
+        },
+        {
+          heading: "Mileage log",
+          columns: [{ label: "Date" }, { label: "Where and why", weight: 3 }, { label: "Miles", num: true }],
+          rows: [...h.trips].reverse().map((t) => [t.date, t.purpose, String(t.miles)]),
+          total: ["Total", `${h.trips.length} trips`, String(h.totalMiles)],
+        },
+      ],
+      notes: ["Facts only. Whether the workspace qualifies, which method to use, what share of home costs counts and how driving is deducted are for the preparer. Home costs are kept off the profit and loss."],
+    });
+  }
 
   return out;
 }

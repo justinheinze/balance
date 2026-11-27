@@ -15,6 +15,7 @@ import {
 } from "./onboarding";
 import { AI_FEATURE_KEYS, AI_FEATURES } from "./assist";
 import { BUSINESS_TYPE_INFO, businessTypeInfo, capitalize, type BusinessTerms } from "./business-types";
+import { WORK_LOCATION_LABELS, type WorkLocation } from "./home-mileage";
 import { BANK_FEED_LABELS, CHANNEL_LABELS, OTHER, UNSURE, type BankFeedMode, type PaymentChannel } from "./sources";
 
 /** The form's current answers, read with FormData: field name to value (or values, for checkboxes). */
@@ -126,6 +127,11 @@ export function summarizeStep(stepId: string, a: Answers, names: SourceNames): S
       return [
         { label: "Name", value: one(a, "name") ?? "Not filled in", open: !one(a, "name") },
         { label: "Kind of business", value: BUSINESS_TYPE_INFO[one(a, "businessType") as keyof typeof BUSINESS_TYPE_INFO]?.label ?? "Not picked", open: !one(a, "businessType") },
+        {
+          label: "Where you work",
+          value: many(a, "workLocations").map((w) => WORK_LOCATION_LABELS[w as WorkLocation]?.label ?? w).join("; ") || "Not sure yet",
+          open: many(a, "workLocations").length === 0,
+        },
         { label: "Time zone", value: (one(a, "timeZone") ?? "").replace(/_/g, " ") },
       ];
     case "offers": {
