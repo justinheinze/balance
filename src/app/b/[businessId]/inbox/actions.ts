@@ -9,6 +9,10 @@ import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
 import { feedDeps } from "@/lib/feeds";
 import { requireMembership } from "@/lib/session";
+import { AI_ERROR_MESSAGES, AiError } from "@/core/assist";
+import { AssistanceError } from "@/core/assistance";
+import { suggestCategories } from "@/core/category-suggestions";
+import { aiDeps } from "@/lib/assistance";
 
 const UUID = /^[0-9a-f-]{36}$/;
 const back = (b: string, q: string) => redirect(`/b/${b}/inbox?${q}`);
@@ -105,4 +109,19 @@ export async function retryConnection(businessId: string, connectionId: string) 
   });
   revalidatePath(`/b/${businessId}`, "layout");
   back(businessId, result.failed.length ? "error=" + encodeURIComponent(`${result.failed.length} still couldn't be added.`) : "done=retry");
+}
+
+/** Asks the category helper about open spending no rule catches. Nothing is recorded until a person adds each expense. */
+export async function suggestCategoriesAction(businessId: string) {
+  const m = await writer(businessId);
+  let n = 0;
+  try {
+    n = (await suggestCategories(aiDeps(), m.actor)).suggested;
+  } catch (e) {
+    if (e instanceof AssistanceError) back(businessId, "error=" + encodeURIComponent(e.message));
+    if (e instanceof AiError) back(businessId, "error=" + encodeURIComponent(AI_ERROR_MESSAGES[e.code]));
+    throw e;
+  }
+  revalidatePath(`/b/${businessId}`, "layout");
+  back(businessId, `done=suggested&n=${n}`);
 }

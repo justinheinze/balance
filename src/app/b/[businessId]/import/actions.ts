@@ -8,6 +8,11 @@ import { importFile, previewFile, type ImportOutcome, type ImportPreview } from 
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
 import { requireMembership } from "@/lib/session";
+import { AI_ERROR_MESSAGES, AiError } from "@/core/assist";
+import { AssistanceError } from "@/core/assistance";
+import { FIELDS, type Target } from "@/core/import-fields";
+import { flatColumns, guessMapping, settleMappingGuess } from "@/core/import-mapping-guess";
+import { aiDeps } from "@/lib/assistance";
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const ACCOUNT_TYPES = ["checking", "savings", "credit_card", "processor_balance", "cash_drawer", "other"];
@@ -108,7 +113,41 @@ export async function runImport(businessId: string, form: FormData): Promise<Imp
       conn = await ledger.createConnection(m.actor, "csv", req.name!, req.settings!);
     }
     const outcome = await importFile(ledger, m.actor, adapter, req.file, conn);
+    const suggestionId = String(form.get("suggestionId") ?? "");
+    if (req.settings && /^[0-9a-f-]{36}$/.test(suggestionId)) {
+      const chosen = flatColumns(req.settings.columns as Record<string, unknown>);
+      await ledger.tx(m.actor, (db) => settleMappingGuess(db, m.actor, suggestionId, chosen));
+    }
     revalidatePath(`/b/${businessId}`, "layout");
     return { outcome };
   });
+}
+
+export interface GuessState {
+  error?: string;
+  suggestionId?: string;
+  columns?: Record<string, string>;
+}
+
+/** Asks the column helper which column is which. Only headers and the shape of values leave Balance. */
+export async function guessColumnsAction(
+  businessId: string,
+  input: { target: string; fieldKeys: string[]; headers: string[]; rows: Record<string, string>[] },
+): Promise<GuessState> {
+  const m = await requireMembership(businessId);
+  if (!can(m.role, "importCsv")) return { error: "Your role can't import files." };
+  if (!(input.target in FIELDS) || !Array.isArray(input.headers) || !Array.isArray(input.rows) || !Array.isArray(input.fieldKeys)) {
+    return { error: "Choose what the file contains first." };
+  }
+  const str = (v: unknown) => String(v ?? "").slice(0, 200);
+  const headers = input.headers.slice(0, 40).map(str);
+  const rows = input.rows.slice(0, 20).map((r) => Object.fromEntries(headers.map((h) => [h, str(r?.[h])])));
+  try {
+    const g = await guessMapping(aiDeps(), m.actor, { target: input.target as Target, fieldKeys: input.fieldKeys.slice(0, 30).map(str), headers, rows });
+    return { suggestionId: g.suggestionId, columns: g.columns };
+  } catch (e) {
+    if (e instanceof AssistanceError) return { error: e.message };
+    if (e instanceof AiError) return { error: AI_ERROR_MESSAGES[e.code] };
+    throw e;
+  }
 }

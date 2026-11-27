@@ -6,6 +6,7 @@
 
 import type pg from "pg";
 import { firstMatch, rowToRule, suggestPhrase, suggestVendorName, type Rule } from "./rules";
+import { categorySuggestionsFor, settleCategorySuggestion, type CategorySuggestion } from "./suggestions";
 
 /** How far apart a bank line's date and a deposit's date may be to be suggested. */
 const WINDOW_DAYS = 5;
@@ -23,6 +24,8 @@ export type InboxItem =
       target: { type: "deposit" | "expense"; id: string; label: string } }
   | { kind: "money_out"; id: string; title: string; detail: string; when: string; amountMinor: number; accountId: string;
       suggestion: { ruleId: string; ruleName: string; categoryId: string; vendorPartyId: string | null } | null;
+      /** A helper's guess, shown only when no rule matched. */
+      aiSuggestion: CategorySuggestion | null;
       phrase: string; vendorName: string }
   | { kind: "money_in"; id: string; title: string; detail: string; when: string; amountMinor: number }
   | { kind: "uncategorized_expense"; id: string; title: string; detail: string; when: string; amountMinor: number };
@@ -201,6 +204,7 @@ export async function loadInbox(db: pg.ClientBase, businessId: string, opts: Inb
   if (opts.bank) {
     const rules = await loadRules(db, businessId);
     const lines = await openBankLines(db, businessId, "any", LIMIT * 2);
+    const ai = await categorySuggestionsFor(db, businessId, lines.filter((t) => t.amountMinor < 0).map((t) => t.id));
     for (const t of lines) {
       const base = { id: t.id, when: t.postedOn, amountMinor: t.amountMinor, detail: `${t.account} · ${t.description}` };
       const target = await suggestMatch(db, businessId, t);
@@ -211,6 +215,7 @@ export async function loadInbox(db: pg.ClientBase, businessId: string, opts: Inb
         items.push({
           ...base, kind: "money_out", accountId: t.accountId, title: "What was this spending?",
           suggestion: rule ? { ruleId: rule.id, ruleName: rule.name, categoryId: rule.categoryId, vendorPartyId: rule.vendorPartyId } : null,
+          aiSuggestion: rule ? null : ai.get(t.id) ?? null,
           phrase: suggestPhrase(t.description), vendorName: suggestVendorName(t.description),
         });
       } else {
@@ -277,6 +282,8 @@ export async function dismiss(db: pg.ClientBase, businessId: string, kind: Inbox
      VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING`,
     [businessId, target.kind, target.table, recordId, reason],
   );
+  // A suggested category for a line set aside was not right.
+  if (target.table === "bank_transactions") await settleCategorySuggestion(db, businessId, recordId, null);
 }
 
 export async function undoDismissal(db: pg.ClientBase, businessId: string, dismissalId: string) {

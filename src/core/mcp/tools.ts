@@ -248,7 +248,7 @@ export const READ_TOOLS: Tool<McpCtx>[] = [
         const { id, kind, title, detail } = i;
         return {
           id, kind, title, detail, when: "when" in i ? i.when : undefined, amountMinor: "amountMinor" in i ? i.amountMinor : undefined,
-          suggestedCategoryId: "suggestion" in i ? i.suggestion?.categoryId ?? undefined : undefined,
+          suggestedCategoryId: "suggestion" in i ? i.suggestion?.categoryId ?? i.aiSuggestion?.categoryId ?? undefined : undefined,
         };
       });
       return out(c, { total: inbox.items.length, counts: inbox.counts, items });
