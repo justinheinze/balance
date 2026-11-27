@@ -50,6 +50,25 @@ one call. Only the owner adds or removes keys; bookkeepers can use them.
 - Nothing reaches the books until a person accepts it. Changes made through an
   assistant are marked in `audit_log.via`.
 
+## Connected assistants (MCP)
+
+Assistants can read a business's books over the Model Context Protocol at
+`/api/mcp` (Streamable HTTP, stateless JSON). An assistant always acts as one
+member in one business, so row-level security still applies, and front desk
+staff can't connect one. Tools are read-only for now, and client names come
+back only as codes such as "Client 4F2A" (`find_client` looks one up).
+
+- Assistant apps sign in with OAuth 2.1: Balance is its own authorization
+  server (`/.well-known/oauth-authorization-server`, dynamic client
+  registration at `/api/oauth/register`, PKCE S256 required, consent screen at
+  `/oauth/authorize` where the member picks the business). Access tokens last
+  an hour; refresh tokens rotate.
+- Scripts and headless agents use a personal access token from Settings,
+  Connected assistants, sent as `Authorization: Bearer`.
+- Only SHA-256 hashes of tokens and codes are stored. Removing a connection,
+  or the member losing access, stops it at once. Each call is marked
+  `assistant:<grant id>` in `app.via` for the audit log.
+
 ## Running locally
 
 1. Copy `.env.example` to `.env.local` and fill it in (Neon branch, Resend key, Blob token).
