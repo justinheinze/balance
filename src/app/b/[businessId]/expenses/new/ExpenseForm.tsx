@@ -7,11 +7,12 @@ import { Plus } from "lucide-react";
 export function ExpenseForm({ businessId, options, today, entryId, prefill }: {
   businessId: string; options: FormOptions; today: string; entryId: string;
   /** From a link such as the sales tax report's "Record a payment to the state". */
-  prefill?: { categoryId?: string; memo?: string };
+  prefill?: { categoryId?: string; memo?: string; vendorId?: string };
 }) {
   const [state, action, pending] = useActionState(recordExpense.bind(null, businessId), { entryId } as ExpenseState);
   const [lineCount, setLineCount] = useState(1);
-  const [vendorId, setVendorId] = useState("");
+  const payees = [...options.vendors, ...options.practitioners];
+  const [vendorId, setVendorId] = useState(prefill?.vendorId && payees.some((v) => v.id === prefill.vendorId) ? prefill.vendorId : "");
   const expenseCategories = options.categories.filter((c) => c.type === "expense" || c.type === "asset" || c.type === "equity" || c.type === "liability");
   const prefilled = Boolean(prefill?.categoryId && expenseCategories.some((c) => c.id === prefill.categoryId));
 
@@ -25,7 +26,12 @@ export function ExpenseForm({ businessId, options, today, entryId, prefill }: {
         <label htmlFor="vendor">Vendor</label>
         <select id="vendor" name="vendorId" value={vendorId} onChange={(e) => setVendorId(e.target.value)}>
           <option value="">New vendor</option>
-          {options.vendors.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+          {options.practitioners.length > 0 ? (
+            <>
+              <optgroup label="Vendors">{options.vendors.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</optgroup>
+              <optgroup label="Practitioners">{options.practitioners.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</optgroup>
+            </>
+          ) : options.vendors.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
         </select>
         {!vendorId && (<><label htmlFor="newVendor">Vendor name</label><input id="newVendor" name="newVendor" maxLength={120} /></>)}
         <label htmlFor="account">Paid from</label>

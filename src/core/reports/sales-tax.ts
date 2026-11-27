@@ -75,7 +75,7 @@ export interface SalesTaxReport {
 const SALE_KINDS = new Set(["service", "product", "discount"]);
 const KIND_LABELS: Record<string, string> = {
   service: "Service", product: "Product", tip: "Tip", sales_tax: "Sales tax", discount: "Discount",
-  gift_card_sale: "Gift card sold", package_sale: "Package sold",
+  gift_card_sale: "Gift card sold", package_sale: "Package sold", room_rent: "Room rent",
 };
 
 export const KEYS = {
@@ -266,7 +266,7 @@ export async function salesTaxEntries(db: pg.ClientBase, businessId: string, ran
   const m = key.match(/^(taxable|collected):(.+)$/);
   const title =
     m ? (m[1] === "taxable" ? `Taxable sales, ${rateName(m[2]!)}` : `Tax collected, ${rateName(m[2]!)}`)
-      : ({ sales: "Sales", nontaxable: "Sales not taxable", unrecorded: "Sales with taxable not recorded", other: "Tips, gift cards and packages",
+      : ({ sales: "Sales", nontaxable: "Sales not taxable", unrecorded: "Sales with taxable not recorded", other: "Tips, gift cards, packages and room rent",
            paid: "Tax paid to the state", taxable: "Taxable sales", collected: "Tax collected" } as Record<string, string>)[key] ?? "Entries";
   return {
     currency: l.currency,

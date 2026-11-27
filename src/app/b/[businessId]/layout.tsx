@@ -11,10 +11,15 @@ export default async function BusinessLayout({ children, params }: { children: R
   const base = `/b/${businessId}`;
   const r = m.role;
   // Deposits and Bank only show when the onboarding answers call for them.
-  const { features, sells } = await ledger.tx(m.actor, async (db) => {
-    const p = (await db.query(`SELECT ${PROFILE_SOURCE_COLUMNS}, sells_packages, sells_gift_cards FROM business_profiles WHERE business_id = $1`, [businessId])).rows[0];
+  const { features, sells, practitioners } = await ledger.tx(m.actor, async (db) => {
+    const p = (await db.query(`SELECT ${PROFILE_SOURCE_COLUMNS}, sells_packages, sells_gift_cards, practitioner_arrangement FROM business_profiles WHERE business_id = $1`, [businessId])).rows[0];
     // Packages and gift cards show unless onboarding said the business doesn't sell them.
-    return { ...planFor(p), sells: { packages: p?.sells_packages !== false, giftCards: p?.sells_gift_cards !== false } };
+    return {
+      ...planFor(p),
+      sells: { packages: p?.sells_packages !== false, giftCards: p?.sells_gift_cards !== false },
+      // Practitioners show unless onboarding said the owner does every treatment.
+      practitioners: p?.practitioner_arrangement !== "owner_only",
+    };
   });
   const groups: NavGroup[] = [
     {
@@ -32,6 +37,7 @@ export default async function BusinessLayout({ children, params }: { children: R
       items: [
         ...(can(r, "reviewInbox") ? [{ key: "inbox", href: `${base}/inbox`, label: "Inbox" }] : []),
         ...(can(r, "viewReports") ? [{ key: "payments", href: `${base}/payments`, label: "Payments" }] : []),
+        ...(can(r, "viewReports") && practitioners ? [{ key: "practitioners", href: `${base}/practitioners`, label: "Practitioners" }] : []),
         ...(can(r, "recordExpense") || can(r, "viewReports") ? [{ key: "expenses", href: `${base}/expenses`, label: "Expenses" }] : []),
         ...(can(r, "viewReports") && features.deposits ? [{ key: "deposits", href: `${base}/deposits`, label: "Deposits" }] : []),
         ...(can(r, "viewReports") && features.bank ? [{ key: "bank", href: `${base}/bank`, label: "Bank" }] : []),

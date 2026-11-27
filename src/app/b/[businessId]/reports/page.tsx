@@ -11,9 +11,9 @@ export default async function Reports({ params }: { params: Promise<{ businessId
   const { businessId } = await params;
   const m = await requireMembership(businessId);
   if (!can(m.role, "viewReports")) notFound();
-  const { features, salesTax } = await ledger.tx(m.actor, async (db) => {
-    const p = (await db.query(`SELECT ${PROFILE_SOURCE_COLUMNS}, collects_sales_tax FROM business_profiles WHERE business_id = $1`, [businessId])).rows[0];
-    return { ...planFor(p), salesTax: p?.collects_sales_tax !== false };
+  const { features, salesTax, practitioners } = await ledger.tx(m.actor, async (db) => {
+    const p = (await db.query(`SELECT ${PROFILE_SOURCE_COLUMNS}, collects_sales_tax, practitioner_arrangement FROM business_profiles WHERE business_id = $1`, [businessId])).rows[0];
+    return { ...planFor(p), salesTax: p?.collects_sales_tax !== false, practitioners: p?.practitioner_arrangement !== "owner_only" };
   });
   const base = `/b/${businessId}/reports`;
 
@@ -26,6 +26,9 @@ export default async function Reports({ params }: { params: Promise<{ businessId
           items={[
             { href: `${base}/pnl`, title: "Profit and loss", description: "Income and expenses by category." },
             { href: `${base}/receipts`, title: "Missing receipts", description: "Expenses with no receipt attached." },
+            ...(practitioners
+              ? [{ href: `${base}/tips`, title: "Tips by practitioner", description: "Tips collected, paid out and still owed to each practitioner." }]
+              : []),
             ...(features.deposits
               ? [{ href: `${base}/payouts`, title: "Payout reconciliation", description: "Card payments, refunds and fees against the deposits that arrived." }]
               : []),
@@ -40,6 +43,9 @@ export default async function Reports({ params }: { params: Promise<{ businessId
               ? [{ href: `${base}/sales-tax`, title: "Sales tax", description: "Taxable sales by rate, tax collected and paid, and what's owed, for each filing period." }]
               : []),
             { href: `${base}/balances?asOf=${new Date().getFullYear() - 1}-12-31`, title: "Balances owed", description: "Unspent gift cards, unused packages and other money held for someone else, as of a date." },
+            ...(practitioners
+              ? [{ href: `${base}/contractors?period=${new Date().getFullYear() - 1}`, title: "Contractor payments", description: "What each contractor was paid in the year, with W-9 status, for the 1099-NEC." }]
+              : []),
             { href: `${base}/tax-lines?period=${new Date().getFullYear() - 1}`, title: "Tax category summary", description: "Totals grouped by the tax form line each category maps to." },
             ...(features.deposits
               ? [{ href: `${base}/payouts?period=${new Date().getFullYear() - 1}`, title: "Card totals for the 1099-K", description: "Each year's card payments, to compare with the form your card processor sends." }]

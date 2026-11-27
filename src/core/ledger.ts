@@ -357,11 +357,16 @@ export class Ledger {
     return rows[0]?.category_id ?? null;
   }
 
-  private writeParty(db: Db, raw: RawEvent, d: PartyDraft) {
-    return this.upsert(db, "parties", raw, d.externalId, {
+  private async writeParty(db: Db, raw: RawEvent, d: PartyDraft) {
+    const id = await this.upsert(db, "parties", raw, d.externalId, {
       type: d.partyType, display_name: d.displayName, email: d.email ?? null, phone: d.phone ?? null,
-      is_1099_contractor: d.is1099Contractor,
     });
+    // How someone is paid is the business's call, made on the Practitioners
+    // screen. A source can suggest "contractor" until then, never undo it.
+    if (d.is1099Contractor) {
+      await db.query("UPDATE parties SET is_1099_contractor = true WHERE id = $1 AND NOT is_1099_contractor AND pay_arrangement IS NULL", [id]);
+    }
+    return id;
   }
 
   private async writeGiftCard(db: Db, raw: RawEvent, d: GiftCardDraft) {

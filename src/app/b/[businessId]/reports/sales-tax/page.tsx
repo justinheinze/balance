@@ -114,7 +114,7 @@ export default async function SalesTax({ params, searchParams }: { params: Promi
         </table>
         {r.otherMinor !== 0 && (
           <p className="hint">
-            <Link href={detail(r.keys.other)}>Tips, gift cards and packages</Link> of {money(r.otherMinor)} aren&apos;t counted as sales here.
+            <Link href={detail(r.keys.other)}>Tips, gift cards, packages and room rent</Link> of {money(r.otherMinor)} aren&apos;t counted as sales here.
             Whether any of them is taxable is a question for your preparer.
           </p>
         )}

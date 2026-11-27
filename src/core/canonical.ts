@@ -30,7 +30,7 @@ export type Tender = z.infer<typeof Tender>;
 // are reserved: redemption is expressed by a gift_card tender (Phase 1) and a
 // separate redemption record (Phase 3). The schema rejects them here.
 export const LINE_KINDS = [
-  "service", "product", "tip", "sales_tax", "discount", "gift_card_sale", "package_sale",
+  "service", "product", "tip", "sales_tax", "discount", "gift_card_sale", "package_sale", "room_rent",
 ] as const;
 export const LineKind = z.enum(LINE_KINDS);
 /** Line kinds that can be marked taxable. */
