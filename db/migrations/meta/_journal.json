@@ -127,6 +127,13 @@
       "when": 1796524098103,
       "tag": "0017_assistant_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796610498103,
+      "tag": "0018_assistant_writes",
+      "breakpoints": true
     }
   ]
 }

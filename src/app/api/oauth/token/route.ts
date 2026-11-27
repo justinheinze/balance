@@ -1,9 +1,11 @@
 import { OAuthError, tokenRequest } from "@/core/grants";
 import { pool } from "@/lib/db";
 import { CORS } from "@/lib/mcp";
+import { addressKey, overLimit, tooMany } from "@/lib/rate-limit";
 
 // OAuth 2.1 token endpoint: trades a code (with its PKCE verifier) or a refresh token for tokens.
 export async function POST(req: Request) {
+  if (await overLimit(addressKey(req, "token"), 60, 60)) return tooMany(60, CORS);
   let fields: Record<string, string>;
   try {
     fields = Object.fromEntries(new URLSearchParams(await req.text()));

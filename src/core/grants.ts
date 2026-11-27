@@ -21,8 +21,12 @@ export class OAuthError extends Error {
   }
 }
 
-export const SCOPES = ["read"] as const;
+/** A grant reads, or reads and records. Recording needs an owner or bookkeeper role. */
+export const SCOPES = ["read", "read write"] as const;
 export type Scope = (typeof SCOPES)[number];
+export const canWrite = (scope: Scope) => scope === "read write";
+/** Roles that may let an assistant record. */
+export const WRITE_ROLES: readonly Role[] = ["owner", "bookkeeper"];
 /** Roles that may connect an assistant: everyone who can read the books. */
 export const ASSISTANT_ROLES: readonly Role[] = ["owner", "bookkeeper", "accountant"];
 
@@ -100,6 +104,7 @@ export interface AuthorizeRequest {
   redirectUri: string;
   state: string | null;
   codeChallenge: string;
+  /** What the assistant asked for; the person can lower it to read. */
   scope: Scope;
 }
 
@@ -126,21 +131,25 @@ export async function checkAuthorizeRequest(
   if (q.response_type !== "code") return back("unsupported_response_type", "Only the code flow is supported.");
   if (q.code_challenge_method !== "S256" || !q.code_challenge || !CHALLENGE.test(q.code_challenge))
     return back("invalid_request", "PKCE with S256 is required.");
-  const scopes = (q.scope ?? "read").split(" ").filter(Boolean);
-  if (!scopes.every((s) => (SCOPES as readonly string[]).includes(s))) return back("invalid_scope", "Balance offers the read scope for now.");
-  return { ok: { client, redirectUri, state: q.state ?? null, codeChallenge: q.code_challenge, scope: "read" } };
+  // No scope asked for means everything Balance offers; the person decides on the consent screen.
+  const scopes = (q.scope ?? "read write").split(" ").filter(Boolean);
+  if (!scopes.every((s) => s === "read" || s === "write")) return back("invalid_scope", "Balance offers the read and write scopes.");
+  const scope: Scope = scopes.includes("write") ? "read write" : "read";
+  return { ok: { client, redirectUri, state: q.state ?? null, codeChallenge: q.code_challenge, scope } };
 }
 
 /** Issues a one-time code for the member who said yes. Runs as that member, in the business they picked. */
-export async function issueCode(db: Db, actor: Actor, req: AuthorizeRequest): Promise<string> {
+export async function issueCode(db: Db, actor: Actor, req: AuthorizeRequest, scope: Scope = req.scope): Promise<string> {
+  if (canWrite(scope) && !canWrite(req.scope)) throw new GrantError("The assistant didn't ask to record.");
   const code = newToken("ac");
   try {
     await db.query(
       "INSERT INTO oauth_codes (code_hash, client_id, business_id, user_id, redirect_uri, code_challenge, scope) VALUES ($1, $2, $3, $4, $5, $6, $7)",
-      [sha256(code), req.client.id, actor.businessId, actor.userId, req.redirectUri, req.codeChallenge, req.scope],
+      [sha256(code), req.client.id, actor.businessId, actor.userId, req.redirectUri, req.codeChallenge, scope],
     );
   } catch (e) {
-    if ((e as { code?: string }).code === "42501") throw new GrantError("Your role in this business can't connect an assistant.");
+    if ((e as { code?: string }).code === "42501")
+      throw new GrantError(canWrite(scope) ? "Your role in this business can't let an assistant record." : "Your role in this business can't connect an assistant.");
     throw e;
   }
   return code;
@@ -181,23 +190,24 @@ export async function tokenRequest(db: Db, f: Record<string, string | undefined>
   const clientId = f.client_id ?? "";
   if (!(await getClient(db, clientId))) throw new OAuthError("invalid_client", "Unknown client.");
   const { access, refresh } = tokens();
-  let grantId: string | null = null;
+  let granted: { grant_id: string; scope: Scope } | undefined;
   if (f.grant_type === "authorization_code") {
     if (!f.code || !f.redirect_uri || !f.code_verifier) throw new OAuthError("invalid_request", "code, redirect_uri and code_verifier are required.");
     if (!VERIFIER.test(f.code_verifier)) throw new OAuthError("invalid_grant", "The code verifier is malformed.");
-    grantId = (await db.query("SELECT app.redeem_oauth_code($1, $2, $3, $4, $5, $6, $7) AS id", [
+    granted = (await db.query("SELECT * FROM app.redeem_oauth_code($1, $2, $3, $4, $5, $6, $7)", [
       sha256(f.code), clientId, f.redirect_uri, s256(f.code_verifier), sha256(access), sha256(refresh), tokenHint(access),
-    ])).rows[0].id;
+    ])).rows[0];
   } else if (f.grant_type === "refresh_token") {
     if (!f.refresh_token || !TOKEN.test(f.refresh_token)) throw new OAuthError("invalid_request", "refresh_token is required.");
-    grantId = (await db.query("SELECT app.refresh_assistant_grant($1, $2, $3, $4, $5) AS id", [
+    granted = (await db.query("SELECT * FROM app.refresh_assistant_grant($1, $2, $3, $4, $5)", [
       sha256(f.refresh_token), clientId, sha256(access), sha256(refresh), tokenHint(access),
-    ])).rows[0]?.id ?? null;
+    ])).rows[0];
   } else {
     throw new OAuthError("unsupported_grant_type", "Use authorization_code or refresh_token.");
   }
-  if (!grantId) throw new OAuthError("invalid_grant", "The code or refresh token is invalid, expired or already used.");
-  return { access_token: access, token_type: "Bearer", expires_in: ACCESS_TOKEN_SECONDS, refresh_token: refresh, scope: "read" };
+  if (!granted?.grant_id) throw new OAuthError("invalid_grant", "The code or refresh token is invalid, expired or already used.");
+  const scope = canWrite(granted.scope) ? "read write" : "read";
+  return { access_token: access, token_type: "Bearer", expires_in: ACCESS_TOKEN_SECONDS, refresh_token: refresh, scope };
 }
 
 // ---------------------------------------------------------------------------
@@ -228,6 +238,7 @@ export interface GrantRow {
   id: string;
   kind: "oauth" | "token";
   name: string;
+  scope: Scope;
   hint: string;
   userId: string;
   userEmail: string;
@@ -236,18 +247,19 @@ export interface GrantRow {
 }
 
 /** A personal access token for headless use. The token is returned once and never stored. */
-export async function createPersonalToken(db: Db, actor: Actor, name: string): Promise<{ id: string; token: string }> {
+export async function createPersonalToken(db: Db, actor: Actor, name: string, scope: Scope = "read"): Promise<{ id: string; token: string }> {
   const clean = name.trim().replace(/\s+/g, " ");
   if (!clean || clean.length > 80) throw new GrantError("Give the token a name of up to 80 characters, such as the script it's for.");
   const token = newToken("pt");
   try {
     const { rows } = await db.query(
-      "INSERT INTO assistant_grants (business_id, user_id, kind, name, access_hash, hint) VALUES ($1, $2, 'token', $3, $4, $5) RETURNING id",
-      [actor.businessId, actor.userId, clean, sha256(token), tokenHint(token)],
+      "INSERT INTO assistant_grants (business_id, user_id, kind, name, scope, access_hash, hint) VALUES ($1, $2, 'token', $3, $4, $5, $6) RETURNING id",
+      [actor.businessId, actor.userId, clean, scope, sha256(token), tokenHint(token)],
     );
     return { id: rows[0].id, token };
   } catch (e) {
-    if ((e as { code?: string }).code === "42501") throw new GrantError("Your role in this business can't connect an assistant.");
+    if ((e as { code?: string }).code === "42501")
+      throw new GrantError(canWrite(scope) ? "Your role in this business can't let an assistant record." : "Your role in this business can't connect an assistant.");
     throw e;
   }
 }
@@ -255,14 +267,14 @@ export async function createPersonalToken(db: Db, actor: Actor, name: string): P
 /** Live grants: your own, or every one in the business for the owner (RLS decides). */
 export async function listGrants(db: Db, businessId: string): Promise<GrantRow[]> {
   const { rows } = await db.query(
-    `SELECT g.id, g.kind, g.name, g.hint, g.user_id, u.email, g.created_at, g.last_used_at
+    `SELECT g.id, g.kind, g.name, g.scope, g.hint, g.user_id, u.email, g.created_at, g.last_used_at
        FROM assistant_grants g JOIN auth.users u ON u.id = g.user_id
       WHERE g.business_id = $1 AND g.revoked_at IS NULL
       ORDER BY g.created_at DESC`,
     [businessId],
   );
   return rows.map((r) => ({
-    id: r.id, kind: r.kind, name: r.name, hint: r.hint, userId: r.user_id, userEmail: r.email, createdAt: r.created_at, lastUsedAt: r.last_used_at,
+    id: r.id, kind: r.kind, name: r.name, scope: r.scope, hint: r.hint, userId: r.user_id, userEmail: r.email, createdAt: r.created_at, lastUsedAt: r.last_used_at,
   }));
 }
 

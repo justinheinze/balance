@@ -1,9 +1,11 @@
 import { OAuthError, registerClient } from "@/core/grants";
 import { pool } from "@/lib/db";
 import { CORS } from "@/lib/mcp";
+import { addressKey, overLimit, tooMany } from "@/lib/rate-limit";
 
 // RFC 7591 dynamic client registration. Public clients only; PKCE does the rest.
 export async function POST(req: Request) {
+  if (await overLimit(addressKey(req, "register"), 3600, 20)) return tooMany(600, CORS);
   let meta: Record<string, unknown>;
   try {
     meta = await req.json();

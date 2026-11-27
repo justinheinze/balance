@@ -4,7 +4,7 @@ import { Copy } from "lucide-react";
 import type { TokenState } from "./actions";
 
 /** Makes a personal access token and shows it once, with a copy button. */
-export function TokenForm({ action }: { action: (prev: TokenState, form: FormData) => Promise<TokenState> }) {
+export function TokenForm({ action, canRecord }: { action: (prev: TokenState, form: FormData) => Promise<TokenState>; canRecord: boolean }) {
   const [state, run, pending] = useActionState(action, {});
   const [copied, setCopied] = useState(false);
   if (state.token) {
@@ -25,6 +25,11 @@ export function TokenForm({ action }: { action: (prev: TokenState, form: FormDat
     <form action={run}>
       <label htmlFor="token-name">What is it for?</label>
       <input id="token-name" name="name" required maxLength={80} placeholder="Month-end script" autoComplete="off" />
+      {canRecord && (
+        <label className="choice confirm">
+          <input type="checkbox" name="write" /> Let it record payments and expenses and sort bank lines
+        </label>
+      )}
       {state.error && <p className="error" role="alert">{state.error}</p>}
       <div className="submit-bar"><button className="primary" type="submit" disabled={pending}>Make a token</button></div>
     </form>

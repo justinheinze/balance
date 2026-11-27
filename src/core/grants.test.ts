@@ -5,8 +5,8 @@ import {
   checkAuthorizeRequest, createPersonalToken, GrantError, grantForToken, issueCode, listGrants, OAuthError, registerClient, revokeGrant, s256,
   tokenRequest, validRedirectUri, type AuthorizeRequest,
 } from "./grants";
+import { PROMPTS, SERVER_INFO, TOOLS, type McpCtx } from "./mcp";
 import { handleRpc } from "./mcp/server";
-import { SERVER_INFO, TOOLS, type McpCtx } from "./mcp/tools";
 import { clientCode } from "./redact";
 import { Ledger, manualConnection, type Actor } from "./ledger";
 import { addMember } from "./members";
@@ -44,6 +44,18 @@ describe.skipIf(!hasDb)("assistant grants and MCP", () => {
     return { biz, ledger, me, memberAs };
   }
 
+  /** Calls the MCP server as a member, the way /api/mcp does. */
+  const rpc = (ledger: Ledger, scope: McpCtx["scope"]) => async (who: Actor, role: Role, method: string, params: Record<string, unknown> = {}) => {
+    const ctx: McpCtx = {
+      businessId: who.businessId, userId: who.userId, role, scope, ledger, db: null,
+      grantId: (await ledger.tx(who, (db) => createPersonalToken(db, who, `test ${randomUUID().slice(0, 8)}`))).id,
+      entry: { adapter: manualAdapter, connection: manualConnection(who.businessId) },
+      inboxOptions: async () => ({ bank: true, deposits: true }),
+    };
+    return handleRpc({ jsonrpc: "2.0", id: 1, method, params }, SERVER_INFO, TOOLS, async () => ctx,
+      (c, fn) => ledger.tx(who, (db) => fn({ ...c, db })), PROMPTS) as Promise<{ result: any; error?: any }>;
+  };
+
   async function authorize(ledger: Ledger, who: Actor, v = verifier()) {
     const client = await registerClient(app(), { client_name: "Test assistant", redirect_uris: [REDIRECT] });
     const check = await checkAuthorizeRequest(app(), {
@@ -67,7 +79,8 @@ describe.skipIf(!hasDb)("assistant grants and MCP", () => {
     const t = await tokenRequest(app(), { ...base, client_id: again.client.id, code: again.code, code_verifier: again.v });
     expect(t.access_token).toMatch(/^bal_at_/);
     const g = await grantForToken(app(), t.access_token);
-    expect(g).toMatchObject({ actor: me, role: "owner", scope: "read", name: "Test assistant" });
+    // No scope in the request means everything offered; issueCode was given the requested scope.
+    expect(g).toMatchObject({ actor: me, role: "owner", scope: "read write", name: "Test assistant" });
 
     const r = await tokenRequest(app(), { grant_type: "refresh_token", client_id: again.client.id, refresh_token: t.refresh_token });
     expect(await grantForToken(app(), t.access_token)).toBeNull();
@@ -85,7 +98,7 @@ describe.skipIf(!hasDb)("assistant grants and MCP", () => {
   it("lets owners, bookkeepers and accountants connect, but not front desk staff", async () => {
     const { ledger, memberAs } = await setup();
     const staff = await memberAs("staff");
-    await expect(authorize(ledger, staff)).rejects.toThrow(/can't connect an assistant/);
+    await expect(authorize(ledger, staff)).rejects.toThrow(GrantError);
     await expect(ledger.tx(staff, (db) => createPersonalToken(db, staff, "script"))).rejects.toThrow(GrantError);
     const acct = await memberAs("accountant");
     const { token } = await ledger.tx(acct, (db) => createPersonalToken(db, acct, "Year-end script"));
@@ -121,11 +134,7 @@ describe.skipIf(!hasDb)("assistant grants and MCP", () => {
     expect((await ledger.ingest(me, manualAdapter, conn, inputs)).failed).toEqual([]);
     const partyId = (await owner().query("SELECT id FROM parties WHERE business_id = $1 AND type = 'client'", [biz.businessId])).rows[0].id as string;
 
-    const run = async (who: Actor, role: Role, method: string, params: Record<string, unknown> = {}) => {
-      const ctx: McpCtx = { businessId: who.businessId, role, db: null, inboxOptions: async () => ({ bank: true, deposits: true }) };
-      return handleRpc({ jsonrpc: "2.0", id: 1, method, params }, SERVER_INFO, TOOLS, async () => ctx,
-        (c, fn) => ledger.tx(who, (db) => fn({ ...c, db }))) as Promise<{ result: any }>;
-    };
+    const run = rpc(ledger, "read");
 
     const init = await run(me, "owner", "initialize", { protocolVersion: "2025-06-18" });
     expect(init.result.protocolVersion).toBe("2025-06-18");
@@ -147,5 +156,75 @@ describe.skipIf(!hasDb)("assistant grants and MCP", () => {
 
     const bad = await run(me, "owner", "tools/call", { name: "get_profit_and_loss", arguments: { from: "2026-11-01" } });
     expect(bad.result.isError).toBe(true);
+  });
+
+  it("records only with the write scope, lists each change, and undoes it", async () => {
+    const { ledger, me, memberAs, biz } = await setup();
+    const cats = (await owner().query("SELECT id, name FROM categories WHERE business_id = $1 AND type = 'expense' AND archived_at IS NULL ORDER BY sort_order, name LIMIT 2", [biz.businessId])).rows;
+    const names = (r: { result: any }) => r.result.tools.map((t: { name: string }) => t.name);
+    expect(names(await rpc(ledger, "read")(me, "owner", "tools/list"))).not.toContain("record_expense");
+    const write = rpc(ledger, "read write");
+    expect(names(await write(me, "owner", "tools/list"))).toEqual(expect.arrayContaining(["record_expense", "record_payment", "set_category", "undo_change"]));
+    const acct = await memberAs("accountant");
+    expect(names(await write(acct, "accountant", "tools/list"))).not.toContain("record_expense");
+    await expect(ledger.tx(acct, (db) => createPersonalToken(db, acct, "x", "read write"))).rejects.toThrow(/can't let an assistant record/);
+
+    // One connection: record, recategorize, undo both.
+    const grantId = (await ledger.tx(me, (db) => createPersonalToken(db, me, "Writer", "read write"))).id;
+    const ctx: McpCtx = {
+      businessId: me.businessId, userId: me.userId, role: "owner", scope: "read write", ledger, db: null, grantId,
+      entry: { adapter: manualAdapter, connection: manualConnection(me.businessId) }, inboxOptions: async () => ({ bank: true, deposits: true }),
+    };
+    const call = async (name: string, args: Record<string, unknown>) => (await handleRpc(
+      { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }, SERVER_INFO, TOOLS, async () => ctx,
+      (c, fn) => ledger.tx(me, async (db) => { await db.query("SELECT set_config('app.via', $1, true)", [`assistant:${grantId}`]); return fn({ ...c, db }); }),
+    ) as { result: any }).result;
+
+    const rec = await call("record_expense", { date: "2026-11-05", vendor: "Spotless Linen", amount: "84.20", category_id: cats[0].id });
+    expect(rec.isError).toBeUndefined();
+    const { change_id, expense_id } = rec.structuredContent;
+    const got = await call("get_entry", { type: "expense", id: expense_id });
+    expect(got.content[0].text).toContain("Spotless");
+    const entry = got.structuredContent;
+    expect(entry).toMatchObject({ vendor: "Spotless Linen", amount: "84.20", lines: [{ categoryId: cats[0].id, amount: "84.20" }] });
+    const lineId = entry.lines[0].id;
+    const recatRes = await call("set_category", { line_type: "expense_line", line_id: lineId, category_id: cats[1].id });
+    expect(recatRes.content[0].text).not.toMatch(/^(Invalid|Your|No |That|Choose)/);
+    const recat = recatRes.structuredContent;
+
+    const listed = (await call("list_my_changes", {})).structuredContent.changes;
+    expect(listed.map((x: { tool: string }) => x.tool)).toEqual(["set_category", "record_expense"]);
+    const via = (await owner().query("SELECT DISTINCT via FROM audit_log WHERE business_id = $1 AND table_name = 'assistant_changes'", [me.businessId])).rows;
+    expect(via).toEqual([{ via: `assistant:${grantId}` }]);
+
+    await call("undo_change", { change_id: recat.change_id });
+    expect((await call("get_entry", { type: "expense", id: expense_id })).structuredContent.lines[0].categoryId).toBe(cats[0].id);
+    await call("undo_change", { change_id });
+    expect((await call("get_entry", { type: "expense", id: expense_id })).structuredContent.voided).toBe(true);
+    expect((await call("undo_change", { change_id })).isError).toBe(true);
+
+    // A new client's name goes in, but never comes back out.
+    const pay = await call("record_payment", { when: "2026-11-06T15:30", new_client_name: "Rowan Sample", lines: [{ kind: "service", amount: "95" }], paid_by: "card" });
+    expect(JSON.stringify(pay)).not.toContain("Rowan");
+    expect(pay.structuredContent.total).toBe("95.00");
+    const p = (await call("get_entry", { type: "payment", id: pay.structuredContent.payment_id })).structuredContent;
+    expect(p.client).toMatch(/^Client [0-9A-F]{4}$/);
+    expect(JSON.stringify(p)).not.toContain("Rowan");
+  });
+
+  it("offers prompts by scope and fills them in", async () => {
+    const { ledger, me } = await setup();
+    const promptNames = (r: { result: any }) => r.result.prompts.map((x: { name: string }) => x.name);
+    expect(promptNames(await rpc(ledger, "read")(me, "owner", "prompts/list"))).not.toContain("sort_bank_lines");
+    expect(promptNames(await rpc(ledger, "read write")(me, "owner", "prompts/list"))).toContain("sort_bank_lines");
+    const got = await rpc(ledger, "read")(me, "owner", "prompts/get", { name: "month_end_review", arguments: { period: "2026-11" } });
+    expect(got.result.messages[0].content.text).toContain("get_profit_and_loss for 2026-11");
+    expect((await rpc(ledger, "read")(me, "owner", "prompts/get", { name: "preparer_summary" })).error.code).toBe(-32602);
+  });
+
+  it("counts rate-limit hits per window", async () => {
+    const key = `test:${randomUUID()}`;
+    const hit = async () => (await app().query("SELECT app.rate_limit_hit($1, 60, 2) AS ok", [key])).rows[0].ok;
+    expect([await hit(), await hit(), await hit()]).toEqual([true, true, false]);
   });
 });

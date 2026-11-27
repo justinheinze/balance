@@ -1,6 +1,6 @@
 "use server";
 import { redirect } from "next/navigation";
-import { ASSISTANT_ROLES, checkAuthorizeRequest, codeRedirect, issueCode } from "@/core/grants";
+import { ASSISTANT_ROLES, canWrite, checkAuthorizeRequest, codeRedirect, issueCode, WRITE_ROLES, type Scope } from "@/core/grants";
 import { ledger, pool } from "@/lib/db";
 import { myBusinesses, requireUserId } from "@/lib/session";
 
@@ -16,6 +16,7 @@ export async function answerAction(form: FormData) {
   const m = (await myBusinesses(userId)).find((b) => b.businessId === businessId && ASSISTANT_ROLES.includes(b.role));
   if (!m) redirect(`/oauth/authorize?${new URLSearchParams(q)}`);
   const actor = { userId, businessId };
-  const code = await ledger.tx(actor, (db) => issueCode(db, actor, req));
+  const scope: Scope = canWrite(req.scope) && form.get("write") === "on" && WRITE_ROLES.includes(m!.role) ? "read write" : "read";
+  const code = await ledger.tx(actor, (db) => issueCode(db, actor, req, scope));
   redirect(codeRedirect(req, code));
 }
