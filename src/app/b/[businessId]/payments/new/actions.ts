@@ -12,8 +12,14 @@ export interface PaymentSubmission {
   occurredLocal: string; // "2026-11-26T19:10", in the business's time zone
   clientId?: string;
   newClientName?: string;
-  lines: { kind: string; amountMinor: number; practitionerId?: string; categoryId?: string; taxable?: boolean; salesTaxRateId?: string }[];
-  tenders: { tender: string; amountMinor: number; cardLastFour?: string }[];
+  lines: {
+    kind: string; amountMinor: number; practitionerId?: string; categoryId?: string; taxable?: boolean; salesTaxRateId?: string;
+    /** Gift card sale: the reference written on a new card, or a card on file. */
+    giftCardReference?: string; giftCardId?: string;
+    /** Package sale: what was bought. */
+    package?: { name: string; sessions: number; kind: "package" | "membership" };
+  }[];
+  tenders: { tender: string; amountMinor: number; cardLastFour?: string; giftCardId?: string }[];
 }
 
 export type SubmitResult = { ok: true } | { ok: false; error: string };
@@ -27,6 +33,8 @@ export async function recordPayment(businessId: string, s: PaymentSubmission): P
       rateIds: new Set((await db.query("SELECT id FROM sales_tax_rates WHERE business_id = $1 AND archived_at IS NULL", [businessId])).rows.map((r) => r.id as string)),
     }));
     if (s.lines.some((l) => l.salesTaxRateId && !rateIds.has(l.salesTaxRateId))) return { ok: false, error: "That sales tax rate was removed. Reload and pick another." };
+    if (s.lines.some((l) => l.kind === "package_sale" && l.package) && !s.clientId && !s.newClientName?.trim())
+      return { ok: false, error: "Pick the client the package is for, so their sessions can be used later." };
     const when = DateTime.fromISO(s.occurredLocal, { zone: tz });
     if (!when.isValid) return { ok: false, error: "Pick a date and time." };
     const body = {
@@ -42,8 +50,15 @@ export async function recordPayment(businessId: string, s: PaymentSubmission): P
         ...(l.categoryId ? { categoryId: l.categoryId } : {}),
         ...(typeof l.taxable === "boolean" ? { taxable: l.taxable } : {}),
         ...(l.salesTaxRateId ? { salesTaxRateId: l.salesTaxRateId } : {}),
+        ...(l.kind === "gift_card_sale" && l.giftCardId ? { giftCardRef: `db:${l.giftCardId}` } : {}),
+        ...(l.kind === "gift_card_sale" && !l.giftCardId && l.giftCardReference?.trim() ? { giftCard: { reference: l.giftCardReference.trim() } } : {}),
+        ...(l.kind === "package_sale" && l.package ? { package: l.package } : {}),
       })),
-      tenders: s.tenders.map((t) => ({ tender: t.tender, amountMinor: t.amountMinor, ...(t.cardLastFour ? { cardLastFour: t.cardLastFour } : {}) })),
+      tenders: s.tenders.map((t) => ({
+        tender: t.tender, amountMinor: t.amountMinor,
+        ...(t.cardLastFour ? { cardLastFour: t.cardLastFour } : {}),
+        ...(t.tender === "gift_card" && t.giftCardId ? { giftCardRef: `db:${t.giftCardId}` } : {}),
+      })),
     };
     const conn = manualConnection(businessId);
     const inputs = await manualAdapter.handleWebhook!({ headers: {}, body, authenticatedUserId: m.actor.userId }, conn);
@@ -59,6 +74,7 @@ export async function recordPayment(businessId: string, s: PaymentSubmission): P
 function friendly(e: AdapterInputError): string {
   const text = JSON.stringify(e.details ?? "");
   if (text.includes("tenders total")) return "The payment methods don't add up to the total.";
+  if (text.includes("card number")) return "Use a short gift card reference, like GC-0142, not the card number.";
   if (text.includes("sales tax rate")) return "A sales tax rate can only go on a taxable line or a sales tax line.";
   if (text.includes("discount")) return "Discounts are entered as a reduction; other lines can't be negative.";
   return e.message;

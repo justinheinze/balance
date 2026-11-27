@@ -5,9 +5,18 @@
 // owner set during onboarding. The report never decides a tax question; it
 // shows which settings are still unconfirmed with the preparer.
 //
-// Reports on a cash basis: payments in the period they were received,
-// refunds in the period they were given, expenses on their date. Any period
-// works (see period.ts); monthlyPnl is the one-month shorthand.
+// Payments count in the period they were received, refunds in the period
+// they were given, expenses on their date. Any period works (see
+// period.ts); monthlyPnl is the one-month shorthand.
+//
+// Cash or accrual follows the business's setting, and changes one thing:
+// when gift cards, packages and memberships count as income.
+//   Cash:    when they're sold. What's later paid with a gift card isn't
+//            counted again, and package sessions used add nothing.
+//   Accrual: when they're used. The sale is held as owed to the client; a
+//            service paid with a gift card counts then, a package session
+//            counts its share of the price when it's used, and a balance the
+//            owner records as expired counts when it's recorded.
 
 import type pg from "pg";
 
@@ -30,7 +39,7 @@ export interface PnlReport {
   from: string;
   to: string;
   currency: string;
-  basis: "cash";
+  basis: "cash" | "accrual";
   income: PnlRow[];
   expenses: PnlRow[];
   /** Money that passed through but is not income or expense under current settings. */
@@ -66,7 +75,7 @@ export interface PnlEntry {
   /** Calendar date in the business's time zone, YYYY-MM-DD. */
   date: string;
   description: string;
-  source: { type: "payment" | "refund" | "fee" | "expense"; id: string };
+  source: { type: "payment" | "refund" | "fee" | "expense" | "redemption" | "adjustment"; id: string };
 }
 
 /** Identifies a report row within its section; use it to ask for the row's entries. */
@@ -188,12 +197,75 @@ async function load(db: pg.ClientBase, businessId: string, range: DateRange): Pr
       description: `${r.source_type === "refund" ? `Refund: ${label.toLowerCase()}` : label}, ${r.party ?? "walk-in"}`,
       source: { type: r.source_type, id: r.source_id },
     };
-    if (r.kind === "tip" && s.tips_in_gross_receipts) add("income", null, "Tips (reported as income)", amount, rest);
+    const deferred = (r.kind === "gift_card_sale" || r.kind === "package_sale") && (!cat || cat.type === "liability");
+    if (deferred && s.accounting_basis === "cash")
+      add("income", null, r.kind === "gift_card_sale" ? "Gift cards sold" : "Packages and memberships sold", amount, rest);
+    else if (r.kind === "tip" && s.tips_in_gross_receipts) add("income", null, "Tips (reported as income)", amount, rest);
     else if (r.kind === "sales_tax" && s.sales_tax_in_gross_receipts) add("income", null, "Sales tax collected (in gross receipts)", amount, rest);
     else if (cat?.on_pnl && cat.type === "income") add("income", r.category_id, cat.name, amount, rest);
     else if (!cat) add("income", null, "Uncategorized income", amount, rest);
     else add("notOnPnl", r.category_id, cat.name, amount, rest);
   }
+  if (s.accounting_basis === "cash") {
+    // Counted when the card was sold, so not again when it's spent. Money
+    // refunded back onto a card reverses that.
+    const gc = await db.query(
+      `SELECT 'payment' AS source_type, p.id AS source_id, -t.amount_minor::bigint AS amount,
+              to_char(p.occurred_at AT TIME ZONE $3, 'YYYY-MM-DD') AS date, pa.display_name AS party, p.occurred_at AS at
+         FROM payment_tenders t JOIN payments p ON p.id = t.payment_id
+         LEFT JOIN parties pa ON pa.id = p.party_id
+        WHERE t.business_id = $1 AND t.tender = 'gift_card' AND t.voided_at IS NULL AND p.voided_at IS NULL AND p.status = 'completed'
+          AND p.occurred_at >= ($2::date AT TIME ZONE $3) AND p.occurred_at < ($4::date AT TIME ZONE $3)
+       UNION ALL
+       SELECT 'refund', r.id, r.amount_minor::bigint, to_char(r.occurred_at AT TIME ZONE $3, 'YYYY-MM-DD'), pa.display_name, r.occurred_at
+         FROM refunds r JOIN payments p ON p.id = r.payment_id LEFT JOIN parties pa ON pa.id = p.party_id
+        WHERE r.business_id = $1 AND r.voided_at IS NULL AND r.tender = 'gift_card'
+          AND r.occurred_at >= ($2::date AT TIME ZONE $3) AND r.occurred_at < ($4::date AT TIME ZONE $3)
+        ORDER BY at`,
+      [businessId, range.from, s.time_zone, range.to],
+    );
+    for (const r of gc.rows) {
+      add("income", null, "Less: paid with gift cards (counted when sold)", Number(r.amount), {
+        date: r.date, description: `${r.source_type === "refund" ? "Refunded to a gift card" : "Paid with a gift card"}, ${r.party ?? "walk-in"}`,
+        source: { type: r.source_type, id: r.source_id },
+      });
+    }
+  } else {
+    const used = await db.query(
+      `SELECT pr.id, cp.id AS package_id, pr.category_id, pr.value_minor::bigint AS amount, pr.sessions, cp.name,
+              to_char(pr.occurred_at AT TIME ZONE $3, 'YYYY-MM-DD') AS date, pa.display_name AS party
+         FROM package_redemptions pr JOIN client_packages cp ON cp.id = pr.client_package_id
+         LEFT JOIN parties pa ON pa.id = cp.party_id
+        WHERE pr.business_id = $1 AND pr.voided_at IS NULL
+          AND pr.occurred_at >= ($2::date AT TIME ZONE $3) AND pr.occurred_at < ($4::date AT TIME ZONE $3)
+        ORDER BY pr.occurred_at`,
+      [businessId, range.from, s.time_zone, range.to],
+    );
+    for (const r of used.rows) {
+      const cat = r.category_id ? cats.get(r.category_id) : undefined;
+      const rest = {
+        date: r.date, description: `${r.sessions === 1 ? "Session" : `${r.sessions} sessions`} used: ${r.name}, ${r.party ?? "no client"}`,
+        source: { type: "redemption" as const, id: r.package_id },
+      };
+      if (cat) add("income", r.category_id, cat.name, Number(r.amount), rest);
+      else add("income", null, "Package sessions used", Number(r.amount), rest);
+    }
+    const expired = await db.query(
+      `SELECT a.id, a.kind, -a.amount_minor::bigint AS amount, to_char(a.occurred_on, 'YYYY-MM-DD') AS date, a.note
+         FROM liability_adjustments a
+        WHERE a.business_id = $1 AND a.voided_at IS NULL AND a.reason = 'expired'
+          AND a.occurred_on >= $2::date AND a.occurred_on < $3::date
+        ORDER BY a.occurred_on`,
+      [businessId, range.from, range.to],
+    );
+    for (const r of expired.rows) {
+      add("income", null, "Expired gift cards and packages", Number(r.amount), {
+        date: r.date, description: [r.kind === "gift_card" ? "Gift card balance expired" : "Package balance expired", r.note].filter(Boolean).join(", "),
+        source: { type: "adjustment", id: r.id },
+      });
+    }
+  }
+
   for (const r of fees.rows) {
     const amount = Number(r.amount);
     const rest = { date: r.date, description: "Processing fee", source: { type: "fee" as const, id: r.id } };
@@ -249,7 +321,9 @@ export async function pnlReport(db: pg.ClientBase, businessId: string, range: Da
   const expensesMinor = expenseRows.reduce((t, r) => t + r.amountMinor, 0);
 
   const notes: string[] = [];
-  if (s.accounting_basis === "accrual") notes.push("Your settings say accrual basis. This report is cash basis until accrual reporting is built.");
+  notes.push(s.accounting_basis === "accrual"
+    ? "Accrual basis: gift cards and packages count as income when they're used."
+    : "Cash basis: gift cards and packages count as income when they're sold.");
   if (s.apply_business_use_pct) notes.push("Expenses show the business-use share; the full amount is shown alongside.");
   const unconfirmed = ["accounting_basis", "tips_in_gross_receipts", "revenue_presentation", "sales_tax_in_gross_receipts", "apply_business_use_pct"]
     .filter((k) => s.ask_preparer.includes(k) || !s.confirmed_by_preparer[k]);
@@ -258,7 +332,7 @@ export async function pnlReport(db: pg.ClientBase, businessId: string, range: Da
     from: range.from,
     to: range.to,
     currency: s.currency,
-    basis: "cash",
+    basis: s.accounting_basis,
     income: incomeRows,
     expenses: expenseRows,
     notOnPnl: order(memo.rows()),

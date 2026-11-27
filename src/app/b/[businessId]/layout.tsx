@@ -11,9 +11,10 @@ export default async function BusinessLayout({ children, params }: { children: R
   const base = `/b/${businessId}`;
   const r = m.role;
   // Deposits and Bank only show when the onboarding answers call for them.
-  const { features } = await ledger.tx(m.actor, async (db) => {
-    const p = (await db.query(`SELECT ${PROFILE_SOURCE_COLUMNS} FROM business_profiles WHERE business_id = $1`, [businessId])).rows[0];
-    return planFor(p);
+  const { features, sells } = await ledger.tx(m.actor, async (db) => {
+    const p = (await db.query(`SELECT ${PROFILE_SOURCE_COLUMNS}, sells_packages, sells_gift_cards FROM business_profiles WHERE business_id = $1`, [businessId])).rows[0];
+    // Packages and gift cards show unless onboarding said the business doesn't sell them.
+    return { ...planFor(p), sells: { packages: p?.sells_packages !== false, giftCards: p?.sells_gift_cards !== false } };
   });
   const groups: NavGroup[] = [
     {
@@ -22,6 +23,8 @@ export default async function BusinessLayout({ children, params }: { children: R
         { key: "today", href: base, label: "Today" },
         ...(can(r, "recordPayment") ? [{ key: "payment", href: `${base}/payments/new`, label: "New payment", short: "Payment" }] : []),
         ...(can(r, "recordExpense") ? [{ key: "expense", href: `${base}/expenses/new`, label: "New expense", short: "Expense" }] : []),
+        ...(can(r, "recordPayment") && sells.packages ? [{ key: "packages", href: `${base}/packages`, label: "Packages" }] : []),
+        ...(can(r, "viewReports") && sells.giftCards ? [{ key: "giftcards", href: `${base}/gift-cards`, label: "Gift cards" }] : []),
       ],
     },
     {

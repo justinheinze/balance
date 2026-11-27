@@ -11,7 +11,7 @@
 import type pg from "pg";
 import type { Adapter, BusinessContext, Connection, RawEvent, RawEventInput } from "./adapter";
 import {
-  CanonicalRecord, type BankTransactionDraft, type ExpenseDraft, type FeeDraft, type PartyDraft,
+  CanonicalRecord, type BankTransactionDraft, type ExpenseDraft, type FeeDraft, type GiftCardDraft, type PartyDraft,
   type PaymentDraft, type PayoutDraft, type RefundDraft,
 } from "./canonical";
 
@@ -45,7 +45,7 @@ export function manualConnection(businessId: string): Connection {
 
 type Db = pg.PoolClient;
 const RECORD_TABLE = {
-  party: "parties", payment: "payments", refund: "refunds", fee: "fees", payout: "payouts",
+  party: "parties", gift_card: "gift_cards", payment: "payments", refund: "refunds", fee: "fees", payout: "payouts",
   expense: "expenses", bank_transaction: "bank_transactions",
 } as const;
 
@@ -231,6 +231,7 @@ export class Ledger {
     const details: Record<string, unknown> = {};
     switch (d.type) {
       case "party": id = await this.writeParty(db, raw, d); break;
+      case "gift_card": id = await this.writeGiftCard(db, raw, d); break;
       case "payment":
         id = await this.writePayment(db, raw, d, adapterKey);
         if (d.payoutRef) details.payoutRef = d.payoutRef;
@@ -363,6 +364,12 @@ export class Ledger {
     });
   }
 
+  private async writeGiftCard(db: Db, raw: RawEvent, d: GiftCardDraft) {
+    return this.upsert(db, "gift_cards", raw, d.externalId, {
+      reference: d.reference, party_id: await this.ref(db, "parties", raw, d.partyRef),
+    });
+  }
+
   private async writePayment(db: Db, raw: RawEvent, d: PaymentDraft, adapterKey: string) {
     const ccy = await db.query("SELECT currency FROM businesses WHERE id = $1", [raw.businessId]);
     const id = await this.upsert(db, "payments", raw, d.externalId, {
@@ -375,12 +382,15 @@ export class Ledger {
         practitioner_party_id: await this.ref(db, "parties", raw, l.practitionerRef),
         category_id: l.categoryId ?? (await this.defaultCategory(db, raw, `payment_line:${l.kind}`)),
         taxable: l.taxable ?? null, sales_tax_rate_id: l.salesTaxRateId ?? null,
+        gift_card_id: await this.ref(db, "gift_cards", raw, l.giftCardRef),
       });
+      if (l.package) await this.writeClientPackage(db, raw, id, d, l);
     }
     await this.voidMissing(db, "payment_lines", "payment_id", id, d.lines.map((l) => l.key));
     for (const t of d.tenders) {
       await this.upsertChild(db, "payment_tenders", "payment_id", id, t.key, raw.businessId, {
         tender: t.tender, amount_minor: t.amountMinor, card_brand: t.cardBrand ?? null, card_last_four: t.cardLastFour ?? null,
+        gift_card_id: await this.ref(db, "gift_cards", raw, t.giftCardRef),
       }, "tender_key");
     }
     await this.voidMissing(db, "payment_tenders", "payment_id", id, d.tenders.map((t) => t.key), "tender_key");
@@ -392,6 +402,23 @@ export class Ledger {
       );
     }
     return id;
+  }
+
+  /** One client package per package sale line; a re-import updates it in place. */
+  private async writeClientPackage(db: Db, raw: RawEvent, paymentId: string, d: PaymentDraft, l: PaymentDraft["lines"][number]) {
+    const p = l.package!;
+    const line = (await db.query("SELECT id FROM payment_lines WHERE payment_id = $1 AND line_key = $2", [paymentId, l.key])).rows[0];
+    await db.query(
+      `INSERT INTO client_packages (business_id, kind, name, party_id, payment_line_id, sessions_total, price_minor, currency, sold_at, expires_on)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, (SELECT currency FROM businesses WHERE id = $1), $8, $9)
+       ON CONFLICT (payment_line_id) DO UPDATE SET kind = EXCLUDED.kind, name = EXCLUDED.name, party_id = EXCLUDED.party_id,
+         sessions_total = EXCLUDED.sessions_total, price_minor = EXCLUDED.price_minor, sold_at = EXCLUDED.sold_at, expires_on = EXCLUDED.expires_on
+       WHERE (client_packages.kind, client_packages.name, client_packages.party_id, client_packages.sessions_total,
+              client_packages.price_minor, client_packages.sold_at, client_packages.expires_on)
+         IS DISTINCT FROM (EXCLUDED.kind, EXCLUDED.name, EXCLUDED.party_id, EXCLUDED.sessions_total,
+              EXCLUDED.price_minor, EXCLUDED.sold_at, EXCLUDED.expires_on)`,
+      [raw.businessId, p.kind, p.name, await this.ref(db, "parties", raw, d.partyRef), line.id, p.sessions, l.amountMinor, d.occurredAt, p.expiresOn ?? null],
+    );
   }
 
   private async writeRefund(db: Db, raw: RawEvent, d: RefundDraft) {

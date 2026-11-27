@@ -1,6 +1,6 @@
 "use client";
 import { useActionState } from "react";
-import { ASK, SALES_TAX_FILING, TAX_QUESTIONS, TAXABLE_DEFAULTS } from "@/core/onboarding";
+import { ASK, GIFT_CARD_TRACKING, SALES_TAX_FILING, TAX_QUESTIONS, TAXABLE_DEFAULTS } from "@/core/onboarding";
 import { SourcesQuestions } from "@/components/SourcesQuestions";
 import type { SourceChoices } from "@/lib/sources";
 import { createBusiness } from "./actions";
@@ -78,6 +78,15 @@ export function OnboardingForm({ defaultTimeZone, sources }: { defaultTimeZone: 
             ))}
           </div>
           <p className="hint">Ticks "Taxable" on new payment lines. You can change it on any line.</p>
+        </fieldset>
+        <fieldset>
+          <legend>If you sell gift cards, how do you keep their balances?</legend>
+          <div className="options">
+            {GIFT_CARD_TRACKING.map((c) => (
+              <label className="choice" key={c.value}><input type="radio" name="giftCardTracking" value={c.value} defaultChecked={c.value === "total"} /> {c.label}</label>
+            ))}
+          </div>
+          <p className="hint">By code, the payment form asks which card was sold or used, and each card's balance shows. Use the code on the card, never the card number.</p>
         </fieldset>
       </section>
 

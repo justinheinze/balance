@@ -47,6 +47,23 @@ export const PartyDraft = z.object({
   is1099Contractor: z.boolean().default(false),
 });
 
+/** A gift card, by the reference the business or source uses. Never a full card number. */
+export const GiftCardDraft = z.object({
+  type: z.literal("gift_card"),
+  externalId,
+  // Spaces, dots and dashes don't hide a card number: "6011 0000 1234" is still refused.
+  reference: z.string().trim().min(1).max(30).refine((r) => !/\d{8,}/.test(r.replace(/[\s.-]/g, "")), "use a short reference, not a card number"),
+  partyRef: externalId.optional(),
+});
+
+/** What a package sale line sold: sessions or credits for the client. */
+export const PackageDetails = z.object({
+  name: z.string().trim().min(1).max(80),
+  kind: z.enum(["package", "membership"]).default("package"),
+  sessions: z.number().int().min(1).max(1000),
+  expiresOn: isoDate.optional(),
+});
+
 export const PaymentLineDraft = z
   .object({
     key,
@@ -61,6 +78,10 @@ export const PaymentLineDraft = z
     // A rate the business named: what a taxable line was taxed at, or what a
     // sales tax line collected. Only hand entries know the business's rates.
     salesTaxRateId: uuid.optional(),
+    // Gift card sale lines: the card that was loaded.
+    giftCardRef: externalId.optional(),
+    // Package sale lines: what the client bought.
+    package: PackageDetails.optional(),
   })
   .refine((l) => (l.kind === "discount") === (l.amountMinor < 0), {
     message: "discount lines are negative; all other lines are zero or positive",
@@ -70,7 +91,9 @@ export const PaymentLineDraft = z
   })
   .refine((l) => l.salesTaxRateId === undefined || l.kind === "sales_tax" || (TAXABLE_KINDS.includes(l.kind) && l.taxable === true), {
     message: "a sales tax rate goes on a sales tax line or a taxable line",
-  });
+  })
+  .refine((l) => l.giftCardRef === undefined || l.kind === "gift_card_sale", { message: "only a gift card sale line names a gift card" })
+  .refine((l) => l.package === undefined || l.kind === "package_sale", { message: "only a package sale line describes a package" });
 
 export const TenderDraft = z.object({
   key,
@@ -78,7 +101,9 @@ export const TenderDraft = z.object({
   amountMinor: positiveMinor,
   cardBrand: z.string().regex(/^[a-z_]{2,20}$/).optional(),
   cardLastFour: z.string().regex(/^\d{4}$/).optional(),
-});
+  // Gift card tenders: the card that paid.
+  giftCardRef: externalId.optional(),
+}).refine((t) => t.giftCardRef === undefined || t.tender === "gift_card", { message: "only a gift card tender names a gift card" });
 
 export const PaymentDraft = z
   .object({
@@ -200,10 +225,11 @@ export const BankTransactionDraft = z.object({
 });
 
 export const CanonicalRecord = z.union([
-  PartyDraft, PaymentDraft, RefundDraft, FeeDraft, PayoutDraft, ExpenseDraft, BankTransactionDraft,
+  PartyDraft, GiftCardDraft, PaymentDraft, RefundDraft, FeeDraft, PayoutDraft, ExpenseDraft, BankTransactionDraft,
 ]);
 export type CanonicalRecord = z.infer<typeof CanonicalRecord>;
 export type PartyDraft = z.infer<typeof PartyDraft>;
+export type GiftCardDraft = z.infer<typeof GiftCardDraft>;
 export type PaymentDraft = z.infer<typeof PaymentDraft>;
 export type RefundDraft = z.infer<typeof RefundDraft>;
 export type FeeDraft = z.infer<typeof FeeDraft>;

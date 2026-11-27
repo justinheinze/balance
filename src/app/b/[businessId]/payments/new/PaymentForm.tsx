@@ -6,8 +6,11 @@ import { formatRate, taxAt } from "@/core/sales-tax";
 import { Plus, X } from "lucide-react";
 import { recordPayment } from "./actions";
 
-type Line = { kind: string; amount: string; practitionerId: string; categoryId: string; taxable: boolean; rateId: string };
-type TenderRow = { tender: string; amount: string; cardLastFour: string };
+type Line = {
+  kind: string; amount: string; practitionerId: string; categoryId: string; taxable: boolean; rateId: string;
+  giftCardReference: string; giftCardId: string; packageName: string; packageSessions: string; packageKind: "package" | "membership";
+};
+type TenderRow = { tender: string; amount: string; cardLastFour: string; giftCardId?: string };
 
 const KIND_LABELS: Record<string, string> = {
   service: "Service", product: "Product", tip: "Tip", sales_tax: "Sales tax", discount: "Discount",
@@ -41,7 +44,9 @@ export function PaymentForm({ businessId, options, nowLocal }: { businessId: str
   const defaultTaxable = (kind: string) =>
     (kind === "product" && (options.taxableDefault === "products" || options.taxableDefault === "both")) ||
     (kind === "service" && (options.taxableDefault === "services" || options.taxableDefault === "both"));
-  const newLine = (kind: string): Line => ({ kind, amount: "", practitionerId: "", categoryId: "", taxable: defaultTaxable(kind), rateId: rates[0]?.id ?? "" });
+  const newLine = (kind: string): Line => ({ kind, amount: "", practitionerId: "", categoryId: "", taxable: defaultTaxable(kind), rateId: rates[0]?.id ?? "",
+    giftCardReference: "", giftCardId: "", packageName: "", packageSessions: "", packageKind: "package" });
+  const perCard = options.giftCardTracking === "per_card";
   const tenders = Object.keys(TENDER_LABELS).filter((t) => !(t === "gift_card" && profile.sells_gift_cards === false));
 
   const [entryId, setEntryId] = useState(() => crypto.randomUUID()); // one per form; a double-tap saves once
@@ -98,6 +103,8 @@ export function PaymentForm({ businessId, options, nowLocal }: { businessId: str
     setMessage(null);
     if (total === null || tenderTotal === null) return setMessage({ ok: false, text: "Check the amounts: one isn't a number." });
     if (total !== tenderTotal) return setMessage({ ok: false, text: `Payment methods total ${formatMoney(tenderTotal, currency)} but the lines total ${formatMoney(total, currency)}.` });
+    const badSessions = lines.find((l) => l.kind === "package_sale" && l.packageName.trim() && !/^\d+$/.test(l.packageSessions));
+    if (badSessions) return setMessage({ ok: false, text: "Enter how many sessions the package includes." });
     startTransition(async () => {
       const res = await recordPayment(businessId, {
         entryId,
@@ -111,10 +118,17 @@ export function PaymentForm({ businessId, options, nowLocal }: { businessId: str
             return {
               kind: l.kind, amountMinor: lineMinor[i]!, practitionerId: l.practitionerId || undefined, categoryId: l.categoryId || undefined,
               taxable, salesTaxRateId: rated,
+              giftCardId: l.kind === "gift_card_sale" && l.giftCardId ? l.giftCardId : undefined,
+              giftCardReference: l.kind === "gift_card_sale" && !l.giftCardId && l.giftCardReference.trim() ? l.giftCardReference.trim() : undefined,
+              package: l.kind === "package_sale" && l.packageName.trim()
+                ? { name: l.packageName.trim(), sessions: Number(l.packageSessions), kind: l.packageKind } : undefined,
             };
           })
           .filter((l) => l.amountMinor !== 0),
-        tenders: tenderRows.map((t, i) => ({ tender: t.tender, amountMinor: tenderMinor[i]!, cardLastFour: t.cardLastFour || undefined })),
+        tenders: tenderRows.map((t, i) => ({
+          tender: t.tender, amountMinor: tenderMinor[i]!, cardLastFour: t.cardLastFour || undefined,
+          giftCardId: t.tender === "gift_card" && t.giftCardId ? t.giftCardId : undefined,
+        })),
       });
       if (res.ok) {
         setMessage({ ok: true, text: `Saved ${formatMoney(total, currency)}.` });
@@ -188,8 +202,41 @@ export function PaymentForm({ businessId, options, nowLocal }: { businessId: str
                 </select>
               )}
             </div>
+            {l.kind === "gift_card_sale" && (
+              <div className="sub">
+                {perCard && options.giftCards.length > 0 && (
+                  <select aria-label="Gift card" value={l.giftCardId} onChange={(e) => setLine(i, { giftCardId: e.target.value })}>
+                    <option value="">A new card</option>
+                    {options.giftCards.map((c) => <option key={c.id} value={c.id}>Add to {c.reference}</option>)}
+                  </select>
+                )}
+                {!l.giftCardId && (
+                  <input aria-label="Card reference" value={l.giftCardReference} maxLength={30} autoComplete="off"
+                    placeholder={perCard ? "Card reference, like GC-104" : "Card reference (optional)"}
+                    onChange={(e) => setLine(i, { giftCardReference: e.target.value })} />
+                )}
+              </div>
+            )}
+            {l.kind === "package_sale" && (
+              <div className="sub">
+                <input aria-label="Package name" value={l.packageName} maxLength={80} autoComplete="off" placeholder="Package name, like 5 massages"
+                  onChange={(e) => setLine(i, { packageName: e.target.value })} />
+                <input aria-label="Sessions included" className="num short" inputMode="numeric" value={l.packageSessions} placeholder="Sessions"
+                  onChange={(e) => setLine(i, { packageSessions: e.target.value.replace(/\D/g, "").slice(0, 4) })} />
+                <select aria-label="Package or membership" value={l.packageKind} onChange={(e) => setLine(i, { packageKind: e.target.value as Line["packageKind"] })}>
+                  <option value="package">Package</option>
+                  <option value="membership">Membership</option>
+                </select>
+              </div>
+            )}
           </div>
         ))}
+        {lines.some((l) => l.kind === "gift_card_sale") && (
+          <p className="hint">Use the code printed on the card, never the full card number.</p>
+        )}
+        {lines.some((l) => l.kind === "package_sale") && (
+          <p className="hint">Name the package and its sessions so they can be used later. Leave the name blank to record the sale only.</p>
+        )}
         <div className="add-row">
           <button type="button" onClick={() => setLines((ls) => [...ls, newLine("tip")])}><Plus size={18} aria-hidden />Add line</button>
           {rates.length > 0 && kinds.includes("sales_tax") && (
@@ -225,6 +272,14 @@ export function PaymentForm({ businessId, options, nowLocal }: { businessId: str
                 <label htmlFor={`l4-${i}`} className="inline-label">Card last 4</label>
                 <input id={`l4-${i}`} className="num short" inputMode="numeric" maxLength={4} pattern="\d{4}" value={t.cardLastFour}
                   placeholder="Optional" onChange={(e) => setTender(i, { cardLastFour: e.target.value.replace(/\D/g, "").slice(0, 4) })} />
+              </div>
+            )}
+            {t.tender === "gift_card" && perCard && options.giftCards.length > 0 && (
+              <div className="sub">
+                <select aria-label="Which gift card" value={t.giftCardId ?? ""} onChange={(e) => setTender(i, { giftCardId: e.target.value })}>
+                  <option value="">Card not recorded</option>
+                  {options.giftCards.map((c) => <option key={c.id} value={c.id}>{c.reference}</option>)}
+                </select>
               </div>
             )}
           </div>

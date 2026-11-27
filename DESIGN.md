@@ -82,6 +82,11 @@ hover, focus, the "More" sheet opening. Reduced motion turns it off.
 | Long hint | `span.hint.block` (or `.choice .hint.block`) puts a hint on its own line under a label or option. |
 | Setup steps | `ul.source-steps` of `li.source-step`: an icon, a title, one line on what happens, and the step's button on the right. Connected sources are `div.source-conn` cards with status, last sync and Sync / Disconnect. |
 | Review items | `ul.inbox-items` of `li.inbox-item`: date, description and amount on top, then the actions (one primary, the rest secondary), then a small "Set aside" form with a reason. Group items under an `h2` per kind with a count. |
+| Filter above a list | `form.filter-row` with `method="get"`: a label, one select or date field, and a Show button. Used by Packages (client) and Balances owed (as-of date). |
+| List with one action per row | `ul.package-list` of `li`: who and what (a link, then a `hint block`), a status badge, then a small button in its own form. On phones the button goes full width under the row. Used for "Use a session". |
+| Short fields side by side | `div.field-row` around two or three label + input pairs (date, count, practitioner). Wraps on phones. |
+| Undone row | `tr.voided`: muted and struck through, with an "Undone" badge. |
+| Correct or expire a balance | `<AdjustForm>` inside a `details` under the balance it changes, owner and bookkeeper only. |
 | Empty state | `p.empty` inside a panel: one calm sentence saying nothing is waiting. |
 | Status | `span.badge`, `badge ok`, `badge warn`. Short words: "Matched", "Missing", "Off by $2.00". |
 

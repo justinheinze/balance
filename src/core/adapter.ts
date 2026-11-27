@@ -7,6 +7,9 @@ import type { CanonicalRecord } from "./canonical";
 export const CAPABILITIES = [
   "payments", "refunds", "payouts", "fees", "catalog", "customers",
   "bank_transactions", "bookings", "expenses",
+  // Gift card loads and redemptions linked to the card they belong to, so
+  // card-by-card balances stay right without hand entry.
+  "gift_cards",
 ] as const;
 export type Capability = (typeof CAPABILITIES)[number];
 

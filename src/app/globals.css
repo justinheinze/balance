@@ -500,3 +500,24 @@ span.hint.block { display: block; }
 ul.plain { list-style: none; padding: 0; margin: 0; }
 ul.plain li { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; }
 form.inline { display: inline; }
+
+/* A small filter above a list: label, select, Show. */
+.filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-4); }
+.filter-row label { margin: 0; }
+.filter-row select, .filter-row input { width: auto; min-width: 12rem; }
+
+/* Packages with sessions left: who and what, sessions left, then the action. */
+.package-list { list-style: none; padding: 0; margin: 0; }
+.package-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: var(--space-3); align-items: center;
+  padding: var(--space-3) 0; border-top: 1px solid var(--line); }
+.package-list li:first-child { border-top: 0; }
+@media (max-width: 520px) {
+  .package-list li { grid-template-columns: minmax(0, 1fr) auto; }
+  .package-list li form { grid-column: 1 / -1; }
+  .package-list li form button { width: 100%; }
+}
+
+/* Two or three short fields on one line inside a form. */
+.field-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: var(--space-3); }
+tr.voided td { color: var(--ink-muted); text-decoration: line-through; }
+tr.voided td .badge { text-decoration: none; margin-left: var(--space-2); }
