@@ -34,6 +34,11 @@ jobs:
       - run: pnpm typecheck
       - name: Migrations and SQL schema tests
         run: db/tests/run.sh
+      - name: One-command database setup
+        run: pnpm db:setup
+        env:
+          DATABASE_URL_OWNER: postgres://owner:owner@localhost:5432/scratch
+          DATABASE_URL: postgres://ledger_app_login:ci-only-password@localhost:5432/scratch
       - name: App role for RLS-backed tests
         run: psql "$SCRATCH_DATABASE_URL" -c "ALTER ROLE test_app_login PASSWORD 'test'"
       - name: Unit and adapter contract tests

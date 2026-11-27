@@ -1,20 +1,173 @@
-# Hands Off
+# Balance
 
-A tax-ready bookkeeping ledger for a massage and wellness center, built on a
-platform-agnostic canonical data model. Next.js + TypeScript on Vercel,
-Postgres on Neon.
+Tax-ready bookkeeping for small service businesses: wellness centers, massage
+studios, salons and home-based practices. The front desk records payments, the
+owner reviews expenses, deposits and bank lines, and the tax preparer gets
+clean reports. Onboarding asks how the business works and turns features on or
+off to match.
 
-## Layout
+Built with Next.js and TypeScript on Postgres, with row-level security keeping
+each business's books separate.
+
+> **Not tax advice.** Balance records and organizes numbers. Anything that
+> depends on a tax rule is left as a question for your tax preparer. Use it at
+> your own risk; see [LICENSE](LICENSE).
+
+- [Try it on your own machine](#try-it-on-your-own-machine) (about 5 minutes, no accounts needed)
+- [Host your own copy](#host-your-own-copy) (Vercel, Neon, Vercel Blob, Resend)
+- [Settings reference](.env.example)
+- [How it works](#how-it-works)
+
+## Try it on your own machine
+
+You need [Node.js](https://nodejs.org) 22, [pnpm](https://pnpm.io/installation)
+10, and [Docker](https://docs.docker.com/get-docker/) for a local Postgres (or
+any Postgres 16+ you already have; see the note below).
+
+```sh
+git clone <this repository> balance && cd balance
+pnpm install
+docker compose up -d        # Postgres on localhost:5432
+pnpm env:init --local       # writes .env.local with generated secrets and demo mode on
+pnpm db:setup               # tables, security rules and the app's database role
+pnpm dev
+```
+
+Open http://localhost:3000 and sign in with any email address. No email is
+sent locally: the sign-in link is printed in the terminal running `pnpm dev`.
+Open it, go through onboarding, and leave "Fill this business with sample data"
+checked on the last step to get about a year of made-up books to click through.
+
+Receipt uploads need a Blob token (see below); everything else works locally
+without one.
+
+**Using your own Postgres instead of Docker:** create an empty database and an
+owner role that can create roles, then set `DATABASE_URL_OWNER` to it and
+`DATABASE_URL` to `postgres://ledger_app_login:<any password>@<same host>/<same db>`
+in `.env.local` before running `pnpm db:setup`. A free
+[Neon](https://neon.tech) database works too.
+
+## Host your own copy
+
+The recommended stack, which is what Balance was built and tested on. Each has
+a free tier that's enough for trying it out. You'll create your own account on
+each; nothing is shared with anyone else's copy.
+
+| Piece | Recommended | What it does |
+| --- | --- | --- |
+| App hosting | [Vercel](https://vercel.com) | Runs the Next.js app and the daily sync job |
+| Database | [Neon](https://neon.tech) | Postgres 16 or newer |
+| File storage | Vercel Blob | Private storage for receipt photos and PDFs |
+| Email | [Resend](https://resend.com) | Sends sign-in links |
+
+Other hosts work if they run Next.js and Postgres; the code talks to them only
+through standard connection strings and environment variables.
+
+### 1. Get the code into your own GitHub
+
+Fork this repository, or push a clone of it to a new repository of your own.
+Vercel deploys from your copy.
+
+### 2. Create the database (Neon)
+
+1. Sign up at [neon.tech](https://neon.tech) and create a project (Postgres 16
+   or newer, in the region closest to you; for Vercel's default region pick
+   AWS US East).
+2. On the project dashboard, choose **Connect** and copy the connection string.
+   That's your owner connection: `DATABASE_URL_OWNER`.
+3. Make the app's connection, `DATABASE_URL`: take the **pooled** connection
+   string and replace the user name and password with `ledger_app_login` and a
+   new password of your choosing. Letters and numbers only keeps it simple;
+   `openssl rand -hex 16` makes a good one. For example:
+   `postgres://ledger_app_login:Choose4LongPassword@ep-xxx-pooler.us-east-1.aws.neon.tech/neondb?sslmode=require`
+4. On your machine, with the code cloned and `pnpm install` done:
+
+   ```sh
+   pnpm env:init               # creates .env.local and fills in generated secrets
+   ```
+
+   Paste both connection strings into `.env.local`, then:
+
+   ```sh
+   pnpm db:setup
+   ```
+
+   This creates every table and security rule, creates `ledger_app_login` with
+   your password, and checks it can't bypass row-level security. It's safe to
+   run again, and you run it again after pulling new code that adds migrations.
+
+Don't create `ledger_app_login` in the Neon console: roles made there join an
+admin group, and the app's role must not be able to skip the row-level
+security that keeps each business's books separate. `pnpm db:setup` checks for
+this and stops if the role has any way around it.
+
+### 3. Set up sign-in email (Resend)
+
+1. Sign up at [resend.com](https://resend.com), add a domain you own under
+   **Domains**, and add the DNS records it shows until the domain is verified.
+2. Create an API key under **API Keys** (sending access is enough).
+3. Pick a sender on that domain, such as `Balance <signin@yourdomain.com>`.
+
+No domain? Use Resend's test sender, `Balance <onboarding@resend.dev>`. It can
+only email the address you signed up to Resend with, which is fine if you're
+the only one signing in.
+
+### 4. Deploy (Vercel)
+
+1. Sign up at [vercel.com](https://vercel.com) and **Add New, Project**, then
+   import your GitHub copy. The defaults (Next.js, pnpm) are right.
+2. Before the first deploy, open **Environment Variables** and add these, using
+   the values from your `.env.local` for the generated ones:
+
+   | Name | Value |
+   | --- | --- |
+   | `DATABASE_URL` | the `ledger_app_login` connection string from step 2 |
+   | `AUTH_SECRET` | from `.env.local` |
+   | `CONNECTION_SECRETS_KEY` | from `.env.local` |
+   | `CRON_SECRET` | from `.env.local` |
+   | `AUTH_RESEND_KEY` | your Resend API key |
+   | `AUTH_EMAIL_FROM` | your sender, e.g. `Balance <signin@yourdomain.com>` |
+   | `DEMO_MODE` | `on` if you want the sample data offer; leave it out for real use |
+
+   Don't add `DATABASE_URL_OWNER` to Vercel. The deployed app should never hold
+   the owner role.
+3. Deploy. When it's done, open the **Storage** tab, create a **Blob** store
+   with **private** access, and connect it to the project. That sets
+   `BLOB_READ_WRITE_TOKEN`. Redeploy so the app picks it up.
+4. Open your site, sign in with your email, and go through onboarding.
+
+Optional: add your own domain under **Settings, Domains**, and set `APP_URL`
+to it if you'll connect a card processor or bank feed.
+
+### Optional extras
+
+- **Card processor and bank feeds (Square, Plaid):** only needed if a business
+  connects them. Create developer apps with each, then set the variables in
+  the Optional section of [`.env.example`](.env.example). Their sandbox modes
+  work with fake data.
+- **AI helpers:** nothing to set up on the server. Each business adds its own
+  AI provider key in Balance under **Settings, Assistance**.
+- **Daily sync:** `vercel.json` schedules `/api/cron/sync` once a day; Vercel
+  runs it automatically with `CRON_SECRET`.
+
+### Updating
+
+Pull the latest code into your copy, run `pnpm db:setup` with your
+`.env.local` (it applies only new migrations), then push so Vercel redeploys.
+Run the database step first, since new code can depend on new tables.
+
+## How it works
 
 | Path | What it is |
 | --- | --- |
 | `db/migrations` | Hand-written SQL migrations (RLS, triggers, checks). See `db/README.md`. |
 | `src/core` | Canonical types, adapter interface, ledger pipeline, reports. Knows no platform. |
-| `src/adapters` | One module per source (manual entry, CSV import, a card processor, a bank feed). The only code that may name a platform. |
-| `src/app` | The Next.js app: sign-in, onboarding, payment and expense entry, review inbox, money sources, P&L, tax settings. |
+| `src/adapters` | One module per source (manual entry, CSV import, a card processor, a bank feed, AI providers, OCR). The only code that may name a platform. |
+| `src/app` | The Next.js app: sign-in, onboarding, payment and expense entry, review inbox, money sources, reports, settings. |
+| `scripts/` | `env:init` and `db:setup`. |
 | `docs/` | Default categories and questions for the tax preparer. |
 
-## Money sources
+### Money sources
 
 Onboarding asks how the business takes payments (card processor, booking
 platform, cash and checks, transfers) and whether it wants an automatic bank
@@ -33,7 +186,7 @@ a platform.
 - See `.env.example` for the source keys each adapter needs. Fixtures and tests
   use fake sandbox-shaped data only.
 
-## Assistance
+### Assistance
 
 Optional AI helpers, all off until the owner turns them on in onboarding or
 Settings, Assistance. Each business brings its own key for each provider; keys
@@ -50,7 +203,7 @@ one call. Only the owner adds or removes keys; bookkeepers can use them.
 - Nothing reaches the books until a person accepts it. Changes made through an
   assistant are marked in `audit_log.via`.
 
-### Reading receipts
+#### Reading receipts
 
 "Fill in from the receipt" on a new expense, and "Check against expense" on a
 saved one (`src/core/receipt-reading.ts`):
@@ -67,7 +220,7 @@ saved one (`src/core/receipt-reading.ts`):
    (or rejected if the person changed the total or date); on a saved expense, a
    person says whether the reading was right. It never edits an expense.
 
-### Category suggestions and column guesses
+#### Category suggestions and column guesses
 
 - **Spending to sort** (`src/core/category-suggestions.ts`): "Suggest categories"
   in the review inbox asks a `choose` model to pick one of the business's own
@@ -84,7 +237,7 @@ saved one (`src/core/receipt-reading.ts`):
   Picks under 0.5 are left for the person. Importing with every picked column
   kept accepts the guess.
 
-### Ask your books
+#### Ask your books
 
 "Ask about your books" on the Reports page (`src/core/ask.ts`) answers a
 question from the business's own reports, for owners and bookkeepers when the
@@ -102,7 +255,7 @@ helper is on:
    tax rule are pointed to the tax preparer. Client codes are turned back into
    names on Balance's side for the person asking.
 
-## Connected assistants (MCP)
+### Connected assistants (MCP)
 
 Assistants can read a business's books over the Model Context Protocol at
 `/api/mcp` (Streamable HTTP, stateless JSON). An assistant always acts as one
@@ -132,7 +285,7 @@ staff can't connect one. Client names come back only as codes such as
   or the member losing access, stops it at once. Each call is marked
   `assistant:<grant id>` in `app.via` for the audit log.
 
-### Skills pack
+#### Skills pack
 
 Settings, Connected assistants has a "Download the skills pack" zip
 (`src/core/skills.ts`): one folder per skill with a SKILL.md, for assistant
@@ -143,7 +296,7 @@ lists tax-rule questions for the preparer. The two that record ask the person
 to confirm first and use `request_id`, and a test checks every tool a skill
 names exists.
 
-## Demo mode
+### Demo mode
 
 For showing Balance before anyone uses it for real. Set `DEMO_MODE=on` and
 the last onboarding step offers "Fill this business with sample data"
@@ -165,14 +318,16 @@ business can be filled or deleted, and the no-delete guards on financial
 records still refuse every other delete. Turn `DEMO_MODE` off before real
 people use the app; existing samples keep working and can still be deleted.
 
-## Running locally
-
-1. Copy `.env.example` to `.env.local` and fill it in (Neon branch, Resend key, Blob token).
-2. `pnpm install`, then `pnpm db:migrate` (uses `DATABASE_URL_OWNER`).
-3. `pnpm dev`, open http://localhost:3000 and sign in with your email.
-
-## Tests
+### Tests
 
 - `db/tests/run.sh` with `SCRATCH_DATABASE_URL` set: migrations plus SQL tests for RLS and integrity.
 - `pnpm test` with `TEST_DATABASE_URL` and `TEST_APP_DATABASE_URL`: unit, adapter contract and report tests.
 - CI runs both against Postgres 16 on every pull request.
+
+## Security and support
+
+Found a security problem? Please report it privately; see [SECURITY.md](SECURITY.md).
+
+## License
+
+[MIT](LICENSE).

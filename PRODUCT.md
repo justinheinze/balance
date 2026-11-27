@@ -7,7 +7,7 @@
 web
 
 ## Users
-Inferred from the repository and the project brief, then put to Justin as "yes or correct me" on Nov 26, 2026; not yet confirmed in his own words.
+Inferred from the repository and the original project brief.
 
 - **Front desk staff** record client payments on a phone or tablet, between appointments, often standing. Speed and big touch targets matter more than density.
 - **The owner and a bookkeeper** review expenses, deposits, bank lines and the monthly profit and loss on a laptop, usually in a focused sitting.
@@ -30,7 +30,7 @@ A busy front desk between clients, a back-office laptop at month end, and a prin
 - Screenshots and examples use fake data only.
 
 ## Brand Commitments
-- Product name: **Balance** (Justin, Nov 26, 2026). "Hands Off" is the project and repository name, not shown to users.
+- Product name: **Balance**.
 - No logo or brand colors supplied; the visual world is recorded in DESIGN.md.
 
 ## Evidence on Hand

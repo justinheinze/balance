@@ -1,18 +1,30 @@
 # Database
 
-Postgres on Neon. Migrations are hand-written SQL in `db/migrations`, applied in
-order by `drizzle-kit migrate` (which records them in `drizzle.__drizzle_migrations`).
+Postgres (Neon recommended). Migrations are hand-written SQL in `db/migrations`,
+applied in order by `pnpm db:setup` or `drizzle-kit migrate`, which record them
+in `drizzle.__drizzle_migrations`.
 
-## Two connection strings, set by hand in Vercel
+## Two connection strings
 
 | Variable | Role | Used for |
 | --- | --- | --- |
-| `DATABASE_URL_OWNER` | the Neon project owner role | running migrations only (local or CI), never by the deployed app |
+| `DATABASE_URL_OWNER` | the database owner role | running migrations only (local or CI), never by the deployed app |
 | `DATABASE_URL` | `ledger_app_login` | the Next.js app |
 
-The app role must not own tables and must not have `BYPASSRLS`, or row-level
-security stops applying to it. Create it with SQL as the owner, not in the
-Neon console, so it gets exactly these attributes:
+The app role must not own tables and must not be able to bypass row-level
+security, or RLS stops applying to it. `pnpm db:setup` takes care of it:
+
+```sh
+pnpm db:setup
+```
+
+It applies the migrations as `DATABASE_URL_OWNER`, then creates the role named
+in `DATABASE_URL` with the password in `DATABASE_URL` (or resets the password
+if it exists), grants it `ledger_app`, and checks that neither it nor any role
+it belongs to is a superuser or has `BYPASSRLS`, and that it owns no tables.
+Don't create the role in the Neon console, which adds it to an admin group.
+
+To do the same by hand, as the owner:
 
 ```sql
 CREATE ROLE ledger_app_login LOGIN PASSWORD '<generate one>' NOBYPASSRLS IN ROLE ledger_app;
