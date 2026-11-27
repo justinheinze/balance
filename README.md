@@ -226,6 +226,11 @@ a platform.
   trigger a sync; the body is never trusted as data.
 - A daily Vercel cron calls `/api/cron/sync` with `CRON_SECRET` and syncs any
   connection not synced in 12 hours.
+- CSV exports are read through saved formats (a column mapping per kind of
+  export). The import page lists them; each can be renamed, pointed at new
+  column names when an export changes, or removed. Changes apply to files
+  imported afterwards, and a change to the columns that identify rows asks
+  first, since files already imported would otherwise come in again.
 - Gift cards sold and spent through the card processor are linked to their
   card (by the last four digits of its number only), so the Balances owed
   report can show what's left on each card. Square connections made before
