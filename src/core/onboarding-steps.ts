@@ -14,6 +14,7 @@ import {
   type TaxSettingKey,
 } from "./onboarding";
 import { AI_FEATURE_KEYS, AI_FEATURES } from "./assist";
+import { BUSINESS_TYPE_INFO, businessTypeInfo, capitalize, type BusinessTerms } from "./business-types";
 import { BANK_FEED_LABELS, CHANNEL_LABELS, OTHER, UNSURE, type BankFeedMode, type PaymentChannel } from "./sources";
 
 /** The form's current answers, read with FormData: field name to value (or values, for checkboxes). */
@@ -65,8 +66,31 @@ export function taxQuestionApplies(a: Answers, key: TaxSettingKey): boolean {
   return true;
 }
 
+/** The words for the business type picked on the first step (wellness until one is picked). */
+export const termsFor = (a: Answers): BusinessTerms => businessTypeInfo(one(a, "businessType")).terms;
+
+/** Steps whose wording follows the business type. */
+function worded(s: OnboardingStep, t: BusinessTerms): OnboardingStep {
+  if (s.id !== "team") return s;
+  return {
+    ...s,
+    title: t.teamQuestion.replace(/\?$/, ""),
+    intro: `This decides whether Balance tracks ${t.people}, contractor payments, tips or ${t.space} rent.`,
+  };
+}
+
 export function visibleSteps(a: Answers): OnboardingStep[] {
-  return ONBOARDING_STEPS.filter((s) => !s.when || s.when(a));
+  const t = termsFor(a);
+  return ONBOARDING_STEPS.filter((s) => !s.when || s.when(a)).map((s) => worded(s, t));
+}
+
+/** The answers to "Who does the work?", worded for the business type. */
+export function teamChoices(t: BusinessTerms): [string, string][] {
+  return [
+    ["owner_only", "Just me"], ["employees", "Employees"], ["contractors", "Independent contractors"],
+    ["room_renters", `${capitalize(t.people)} who rent a ${t.space}`.replace(/ a (studio time|space)$/, " $1")],
+    ["mixed", "A mix"], ["unsure", "Not sure yet"],
+  ];
 }
 
 export interface SummaryLine {
@@ -77,10 +101,6 @@ export interface SummaryLine {
 }
 
 const YES_NO_LABEL: Record<string, string> = { yes: "Yes", no: "No", unsure: "Not sure yet" };
-const PRACTITIONERS: Record<string, string> = {
-  owner_only: "Just me", employees: "Employees", contractors: "Independent contractors",
-  room_renters: "Practitioners who rent a room", mixed: "A mix", unsure: "Not sure yet",
-};
 const label = (choices: { value: string; label: string }[], v: string | undefined) => choices.find((c) => c.value === v)?.label;
 
 export interface SourceNames {
@@ -105,6 +125,7 @@ export function summarizeStep(stepId: string, a: Answers, names: SourceNames): S
     case "business":
       return [
         { label: "Name", value: one(a, "name") ?? "Not filled in", open: !one(a, "name") },
+        { label: "Kind of business", value: BUSINESS_TYPE_INFO[one(a, "businessType") as keyof typeof BUSINESS_TYPE_INFO]?.label ?? "Not picked", open: !one(a, "businessType") },
         { label: "Time zone", value: (one(a, "timeZone") ?? "").replace(/_/g, " ") },
       ];
     case "offers": {
@@ -132,7 +153,9 @@ export function summarizeStep(stepId: string, a: Answers, names: SourceNames): S
     }
     case "team": {
       const v = one(a, "profile.practitioner_arrangement") ?? "unsure";
-      return [{ label: "Treatments by", value: PRACTITIONERS[v] ?? v, open: v === "unsure" }];
+      const t = termsFor(a);
+      const choices = Object.fromEntries(teamChoices(t));
+      return [{ label: t.teamLabel, value: choices[v] ?? v, open: v === "unsure" }];
     }
     case "money": {
       const channels = many(a, "sources.paymentChannels") as PaymentChannel[];

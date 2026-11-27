@@ -13,6 +13,7 @@ import { missingReceipts } from "../reports/receipts";
 import { salesTaxReport } from "../reports/sales-tax";
 import { app, closePools, hasDb, newBusiness, owner } from "../../../tests/helpers/db";
 import { generateDemoBooks, type DemoInput } from "./generate";
+import { BUSINESS_TYPES } from "../business-types";
 import { DemoError, seedDemoBusiness } from "./index";
 
 const NOW = new Date("2026-11-27T21:30:00Z"); // a Friday afternoon in Chicago
@@ -21,7 +22,8 @@ function fakeInput(over: Partial<DemoInput["profile"]> = {}, tax: Partial<DemoIn
   const keys = ["inc_massage", "inc_wellness", "inc_retail", "exp_rent", "exp_software", "exp_insurance", "exp_advertising", "exp_utilities",
     "exp_phone", "exp_bank_fees", "eq_draws", "cogs_retail", "exp_linens", "exp_cleaning", "exp_supplies", "exp_professional",
     "exp_licenses", "asset_equipment", "exp_education", "exp_meals", "liab_tips", "exp_contractors", "exp_wages", "exp_payroll_tax",
-    "eq_estimated_tax"];
+    "eq_estimated_tax", "inc_hair", "inc_hair_color", "exp_tools", "inc_beauty", "inc_beauty_addons", "inc_classes", "inc_training",
+    "exp_music", "inc_services", "inc_services_other"];
   return {
     businessId: "00000000-0000-4000-8000-000000000001", userId: "00000000-0000-4000-8000-000000000002",
     timeZone: "America/Chicago", currency: "USD", now: NOW,
@@ -61,6 +63,23 @@ describe("sample books", () => {
     expect(full.rows.gift_cards.length).toBeGreaterThan(0);
     expect(full.rows.package_redemptions.length).toBeGreaterThan(0);
   });
+
+  it("sells and spends on what each kind of business does", () => {
+    const input = fakeInput();
+    const keyOf = new Map(Object.entries(input.categories).map(([k, v]) => [v, k]));
+    const serviceKeys = (type: string) => {
+      const data = generateDemoBooks({ ...input, profile: { ...input.profile, businessType: type } });
+      return new Set(data.rows.payment_lines.filter((l) => l.kind === "service").map((l) => keyOf.get(l.category_id as string)));
+    };
+    expect(serviceKeys("hair")).toEqual(new Set(["inc_hair", "inc_hair_color"]));
+    expect(serviceKeys("wellness")).toEqual(new Set(["inc_massage", "inc_wellness"]));
+    for (const t of BUSINESS_TYPES) expect(serviceKeys(t).has("inc_massage")).toBe(t === "wellness");
+    const salon = generateDemoBooks({ ...input, profile: { ...input.profile, businessType: "hair" } });
+    const names = salon.rows.parties.map((x) => x.display_name as string);
+    expect(names).toContain("Sample Salon Supply");
+    expect(names.some((n) => /massage/i.test(n))).toBe(false);
+    expect(JSON.stringify(salon.rows.client_packages)).not.toMatch(/massage/i);
+  }, 60_000);
 
   it("is repeatable and never runs past now", () => {
     const a = generateDemoBooks(fakeInput());
@@ -156,6 +175,21 @@ describe.skipIf(!hasDb)("sample business in the database", () => {
       const { rows } = await owner().query(`SELECT count(*)::int AS n FROM ${t} WHERE ${col} = $1`, [biz.businessId]);
       expect(rows[0].n, t).toBe(0);
     }
+  }, 120_000);
+
+  it("fills a sample hair salon from its own categories", async () => {
+    const biz = await newBusiness("Sample Hair Studio (fake)", "hair");
+    await owner().query(`UPDATE business_profiles SET ${FULL}, onboarding_completed_at = now() WHERE business_id = $1`, [biz.businessId]);
+    const actor = { userId: biz.ownerUserId, businessId: biz.businessId };
+    const ledger = new Ledger(app());
+    await ledger.tx(actor, (db) => db.query("SELECT app.mark_demo_business($1)", [biz.businessId]));
+    await ledger.tx(actor, (db) => seedDemoBusiness(db, actor, { now: NOW }));
+    await ledger.tx(actor, async (db) => {
+      const pnl = await pnlReport(db, biz.businessId, { from: "2026-01-01", to: "2027-01-01" });
+      const text = JSON.stringify(pnl);
+      expect(text).toContain("Color and chemical services");
+      expect(text).not.toMatch(/massage/i);
+    });
   }, 120_000);
 
   it("works for a cash-only owner with no bank feed", async () => {

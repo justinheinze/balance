@@ -33,7 +33,7 @@ export interface TestBusiness {
 }
 
 /** A brand-new fake business with seeded categories, owned by a new fake user. */
-export async function newBusiness(name = "Willow Wellness (fake)"): Promise<TestBusiness> {
+export async function newBusiness(name = "Willow Wellness (fake)", businessType = "wellness"): Promise<TestBusiness> {
   const userId = randomUUID();
   await owner().query("INSERT INTO auth.users (id, email) VALUES ($1, $2)", [userId, `owner-${userId}@example.test`]);
   const client = await app().connect();
@@ -41,8 +41,8 @@ export async function newBusiness(name = "Willow Wellness (fake)"): Promise<Test
     await client.query("BEGIN");
     await client.query("SELECT set_config('app.user_id', $1, true)", [userId]);
     const { rows } = await client.query(
-      "SELECT app.create_business($1, 'single_member_llc', 'America/Chicago') AS id",
-      [name],
+      "SELECT app.create_business($1, 'single_member_llc', 'America/Chicago', $2::business_type) AS id",
+      [name, businessType],
     );
     await client.query("COMMIT");
     return { businessId: rows[0].id, ownerUserId: userId, currency: "USD", timeZone: "America/Chicago" };

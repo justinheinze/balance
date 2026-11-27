@@ -13,10 +13,14 @@
 import { createHash } from "node:crypto";
 import { DateTime } from "luxon";
 import type { CanonicalRecord } from "../canonical";
+import { isBusinessType } from "../business-types";
+import { DEMO_FLAVORS } from "./flavors";
 
 export const DEMO_SOURCE = "demo";
 
 export interface DemoProfile {
+  /** wellness | hair | beauty | fitness | other. Leave out for wellness. */
+  businessType?: string | null;
   sellsRetail: boolean | null;
   collectsSalesTax: boolean | null;
   sellsGiftCards: boolean | null;
@@ -90,32 +94,10 @@ const LAST = ["Example", "Sample", "Placeholder", "Madeup", "Pretend", "Fictiona
 
 const PRACTITIONER_NAMES = ["Avery Sample", "Jordan Example", "Morgan Placeholder", "Riley Demo", "Casey Fictional"];
 
-interface Service { name: string; priceMinor: number; template: string }
-const SERVICES: (Service & { weight: number })[] = [
-  { name: "60 min massage", priceMinor: 9500, template: "inc_massage", weight: 34 },
-  { name: "90 min massage", priceMinor: 13500, template: "inc_massage", weight: 18 },
-  { name: "Deep tissue, 60 min", priceMinor: 11000, template: "inc_massage", weight: 16 },
-  { name: "Hot stone, 75 min", priceMinor: 12500, template: "inc_massage", weight: 8 },
-  { name: "Prenatal massage", priceMinor: 10000, template: "inc_massage", weight: 6 },
-  { name: "Signature facial", priceMinor: 9000, template: "inc_wellness", weight: 10 },
-  { name: "Reflexology, 45 min", priceMinor: 7000, template: "inc_wellness", weight: 8 },
-];
-const PRODUCTS = [
-  { name: "Lavender body oil", priceMinor: 2400 },
-  { name: "Magnesium soak", priceMinor: 1800 },
-  { name: "Muscle balm", priceMinor: 1600 },
-  { name: "Aromatherapy gift set", priceMinor: 4200 },
-];
-const PACKAGES = [
-  { name: "5-massage package", sessions: 5, priceMinor: 42500 },
-  { name: "10-massage package", sessions: 10, priceMinor: 80000 },
-];
-const MEMBERSHIP = { name: "Monthly massage membership", sessions: 1, priceMinor: 8500 };
-const ROOM_RENT_MINOR = 65000;
 const CARD_BRANDS = ["visa", "visa", "visa", "mastercard", "mastercard", "amex", "discover"];
 
 interface Vendor { key: string; name: string; bank: string }
-const VENDORS: Vendor[] = [
+const BASE_VENDORS: Vendor[] = [
   { key: "landlord", name: "Sample Property Management", bank: "SAMPLE PROPERTY MGMT RENT" },
   { key: "power", name: "Brightline Power (sample)", bank: "BRIGHTLINE POWER SAMPLE" },
   { key: "phone", name: "Example Mobile (sample)", bank: "EXAMPLE MOBILE SAMPLE" },
@@ -206,6 +188,12 @@ export function generateDemoBooks(input: DemoInput): DemoDataset {
 
   // What the answers turn on. "Not sure yet" keeps a feature, as the app's screens do.
   const p = input.profile;
+  const flavor = DEMO_FLAVORS[isBusinessType(p.businessType) ? p.businessType : "wellness"];
+  const { services: SERVICES, products: PRODUCTS, packages: PACKAGES, membership: MEMBERSHIP, roomRentMinor: ROOM_RENT_MINOR, memos } = flavor;
+  const VENDORS: Vendor[] = [
+    ...BASE_VENDORS.map((v) => ({ ...v, ...flavor.vendors[v.key] })),
+    ...flavor.extraVendors,
+  ];
   const retail = p.sellsRetail !== false;
   const salesTax = p.collectsSalesTax !== false && input.rates.length > 0;
   const giftCards = p.sellsGiftCards !== false;
@@ -715,7 +703,7 @@ export function generateDemoBooks(input: DemoInput): DemoDataset {
   const cents = (lo: number, hi: number) => r.int(lo, hi) * 100 + r.pick([0, 0, 25, 49, 50, 75, 99]);
 
   for (const m of monthStarts) {
-    expense(onDay(m, 1), "landlord", [{ category: cat("exp_rent"), amountMinor: 285000 }], checking, { memo: "Studio rent" });
+    expense(onDay(m, 1), "landlord", [{ category: cat("exp_rent"), amountMinor: 285000 }], checking, { memo: memos.rent });
     expense(onDay(m, 3), "software", [{ category: cat("exp_software"), amountMinor: 5900 }], creditCard, { memo: "Scheduling software" });
     expense(onDay(m, 5), "insurance", [{ category: cat("exp_insurance"), amountMinor: 11800 }], checking, { memo: "Liability insurance" });
     expense(onDay(m, 8), "ads", [{ category: cat("exp_advertising"), amountMinor: 15000, label: "Monthly listing" }], creditCard, { memo: "Neighborhood listing" });
@@ -733,16 +721,19 @@ export function generateDemoBooks(input: DemoInput): DemoDataset {
   // Every other week: linens, cleaning and treatment supplies.
   for (let d = start; d <= today; d = d.plus({ days: 1 })) {
     const week = Math.floor(d.diff(start, "days").days / 7);
-    if (week % 2 === 0 && d.weekday === 3) expense(d, "linens", [{ category: cat("exp_linens"), amountMinor: cents(95, 150), label: "Linen service" }], creditCard, { memo: "Linen service" });
-    if (week % 2 === 1 && d.weekday === 1) expense(d, "cleaning", [{ category: cat("exp_cleaning"), amountMinor: 14000 }], checking, { memo: "Studio cleaning" });
-    if (week % 2 === 1 && d.weekday === 4) expense(d, "supplies", [{ category: cat("exp_supplies"), amountMinor: cents(110, 280), label: "Oils, lotions and table covers" }], creditCard, { memo: "Treatment supplies" });
+    if (week % 2 === 0 && d.weekday === 3) expense(d, "linens", [{ category: cat("exp_linens"), amountMinor: cents(95, 150), label: memos.linensLabel }], creditCard, { memo: memos.linens });
+    if (week % 2 === 1 && d.weekday === 1) expense(d, "cleaning", [{ category: cat("exp_cleaning"), amountMinor: 14000 }], checking, { memo: memos.cleaning });
+    if (week % 2 === 1 && d.weekday === 4) expense(d, "supplies", [{ category: cat("exp_supplies"), amountMinor: cents(110, 280), label: memos.suppliesLabel }], creditCard, { memo: memos.supplies });
   }
   const y = start.year;
   const on = (month: number, day: number) => DateTime.fromObject({ year: y, month, day }, { zone: tz });
   expense(on(1, 28), "cpa", [{ category: cat("exp_professional"), amountMinor: 45000, label: "Year-end bookkeeping review" }], checking, { memo: "Bookkeeping review" });
   expense(on(2, 2), "city", [{ category: cat("exp_licenses"), amountMinor: 15000, label: "Business license renewal" }], checking, { memo: "Business license" });
-  expense(on(3, 3), "tables", [{ category: cat("asset_equipment"), amountMinor: 148000, label: "Electric massage table" }], creditCard, { memo: "New massage table" });
-  expense(on(5, 12), "education", [{ category: cat("exp_education"), amountMinor: 39500, label: "Myofascial release workshop" }], creditCard, { memo: "Continuing education" });
+  expense(on(3, 3), "tables", [{ category: cat("asset_equipment"), amountMinor: flavor.equipmentMinor, label: memos.equipmentLabel }], creditCard, { memo: memos.equipment });
+  expense(on(5, 12), "education", [{ category: cat("exp_education"), amountMinor: flavor.educationMinor, label: memos.education }], creditCard, { memo: "Continuing education" });
+  for (const x of flavor.extras) {
+    expense(on(x.month, x.day), x.vendor, [{ category: cat(x.template), amountMinor: x.amountMinor, label: x.label }], creditCard, { memo: x.memo });
+  }
   for (const [month, day] of [[2, 20], [6, 9], [9, 17], [11, 4]] as const) {
     expense(on(month, day), "cafe", [{ category: cat("exp_meals"), amountMinor: cents(35, 80), label: "Lunch with a referral partner" }], creditCard, { memo: "Referral lunch" });
   }
@@ -815,7 +806,7 @@ export function generateDemoBooks(input: DemoInput): DemoDataset {
   // Two recent cash purchases nobody has categorized yet.
   const recent = (days: number) => { let d = today.minus({ days }); while (closed(d)) d = d.minus({ days: 1 }); return d; };
   expense(recent(2), "hardware", [{ category: null, amountMinor: 4620, label: "Shelf brackets and hooks" }], null, { memo: "Shelf brackets", receipt: true });
-  expense(recent(4), "market", [{ category: null, amountMinor: 2380 }], null, { memo: "Tea and water for the lobby" });
+  expense(recent(4), "market", [{ category: null, amountMinor: 2380 }], null, { memo: memos.lobby });
 
   // ------------------------------------------------------------ bank lines
   let bankSeq = 0;
@@ -889,8 +880,8 @@ export function generateDemoBooks(input: DemoInput): DemoDataset {
     conditions: { applies_to: "bank_transaction", description_contains: contains, direction: "out" },
     category_id: category, active: true, auto_apply: autoApply, vendor_party_id: payee(vendorKey).id, ...stamp(start),
   });
-  rule("Linen service", "FRESH LINEN", cat("exp_linens"), "linens", false);
-  rule("Treatment supplies", "LAVENDER LANE", cat("exp_supplies"), "supplies", false);
+  rule(memos.linens, payee("linens").bank.split(" ").slice(0, 2).join(" "), cat("exp_linens"), "linens", false);
+  rule(memos.supplyRule, payee("supplies").bank.split(" ").slice(0, 2).join(" "), cat("exp_supplies"), "supplies", false);
   rule("Electric bill", "BRIGHTLINE POWER", cat("exp_utilities"), "power", true);
 
   return {

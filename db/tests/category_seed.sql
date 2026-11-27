@@ -18,8 +18,11 @@ SELECT set_config('app.business_id', current_setting('test.new_b'), false);
 
 SELECT test.ok('onboarding makes the creator the owner',
   (SELECT role FROM memberships WHERE business_id = current_setting('test.new_b')::uuid) = 'owner');
-SELECT test.ok('onboarding seeds 46 default categories',
-  (SELECT count(*) FROM categories WHERE business_id = current_setting('test.new_b')::uuid) = 46);
+SELECT test.ok('onboarding seeds 47 default categories',
+  (SELECT count(*) FROM categories WHERE business_id = current_setting('test.new_b')::uuid) = 47);
+SELECT test.ok('the three-argument form makes a wellness business',
+  (SELECT business_type FROM business_profiles WHERE business_id = current_setting('test.new_b')::uuid) = 'wellness'
+  AND EXISTS (SELECT 1 FROM categories WHERE business_id = current_setting('test.new_b')::uuid AND template_key = 'inc_massage'));
 SELECT test.ok('every seeded tax line is flagged as a placeholder',
   NOT EXISTS (SELECT 1 FROM categories WHERE business_id = current_setting('test.new_b')::uuid AND NOT tax_line_is_placeholder));
 SELECT test.ok('sole proprietor P&L categories get a Schedule C placeholder line',
@@ -46,8 +49,46 @@ SELECT set_config('test.s_corp', app.create_business('Aspen Spa Inc (fake)', 's_
 SELECT set_config('app.business_id', current_setting('test.s_corp'), false);
 \o
 SELECT test.ok('other entity types get categories but no tax lines, for the preparer to fill',
-  (SELECT count(*) FILTER (WHERE tax_line_code IS NOT NULL) = 0 AND count(*) = 46
+  (SELECT count(*) FILTER (WHERE tax_line_code IS NOT NULL) = 0 AND count(*) = 47
      FROM categories WHERE business_id = current_setting('test.s_corp')::uuid));
+
+-- Each business type gets its own list, worded for it, with every default set.
+DO $$ BEGIN PERFORM set_config('app.user_id', 'a1000000-0000-0000-0000-000000000000', false); END $$;
+\o /dev/null
+SELECT set_config('test.salon', app.create_business('Juniper Hair Studio (fake)', 'sole_proprietor', 'America/Chicago', 'hair')::text, false);
+SELECT set_config('app.business_id', current_setting('test.salon'), false);
+\o
+SELECT test.ok('a hair salon gets hair services and no massage',
+  EXISTS (SELECT 1 FROM categories WHERE business_id = current_setting('test.salon')::uuid AND name = 'Color and chemical services')
+  AND NOT EXISTS (SELECT 1 FROM categories WHERE business_id = current_setting('test.salon')::uuid AND template_key IN ('inc_massage', 'inc_wellness')));
+SELECT test.ok('a hair salon''s services default to haircuts and styling',
+  (SELECT c.template_key FROM category_defaults d JOIN categories c ON c.id = d.category_id
+    WHERE d.business_id = current_setting('test.salon')::uuid AND d.purpose = 'payment_line:service') = 'inc_hair');
+SELECT test.ok('a hair salon can record booth or chair rent it pays',
+  (SELECT name || '|' || type || '|' || tax_line_code FROM categories
+    WHERE business_id = current_setting('test.salon')::uuid AND template_key = 'exp_booth_rent') = 'Booth or chair rent paid|expense|sched_c:20b');
+SELECT test.ok('a hair salon''s tips are owed to stylists',
+  (SELECT name FROM categories WHERE business_id = current_setting('test.salon')::uuid AND template_key = 'liab_tips') = 'Tips owed to stylists');
+
+DO $$
+DECLARE t business_type; b uuid;
+BEGIN
+  FOREACH t IN ARRAY enum_range(NULL::business_type) LOOP
+    b := app.create_business('Type check ' || t || ' (fake)', 'single_member_llc', 'America/Chicago', t);
+    PERFORM set_config('app.business_id', b::text, false);
+    IF (SELECT count(*) FROM category_defaults WHERE business_id = b) <> 10 THEN
+      RAISE EXCEPTION 'business type % is missing a default category', t;
+    END IF;
+    IF (SELECT count(DISTINCT name) FROM categories WHERE business_id = b) <> (SELECT count(*) FROM categories WHERE business_id = b) THEN
+      RAISE EXCEPTION 'business type % has two categories with the same name', t;
+    END IF;
+    IF EXISTS (SELECT 1 FROM categories WHERE business_id = b AND on_pnl AND tax_line_code IS NULL) THEN
+      RAISE EXCEPTION 'business type % has a P&L category without a placeholder line', t;
+    END IF;
+  END LOOP;
+  PERFORM set_config('app.business_id', '', false);
+END $$;
+SELECT test.ok('every business type seeds a complete list with every default set', true);
 
 -- Staff of Willow cannot seed it.
 DO $$ BEGIN PERFORM set_config('app.user_id', 'a2000000-0000-0000-0000-000000000000', false),

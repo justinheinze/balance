@@ -29,6 +29,7 @@ export async function createBusiness(_prev: OnboardingState, form: FormData): Pr
   const parsed = OnboardingInput.safeParse({
     name: form.get("name"),
     timeZone: form.get("timeZone"),
+    businessType: form.get("businessType"),
     // A question the form left out (it doesn't apply, e.g. no sales tax) stays with the preparer.
     answers: Object.fromEntries(TAX_QUESTIONS.map((q) => [q.key, form.get(`answer.${q.key}`) ?? ASK])),
     salesTaxRatePercent: form.get("salesTaxRatePercent") || undefined,
@@ -63,8 +64,8 @@ export async function createBusiness(_prev: OnboardingState, form: FormData): Pr
   try {
     await db.query("BEGIN");
     await db.query("SELECT set_config('app.user_id', $1, true)", [userId]);
-    const { rows } = await db.query("SELECT app.create_business($1, $2::entity_type, $3) AS id", [
-      input.name, values.entity_type, input.timeZone,
+    const { rows } = await db.query("SELECT app.create_business($1, $2::entity_type, $3, $4::business_type) AS id", [
+      input.name, values.entity_type, input.timeZone, input.businessType,
     ]);
     businessId = rows[0].id;
     // create_business selected the new business for this transaction.
