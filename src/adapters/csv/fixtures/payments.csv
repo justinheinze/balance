@@ -1,0 +1,4 @@
+Transaction ID,Date,Time,Customer,Service Amount,Product Amount,Tip,Sales Tax,Discount,Total Collected,Processing Fee,Payment Method,Card Last 4,Deposit ID
+TX-1001,11/03/2026,15:30,Pat Example,$110.00,$24.00,$25.00,$1.98,($10.00),$150.98,$4.68,Card,4242,PO-77
+TX-1002,11/03/2026,17:05,Robin Sample,$90.00,,$15.00,,,$105.00,$3.36,Card,5454,PO-77
+TX-1003,11/04/2026,11:20,Lee Placeholder,$130.00,,$20.00,,,$150.00,,Cash,,
