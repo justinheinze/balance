@@ -1,0 +1,40 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { can } from "@/core/roles";
+import { ledger } from "@/lib/db";
+import { attachReceipt, receiptFile, receiptProblem } from "@/lib/receipts";
+import { requireMembership } from "@/lib/session";
+
+export interface AttachState {
+  error?: string;
+  message?: string;
+  /** Changes after each successful upload so the file input clears. */
+  round: number;
+}
+
+export async function addReceipt(businessId: string, expenseId: string, prev: AttachState, form: FormData): Promise<AttachState> {
+  const m = await requireMembership(businessId);
+  if (!can(m.role, "recordExpense")) return { ...prev, error: "Your role can't attach receipts." };
+  const file = receiptFile(form.get("receipt"));
+  if (!file) return { ...prev, error: "Choose a photo or PDF first." };
+  const problem = receiptProblem(file);
+  if (problem) return { ...prev, error: problem };
+  if (!(await attachReceipt(m.actor, expenseId, file))) {
+    return { ...prev, error: "The receipt didn't upload. Check your connection and try again." };
+  }
+  revalidatePath(`/b/${businessId}/expenses/${expenseId}`);
+  return { round: prev.round + 1, message: "Receipt attached." };
+}
+
+/** Removes a receipt from the expense. The row is kept (voided), as every ledger record is. */
+export async function removeReceipt(businessId: string, expenseId: string, receiptId: string): Promise<void> {
+  const m = await requireMembership(businessId);
+  if (!can(m.role, "recordExpense")) return;
+  await ledger.tx(m.actor, (db) =>
+    db.query(
+      "UPDATE receipts SET voided_at = now(), voided_by = $3 WHERE id = $1 AND expense_id = $2 AND voided_at IS NULL",
+      [receiptId, expenseId, m.actor.userId],
+    ),
+  );
+  revalidatePath(`/b/${businessId}/expenses/${expenseId}`);
+}

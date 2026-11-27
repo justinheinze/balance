@@ -64,7 +64,12 @@ export function ExpenseForm({ businessId, options, today, entryId }: { businessI
       </section>
 
       {state.error && <p className="error" role="alert">{state.error}</p>}
-      {state.message && <p className="notice" role="status">{state.message}</p>}
+      {state.message && (
+        <p className="notice" role="status">
+          {state.message}{" "}
+          {state.expenseId && <a href={`/b/${businessId}/expenses/${state.expenseId}`}>Open the expense</a>}
+        </p>
+      )}
       <button className="primary" type="submit" disabled={pending}>{pending ? "Saving…" : "Save expense"}</button>
     </form>
   );

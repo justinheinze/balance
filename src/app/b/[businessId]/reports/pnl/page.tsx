@@ -2,7 +2,7 @@ import Link from "next/link";
 import { DateTime } from "luxon";
 import { notFound } from "next/navigation";
 import { formatMoney } from "@/core/money";
-import { monthlyPnl, type PnlRow } from "@/core/reports/pnl";
+import { monthlyPnl, rowKey, type PnlRow, type PnlSection } from "@/core/reports/pnl";
 import { can } from "@/core/roles";
 import { TAX_QUESTIONS } from "@/core/onboarding";
 import { ledger } from "@/lib/db";
@@ -20,13 +20,13 @@ export default async function Pnl({ params, searchParams }: { params: Promise<{ 
   const money = (v: number) => formatMoney(v, r.currency);
   const showFull = r.expenses.some((e) => e.fullAmountMinor !== undefined && e.fullAmountMinor !== e.amountMinor);
 
-  const table = (rows: PnlRow[], total?: number, label?: string, full = false) => (
+  const table = (section: PnlSection, rows: PnlRow[], total?: number, label?: string, full = false) => (
     <table>
       <tbody>
         {rows.length === 0 && <tr><td className="hint">None this month.</td></tr>}
         {rows.map((row) => (
           <tr key={(row.categoryId ?? "") + row.name}>
-            <td>{row.name}</td>
+            <td><Link href={`/b/${businessId}/reports/pnl/detail?month=${month}&section=${section}&row=${encodeURIComponent(rowKey(row))}`}>{row.name}</Link></td>
             {full && <td className="num hint">{row.fullAmountMinor !== undefined && row.fullAmountMinor !== row.amountMinor ? `of ${money(row.fullAmountMinor)}` : ""}</td>}
             <td className="num">{money(row.amountMinor)}</td>
           </tr>
@@ -39,6 +39,7 @@ export default async function Pnl({ params, searchParams }: { params: Promise<{ 
   return (
     <>
       <h1>Profit and loss</h1>
+      <p className="hint no-print">Select any line to see the entries behind it.</p>
       <p className="no-print">
         <Link href={`?month=${d.minus({ months: 1 }).toFormat("yyyy-MM")}`}>← {d.minus({ months: 1 }).toFormat("LLLL")}</Link>{" · "}
         <strong>{d.toFormat("LLLL yyyy")}</strong>{" · "}
@@ -52,15 +53,15 @@ export default async function Pnl({ params, searchParams }: { params: Promise<{ 
         </p>
       )}
       {r.notes.map((n) => <p className="hint" key={n}>{n}</p>)}
-      <section className="card"><h2>Income</h2>{table(r.income, r.totals.incomeMinor, "Total income")}</section>
-      <section className="card"><h2>Expenses</h2>{table(r.expenses, r.totals.expensesMinor, "Total expenses", showFull)}</section>
+      <section className="card"><h2>Income</h2>{table("income", r.income, r.totals.incomeMinor, "Total income")}</section>
+      <section className="card"><h2>Expenses</h2>{table("expenses", r.expenses, r.totals.expensesMinor, "Total expenses", showFull)}</section>
       <section className="card">
         <table><tbody><tr className="sum"><td>Net profit</td><td className="num">{money(r.totals.netMinor)}</td></tr></tbody></table>
       </section>
       <section className="card">
         <h2>Held, not income or expense</h2>
         <p className="hint">Tips owed, sales tax collected, gift cards, transfers and owner draws, under your current settings.</p>
-        {table(r.notOnPnl)}
+        {table("notOnPnl", r.notOnPnl)}
       </section>
     </>
   );

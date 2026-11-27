@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { Ledger, manualConnection } from "@/core/ledger";
-import { monthlyPnl } from "./pnl";
+import { monthlyPnl, pnlEntries, rowKey } from "./pnl";
 import { manualAdapter } from "@/adapters/manual";
 import entries from "@/adapters/manual/fixtures/entries.json";
 import { app, closePools, hasDb, newBusiness, owner } from "../../../tests/helpers/db";
@@ -64,5 +64,22 @@ describe.skipIf(!hasDb)("monthly P&L", () => {
     const r = await ledger.tx({ userId: staff, businessId: biz.businessId }, (db) => monthlyPnl(db, biz.businessId, "2026-11"));
     // RLS hides every payment and expense from staff, so the report is empty.
     expect(r.totals).toEqual({ incomeMinor: 0, expensesMinor: 0, netMinor: 0 });
+  });
+
+  it("every row's drill-down entries add up to the row", async () => {
+    const { biz, actor, ledger } = await seeded();
+    await owner().query("UPDATE business_tax_settings SET revenue_presentation = 'net_of_fees' WHERE business_id = $1", [biz.businessId]);
+    const r = await ledger.tx(actor, (db) => monthlyPnl(db, biz.businessId, "2026-11"));
+    for (const section of ["income", "expenses", "notOnPnl"] as const) {
+      expect(r[section].length).toBeGreaterThan(0);
+      for (const row of r[section]) {
+        const entries = await ledger.tx(actor, (db) => pnlEntries(db, biz.businessId, "2026-11", section, rowKey(row)));
+        expect(entries.length).toBeGreaterThan(0);
+        expect(entries.reduce((t, e) => t + e.amountMinor, 0)).toBe(row.amountMinor);
+      }
+    }
+    const massage = r.income.find((x) => x.name === "Massage services")!;
+    const entries = await ledger.tx(actor, (db) => pnlEntries(db, biz.businessId, "2026-11", "income", rowKey(massage)));
+    expect(entries[0]).toMatchObject({ date: expect.stringMatching(/^2026-11-\d\d$/), source: { type: "payment" } });
   });
 });
