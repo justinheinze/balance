@@ -4,6 +4,9 @@ import { ledger } from "@/lib/db";
 import { requireMembership } from "@/lib/session";
 import { planFor, PROFILE_SOURCE_COLUMNS } from "@/lib/sources";
 import { LinkList, PageHeader } from "@/components/ui";
+import { canAsk } from "@/core/ask";
+import { aiDeps } from "@/lib/assistance";
+import { AskBooks } from "./_ask/AskBooks";
 
 // The reports hub: every report, grouped by when it's used. Each report has
 // its own period switcher (month, quarter, year or custom).
@@ -16,10 +19,12 @@ export default async function Reports({ params }: { params: Promise<{ businessId
     return { ...planFor(p), salesTax: p?.collects_sales_tax !== false, practitioners: p?.practitioner_arrangement !== "owner_only" };
   });
   const base = `/b/${businessId}/reports`;
+  const asking = await canAsk(aiDeps(), m.actor, m.role);
 
   return (
     <>
       <PageHeader title="Reports" description="Every number links to the entries behind it. Pick a month, quarter, year or your own dates on each report." />
+      {asking && <AskBooks businessId={businessId} />}
       <section className="card">
         <h2>Every month</h2>
         <LinkList
