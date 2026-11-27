@@ -7,6 +7,8 @@ import { AI_FEATURE_KEYS } from "@/core/assist";
 import { parseSourcesForm } from "@/lib/sources";
 import { toProfileColumns } from "@/core/sources";
 import { parseRatePercent } from "@/core/sales-tax";
+import { seedDemoBusiness } from "@/core/demo";
+import { demoModeOn, storeSampleReceipt } from "@/lib/demo";
 
 export interface OnboardingState {
   error?: string;
@@ -54,6 +56,8 @@ export async function createBusiness(_prev: OnboardingState, form: FormData): Pr
   const p = input.profile;
   const collectsTax = p.collects_sales_tax !== false;
 
+  // Sample data only while demo mode is on and the owner left the box ticked.
+  const demo = demoModeOn() && form.get("demo") === "on";
   const db = await pool.connect();
   let businessId: string;
   try {
@@ -107,6 +111,12 @@ export async function createBusiness(_prev: OnboardingState, form: FormData): Pr
         ...AI_FEATURE_KEYS.map((f) => form.get(`ai.${f}`) === "on"),
       ],
     );
+    if (demo) {
+      // Marked and filled in the same transaction that created it, so a
+      // failure leaves no half-filled business behind.
+      await db.query("SELECT app.mark_demo_business($1)", [businessId]);
+      await seedDemoBusiness(db, { userId, businessId }, { storeReceipt: storeSampleReceipt });
+    }
     await db.query("COMMIT");
   } catch (e) {
     await db.query("ROLLBACK");
@@ -114,5 +124,5 @@ export async function createBusiness(_prev: OnboardingState, form: FormData): Pr
   } finally {
     db.release();
   }
-  redirect(`/b/${businessId}/settings/sources?welcome=1`);
+  redirect(demo ? `/b/${businessId}?sample=1` : `/b/${businessId}/settings/sources?welcome=1`);
 }

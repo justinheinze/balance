@@ -102,7 +102,7 @@ function TaxQuestion({ k }: { k: TaxSettingKey }) {
   );
 }
 
-export function OnboardingForm({ defaultTimeZone, sources }: { defaultTimeZone: string; sources: SourceChoices }) {
+export function OnboardingForm({ defaultTimeZone, sources, demoMode = false }: { defaultTimeZone: string; sources: SourceChoices; demoMode?: boolean }) {
   const [state, action, pending] = useActionState(createBusiness, {});
   const formRef = useRef<HTMLFormElement>(null);
   const tzRef = useRef<HTMLInputElement>(null);
@@ -341,6 +341,23 @@ export function OnboardingForm({ defaultTimeZone, sources }: { defaultTimeZone: 
             </div>
           ))}
         </div>
+        {demoMode && (
+          <fieldset className="sample-data">
+            <legend>Sample data</legend>
+            <div className="options">
+              <label className="choice">
+                <input type="checkbox" name="demo" defaultChecked />
+                <span>
+                  Fill this business with sample data
+                  <span className="hint block">
+                  Made-up clients, payments, deposits, expenses and bank lines from January to today, following your answers
+                  above, so every screen has something to show. You can delete it and start over from the banner at the top.
+                  </span>
+                </span>
+              </label>
+            </div>
+          </fieldset>
+        )}
       </Step>
 
       {state.error && <p className="error" role="alert">{state.error}</p>}

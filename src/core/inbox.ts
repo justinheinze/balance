@@ -221,11 +221,16 @@ export async function loadInbox(db: pg.ClientBase, businessId: string, opts: Inb
 
   // Expenses with a line nobody categorized (for example from a CSV import).
   const uncategorized = await db.query(
-    `SELECT e.id, to_char(e.incurred_on, 'YYYY-MM-DD') AS day, e.amount_minor::bigint AS amount,
+    // The uncategorized lines are found once for the business, not once per
+    // expense: the planner otherwise re-reads the whole view for each expense,
+    // which took seconds with a year of expenses.
+    `WITH open AS MATERIALIZED (
+       SELECT DISTINCT l.expense_id FROM effective_expense_lines l WHERE l.business_id = $1 AND l.category_id IS NULL
+     )
+     SELECT e.id, to_char(e.incurred_on, 'YYYY-MM-DD') AS day, e.amount_minor::bigint AS amount,
             coalesce(pa.display_name, 'Expense') AS vendor
-       FROM expenses e LEFT JOIN parties pa ON pa.id = e.vendor_party_id
+       FROM expenses e JOIN open o ON o.expense_id = e.id LEFT JOIN parties pa ON pa.id = e.vendor_party_id
       WHERE e.business_id = $1 AND e.voided_at IS NULL
-        AND EXISTS (SELECT 1 FROM effective_expense_lines l WHERE l.expense_id = e.id AND l.category_id IS NULL)
       ORDER BY e.incurred_on LIMIT $2`,
     [businessId, LIMIT],
   );
