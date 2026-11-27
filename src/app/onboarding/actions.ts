@@ -6,6 +6,7 @@ import { requireUserId } from "@/lib/session";
 import { AI_FEATURE_KEYS } from "@/core/assist";
 import { parseSourcesForm } from "@/lib/sources";
 import { toProfileColumns } from "@/core/sources";
+import { parseWorkLocations, worksFromHome } from "@/core/home-mileage";
 import { parseRatePercent } from "@/core/sales-tax";
 import { seedDemoBusiness } from "@/core/demo";
 import { demoModeOn, storeSampleReceipt } from "@/lib/demo";
@@ -52,6 +53,7 @@ export async function createBusiness(_prev: OnboardingState, form: FormData): Pr
   const sources = parseSourcesForm(form);
   if (!sources.success) return { error: "Please check how money comes in. " + sources.error.issues[0]?.message, field: "sources." };
   const s = toProfileColumns(sources.data);
+  const workLocations = parseWorkLocations(form.getAll("workLocations"));
   const input = parsed.data;
   const { values, askPreparer } = resolveTaxAnswers(input.answers);
   const p = input.profile;
@@ -103,15 +105,17 @@ export async function createBusiness(_prev: OnboardingState, form: FormData): Pr
          accepts_hsa_fsa = $6, practitioner_arrangement = $7, onboarding_completed_at = now(), updated_by = $8,
          payment_channels = $9, card_processor_key = $10, booking_platform_key = $11, booking_platform_name = $12,
          bank_feed_mode = $13::bank_feed_mode,
-         ai_receipts = $14, ai_categories = $15, ai_import_mapping = $16, ai_questions = $17
+         ai_receipts = $14, ai_categories = $15, ai_import_mapping = $16, ai_questions = $17, work_locations = $18
        WHERE business_id = $1`,
       [
         businessId, p.sells_retail, p.collects_sales_tax, p.sells_gift_cards, p.sells_packages, p.accepts_hsa_fsa,
         p.practitioner_arrangement === "unsure" ? null : p.practitioner_arrangement, userId,
         s.payment_channels, s.card_processor_key, s.booking_platform_key, s.booking_platform_name, s.bank_feed_mode,
-        ...AI_FEATURE_KEYS.map((f) => form.get(`ai.${f}`) === "on"),
+        ...AI_FEATURE_KEYS.map((f) => form.get(`ai.${f}`) === "on"), workLocations,
       ],
     );
+    // Working from home adds the whole-home cost categories, kept off the P&L.
+    if (worksFromHome(workLocations)) await db.query("SELECT app.seed_home_categories($1)", [businessId]);
     if (demo) {
       // Marked and filled in the same transaction that created it, so a
       // failure leaves no half-filled business behind.

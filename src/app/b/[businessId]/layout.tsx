@@ -1,3 +1,4 @@
+import { logsMileage, worksFromHome } from "@/core/home-mileage";
 import { headingTerms, loadTerms } from "@/core/business-types";
 import { can, ROLE_LABELS } from "@/core/roles";
 import { signOut } from "@/lib/auth";
@@ -15,8 +16,8 @@ export default async function BusinessLayout({ children, params }: { children: R
   const base = `/b/${businessId}`;
   const r = m.role;
   // Deposits and Bank only show when the onboarding answers call for them.
-  const { features, sells, practitioners, sample, terms } = await ledger.tx(m.actor, async (db) => {
-    const p = (await db.query(`SELECT ${PROFILE_SOURCE_COLUMNS}, sells_packages, sells_gift_cards, practitioner_arrangement FROM business_profiles WHERE business_id = $1`, [businessId])).rows[0];
+  const { features, sells, practitioners, sample, terms, homeOrRoad } = await ledger.tx(m.actor, async (db) => {
+    const p = (await db.query(`SELECT ${PROFILE_SOURCE_COLUMNS}, sells_packages, sells_gift_cards, practitioner_arrangement, work_locations FROM business_profiles WHERE business_id = $1`, [businessId])).rows[0];
     // Packages and gift cards show unless onboarding said the business doesn't sell them.
     return {
       ...planFor(p),
@@ -25,6 +26,8 @@ export default async function BusinessLayout({ children, params }: { children: R
       practitioners: p?.practitioner_arrangement !== "owner_only",
       sample: await isDemoBusiness(db, businessId),
       terms: await loadTerms(db, businessId),
+      // Home and mileage shows for a business that works from home or travels to clients.
+      homeOrRoad: worksFromHome(p?.work_locations) || logsMileage(p?.work_locations),
     };
   });
   const settings = settingsSections(base, r);
@@ -53,6 +56,7 @@ export default async function BusinessLayout({ children, params }: { children: R
         ...(can(r, "viewReports") && sells.giftCards ? [{ key: "giftcards", href: `${base}/gift-cards`, label: "Gift cards" }] : []),
         ...(can(r, "viewReports") && features.deposits ? [{ key: "deposits", href: `${base}/deposits`, label: "Deposits" }] : []),
         ...(can(r, "viewReports") && features.bank ? [{ key: "bank", href: `${base}/bank`, label: "Bank" }] : []),
+        ...(can(r, "viewReports") && homeOrRoad ? [{ key: "homemileage", href: `${base}/home-and-mileage`, label: "Home and mileage", short: "Mileage" }] : []),
       ],
     },
   ].filter((g) => g.items.length > 0);

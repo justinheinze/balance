@@ -1,4 +1,5 @@
 import "server-only";
+import { logsMileage, worksFromHome } from "@/core/home-mileage";
 import { del, get, put } from "@vercel/blob";
 import type { Actor } from "@/core/ledger";
 import { buildPackage, type PackageStorage } from "@/core/yearend/build";
@@ -24,8 +25,11 @@ export const blobStorage: PackageStorage = {
 /** Which reports the package holds, from the business's onboarding answers. */
 export async function packageOptions(actor: Actor): Promise<PackageOptions> {
   return ledger.tx(actor, async (db) => {
-    const p = (await db.query(`SELECT ${PROFILE_SOURCE_COLUMNS}, collects_sales_tax, practitioner_arrangement FROM business_profiles WHERE business_id = $1`, [actor.businessId])).rows[0];
-    return { salesTax: p?.collects_sales_tax !== false, practitioners: p?.practitioner_arrangement !== "owner_only", deposits: planFor(p).features.deposits };
+    const p = (await db.query(`SELECT ${PROFILE_SOURCE_COLUMNS}, collects_sales_tax, practitioner_arrangement, work_locations FROM business_profiles WHERE business_id = $1`, [actor.businessId])).rows[0];
+    return {
+      salesTax: p?.collects_sales_tax !== false, practitioners: p?.practitioner_arrangement !== "owner_only", deposits: planFor(p).features.deposits,
+      homeOrRoad: worksFromHome(p?.work_locations) || logsMileage(p?.work_locations),
+    };
   });
 }
 

@@ -40,7 +40,7 @@ export async function loadDemoInput(db: pg.ClientBase, actor: Actor, now: Date):
   const biz = (await db.query("SELECT time_zone, currency FROM businesses WHERE id = $1", [b])).rows[0];
   if (!biz) throw new DemoError("Business not found");
   const p = (await db.query(
-    `SELECT business_type::text, sells_retail, collects_sales_tax, sells_gift_cards, sells_packages, practitioner_arrangement::text,
+    `SELECT business_type::text, work_locations, sells_retail, collects_sales_tax, sells_gift_cards, sells_packages, practitioner_arrangement::text,
             payment_channels, bank_feed_mode::text FROM business_profiles WHERE business_id = $1`, [b],
   )).rows[0] ?? {};
   const t = (await db.query(
@@ -70,6 +70,7 @@ export async function loadDemoInput(db: pg.ClientBase, actor: Actor, now: Date):
     businessId: b, userId: actor.userId, timeZone: biz.time_zone, currency: biz.currency, now,
     profile: {
       businessType: p.business_type ?? null,
+      workLocations: p.work_locations ?? null,
       sellsRetail: p.sells_retail ?? null, collectsSalesTax: p.collects_sales_tax ?? null, sellsGiftCards: p.sells_gift_cards ?? null,
       sellsPackages: p.sells_packages ?? null, practitionerArrangement: p.practitioner_arrangement ?? null,
       paymentChannels: p.payment_channels ?? null, bankFeedMode: p.bank_feed_mode ?? null,

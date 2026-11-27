@@ -21,6 +21,8 @@ export const DEMO_SOURCE = "demo";
 export interface DemoProfile {
   /** wellness | hair | beauty | fitness | other. Leave out for wellness. */
   businessType?: string | null;
+  /** own_space | rented_space | home | clients, or null when not sure (a space of its own). */
+  workLocations?: string[] | null;
   sellsRetail: boolean | null;
   collectsSalesTax: boolean | null;
   sellsGiftCards: boolean | null;
@@ -81,6 +83,7 @@ export const DEMO_TABLES = [
   "connections", "raw_events", "accounts", "parties", "gift_cards", "payouts", "payments", "payment_lines", "payment_tenders",
   "client_packages", "package_redemptions", "refunds", "refund_lines", "fees", "payout_items", "expenses",
   "expense_lines", "bank_transactions", "categorization_rules", "review_dismissals", "external_refs",
+  "home_office_facts", "mileage_trips",
 ] as const;
 export type DemoTable = (typeof DEMO_TABLES)[number];
 
@@ -188,6 +191,12 @@ export function generateDemoBooks(input: DemoInput): DemoDataset {
 
   // What the answers turn on. "Not sure yet" keeps a feature, as the app's screens do.
   const p = input.profile;
+  // Where the work happens. Not answered: a space of its own, as before.
+  const where = new Set(p.workLocations ?? ["own_space"]);
+  const atHome = where.has("home");
+  const rentedSpace = where.has("rented_space") && !where.has("own_space");
+  const ownSpace = where.has("own_space") || (!atHome && !rentedSpace);
+  const travels = where.has("clients") || atHome;
   const flavor = DEMO_FLAVORS[isBusinessType(p.businessType) ? p.businessType : "wellness"];
   const { services: SERVICES, products: PRODUCTS, packages: PACKAGES, membership: MEMBERSHIP, roomRentMinor: ROOM_RENT_MINOR, memos } = flavor;
   const VENDORS: Vendor[] = [
@@ -703,7 +712,13 @@ export function generateDemoBooks(input: DemoInput): DemoDataset {
   const cents = (lo: number, hi: number) => r.int(lo, hi) * 100 + r.pick([0, 0, 25, 49, 50, 75, 99]);
 
   for (const m of monthStarts) {
-    expense(onDay(m, 1), "landlord", [{ category: cat("exp_rent"), amountMinor: 285000 }], checking, { memo: memos.rent });
+    // Rent follows where the work happens: a space of its own, a rented chair or booth, or the owner's home.
+    if (ownSpace) expense(onDay(m, 1), "landlord", [{ category: cat("exp_rent"), amountMinor: 285000 }], checking, { memo: memos.rent });
+    else if (rentedSpace) expense(onDay(m, 1), "landlord", [{ category: cat("exp_booth_rent"), amountMinor: flavor.roomRentMinor }], checking, { memo: "Booth rent" });
+    if (atHome) {
+      expense(onDay(m, 1), "landlord", [{ category: cat("home_rent"), amountMinor: 195000 }], checking, { memo: "Home rent (whole home)" });
+      expense(onDay(m, 14), "power", [{ category: cat("home_utilities"), amountMinor: cents(140, 230) }], checking, { memo: "Home electric and gas (whole home)" });
+    }
     expense(onDay(m, 3), "software", [{ category: cat("exp_software"), amountMinor: 5900 }], creditCard, { memo: "Scheduling software" });
     expense(onDay(m, 5), "insurance", [{ category: cat("exp_insurance"), amountMinor: 11800 }], checking, { memo: "Liability insurance" });
     expense(onDay(m, 8), "ads", [{ category: cat("exp_advertising"), amountMinor: 15000, label: "Monthly listing" }], creditCard, { memo: "Neighborhood listing" });
@@ -807,6 +822,30 @@ export function generateDemoBooks(input: DemoInput): DemoDataset {
   const recent = (days: number) => { let d = today.minus({ days }); while (closed(d)) d = d.minus({ days: 1 }); return d; };
   expense(recent(2), "hardware", [{ category: null, amountMinor: 4620, label: "Shelf brackets and hooks" }], null, { memo: "Shelf brackets", receipt: true });
   expense(recent(4), "market", [{ category: null, amountMinor: 2380 }], null, { memo: memos.lobby });
+
+  // Home workspace facts and a mileage log, for a business at home or on the road.
+  if (atHome) {
+    expense(on(3, 2), "insurance", [{ category: cat("home_insurance"), amountMinor: 132000 }], checking, { memo: "Renter's insurance, one year (whole home)" });
+    for (let yr = start.year; yr <= today.year; yr++) {
+      rows.home_office_facts.push({
+        business_id: businessId, tax_year: yr, workspace_sq_ft: 180, home_sq_ft: 1450, months_used: yr === today.year ? today.month : 12,
+        used_only_for_business: true, note: "Converted front room with its own entrance (sample)", updated_by: userId,
+      });
+    }
+  }
+  if (travels) {
+    const errands = ["Supply run", "Bank deposit", "Post office, client orders"];
+    const visits = ["Client home visit", "On-location booking", "Event booking, venue"];
+    let trip = 0;
+    for (let d = start; d <= today; d = d.plus({ days: 1 })) {
+      if (closed(d) || !r.chance(where.has("clients") ? 0.35 : 0.12)) continue;
+      const purpose = where.has("clients") && r.chance(0.75) ? r.pick(visits) : r.pick(errands);
+      rows.mileage_trips.push({
+        id: idFor(businessId, `trip:${++trip}`), business_id: businessId, trip_date: isoDate(d), miles: r.int(30, 260) / 10,
+        purpose: `${purpose} (sample)`, created_by: userId, created_at: d.set({ hour: 19 }).toUTC().toISO(),
+      });
+    }
+  }
 
   // ------------------------------------------------------------ bank lines
   let bankSeq = 0;

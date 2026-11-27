@@ -2,6 +2,7 @@
 // onboarding answers. Shown on Tax settings and put in the year-end package.
 
 import { businessTypeInfo } from "./business-types";
+import { describeHomeFacts, loadHomeAndMileage } from "./home-mileage";
 import type pg from "pg";
 import { formatMoney } from "./money";
 import { preparerQuestions, TAX_QUESTIONS, type PreparerQuestion } from "./onboarding";
@@ -18,7 +19,7 @@ export interface PreparerList {
 /** Must run inside a transaction with the user's RLS context set. */
 export async function loadPreparerQuestions(db: pg.ClientBase, businessId: string): Promise<PreparerList> {
   const t = (await db.query(
-    `SELECT t.*, b.entity_type, b.name, b.currency FROM business_tax_settings t JOIN businesses b ON b.id = t.business_id WHERE t.business_id = $1`,
+    `SELECT t.*, b.entity_type, b.name, b.currency, b.time_zone FROM business_tax_settings t JOIN businesses b ON b.id = t.business_id WHERE t.business_id = $1`,
     [businessId],
   )).rows[0];
   if (!t) throw new Error("Business not found");
@@ -33,6 +34,7 @@ export async function loadPreparerQuestions(db: pg.ClientBase, businessId: strin
     receiptThreshold: { minor: threshold, label: threshold === null ? null : formatMoney(threshold, t.currency) },
     salesTaxFiling: t.sales_tax_filing_frequency,
     terms: businessTypeInfo(p.business_type).terms,
+    home: p.work_locations ? await homeSummary(db, businessId, p.work_locations, t.time_zone) : undefined,
     estimates: { bps: t.estimate_set_aside_bps === null ? null : Number(t.estimate_set_aside_bps), periods: t.estimate_periods },
   });
   return { questions, settings: t, profile: p, confirmed: t.confirmed_by_preparer ?? {} };
@@ -81,4 +83,11 @@ export async function withdrawPreparerNote(db: pg.ClientBase, id: string): Promi
 export async function setPreparerConfirmed(db: pg.ClientBase, businessId: string, topic: string, confirmed: boolean): Promise<void> {
   if (!TOPIC.test(topic)) throw new Error("Unknown question");
   await db.query("SELECT app.set_preparer_confirmed($1, $2, $3)", [businessId, topic, confirmed]);
+}
+
+/** This year's home and mileage facts for the preparer list. */
+async function homeSummary(db: pg.ClientBase, businessId: string, workLocations: string[], timeZone: string) {
+  const year = Number(new Intl.DateTimeFormat("en-US", { timeZone, year: "numeric" }).format(new Date()));
+  const h = await loadHomeAndMileage(db, businessId, year);
+  return { workLocations, facts: describeHomeFacts(h.facts), miles: h.totalMiles };
 }

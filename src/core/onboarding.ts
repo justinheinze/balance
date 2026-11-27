@@ -220,6 +220,8 @@ export function preparerQuestions(opts: {
   estimates?: { bps: number | null; periods: string };
   /** The business's words; wellness when left out. */
   terms?: BusinessTerms;
+  /** Where the work happens (onboarding), and this year's home and mileage facts in plain words. */
+  home?: { workLocations: string[] | null; facts: string; miles: number };
 }): PreparerQuestion[] {
   const out: PreparerQuestion[] = [];
   const t = opts.terms ?? BUSINESS_TYPE_INFO.wellness.terms;
@@ -278,6 +280,19 @@ export function preparerQuestions(opts: {
         currentSetting: `${ESTIMATE_PERIOD_CHOICES.find((c) => c.value === e.periods)?.label ?? e.periods} (placeholder)`,
       });
   }
+  const where = opts.home?.workLocations ?? null;
+  if (where?.includes("home"))
+    out.push({
+      topic: "home_office",
+      question: "Does the home workspace qualify for a home office deduction, and should we use the simplified or regular method?",
+      currentSetting: `This year: ${opts.home!.facts}. Whole-home costs are recorded in the Home categories, off the profit and loss.`,
+    });
+  if (where?.includes("home") || where?.includes("clients"))
+    out.push({
+      topic: "vehicle",
+      question: "Should driving use the standard mileage rate or actual vehicle costs, and which trips count as business?",
+      currentSetting: `${opts.home!.miles.toLocaleString("en-US")} business miles logged this year.`,
+    });
   out.push({ topic: "category_tax_lines", question: "Please review the tax form line assigned to each category (all are placeholders)." });
   return out;
 }
