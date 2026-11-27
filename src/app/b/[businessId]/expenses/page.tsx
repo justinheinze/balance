@@ -5,11 +5,12 @@ import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
 import { requireMembership } from "@/lib/session";
 
-export default async function Expenses({ params, searchParams }: { params: Promise<{ businessId: string }>; searchParams: Promise<{ missing?: string }> }) {
+export default async function Expenses({ params, searchParams }: { params: Promise<{ businessId: string }>; searchParams: Promise<{ missing?: string; voided?: string }> }) {
   const { businessId } = await params;
   const m = await requireMembership(businessId);
   if (!can(m.role, "viewReports") && !can(m.role, "recordExpense")) notFound();
-  const missingOnly = (await searchParams).missing === "1";
+  const q = await searchParams;
+  const missingOnly = q.missing === "1";
   const rows = await ledger.tx(m.actor, async (db) =>
     (
       await db.query(
@@ -26,6 +27,7 @@ export default async function Expenses({ params, searchParams }: { params: Promi
   return (
     <>
       <h1>Expenses</h1>
+      {q.voided && <p className="notice" role="status">Expense voided. It no longer counts in any report.</p>}
       <p>
         {can(m.role, "recordExpense") && <><Link href={`/b/${businessId}/expenses/new`}>Record an expense</Link>{" · "}</>}
         {missingOnly ? <Link href="?">Show all</Link> : <Link href="?missing=1">Show only those missing a receipt</Link>}
