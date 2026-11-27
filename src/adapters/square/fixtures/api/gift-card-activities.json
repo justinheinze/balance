@@ -1,0 +1,48 @@
+{
+  "gift_card_activities": [
+    {
+      "id": "gcact_FAKE_A1",
+      "type": "ACTIVATE",
+      "location_id": "LFAKELOC0001",
+      "created_at": "2026-11-04T17:00:02.000Z",
+      "gift_card_id": "gftc:FAKECARD1",
+      "gift_card_gan": "7783320000000042",
+      "gift_card_balance_money": {
+        "amount": 10000,
+        "currency": "USD"
+      },
+      "activate_activity_details": {
+        "amount_money": {
+          "amount": 10000,
+          "currency": "USD"
+        },
+        "order_id": "ord_E1",
+        "line_item_uid": "li-gift",
+        "reference_id": "FAKE",
+        "buyer_payment_instrument_ids": [
+          "pay_E1"
+        ]
+      }
+    },
+    {
+      "id": "gcact_FAKE_R1",
+      "type": "REDEEM",
+      "location_id": "LFAKELOC0001",
+      "created_at": "2026-11-05T16:00:01.000Z",
+      "gift_card_id": "gftc:FAKECARD1",
+      "gift_card_gan": "7783320000000042",
+      "gift_card_balance_money": {
+        "amount": 4000,
+        "currency": "USD"
+      },
+      "redeem_activity_details": {
+        "amount_money": {
+          "amount": 6000,
+          "currency": "USD"
+        },
+        "payment_id": "pay_G1",
+        "status": "COMPLETED"
+      }
+    }
+  ]
+}

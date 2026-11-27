@@ -6,7 +6,7 @@
 // part; the order's lines are split across its payments in proportion.
 
 import type { BusinessContext, Connection } from "@/core/adapter";
-import type { CanonicalRecord, FeeDraft, PaymentDraft, PayoutDraft, RefundDraft, Tender } from "@/core/canonical";
+import type { CanonicalRecord, FeeDraft, GiftCardDraft, PaymentDraft, PayoutDraft, RefundDraft, Tender } from "@/core/canonical";
 import { allocate, formatMoney } from "@/core/money";
 import { maskDigits } from "@/core/mask";
 import type { Money } from "./api";
@@ -66,6 +66,21 @@ export interface PaymentBundle {
   refunds: SqRefund[];
   /** Catalog item for each variation sold: its parent item id and product type. */
   items: Record<string, { itemId: string; productType: string | null; name: string | null }>;
+  /** Which gift card each gift card sale line loaded and which card paid, by card id and the last four of its number. */
+  giftCards?: { lines?: Record<string, GiftCardRef>; tender?: GiftCardRef };
+}
+
+export interface GiftCardRef { id: string; last4: string | null }
+
+/** Gift card activity: only the card, the kind and what it points at. Never the full card number or balances. */
+export interface SqGiftCardActivity {
+  id: string;
+  type: string; // ACTIVATE | LOAD | REDEEM | ...
+  gift_card_id: string;
+  last4: string | null;
+  order_id?: string;
+  line_item_uid?: string;
+  payment_id?: string;
 }
 
 export interface SqPayout {
@@ -137,6 +152,39 @@ export function sanitizeEntry(e: Record<string, any>): SqPayoutEntry {
     type_refund_details: e.type_refund_details
       ? { payment_id: e.type_refund_details.payment_id, refund_id: e.type_refund_details.refund_id }
       : undefined,
+  };
+}
+
+export function sanitizeActivity(a: Record<string, any>): SqGiftCardActivity {
+  const gan = typeof a.gift_card_gan === "string" ? a.gift_card_gan.replace(/\D/g, "") : "";
+  const d = a.activate_activity_details ?? a.load_activity_details ?? {};
+  return {
+    id: a.id, type: a.type, gift_card_id: a.gift_card_id, last4: gan.length >= 4 ? gan.slice(-4) : null,
+    order_id: d.order_id, line_item_uid: d.line_item_uid, payment_id: a.redeem_activity_details?.payment_id,
+  };
+}
+
+/** Indexes gift card activity: the card each sold line loaded, and the card each gift card payment spent. */
+export function giftCardLinks(activities: SqGiftCardActivity[]) {
+  const byLine = new Map<string, GiftCardRef>();
+  const byPayment = new Map<string, GiftCardRef>();
+  for (const a of activities) {
+    if (!a.gift_card_id) continue;
+    const ref = { id: a.gift_card_id, last4: a.last4 };
+    if ((a.type === "ACTIVATE" || a.type === "LOAD") && a.order_id && a.line_item_uid) byLine.set(`${a.order_id}:${a.line_item_uid}`, ref);
+    if (a.type === "REDEEM" && a.payment_id) byPayment.set(a.payment_id, ref);
+  }
+  return {
+    forPayment(paymentId: string, order: SqOrder | null): PaymentBundle["giftCards"] | undefined {
+      const lines: Record<string, GiftCardRef> = {};
+      for (const li of order?.line_items ?? []) {
+        const ref = li.item_type === "GIFT_CARD" ? byLine.get(`${order!.id}:${li.uid}`) : undefined;
+        if (ref) lines[li.uid] = ref;
+      }
+      const tender = byPayment.get(paymentId);
+      if (!tender && Object.keys(lines).length === 0) return undefined;
+      return { ...(Object.keys(lines).length ? { lines } : {}), ...(tender ? { tender } : {}) };
+    },
   };
 }
 
@@ -258,6 +306,20 @@ export function normalizePayment(b: PaymentBundle, ctx: BusinessContext & { conn
   if (tip > 0) lines.push({ key: "tip", kind: "tip", amountMinor: tip, quantity: 1 });
   if (lines.length === 0) lines = [{ key: "sale", kind: "service", amountMinor: base, quantity: 1 }];
 
+  // Gift cards named by the source: a record for each card, then the sale lines and tender point at it.
+  const cardRecords = new Map<string, GiftCardDraft>();
+  const cardRef = (c: GiftCardRef) => {
+    const externalId = `giftcard:${c.id}`;
+    cardRecords.set(externalId, { type: "gift_card", externalId, reference: c.last4 ? `Square card ending ${c.last4}` : "Square gift card" });
+    return externalId;
+  };
+  for (const l of lines) {
+    const c = l.kind === "gift_card_sale" && l.key.startsWith("li:") ? b.giftCards?.lines?.[l.key.slice(3)] : undefined;
+    if (c) l.giftCardRef = cardRef(c);
+  }
+  const tender = tenderOf(p);
+  const spentCard = tender.tender === "gift_card" && b.giftCards?.tender ? cardRef(b.giftCards.tender) : undefined;
+
   const status: PaymentDraft["status"] =
     p.status === "COMPLETED" ? "completed" : p.status === "FAILED" || p.status === "CANCELED" ? "failed" : "pending";
   const payment: PaymentDraft = {
@@ -267,10 +329,10 @@ export function normalizePayment(b: PaymentBundle, ctx: BusinessContext & { conn
     status,
     grossMinor: gross,
     lines,
-    tenders: [{ key: "1", ...tenderOf(p), amountMinor: gross }],
+    tenders: [{ key: "1", ...tender, amountMinor: gross, ...(spentCard ? { giftCardRef: spentCard } : {}) }],
     review: notes[0],
   };
-  const out: CanonicalRecord[] = [payment];
+  const out: CanonicalRecord[] = [...cardRecords.values(), payment];
   if (status === "failed") return out;
 
   const fee = feeTotal(p.processing_fee);

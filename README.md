@@ -226,6 +226,12 @@ a platform.
   trigger a sync; the body is never trusted as data.
 - A daily Vercel cron calls `/api/cron/sync` with `CRON_SECRET` and syncs any
   connection not synced in 12 hours.
+- Gift cards sold and spent through the card processor are linked to their
+  card (by the last four digits of its number only), so the Balances owed
+  report can show what's left on each card. Square connections made before
+  this was added keep syncing without card links until the owner reconnects
+  under Settings, Money sources, which asks for the extra gift card
+  permission.
 - See `.env.example` for the source keys each adapter needs. Fixtures and tests
   use fake sandbox-shaped data only.
 

@@ -242,6 +242,11 @@
     "externalId": "payment:pay_E1",
     "records": [
       {
+        "type": "gift_card",
+        "externalId": "giftcard:gftc:FAKECARD1",
+        "reference": "Square card ending 0042"
+      },
+      {
         "type": "payment",
         "externalId": "pay_E1",
         "occurredAt": "2026-11-04T17:00:00.000Z",
@@ -252,7 +257,8 @@
             "key": "li:li-gift",
             "kind": "gift_card_sale",
             "amountMinor": 10000,
-            "quantity": 1
+            "quantity": 1,
+            "giftCardRef": "giftcard:gftc:FAKECARD1"
           }
         ],
         "tenders": [
@@ -299,6 +305,40 @@
             "cardBrand": "visa",
             "cardLastFour": "1111",
             "amountMinor": 6000
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "externalId": "payment:pay_G1",
+    "records": [
+      {
+        "type": "gift_card",
+        "externalId": "giftcard:gftc:FAKECARD1",
+        "reference": "Square card ending 0042"
+      },
+      {
+        "type": "payment",
+        "externalId": "pay_G1",
+        "occurredAt": "2026-11-05T16:00:00.000Z",
+        "status": "completed",
+        "grossMinor": 6000,
+        "lines": [
+          {
+            "key": "li:li-facial-g",
+            "kind": "service",
+            "amountMinor": 6000,
+            "quantity": 1,
+            "taxable": false
+          }
+        ],
+        "tenders": [
+          {
+            "key": "1",
+            "tender": "gift_card",
+            "amountMinor": 6000,
+            "giftCardRef": "giftcard:gftc:FAKECARD1"
           }
         ]
       }

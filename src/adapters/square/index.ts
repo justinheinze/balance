@@ -9,20 +9,26 @@
 //                 payout with its entries as another. Safe to run twice:
 //                 unchanged objects make identical raw events, which the
 //                 store ignores.
+//                 Gift card activity (cards sold, loaded and spent) is read
+//                 for the same payments, so each gift card sale and gift
+//                 card payment names the card by the last four digits of its
+//                 number. Connections made before gift cards were read lack
+//                 that permission; they keep syncing without card links
+//                 until the owner reconnects.
 // handleSourceWebhook() checks the HMAC signature and asks for a sync; the
 //                 notification body itself is never trusted as data.
 
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { Adapter, BusinessContext, Connection, ConnectOptions, InboundRequest, RawEvent, RawEventInput } from "@/core/adapter";
 import { AdapterInputError } from "@/core/adapter";
-import { oauth, SquareClient, type SquareEnv } from "./api";
+import { MissingScopeError, oauth, SquareClient, type SquareEnv } from "./api";
 import {
-  normalizePayment, normalizePayout, sanitizeEntry, sanitizeOrder, sanitizePayment, sanitizePayout, sanitizeRefund,
-  type PaymentBundle, type PayoutBundle, type SqOrder, type SqPayment, type SqRefund,
+  giftCardLinks, normalizePayment, normalizePayout, sanitizeActivity, sanitizeEntry, sanitizeOrder, sanitizePayment, sanitizePayout, sanitizeRefund,
+  type PaymentBundle, type PayoutBundle, type SqGiftCardActivity, type SqOrder, type SqPayment, type SqRefund,
 } from "./normalize";
 
 const SOURCE = "square";
-const SCOPES = ["MERCHANT_PROFILE_READ", "PAYMENTS_READ", "ORDERS_READ", "ITEMS_READ", "PAYOUTS_READ"];
+const SCOPES = ["MERCHANT_PROFILE_READ", "PAYMENTS_READ", "ORDERS_READ", "ITEMS_READ", "PAYOUTS_READ", "GIFTCARDS_READ"];
 const LOOKBACK_DAYS = 7;
 const REFRESH_WITHIN_DAYS = 7;
 const DAY = 86_400_000;
@@ -67,7 +73,7 @@ export function createSquareAdapter(deps: SquareDeps): Adapter {
   return {
     key: SOURCE,
     displayName: "Square",
-    capabilities: ["payments", "refunds", "fees", "payouts"],
+    capabilities: ["payments", "refunds", "fees", "payouts", "gift_cards"],
     setup: {
       kind: "card_processor",
       description: "Card payments, refunds, processing fees and deposits come in on their own.",
@@ -152,6 +158,26 @@ export function createSquareAdapter(deps: SquareDeps): Adapter {
         }
       }
 
+      // Gift card activity from the earliest payment in this batch, so a card
+      // sold months ago and refunded today is still linked to its card.
+      const activities: SqGiftCardActivity[] = [];
+      const hasGiftCards = [...touched].some((id) => {
+        const p = payments.get(id)!;
+        const o = p.order_id ? orders.get(p.order_id) : undefined;
+        return p.card_details?.card?.card_brand === "SQUARE_GIFT_CARD" || (o?.line_items ?? []).some((l) => l.item_type === "GIFT_CARD");
+      });
+      if (hasGiftCards) {
+        const earliest = Math.min(...[...touched].map((id) => new Date(payments.get(id)!.created_at).getTime()));
+        const from = new Date(Math.min(earliest - 3_600_000, begin.getTime())).toISOString();
+        try {
+          for await (const a of api.pages<Record<string, unknown>>("/v2/gift-cards/activities", { begin_time: from, end_time: window.end_time, sort_order: "ASC", limit: "100" }, "gift_card_activities"))
+            activities.push(sanitizeActivity(a));
+        } catch (e) {
+          if (!(e instanceof MissingScopeError)) throw e; // connected before gift cards were read: no card links
+        }
+      }
+      const links = giftCardLinks(activities);
+
       const events: RawEventInput[] = [];
       const sortedPayments = [...touched].map((id) => payments.get(id)!).sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
       for (const p of sortedPayments) {
@@ -169,6 +195,8 @@ export function createSquareAdapter(deps: SquareDeps): Adapter {
           refunds: (p.refund_ids ?? []).map((rid) => refunds.get(rid)!).filter(Boolean).sort((a, b) => a.id.localeCompare(b.id)),
           items: usedItems,
         };
+        const cards = links.forPayment(p.id, o ? (order as SqOrder) : null);
+        if (cards) bundle.giftCards = cards; // left off when empty, so older raw events stay identical
         events.push({ source: SOURCE, externalId: `payment:${p.id}`, payload: bundle });
       }
 
@@ -198,7 +226,7 @@ export function createSquareAdapter(deps: SquareDeps): Adapter {
       if (got.length !== expected.length || !timingSafeEqual(got, expected)) throw new AdapterInputError("Bad webhook signature");
       const body = request.body as { merchant_id?: string; type?: string };
       if (!body.merchant_id) return null;
-      const relevant = /^(payment|refund|payout|order)\./.test(body.type ?? "");
+      const relevant = /^(payment|refund|payout|order|gift_card)\./.test(body.type ?? "");
       return { externalAccountRef: body.merchant_id, events: [], syncNow: relevant };
     },
 

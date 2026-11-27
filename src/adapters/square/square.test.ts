@@ -82,6 +82,39 @@ describe("card processor details", () => {
     expect(p).toMatchObject({ lines: [{ kind: "gift_card_sale", amountMinor: 10000 }] });
   });
 
+  it("links a gift card sale to the card it loaded, by the last four digits only", async () => {
+    const recs = await allRecords();
+    expect(recs.find((r) => r.type === "gift_card")).toEqual({ type: "gift_card", externalId: "giftcard:gftc:FAKECARD1", reference: "Square card ending 0042" });
+    const sale = recs.find((r) => r.type === "payment" && r.externalId === "pay_E1");
+    expect(sale).toMatchObject({ lines: [{ kind: "gift_card_sale", giftCardRef: "giftcard:gftc:FAKECARD1" }] });
+    expect(recs.findIndex((r) => r.type === "gift_card")).toBeLessThan(recs.indexOf(sale!));
+  });
+
+  it("links a payment made with a gift card to the card that paid", async () => {
+    const p = (await allRecords()).find((r) => r.type === "payment" && r.externalId === "pay_G1");
+    expect(p).toMatchObject({
+      grossMinor: 6000,
+      lines: [{ kind: "service", amountMinor: 6000 }],
+      tenders: [{ tender: "gift_card", amountMinor: 6000, giftCardRef: "giftcard:gftc:FAKECARD1" }],
+    });
+    expect((await allRecords()).find((r) => r.type === "fee" && r.externalId === "fee:pay_G1")).toBeUndefined();
+  });
+
+  it("never stores a full gift card number or balance", async () => {
+    const { events } = await adapter.sync({ ...conn, credentials: FAKE_CREDENTIALS }, null);
+    const all = JSON.stringify(events);
+    expect(all).not.toMatch(/7783320000000042|gift_card_balance/);
+  });
+
+  it("keeps syncing without card links when the connection predates gift card access", async () => {
+    const a = make(fakeSquareApi({ noGiftCardScope: true }));
+    const recs = await allRecords(a);
+    expect(recs.some((r) => r.type === "gift_card")).toBe(false);
+    expect(recs.find((r) => r.type === "payment" && r.externalId === "pay_G1")).toMatchObject({ tenders: [{ tender: "gift_card" }] });
+    const { events } = await a.sync({ ...conn, credentials: FAKE_CREDENTIALS }, null);
+    expect(JSON.stringify(events)).not.toMatch(/giftCards/);
+  });
+
   it("records fees, and the part of a fee given back on a refund as a negative fee", async () => {
     const fees = (await allRecords()).filter((r) => r.type === "fee");
     expect(fees.find((f) => f.externalId === "fee:pay_A1")).toMatchObject({ amountMinor: 341, paymentRef: "pay_A1" });
