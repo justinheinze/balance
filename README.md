@@ -128,16 +128,59 @@ the only one signing in.
    | `AUTH_RESEND_KEY` | your Resend API key |
    | `AUTH_EMAIL_FROM` | your sender, e.g. `Balance <signin@yourdomain.com>` |
    | `DEMO_MODE` | `on` if you want the sample data offer; leave it out for real use |
+   | `SIGNUP` | `open` to let anyone create an account; leave it out to keep it invite-only (see [Who can sign up](#who-can-sign-up)) |
 
    Don't add `DATABASE_URL_OWNER` to Vercel. The deployed app should never hold
    the owner role.
 3. Deploy. When it's done, open the **Storage** tab, create a **Blob** store
    with **private** access, and connect it to the project. That sets
    `BLOB_READ_WRITE_TOKEN`. Redeploy so the app picks it up.
-4. Open your site, sign in with your email, and go through onboarding.
+4. Open your site, sign in with your email, and go through onboarding. The
+   first account on a new copy is always let in, so do this before you share
+   the address.
 
 Optional: add your own domain under **Settings, Domains**, and set `APP_URL`
 to it if you'll connect a card processor or bank feed.
+
+### Who can sign up
+
+Signing in is by emailed link, and the same link creates a new account. Then
+the person goes through onboarding and sets up their own business. You choose
+who may do that with `SIGNUP`:
+
+- **Invite-only (the default, `SIGNUP` left out):** the first account on your
+  copy, anyone an owner adds under **Settings, Members**, and the addresses in
+  `SIGNUP_ALLOWED_EMAILS` (addresses or whole domains such as
+  `@yoursalon.com`). Anyone else who asks for a link sees the usual "check your
+  email" page, but no email is sent.
+- **Open (`SIGNUP=open`):** anyone can sign up, which is what you want if
+  other businesses will use your copy. Share `https://<your site>/signup`.
+
+Either way, each address can ask for 5 links an hour and each network 30, so
+nobody can run up your Resend bill. People who already have an account can
+always set up another business from the business picker.
+
+### Preview deploys get their own database
+
+Vercel builds a preview for every pull request or branch, and by default it
+uses the same settings as production, including the database. Keep previews
+away from real books with a Neon branch:
+
+1. In Neon, open your project, **Branches, Create branch**, name it `preview`,
+   from your main branch. It starts as a copy of production.
+2. Make its app connection the same way as in step 2 above (the **pooled**
+   string for the `preview` branch, with `ledger_app_login`). On a branch the
+   role already exists with production's password; to give previews a
+   different one, run `ALTER ROLE ledger_app_login PASSWORD '...'` in that
+   branch's SQL editor.
+3. In Vercel, edit `DATABASE_URL` so it applies to **Production** only, then
+   add a second `DATABASE_URL` for **Preview** with the branch's string.
+4. When new code adds migrations, run `pnpm db:setup` for the `preview`
+   branch too (set `DATABASE_URL_OWNER` and `DATABASE_URL` in `.env.local` to
+   that branch's strings for the run). To start previews over from a fresh
+   copy of production, use **Reset from parent** on the branch in Neon.
+
+Previews still share the Blob store, so don't delete receipts from a preview.
 
 ### Optional extras
 
