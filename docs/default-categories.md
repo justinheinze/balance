@@ -56,6 +56,7 @@ flag.
 | Transfers between own accounts | asset | no | none |
 | Owner contributions | equity | no | none |
 | Owner draws | equity | no | none |
+| Estimated tax payments | equity | no | none (how they are reported is for the preparer) |
 
 ## Default category per line kind
 

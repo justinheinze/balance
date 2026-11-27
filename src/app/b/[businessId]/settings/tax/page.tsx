@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { amountToMinor, ASK, GIFT_CARD_TRACKING, preparerQuestions, SALES_TAX_FILING, TAX_QUESTIONS, TAXABLE_DEFAULTS } from "@/core/onboarding";
+import { amountToMinor, ASK, ESTIMATE_PERIOD_CHOICES, GIFT_CARD_TRACKING, percentToBps, preparerQuestions, SALES_TAX_FILING, TAX_QUESTIONS, TAXABLE_DEFAULTS } from "@/core/onboarding";
 import { addSalesTaxRate, formatRate, listSalesTaxRates, setSalesTaxRateArchived, updateSalesTaxRate } from "@/core/sales-tax";
 import { redirect } from "next/navigation";
 import { formatMoney, minorDigits } from "@/core/money";
@@ -34,6 +34,7 @@ export default async function TaxSettings({ params, searchParams }: { params: Pr
   const questions = preparerQuestions({
     askPreparer: t.ask_preparer, values, confirmed: t.confirmed_by_preparer, profile: p,
     receiptThreshold: { minor: threshold, label: thresholdLabel }, salesTaxFiling: t.sales_tax_filing_frequency,
+    estimates: { bps: t.estimate_set_aside_bps === null ? null : Number(t.estimate_set_aside_bps), periods: t.estimate_periods },
   });
   const editable = can(m.role, "editTaxSettings");
 
@@ -53,8 +54,18 @@ export default async function TaxSettings({ params, searchParams }: { params: Pr
       // Keep the open questions that aren't edited on this form (taxable items, tax lines).
       const prev: string[] = (await db.query("SELECT ask_preparer FROM business_tax_settings WHERE business_id = $1", [businessId])).rows[0].ask_preparer;
       const salesTaxShown = form.get("salesTaxShown") === "1";
-      const keep = prev.filter((k) => !TAX_QUESTIONS.some((q) => q.key === k) && k !== "receipt_threshold" && !(salesTaxShown && k === "sales_tax_filing_frequency"));
+      const keep = prev.filter((k) => !TAX_QUESTIONS.some((q) => q.key === k) && !["receipt_threshold", "estimate_set_aside", "estimate_periods"].includes(k)
+        && !(salesTaxShown && k === "sales_tax_filing_frequency"));
       if (thresholdMinor === null) keep.push("receipt_threshold");
+      const rawRate = String(form.get("setAsidePercent") ?? "").trim().replace(/%$/, "").trim();
+      const rateBps = /^(100|\d{1,2}(\.\d{1,2})?)$/.test(rawRate) ? percentToBps(rawRate) : null;
+      if (rateBps === null) keep.push("estimate_set_aside");
+      const periods = String(form.get("estimatePeriods") ?? ASK);
+      if (!ESTIMATE_PERIOD_CHOICES.some((c) => c.value === periods)) keep.push("estimate_periods");
+      await db.query(
+        "UPDATE business_tax_settings SET estimate_set_aside_bps = $2, estimate_periods = coalesce($3::estimate_periods, estimate_periods) WHERE business_id = $1",
+        [businessId, rateBps, ESTIMATE_PERIOD_CHOICES.some((c) => c.value === periods) ? periods : null],
+      );
       if (salesTaxShown) {
         const filing = String(form.get("salesTaxFiling") ?? ASK);
         const taxableDefault = String(form.get("taxableDefault") ?? "none");
@@ -186,6 +197,25 @@ export default async function TaxSettings({ params, searchParams }: { params: Pr
             </div>
           </fieldset>
         )}
+        <fieldset disabled={!editable} id="estimates">
+          <legend>Share of profit to set aside for taxes</legend>
+          <p className="hint">The estimate worksheet multiplies year-to-date profit by this. It isn&apos;t a tax calculation. Leave blank to ask your preparer; until then the worksheet shows profit only.</p>
+          <label htmlFor="setAsidePercent">Set-aside rate (%)</label>
+          <input id="setAsidePercent" name="setAsidePercent" className="num short" inputMode="decimal" placeholder="25"
+            defaultValue={t.estimate_set_aside_bps === null ? "" : String(Number((t.estimate_set_aside_bps / 100).toFixed(2)))} />
+        </fieldset>
+        <fieldset disabled={!editable}>
+          <legend>Which periods do your estimated payments cover?</legend>
+          <p className="hint">How the estimate worksheet splits the year.</p>
+          <div className="options">
+            {[...ESTIMATE_PERIOD_CHOICES, { value: ASK, label: "Ask my preparer" }].map((c) => (
+              <label className="choice" key={c.value}>
+                <input type="radio" name="estimatePeriods" value={c.value}
+                  defaultChecked={(t.ask_preparer.includes("estimate_periods") ? ASK : t.estimate_periods) === c.value} /> {c.label}
+              </label>
+            ))}
+          </div>
+        </fieldset>
         <fieldset disabled={!editable}>
           <legend>Flag expenses without a receipt above</legend>
           <p className="hint">Leave blank to ask your preparer. Until it's set, every expense without a receipt shows on the Missing receipts report.</p>

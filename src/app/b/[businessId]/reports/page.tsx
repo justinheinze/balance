@@ -46,6 +46,7 @@ export default async function Reports({ params }: { params: Promise<{ businessId
             ...(practitioners
               ? [{ href: `${base}/contractors?period=${new Date().getFullYear() - 1}`, title: "Contractor payments", description: "What each contractor was paid in the year, with W-9 status, for the 1099-NEC." }]
               : []),
+            { href: `${base}/estimates`, title: "Estimate worksheet", description: "Profit so far this year, the share you set aside for taxes, and estimated payments made." },
             { href: `${base}/tax-lines?period=${new Date().getFullYear() - 1}`, title: "Tax category summary", description: "Totals grouped by the tax form line each category maps to." },
             ...(features.deposits
               ? [{ href: `${base}/payouts?period=${new Date().getFullYear() - 1}`, title: "Card totals for the 1099-K", description: "Each year's card payments, to compare with the form your card processor sends." }]

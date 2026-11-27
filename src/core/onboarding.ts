@@ -107,6 +107,11 @@ export const TAXABLE_DEFAULTS: Choice[] = [
   { value: "both", label: "Both" },
   { value: "none", label: "Neither, I'll tick each line" },
 ];
+/** How the estimate worksheet splits the year. Which periods estimates cover is for the preparer. */
+export const ESTIMATE_PERIOD_CHOICES: Choice[] = [
+  { value: "quarters", label: "Four quarters of the fiscal year" },
+  { value: "uneven", label: "Jan–Mar, Apr–May, Jun–Aug, Sep–Dec" },
+];
 /** How gift card balances are kept. Not a tax question: it decides whether the payment form asks which card. */
 export const GIFT_CARD_TRACKING: Choice[] = [
   { value: "total", label: "One total for all cards" },
@@ -129,6 +134,13 @@ export const OnboardingInput = z.object({
   salesTaxFiling: z.enum([ASK, "monthly", "quarterly", "yearly"]).default(ASK),
   taxableDefault: z.enum(["products", "services", "both", "none"]).default("none"),
   giftCardTracking: z.enum(["total", "per_card"]).default("total"),
+  /** Share of profit to set aside for taxes, as a percent. Blank = ask my preparer. */
+  setAsidePercent: z
+    .string()
+    .trim()
+    .regex(/^((100)|(\d{1,2}(\.\d{1,2})?))?$/, "enter a set-aside rate like 25 or 22.5")
+    .optional(),
+  estimatePeriods: z.enum([ASK, "quarters", "uneven"]).default(ASK),
   /** Blank = ask my preparer; until then every expense without a receipt is listed. */
   receiptThreshold: z
     .string()
@@ -169,6 +181,11 @@ export function percentToBps(p: string | undefined): number | null {
   return Number(w) * 100 + Number((f + "00").slice(0, 2));
 }
 
+/** Basis points (2250) as a percent label ("22.5%"). */
+export function formatBps(bps: number): string {
+  return `${Number((bps / 100).toFixed(2))}%`;
+}
+
 /** Amount string ("75" or "75.50") to minor units (7500), without floats. Two-decimal currencies only. */
 export function amountToMinor(a: string | undefined): number | null {
   if (!a) return null;
@@ -193,6 +210,8 @@ export function preparerQuestions(opts: {
   salesTaxFiling?: string | null;
   /** Minor units, or null when not set. Formatted by the caller for display. */
   receiptThreshold?: { minor: number | null; label: string | null };
+  /** The set-aside rate in basis points, or null when not set, and the estimate periods setting. */
+  estimates?: { bps: number | null; periods: string };
 }): PreparerQuestion[] {
   const out: PreparerQuestion[] = [];
   for (const q of TAX_QUESTIONS) {
@@ -237,6 +256,21 @@ export function preparerQuestions(opts: {
       question: "Above what amount does an expense need a receipt kept?",
       currentSetting: opts.receiptThreshold?.label ?? "Not set: every expense without a receipt is flagged",
     });
+  if (opts.estimates) {
+    const e = opts.estimates;
+    if (opts.askPreparer.includes("estimate_set_aside") || e.bps === null)
+      out.push({
+        topic: "estimate_set_aside",
+        question: "Do we need to pay estimated taxes, and what share of profit should we set aside for them?",
+        currentSetting: e.bps === null ? "Not set: the estimate worksheet shows profit only" : `${formatBps(e.bps)} of profit`,
+      });
+    if (opts.askPreparer.includes("estimate_periods"))
+      out.push({
+        topic: "estimate_periods",
+        question: "Which periods do our estimated payments cover, and when is each one due?",
+        currentSetting: `${ESTIMATE_PERIOD_CHOICES.find((c) => c.value === e.periods)?.label ?? e.periods} (placeholder)`,
+      });
+  }
   out.push({ topic: "category_tax_lines", question: "Please review the tax form line assigned to each category (all are placeholders)." });
   return out;
 }

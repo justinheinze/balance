@@ -1,6 +1,6 @@
 "use client";
 import { useActionState } from "react";
-import { ASK, GIFT_CARD_TRACKING, SALES_TAX_FILING, TAX_QUESTIONS, TAXABLE_DEFAULTS } from "@/core/onboarding";
+import { ASK, ESTIMATE_PERIOD_CHOICES, GIFT_CARD_TRACKING, SALES_TAX_FILING, TAX_QUESTIONS, TAXABLE_DEFAULTS } from "@/core/onboarding";
 import { SourcesQuestions } from "@/components/SourcesQuestions";
 import type { SourceChoices } from "@/lib/sources";
 import { createBusiness } from "./actions";
@@ -122,6 +122,25 @@ export function OnboardingForm({ defaultTimeZone, sources }: { defaultTimeZone: 
           <legend>Flag expenses without a receipt above</legend>
           <p className="hint">Which expenses need a receipt kept is a question for your preparer. Leave this blank to ask them; until then, every expense without a receipt is flagged.</p>
           <input id="receiptThreshold" name="receiptThreshold" aria-label="Amount" className="num short" inputMode="decimal" placeholder="75.00" />
+        </fieldset>
+        <fieldset>
+          <legend>Share of profit to set aside for taxes</legend>
+          <p className="hint">The estimate worksheet multiplies profit by this. It isn&apos;t a tax calculation. Leave blank to ask your preparer; until then the worksheet shows profit only.</p>
+          <label htmlFor="setAsidePercent">Set-aside rate (%)</label>
+          <input id="setAsidePercent" name="setAsidePercent" className="num short" inputMode="decimal" placeholder="25" />
+        </fieldset>
+        <fieldset>
+          <legend>Which periods do your estimated payments cover?</legend>
+          <div className="options">
+            {ESTIMATE_PERIOD_CHOICES.map((c) => (
+              <label className="choice" key={c.value}>
+                <input type="radio" name="estimatePeriods" value={c.value} /> {c.label}
+              </label>
+            ))}
+            <label className="choice">
+              <input type="radio" name="estimatePeriods" value={ASK} defaultChecked /> Ask my preparer
+            </label>
+          </div>
         </fieldset>
       </section>
 

@@ -18,8 +18,8 @@ SELECT set_config('app.business_id', current_setting('test.new_b'), false);
 
 SELECT test.ok('onboarding makes the creator the owner',
   (SELECT role FROM memberships WHERE business_id = current_setting('test.new_b')::uuid) = 'owner');
-SELECT test.ok('onboarding seeds 45 default categories',
-  (SELECT count(*) FROM categories WHERE business_id = current_setting('test.new_b')::uuid) = 45);
+SELECT test.ok('onboarding seeds 46 default categories',
+  (SELECT count(*) FROM categories WHERE business_id = current_setting('test.new_b')::uuid) = 46);
 SELECT test.ok('every seeded tax line is flagged as a placeholder',
   NOT EXISTS (SELECT 1 FROM categories WHERE business_id = current_setting('test.new_b')::uuid AND NOT tax_line_is_placeholder));
 SELECT test.ok('sole proprietor P&L categories get a Schedule C placeholder line',
@@ -46,7 +46,7 @@ SELECT set_config('test.s_corp', app.create_business('Aspen Spa Inc (fake)', 's_
 SELECT set_config('app.business_id', current_setting('test.s_corp'), false);
 \o
 SELECT test.ok('other entity types get categories but no tax lines, for the preparer to fill',
-  (SELECT count(*) FILTER (WHERE tax_line_code IS NOT NULL) = 0 AND count(*) = 45
+  (SELECT count(*) FILTER (WHERE tax_line_code IS NOT NULL) = 0 AND count(*) = 46
      FROM categories WHERE business_id = current_setting('test.s_corp')::uuid));
 
 -- Staff of Willow cannot seed it.

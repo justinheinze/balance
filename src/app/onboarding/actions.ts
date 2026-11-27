@@ -1,6 +1,6 @@
 "use server";
 import { redirect } from "next/navigation";
-import { amountToMinor, ASK, OnboardingInput, resolveTaxAnswers, TAX_QUESTIONS } from "@/core/onboarding";
+import { amountToMinor, ASK, percentToBps, OnboardingInput, resolveTaxAnswers, TAX_QUESTIONS } from "@/core/onboarding";
 import { pool } from "@/lib/db";
 import { requireUserId } from "@/lib/session";
 import { parseSourcesForm } from "@/lib/sources";
@@ -22,6 +22,8 @@ export async function createBusiness(_prev: OnboardingState, form: FormData): Pr
     salesTaxFiling: form.get("salesTaxFiling") || undefined,
     taxableDefault: form.get("taxableDefault") || undefined,
     giftCardTracking: form.get("giftCardTracking") || undefined,
+    setAsidePercent: form.get("setAsidePercent") || undefined,
+    estimatePeriods: form.get("estimatePeriods") || undefined,
     profile: Object.fromEntries(
       ["sells_retail", "collects_sales_tax", "sells_gift_cards", "sells_packages", "accepts_hsa_fsa", "practitioner_arrangement"].map(
         (k) => [k, form.get(`profile.${k}`)],
@@ -53,6 +55,7 @@ export async function createBusiness(_prev: OnboardingState, form: FormData): Pr
          sales_tax_in_gross_receipts = $5, apply_business_use_pct = $6,
          sales_tax_filing_frequency = $7::sales_tax_filing, sales_tax_taxable_default = $11::sales_tax_taxable_default,
          gift_card_tracking = $12::gift_card_tracking,
+         estimate_set_aside_bps = $13, estimate_periods = $14::estimate_periods,
          ask_preparer = $8, updated_by = $9, missing_receipt_threshold_minor = $10, updated_at = now()
        WHERE business_id = $1`,
       [
@@ -63,9 +66,12 @@ export async function createBusiness(_prev: OnboardingState, form: FormData): Pr
           ...askPreparer, ...(collectsTax ? ["sales_tax_taxable_items"] : []), "category_tax_lines",
           ...(input.receiptThreshold ? [] : ["receipt_threshold"]),
           ...(collectsTax && input.salesTaxFiling === ASK ? ["sales_tax_filing_frequency"] : []),
+          ...(input.setAsidePercent ? [] : ["estimate_set_aside"]),
+          ...(input.estimatePeriods === ASK ? ["estimate_periods"] : []),
         ],
         userId, amountToMinor(input.receiptThreshold), collectsTax ? input.taxableDefault : null,
         p.sells_gift_cards === false ? "total" : input.giftCardTracking,
+        percentToBps(input.setAsidePercent), input.estimatePeriods === ASK ? "quarters" : input.estimatePeriods,
       ],
     );
     // The rate typed here becomes the business's first named rate.
