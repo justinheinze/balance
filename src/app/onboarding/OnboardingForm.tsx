@@ -8,8 +8,9 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, Pencil } from "lucide-react";
 import { ASK, ESTIMATE_PERIOD_CHOICES, GIFT_CARD_TRACKING, SALES_TAX_FILING, TAX_QUESTIONS, TAXABLE_DEFAULTS, type TaxSettingKey } from "@/core/onboarding";
 import {
-  countForPreparer, saidNo, summarizeStep, TAX_STEP_QUESTIONS, taxQuestionApplies, visibleSteps, type Answers, type OnboardingStep,
+  countForPreparer, saidNo, summarizeStep, TAX_STEP_QUESTIONS, taxQuestionApplies, teamChoices, termsFor, visibleSteps, type Answers, type OnboardingStep,
 } from "@/core/onboarding-steps";
+import { BUSINESS_TYPE_INFO, BUSINESS_TYPES } from "@/core/business-types";
 import { AI_FEATURE_KEYS, AI_FEATURES } from "@/core/assist";
 import { SourcesQuestions } from "@/components/SourcesQuestions";
 import type { SourceChoices } from "@/lib/sources";
@@ -19,10 +20,6 @@ const YES_NO = [
   { value: "yes", label: "Yes" },
   { value: "no", label: "No" },
   { value: "unsure", label: "Not sure yet" },
-];
-const PRACTITIONER_CHOICES = [
-  ["owner_only", "Just me"], ["employees", "Employees"], ["contractors", "Independent contractors"],
-  ["room_renters", "Practitioners who rent a room"], ["mixed", "A mix"], ["unsure", "Not sure yet"],
 ];
 const TIME_ZONES = [
   "America/New_York", "America/Chicago", "America/Denver", "America/Phoenix", "America/Los_Angeles",
@@ -171,6 +168,7 @@ export function OnboardingForm({ defaultTimeZone, sources, demoMode = false }: {
   const byId = (id: string) => steps.find((s) => s.id === id) ?? { id, title: "", intro: "" };
   const collectsMaybe = !saidNo(answers, "collects_sales_tax");
   const forPreparer = countForPreparer(answers);
+  const terms = termsFor(answers);
 
   return (
     <form ref={formRef} action={action} onSubmit={onSubmit} onChange={refresh} noValidate className="wizard">
@@ -188,10 +186,22 @@ export function OnboardingForm({ defaultTimeZone, sources, demoMode = false }: {
         <input id="timeZone" name="timeZone" ref={tzRef} defaultValue={defaultTimeZone} required list="time-zones" autoComplete="off" />
         <datalist id="time-zones">{TIME_ZONES.map((z) => <option key={z} value={z} />)}</datalist>
         <p className="hint">Filled in from this device. Pick another if the business is somewhere else.</p>
+        <fieldset>
+          <legend>What kind of business is it?</legend>
+          <p className="hint">Picks the starting categories and the words Balance uses. You can rename any category later.</p>
+          <div className="options">
+            {BUSINESS_TYPES.map((t) => (
+              <label className="choice" key={t}>
+                <input type="radio" name="businessType" value={t} required />
+                <span>{BUSINESS_TYPE_INFO[t].label}<span className="hint block">{BUSINESS_TYPE_INFO[t].hint}</span></span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
       </Step>
 
       <Step current={step.id} s={byId("offers")}>
-        <YesNo name="sells_retail" legend="Do you sell retail products (oils, lotions, gift items)?" />
+        <YesNo name="sells_retail" legend={`Do you sell retail products (${terms.retailExamples})?`} />
         <YesNo name="sells_gift_cards" legend="Do you sell gift cards?" />
         <Reveal show={!saidNo(answers, "sells_gift_cards")}>
           <fieldset>
@@ -209,7 +219,7 @@ export function OnboardingForm({ defaultTimeZone, sources, demoMode = false }: {
       </Step>
 
       <Step current={step.id} s={byId("sales_tax")}>
-        <YesNo name="collects_sales_tax" legend="Do you collect sales tax on anything?" hint="Many centers charge it on retail products only. If you're not sure, the questions below can wait." />
+        <YesNo name="collects_sales_tax" legend="Do you collect sales tax on anything?" hint="Many businesses charge it on retail products only. If you're not sure, the questions below can wait." />
         <Reveal show={collectsMaybe}>
           <fieldset>
             <legend>What is your sales tax rate?</legend>
@@ -243,9 +253,9 @@ export function OnboardingForm({ defaultTimeZone, sources, demoMode = false }: {
 
       <Step current={step.id} s={byId("team")}>
         <fieldset>
-          <legend>Who does the treatments?</legend>
+          <legend>{terms.teamQuestion}</legend>
           <div className="options">
-            {PRACTITIONER_CHOICES.map(([v, l]) => (
+            {teamChoices(terms).map(([v, l]) => (
               <label className="choice" key={v}>
                 <input type="radio" name="profile.practitioner_arrangement" value={v} required defaultChecked={v === "unsure"} /> {l}
               </label>

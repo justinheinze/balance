@@ -50,4 +50,16 @@ describe("onboarding steps", () => {
     expect(money).toContainEqual({ label: "Card processor", value: "Acme Pay", open: false });
     expect(summarizeStep("offers", { ...fresh, "profile.sells_gift_cards": "no" }, names).map((l) => l.label)).not.toContain("Gift card balances");
   });
+
+  it("words the team step for the business type", () => {
+    const salon = { ...fresh, businessType: "hair", "profile.practitioner_arrangement": "room_renters" };
+    const team = visibleSteps(salon).find((s) => s.id === "team")!;
+    expect(team.title).toBe("Who does your clients' hair");
+    expect(team.intro).toContain("stylists");
+    expect(summarizeStep("team", salon, names)).toEqual([{ label: "Hair done by", value: "Stylists who rent a chair", open: false }]);
+    expect(summarizeStep("business", salon, names)).toContainEqual({ label: "Kind of business", value: "Hair salon or barber", open: false });
+    expect(visibleSteps(fresh).find((s) => s.id === "team")!.title).toBe("Who does the treatments");
+    expect(summarizeStep("team", { ...fresh, businessType: "fitness", "profile.practitioner_arrangement": "room_renters" }, names)[0]!.value)
+      .toBe("Instructors who rent studio time");
+  });
 });

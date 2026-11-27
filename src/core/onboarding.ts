@@ -4,6 +4,7 @@
 // The app never decides these.
 
 import { z } from "zod";
+import { BUSINESS_TYPES } from "./business-types";
 
 export const ASK = "ask_preparer" as const;
 
@@ -123,6 +124,7 @@ const yesNoUnknown = z.enum(["yes", "no", "unsure"]).transform((v) => (v === "un
 export const OnboardingInput = z.object({
   name: z.string().trim().min(1).max(120),
   timeZone: z.string().min(1),
+  businessType: z.enum(BUSINESS_TYPES, { message: "pick the kind of business" }),
   answers: z.object(
     Object.fromEntries(TAX_QUESTIONS.map((q) => [q.key, z.enum([ASK, ...q.choices.map((c) => c.value)] as [string, ...string[]])])),
   ),

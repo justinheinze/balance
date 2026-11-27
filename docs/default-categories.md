@@ -1,5 +1,21 @@
 # Default categories (massage and wellness)
 
+Onboarding asks what kind of business it is (`business_profiles.business_type`:
+wellness, hair, beauty, fitness or other), and `app.category_template(type)` in
+migration `0020_business_types.sql` seeds that type's list. The table below is
+the wellness list. The other types share it except for:
+
+| Type | Service categories (first is the default for service lines) | Extra categories | Renamed |
+| --- | --- | --- | --- |
+| Hair salon or barber | Haircuts and styling; Color and chemical services | Tools (shears, dryers, irons) | Chair rent from stylists, Contract stylists, Booth or chair rent paid, Color, chemicals and back-bar supplies, Towels, capes and laundry, Classes and education, Tips owed to stylists |
+| Nails, skin, lashes or brows | Beauty services; Add-ons and enhancements | Tools and small equipment | Booth rent from technicians, Contract technicians, Booth or suite rent paid, Service supplies (polish, lash, wax), Towels and laundry, Classes and education, Tips owed to technicians |
+| Fitness, yoga or pilates | Classes and drop-ins; Private sessions | Music licensing | Class pack and membership revenue, Studio rent from instructors, Contract instructors, Studio time rented from others, Class supplies (mats, props), Towels and laundry, Certifications and training, Class packs unredeemed, Tips owed to instructors |
+| Another personal service | Services; Other services | none | Space rent from others, Contract workers, Space rent paid to others, Supplies used in services, Tips owed to staff |
+
+Every type also gets a category for rent it pays for a room, chair or booth in
+someone else's space (placeholder Schedule C line 20b). For wellness it is
+"Room rent paid to another center".
+
 Seeded by `app.create_business` from migration `0006_category_seed.sql`. Each
 business gets its own copy, which the owner or bookkeeper can rename, archive
 or remap in the app.
@@ -33,6 +49,7 @@ flag.
 | Software and subscriptions | expense | yes | Line 18: Office expense |
 | Equipment rental | expense | yes | Line 20a: Rent: vehicles, machinery, equipment |
 | Rent | expense | yes | Line 20b: Rent: other business property |
+| Room rent paid to another center | expense | yes | Line 20b: Rent: other business property |
 | Repairs and maintenance | expense | yes | Line 21: Repairs and maintenance |
 | Treatment supplies (oils, lotions) | expense | yes | Line 22: Supplies |
 | Licenses and permits | expense | yes | Line 23: Taxes and licenses |
