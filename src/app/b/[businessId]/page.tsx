@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { loadInbox } from "@/core/inbox";
 import { formatMoney } from "@/core/money";
 import { can } from "@/core/roles";
@@ -11,6 +12,8 @@ import { PageHeader } from "@/components/ui";
 export default async function Today({ params }: { params: Promise<{ businessId: string }> }) {
   const { businessId } = await params;
   const m = await requireMembership(businessId);
+  // The accountant's home is Reports.
+  if (m.role === "accountant") redirect(`/b/${businessId}/reports`);
   // Staff see only what they entered today (enforced by RLS); others see everyone's.
   const rows = await ledger.tx(m.actor, async (db) =>
     (

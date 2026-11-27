@@ -32,9 +32,15 @@ export async function myBusinesses(userId: string): Promise<Membership[]> {
 }
 
 /** The signed-in user's membership in the business in the URL, or 404. */
-export async function requireMembership(businessId: string): Promise<Membership & { actor: Actor }> {
+export async function requireMembership(businessId: string): Promise<Membership & { actor: Actor; businesses: Membership[] }> {
   const userId = await requireUserId();
-  const m = (await myBusinesses(userId)).find((b) => b.businessId === businessId);
+  const businesses = await myBusinesses(userId);
+  const m = businesses.find((b) => b.businessId === businessId);
   if (!m) notFound();
-  return { ...m, actor: { userId, businessId } };
+  return { ...m, actor: { userId, businessId }, businesses };
+}
+
+/** Where a member lands in a business: accountants on Reports, everyone else on Today. */
+export function homeFor(m: Membership): string {
+  return m.role === "accountant" ? `/b/${m.businessId}/reports` : `/b/${m.businessId}`;
 }

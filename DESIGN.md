@@ -87,6 +87,9 @@ hover, focus, the "More" sheet opening. Reduced motion turns it off.
 | Short fields side by side | `div.field-row` around two or three label + input pairs (date, count, practitioner). Wraps on phones. |
 | Badge in a table cell | `span.badge` right after the cell text or link; the cell rule adds the gap. Used for "W-9 on file" / "No W-9" and "Not set". |
 | Wide table on phones | Give a column that repeats a figure shown elsewhere on the page `className="wide-only"` on its `th` and `td`s; it is hidden under 520 px. Used for "Year to date" on the Estimate worksheet. |
+| Background job list | `ul.package-builds` of `li`: the name in `strong` with a status badge ("Building…", "Ready", "Didn't finish"), a `hint block` with when and how big, then `div.package-actions` (Download, Share a link, Try again). While anything is building, `<AutoRefresh />` refreshes the page. Used for year-end packages on Export. |
+| One-time secret link | `div.share-link`: a label saying how long it works, a read-only input with a Copy button (`div.share-row`), and a hint that it isn't shown again. |
+| Question with confirmation and notes | `ol.preparer-questions` of `li`: the question, a "Confirmed <date>" `badge ok`, the current setting as a `hint block`, then `ul.notes` (who, when, text, Withdraw on your own), then `div.question-actions` with "Mark confirmed" and a `details.add-note`. Owner and accountant only. |
 | Undone row | `tr.voided`: muted and struck through, with an "Undone" badge. |
 | Correct or expire a balance | `<AdjustForm>` inside a `details` under the balance it changes, owner and bookkeeper only. |
 | Empty state | `p.empty` inside a panel: one calm sentence saying nothing is waiting. |

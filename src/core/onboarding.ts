@@ -199,7 +199,11 @@ export interface PreparerQuestion {
   currentSetting?: string;
 }
 
-/** Everything the preparer should confirm, built from settings and profile. */
+/**
+ * Everything the preparer should confirm, built from settings and profile.
+ * The tax-treatment questions are always listed, so a confirmed one shows
+ * with its date rather than disappearing.
+ */
 export function preparerQuestions(opts: {
   askPreparer: string[];
   values: Record<string, string>;
@@ -215,10 +219,8 @@ export function preparerQuestions(opts: {
 }): PreparerQuestion[] {
   const out: PreparerQuestion[] = [];
   for (const q of TAX_QUESTIONS) {
-    if (opts.askPreparer.includes(q.key) || !opts.confirmed[q.key]) {
-      const current = q.choices.find((c) => c.value === opts.values[q.key])?.label;
-      out.push({ topic: q.key, question: q.question, currentSetting: current ? `${current}${opts.askPreparer.includes(q.key) ? " (placeholder)" : ""}` : undefined });
-    }
+    const current = q.choices.find((c) => c.value === opts.values[q.key])?.label;
+    out.push({ topic: q.key, question: q.question, currentSetting: current ? `${current}${opts.askPreparer.includes(q.key) ? " (placeholder)" : ""}` : undefined });
   }
   const p = opts.profile;
   if (p.collects_sales_tax !== false) {

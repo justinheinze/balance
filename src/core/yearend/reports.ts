@@ -1,0 +1,224 @@
+// Every report in the year-end package, as tables. Each one reads the same
+// core function as its screen, so the package and the app always agree.
+
+import type pg from "pg";
+import { contractorPayments, practitionerSummary } from "../practitioners";
+import { liabilityBalances } from "../liabilities";
+import { formatBps } from "../onboarding";
+import { loadPreparerQuestions, preparerNotes } from "../preparer";
+import { estimateWorksheet } from "../reports/estimates";
+import { payoutReconciliation } from "../reports/payouts";
+import { lastDay, type Period } from "../reports/period";
+import { pnlReport } from "../reports/pnl";
+import { missingReceipts } from "../reports/receipts";
+import { NO_RATE, salesTaxReport } from "../reports/sales-tax";
+import { taxLineSummary } from "../reports/tax-lines";
+import { formatRate } from "../sales-tax";
+import { money, type ReportTable, type Section } from "./table";
+
+export interface PackageOptions {
+  /** The business collects sales tax (or hasn't said it doesn't). */
+  salesTax: boolean;
+  /** The business has practitioners other than the owner. */
+  practitioners: boolean;
+  /** Card payments reach the bank as processor deposits. */
+  deposits: boolean;
+}
+
+const n = (i: number) => String(i).padStart(2, "0");
+
+/** Every report for the year. Must run inside a transaction with the user's RLS context set. */
+export async function packageReports(
+  db: pg.ClientBase,
+  businessId: string,
+  year: number,
+  period: Period,
+  opts: PackageOptions,
+): Promise<ReportTable[]> {
+  const range = { from: period.from, to: period.to };
+  const through = `${period.label}, ${period.from} to ${lastDay(period)}`;
+  const out: ReportTable[] = [];
+  const add = (t: Omit<ReportTable, "file"> & { name: string }) => {
+    const { name, ...rest } = t;
+    out.push({ file: `${n(out.length + 1)} ${name}`, ...rest });
+  };
+
+  // Profit and loss.
+  const pnl = await pnlReport(db, businessId, range);
+  const pnlRows = (rows: { name: string; amountMinor: number; fullAmountMinor?: number }[], full: boolean) =>
+    rows.map((r) => (full ? [r.name, money(r.amountMinor), r.fullAmountMinor === undefined ? null : money(r.fullAmountMinor)] : [r.name, money(r.amountMinor)]));
+  add({
+    name: "Profit and loss", title: "Profit and loss", subtitle: `${through}. ${pnl.basis === "accrual" ? "Accrual" : "Cash"} basis.`,
+    sections: [
+      { heading: "Income", columns: [{ label: "Category" }, { label: "Amount", num: true }], rows: pnlRows(pnl.income, false), total: ["Total income", money(pnl.totals.incomeMinor)] },
+      {
+        heading: "Expenses", columns: [{ label: "Category" }, { label: "Amount", num: true }, { label: "Before business-use share", num: true }],
+        rows: pnlRows(pnl.expenses, true), total: ["Total expenses", money(pnl.totals.expensesMinor), null],
+      },
+      { columns: [{ label: "" }, { label: "", num: true }], rows: [], total: ["Net profit", money(pnl.totals.netMinor)] },
+      ...(pnl.notOnPnl.length
+        ? [{ heading: "Not on the profit and loss", columns: [{ label: "Category" }, { label: "Amount", num: true }], rows: pnlRows(pnl.notOnPnl, false) }]
+        : []),
+    ],
+    notes: [
+      ...pnl.notes,
+      ...(pnl.unconfirmedSettings.length
+        ? [`${pnl.unconfirmedSettings.length === 1 ? "One setting behind these figures is" : `${pnl.unconfirmedSettings.length} settings behind these figures are`} not yet confirmed with the preparer. See Questions for the preparer.`]
+        : []),
+    ],
+  });
+
+  // Tax category summary.
+  const tl = await taxLineSummary(db, businessId, range);
+  const lineRows = (lines: typeof tl.income) => lines.flatMap((l) => [
+    [l.code ? `${l.label}${l.placeholder ? " (placeholder)" : ""}` : l.label, null, money(l.amountMinor)],
+    ...l.categories.map((c) => [null, c.name, money(c.amountMinor)]),
+  ]);
+  add({
+    name: "Tax category summary", title: "Tax category summary", subtitle: `${through}. Totals by the tax form line each category maps to.`,
+    sections: [
+      { heading: "Income", columns: [{ label: "Tax line", weight: 1.3 }, { label: "Category" }, { label: "Amount", num: true }], rows: lineRows(tl.income), total: ["Total income", null, money(tl.totals.incomeMinor)] },
+      { heading: "Expenses", columns: [{ label: "Tax line", weight: 1.3 }, { label: "Category" }, { label: "Amount", num: true }], rows: lineRows(tl.expenses), total: ["Total expenses", null, money(tl.totals.expensesMinor)] },
+    ],
+    notes: tl.mappingUnconfirmed ? ["Some tax lines are placeholders the app suggested. Please review the mapping (see the categories file in data)."] : [],
+  });
+
+  // Sales tax.
+  if (opts.salesTax) {
+    const st = await salesTaxReport(db, businessId, range);
+    add({
+      name: "Sales tax", title: "Sales tax", subtitle: through,
+      sections: [
+        {
+          heading: "Sales", columns: [{ label: "" }, { label: "Amount", num: true }],
+          rows: [
+            ["Services and products, after discounts and refunds", money(st.salesMinor)],
+            ["Taxable", money(st.taxableMinor)],
+            ["Not taxable", money(st.nonTaxableMinor)],
+            ...(st.notRecordedMinor ? [["Taxable not recorded", money(st.notRecordedMinor)]] : []),
+            ["Tips, gift cards, packages and room rent (not counted as sales)", money(st.otherMinor)],
+          ],
+        },
+        {
+          heading: "By rate", columns: [{ label: "Rate" }, { label: "Taxable sales", num: true }, { label: "Tax collected", num: true }, { label: "Taxable × rate", num: true }],
+          rows: st.rates.map((r) => [
+            r.rateId === NO_RATE ? "No rate recorded" : `${r.name} ${r.milliPct === null ? "" : formatRate(r.milliPct)}${r.archived ? " (retired)" : ""}`,
+            money(r.taxableMinor), money(r.collectedMinor), r.expectedMinor === null ? null : money(r.expectedMinor),
+          ]),
+        },
+        {
+          heading: "Owed to the state", columns: [{ label: "" }, { label: "Amount", num: true }],
+          rows: [["Tax collected in the year", money(st.collectedMinor)], ["Paid to the state in the year", money(st.paidMinor)]],
+          total: [`Collected and not yet paid, as of ${lastDay(period)}`, money(st.owedAtEndMinor)],
+        },
+      ],
+      notes: ["What was recorded on each sale. Which sales are taxable, and at what rate, is for the preparer."],
+    });
+  }
+
+  // Balances owed at the end of the year.
+  const bal = await liabilityBalances(db, businessId, period.to);
+  add({
+    name: "Balances owed", title: "Balances owed", subtitle: `At the end of ${lastDay(period)}: gift cards, packages and other money held for someone else.`,
+    sections: [
+      {
+        heading: "Gift cards", columns: [{ label: "Card" }, { label: "Client" }, { label: "Loaded", num: true }, { label: "Spent", num: true }, { label: "Adjusted", num: true }, { label: "Balance", num: true }],
+        rows: bal.giftCards.cards.map((c) => [c.reference, c.client, money(c.loadedMinor), money(c.spentMinor), money(c.adjustedMinor), money(c.balanceMinor)]),
+        total: ["Total", null, null, null, null, money(bal.giftCards.totalMinor)],
+      },
+      {
+        heading: "Packages and memberships", columns: [{ label: "Package" }, { label: "Client" }, { label: "Sold" }, { label: "Sessions used" }, { label: "Price", num: true }, { label: "Balance", num: true }],
+        rows: bal.packages.items.map((p) => [p.name, p.client, p.soldOn, `${p.sessionsUsed} of ${p.sessionsTotal}`, money(p.priceMinor), money(p.balanceMinor)]),
+        total: ["Total", null, null, null, null, money(bal.packages.totalMinor)],
+      },
+      {
+        heading: "Other money held", columns: [{ label: "Category" }, { label: "In", num: true }, { label: "Out", num: true }, { label: "Balance", num: true }],
+        rows: bal.other.map((c) => [c.name, money(c.inMinor), money(c.outMinor), money(c.balanceMinor)]),
+      },
+    ],
+    notes: ["Balance never writes off unused balances on its own. When they can count as income is a question for the preparer."],
+  });
+
+  if (opts.practitioners) {
+    const cp = await contractorPayments(db, businessId, range);
+    add({
+      name: "Contractor payments", title: "Contractor payments", subtitle: through,
+      sections: [{
+        columns: [{ label: "Contractor" }, { label: "W-9 on file" }, { label: "Paid for work", num: true }, { label: "Of that, by credit card", num: true }, { label: "Tips paid out", num: true }],
+        rows: cp.contractors.map((c) => [c.name, c.w9OnFile ? "Yes" : "No", money(c.paidMinor), money(c.paidByCardMinor), money(c.tipsPaidMinor)]),
+      }, ...(cp.unmarked.length ? [{
+        heading: "Paid as contract labor but not marked as a contractor",
+        columns: [{ label: "Payee" }, { label: "Paid", num: true }],
+        rows: cp.unmarked.map((u) => [u.name, money(u.paidMinor)]),
+      }] : [])],
+      notes: ["Who needs a 1099-NEC, and whether card payments and tips count, is for the preparer. Balance stores only whether a W-9 is on file, never a tax ID."],
+    });
+    const ps = await practitionerSummary(db, businessId, range);
+    add({
+      name: "Tips by practitioner", title: "Tips by practitioner", subtitle: through,
+      sections: [{
+        columns: [{ label: "Practitioner" }, { label: "Collected", num: true }, { label: "Paid out", num: true }, { label: "Owed at year end", num: true }],
+        rows: ps.rows.filter((r) => r.tipsCollectedMinor || r.tipsPaidMinor || r.tipsOwedMinor)
+          .map((r) => [r.name, money(r.tipsCollectedMinor), money(r.tipsPaidMinor), money(r.tipsOwedMinor)]),
+        total: ["Total", money(ps.totals.tipsCollectedMinor), money(ps.totals.tipsPaidMinor), money(ps.totals.tipsOwedMinor)],
+      }],
+      notes: ["Whether tips are business income is a setting for the owner and preparer."],
+    });
+  }
+
+  if (opts.deposits) {
+    const po = await payoutReconciliation(db, businessId, range);
+    add({
+      name: "Card totals and deposits", title: "Card totals and deposits", subtitle: `${through}. Compare card payments with the 1099-K from each processor.`,
+      sections: [{
+        columns: [{ label: "Source" }, { label: "Card payments", num: true }, { label: "Refunds", num: true }, { label: "Fees", num: true }, { label: "Deposits", num: true }, { label: "Reported on 1099-K", num: true }],
+        rows: po.sources.map((s) => [s.name, money(s.cardPaymentsMinor), money(s.cardRefundsMinor), money(s.feesMinor), s.tracksDeposits ? money(s.depositsMinor) : null,
+          s.reported?.grossMinor == null ? null : money(s.reported.grossMinor)]),
+      }],
+      notes: ["Deposits that differ from expected are usually timing: payments near year end deposit in January."],
+    });
+  }
+
+  const mr = await missingReceipts(db, businessId, range);
+  add({
+    name: "Missing receipts", title: "Missing receipts", subtitle: mr.thresholdMinor === null ? `${through}. Every expense without a receipt.` : `${through}. Expenses at or above the owner's threshold without a receipt.`,
+    sections: [{
+      columns: [{ label: "Date" }, { label: "Vendor" }, { label: "Category" }, { label: "Amount", num: true }],
+      rows: mr.items.map((i) => [i.date, [i.vendor, i.memo].filter(Boolean).join(", ") || "No vendor", i.categories.join(", "), money(i.amountMinor)]),
+      total: ["Total", null, null, money(mr.totalMinor)],
+    }],
+    notes: [],
+  });
+
+  const w = await estimateWorksheet(db, businessId, year);
+  add({
+    name: "Estimate worksheet", title: "Estimate worksheet", subtitle: `${w.yearLabel}. Profit and estimated tax payments by period.`,
+    sections: [{
+      columns: [{ label: "Period" }, { label: "Net profit", num: true }, { label: "Year to date", num: true },
+        ...(w.rateBps === null ? [] : [{ label: `Set aside at ${formatBps(w.rateBps)}`, num: true }]), { label: "Estimates paid", num: true }],
+      rows: w.rows.map((r) => [r.label, money(r.netMinor), money(r.ytdNetMinor), ...(w.rateBps === null ? [] : [money(r.setAsideToDateMinor ?? 0)]), money(r.paidMinor)]),
+    }],
+    notes: ["Not a tax calculation. The set-aside figure is the owner's chosen rate times year-to-date profit."],
+  });
+
+  return out;
+}
+
+/** The preparer questions, with the current setting and whether the preparer confirmed it. */
+export async function questionsTable(db: pg.ClientBase, businessId: string): Promise<ReportTable> {
+  const { questions, confirmed } = await loadPreparerQuestions(db, businessId);
+  const notes = await preparerNotes(db, businessId, null);
+  const who = { owner: "Owner", accountant: "Accountant" } as const;
+  const section: Section = {
+    columns: [{ label: "Question", weight: 3 }, { label: "Current setting", weight: 2.2 }, { label: "Confirmed", weight: 0.9 }, { label: "Notes", weight: 2.4 }],
+    rows: questions.map((q) => [
+      q.question, q.currentSetting ?? null, confirmed[q.topic] ? String(confirmed[q.topic]) : "No",
+      (notes.get(q.topic) ?? []).map((n) => `${who[n.authorRole]}, ${n.createdAt.toISOString().slice(0, 10)}: ${n.body}`).join(" | ") || null,
+    ]),
+  };
+  return {
+    file: "Questions for the preparer", title: "Questions for the preparer",
+    subtitle: "Settings the owner chose or left for you to decide. The app records and organizes numbers; it doesn't give tax advice.",
+    sections: [section], notes: [],
+  };
+}
