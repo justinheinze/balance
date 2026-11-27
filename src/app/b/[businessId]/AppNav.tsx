@@ -3,14 +3,14 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import {
-  CalendarDays, ChartColumn, Ellipsis, HandCoins, Landmark, LogOut, PiggyBank, Receipt, ReceiptText, ScrollText, Upload, Users,
+  CalendarDays, ChartColumn, Download, Ellipsis, Wallet, Tags, HandCoins, Landmark, LogOut, PiggyBank, Receipt, ReceiptText, ScrollText, Upload, Users,
   type LucideIcon,
 } from "lucide-react";
 import { BrandMark } from "@/components/ui";
 
 const ICONS: Record<string, LucideIcon> = {
   today: CalendarDays, payment: HandCoins, expense: ReceiptText, expenses: Receipt, import: Upload, deposits: PiggyBank,
-  bank: Landmark, pnl: ChartColumn, tax: ScrollText, members: Users,
+  bank: Landmark, pnl: ChartColumn, tax: ScrollText, members: Users, payments: Wallet, export: Download, categories: Tags,
 };
 
 export interface NavItem { key: string; href: string; label: string; short?: string }

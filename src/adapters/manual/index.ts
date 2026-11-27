@@ -52,11 +52,14 @@ const PaymentEntry = z.strictObject({
 const RefundEntry = z.strictObject({
   entryType: z.literal("refund"),
   entryId: z.uuid(),
-  paymentEntryId: z.uuid(),
+  // The payment being refunded: the entry id of a payment typed into the app,
+  // or any payment in the ledger picked in the form ("db:<uuid>").
+  paymentEntryId: z.uuid().optional(),
+  paymentRef: dbRef.optional(),
   occurredAt: z.iso.datetime({ offset: true }),
   tender: Tender,
   lines: z.array(z.strictObject({ paymentLineKey: z.string().min(1), amountMinor: minor })).min(1),
-});
+}).refine((r) => Boolean(r.paymentEntryId) !== Boolean(r.paymentRef), "name the payment by entry id or by reference, not both");
 
 const ExpenseEntry = z.strictObject({
   entryType: z.literal("expense"),
@@ -118,7 +121,7 @@ function toRecords(entry: ManualEntry): CanonicalRecord[] {
         {
           type: "refund",
           externalId: entry.entryId,
-          paymentRef: entry.paymentEntryId,
+          paymentRef: (entry.paymentRef ?? entry.paymentEntryId)!,
           occurredAt: new Date(entry.occurredAt).toISOString(),
           amountMinor: entry.lines.reduce((s, l) => s + l.amountMinor, 0),
           tender: entry.tender,

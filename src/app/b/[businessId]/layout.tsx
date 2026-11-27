@@ -20,17 +20,20 @@ export default async function BusinessLayout({ children, params }: { children: R
     {
       label: "Books",
       items: [
+        ...(can(r, "viewReports") ? [{ key: "payments", href: `${base}/payments`, label: "Payments" }] : []),
         ...(can(r, "recordExpense") || can(r, "viewReports") ? [{ key: "expenses", href: `${base}/expenses`, label: "Expenses" }] : []),
         ...(can(r, "viewReports") ? [{ key: "deposits", href: `${base}/deposits`, label: "Deposits" }] : []),
         ...(can(r, "viewReports") ? [{ key: "bank", href: `${base}/bank`, label: "Bank" }] : []),
         ...(can(r, "importCsv") ? [{ key: "import", href: `${base}/import`, label: "Import" }] : []),
         ...(can(r, "viewReports") ? [{ key: "pnl", href: `${base}/reports/pnl`, label: "Profit & loss", short: "P&L" }] : []),
+        ...(can(r, "exportData") ? [{ key: "export", href: `${base}/export`, label: "Export" }] : []),
       ],
     },
     {
       label: "Settings",
       items: [
         ...(can(r, "viewReports") ? [{ key: "tax", href: `${base}/settings/tax`, label: "Tax settings" }] : []),
+        ...(can(r, "viewReports") ? [{ key: "categories", href: `${base}/settings/categories`, label: "Categories" }] : []),
         ...(can(r, "manageMembers") ? [{ key: "members", href: `${base}/settings/members`, label: "Members" }] : []),
       ],
     },

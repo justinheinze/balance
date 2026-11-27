@@ -44,7 +44,8 @@ export default async function PnlDetail({ params, searchParams }: {
             {entries.map((e, i) => (
               <tr key={i}>
                 <td className="nowrap">{day(e.date)}</td>
-                <td>{e.source.type === "expense" ? <Link href={`/b/${businessId}/expenses/${e.source.id}`}>{e.description}</Link> : e.description}</td>
+                <td>{e.source.type === "expense" ? <Link href={`/b/${businessId}/expenses/${e.source.id}`}>{e.description}</Link>
+                  : e.source.type === "payment" ? <Link href={`/b/${businessId}/payments/${e.source.id}`}>{e.description}</Link> : e.description}</td>
                 <td>{KINDS[e.source.type]}</td>
                 {showFull && <td className="num hint">{e.fullAmountMinor !== undefined && e.fullAmountMinor !== e.amountMinor ? money(e.fullAmountMinor) : ""}</td>}
                 <td className="num">{money(e.amountMinor)}</td>

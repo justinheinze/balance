@@ -7,11 +7,12 @@ import { requireMembership } from "@/lib/session";
 import { Plus } from "lucide-react";
 import { PageHeader } from "@/components/ui";
 
-export default async function Expenses({ params, searchParams }: { params: Promise<{ businessId: string }>; searchParams: Promise<{ missing?: string }> }) {
+export default async function Expenses({ params, searchParams }: { params: Promise<{ businessId: string }>; searchParams: Promise<{ missing?: string; voided?: string }> }) {
   const { businessId } = await params;
   const m = await requireMembership(businessId);
   if (!can(m.role, "viewReports") && !can(m.role, "recordExpense")) notFound();
-  const missingOnly = (await searchParams).missing === "1";
+  const q = await searchParams;
+  const missingOnly = q.missing === "1";
   const rows = await ledger.tx(m.actor, async (db) =>
     (
       await db.query(
@@ -34,6 +35,7 @@ export default async function Expenses({ params, searchParams }: { params: Promi
           {can(m.role, "recordExpense") && <Link className="button primary" href={`/b/${businessId}/expenses/new`}><Plus size={18} aria-hidden />Record an expense</Link>}
         </>}
       />
+      {q.voided && <p className="notice ok" role="status">Expense voided. It no longer counts in any report.</p>}
       <div className="card">
         <table>
           <thead><tr><th>Date</th><th>Vendor</th><th>Receipt</th><th className="num">Amount</th></tr></thead>

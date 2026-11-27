@@ -8,6 +8,8 @@ import { requireMembership } from "@/lib/session";
 import { removeReceipt } from "./actions";
 import { AttachReceipt } from "./AttachReceipt";
 import { BackLink, PageHeader } from "@/components/ui";
+import { listCategories } from "@/core/categories";
+import { CategoryPicker, VoidForm } from "../../_components/Fixes";
 
 export default async function Expense({ params }: { params: Promise<{ businessId: string; expenseId: string }> }) {
   const { businessId, expenseId } = await params;
@@ -28,7 +30,7 @@ export default async function Expense({ params }: { params: Promise<{ businessId
     ).rows[0];
     if (!expense) return null;
     const lines = await db.query(
-      `SELECT l.line_key, l.amount_minor, l.business_use_bps, c.name AS category
+      `SELECT l.id, l.line_key, l.amount_minor, l.business_use_bps, c.id AS category_id, c.name AS category
          FROM effective_expense_lines l LEFT JOIN categories c ON c.id = l.category_id
         WHERE l.expense_id = $1 ORDER BY l.line_key`,
       [expenseId],
@@ -38,10 +40,11 @@ export default async function Expense({ params }: { params: Promise<{ businessId
          FROM receipts WHERE expense_id = $1 AND voided_at IS NULL ORDER BY uploaded_at`,
       [expenseId, businessId],
     );
-    return { expense, lines: lines.rows, receipts: receipts.rows };
+    return { expense, lines: lines.rows, receipts: receipts.rows, categories: await listCategories(db, businessId) };
   });
   if (!data) notFound();
-  const { expense, lines, receipts } = data;
+  const { expense, lines, receipts, categories } = data;
+  const canFix = can(m.role, "editCategories");
   const money = (v: number | string) => formatMoney(Number(v), expense.currency);
   const canEdit = can(m.role, "recordExpense");
 
@@ -54,17 +57,18 @@ export default async function Expense({ params }: { params: Promise<{ businessId
       />
       <section className="card">
         <h2>Categories</h2>
-        <table>
-          <tbody>
-            {lines.map((l) => (
-              <tr key={l.line_key}>
-                <td>{l.category ?? "Uncategorized"}</td>
-                <td className="num hint">{l.business_use_bps < 10000 ? `${l.business_use_bps / 100}% business use` : ""}</td>
-                <td className="num">{money(l.amount_minor)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        {lines.map((l) => (
+          <div key={l.line_key} style={{ padding: "10px 0", borderBottom: "1px solid var(--line)" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
+              <span className="hint">{l.business_use_bps < 10000 ? `${l.business_use_bps / 100}% business use` : "All business use"}</span>
+              <span>{money(l.amount_minor)}</span>
+            </div>
+            {canFix && l.id
+              ? <CategoryPicker businessId={businessId} table="expense_lines" recordId={l.id} current={l.category_id} categories={categories}
+                  label="Category" />
+              : <strong>{l.category ?? "Uncategorized"}</strong>}
+          </div>
+        ))}
       </section>
       <section className="card">
         <h2>Receipts</h2>
@@ -94,6 +98,7 @@ export default async function Expense({ params }: { params: Promise<{ businessId
         )}
         {canEdit && <AttachReceipt businessId={businessId} expenseId={expenseId} accept={RECEIPT_ACCEPT} />}
       </section>
+      {canEdit && <section className="card"><VoidForm businessId={businessId} table="expenses" id={expenseId} what="expense" /></section>}
     </>
   );
 }
