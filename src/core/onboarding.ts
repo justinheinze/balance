@@ -107,6 +107,12 @@ export const OnboardingInput = z.object({
     .trim()
     .regex(/^(\d{1,2}(\.\d{1,3})?)?$/, "enter a rate like 8.25")
     .optional(),
+  /** Blank = ask my preparer; until then every expense without a receipt is listed. */
+  receiptThreshold: z
+    .string()
+    .trim()
+    .regex(/^(\d{1,7}(\.\d{1,2})?)?$/, "enter an amount like 75 or 75.00")
+    .optional(),
   profile: z.object({
     sells_retail: yesNoUnknown,
     collects_sales_tax: yesNoUnknown,
@@ -141,6 +147,13 @@ export function percentToBps(p: string | undefined): number | null {
   return Number(w) * 100 + Number((f + "00").slice(0, 2));
 }
 
+/** Amount string ("75" or "75.50") to minor units (7500), without floats. Two-decimal currencies only. */
+export function amountToMinor(a: string | undefined): number | null {
+  if (!a) return null;
+  const [w, f = ""] = a.split(".");
+  return Number(w) * 100 + Number((f + "00").slice(0, 2));
+}
+
 export interface PreparerQuestion {
   topic: string;
   question: string;
@@ -154,6 +167,8 @@ export function preparerQuestions(opts: {
   confirmed: Record<string, unknown>;
   profile: { sells_retail: boolean | null; collects_sales_tax: boolean | null; sells_gift_cards: boolean | null;
     sells_packages: boolean | null; practitioner_arrangement: string | null; accepts_hsa_fsa: boolean | null };
+  /** Minor units, or null when not set. Formatted by the caller for display. */
+  receiptThreshold?: { minor: number | null; label: string | null };
 }): PreparerQuestion[] {
   const out: PreparerQuestion[] = [];
   for (const q of TAX_QUESTIONS) {
@@ -170,6 +185,12 @@ export function preparerQuestions(opts: {
     out.push({ topic: "practitioners", question: "Are practitioners correctly classified, and which need a 1099-NEC?" });
   if (p.accepts_hsa_fsa !== false)
     out.push({ topic: "hsa_fsa", question: "Do HSA or FSA card payments need any special handling or documentation?" });
+  if (opts.askPreparer.includes("receipt_threshold") || opts.receiptThreshold?.minor === null)
+    out.push({
+      topic: "receipt_threshold",
+      question: "Above what amount does an expense need a receipt kept?",
+      currentSetting: opts.receiptThreshold?.label ?? "Not set: every expense without a receipt is flagged",
+    });
   out.push({ topic: "category_tax_lines", question: "Please review the tax form line assigned to each category (all are placeholders)." });
   return out;
 }

@@ -94,6 +94,11 @@ export function OnboardingForm({ defaultTimeZone, sources }: { defaultTimeZone: 
             </div>
           </fieldset>
         ))}
+        <fieldset>
+          <legend>Flag expenses without a receipt above</legend>
+          <p className="hint">Which expenses need a receipt kept is a question for your preparer. Leave this blank to ask them; until then, every expense without a receipt is flagged.</p>
+          <input id="receiptThreshold" name="receiptThreshold" aria-label="Amount" className="num short" inputMode="decimal" placeholder="75.00" />
+        </fieldset>
       </section>
 
       {state.error && <p className="error" role="alert">{state.error}</p>}

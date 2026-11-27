@@ -76,3 +76,5 @@ flag.
 - If the center is not a sole proprietor or single-member LLC, which form lines should each category map to?
 - Do retail product purchases go through cost of goods sold (line 4 and Part III), or are they expensed as supplies?
 - Equipment purchases are kept off the P&L as an asset. Should any be expensed in the year of purchase instead of depreciated?
+- Above what amount does an expense need a receipt kept? The owner sets this in Tax settings; until then the Missing receipts report lists every expense without one.
+- Does the gross on each 1099-K match card payments in the books? The Payout reconciliation report shows the difference once the form's figure is entered.

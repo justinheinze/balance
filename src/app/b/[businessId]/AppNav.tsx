@@ -10,7 +10,7 @@ import { BrandMark } from "@/components/ui";
 
 const ICONS: Record<string, LucideIcon> = {
   today: CalendarDays, payment: HandCoins, expense: ReceiptText, expenses: Receipt, import: Upload, deposits: PiggyBank,
-  bank: Landmark, pnl: ChartColumn, tax: ScrollText, members: Users, payments: Wallet, export: Download, categories: Tags, inbox: Inbox, sources: Cable,
+  bank: Landmark, reports: ChartColumn, tax: ScrollText, members: Users, payments: Wallet, export: Download, categories: Tags, inbox: Inbox, sources: Cable,
 };
 
 export interface NavItem { key: string; href: string; label: string; short?: string }

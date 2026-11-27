@@ -1,33 +1,25 @@
 import Link from "next/link";
-import { DateTime } from "luxon";
-import { notFound } from "next/navigation";
 import { formatMoney } from "@/core/money";
-import { monthlyPnl, rowKey, type PnlRow, type PnlSection } from "@/core/reports/pnl";
-import { can } from "@/core/roles";
+import { pnlReport, rowKey, type PnlRow, type PnlSection } from "@/core/reports/pnl";
 import { TAX_QUESTIONS } from "@/core/onboarding";
 import { ledger } from "@/lib/db";
-import { requireMembership } from "@/lib/session";
-import { MonthNav, PageHeader } from "@/components/ui";
+import { reportPage, type ReportSearch } from "@/lib/reports";
+import { BackLink, PageHeader, PeriodNav } from "@/components/ui";
 
-export default async function Pnl({ params, searchParams }: { params: Promise<{ businessId: string }>; searchParams: Promise<{ month?: string }> }) {
+export default async function Pnl({ params, searchParams }: { params: Promise<{ businessId: string }>; searchParams: Promise<ReportSearch> }) {
   const { businessId } = await params;
-  const m = await requireMembership(businessId);
-  if (!can(m.role, "viewReports")) notFound();
-  const tz = await ledger.tx(m.actor, async (db) => (await db.query("SELECT time_zone FROM businesses WHERE id = $1", [businessId])).rows[0].time_zone);
-  const requested = (await searchParams).month;
-  const month = requested && /^\d{4}-\d{2}$/.test(requested) ? requested : DateTime.now().setZone(tz).toFormat("yyyy-MM");
-  const r = await ledger.tx(m.actor, (db) => monthlyPnl(db, businessId, month));
-  const d = DateTime.fromFormat(month, "yyyy-MM");
+  const { m, ctx, period, range } = await reportPage(businessId, await searchParams);
+  const r = await ledger.tx(m.actor, (db) => pnlReport(db, businessId, range));
   const money = (v: number) => formatMoney(v, r.currency);
   const showFull = r.expenses.some((e) => e.fullAmountMinor !== undefined && e.fullAmountMinor !== e.amountMinor);
 
   const table = (section: PnlSection, rows: PnlRow[], total?: number, label?: string, full = false) => (
     <table>
       <tbody>
-        {rows.length === 0 && <tr><td className="hint">None this month.</td></tr>}
+        {rows.length === 0 && <tr><td className="hint">None in this period.</td></tr>}
         {rows.map((row) => (
           <tr key={(row.categoryId ?? "") + row.name}>
-            <td><Link href={`/b/${businessId}/reports/pnl/detail?month=${month}&section=${section}&row=${encodeURIComponent(rowKey(row))}`}>{row.name}</Link></td>
+            <td><Link href={`/b/${businessId}/reports/pnl/detail?${period.query}&section=${section}&row=${encodeURIComponent(rowKey(row))}`}>{row.name}</Link></td>
             {full && <td className="num hint">{row.fullAmountMinor !== undefined && row.fullAmountMinor !== row.amountMinor ? `of ${money(row.fullAmountMinor)}` : ""}</td>}
             <td className="num">{money(row.amountMinor)}</td>
           </tr>
@@ -39,13 +31,10 @@ export default async function Pnl({ params, searchParams }: { params: Promise<{ 
 
   return (
     <>
+      <BackLink href={`/b/${businessId}/reports`}>Reports</BackLink>
       <PageHeader title="Profit and loss" description={<span className="no-print">Select any line to see the entries behind it.</span>} />
-      <h2 className="print-only">{d.toFormat("LLLL yyyy")}</h2>
-      <MonthNav
-        prevHref={`?month=${d.minus({ months: 1 }).toFormat("yyyy-MM")}`} prevLabel={d.minus({ months: 1 }).toFormat("LLLL")}
-        current={d.toFormat("LLLL yyyy")}
-        nextHref={`?month=${d.plus({ months: 1 }).toFormat("yyyy-MM")}`} nextLabel={d.plus({ months: 1 }).toFormat("LLLL")}
-      />
+      <h2 className="print-only">{period.label}</h2>
+      <PeriodNav period={period} ctx={ctx} />
       {r.unconfirmedSettings.length > 0 && (
         <p className="notice">
           Not yet confirmed with your preparer:{" "}
