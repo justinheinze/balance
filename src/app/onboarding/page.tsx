@@ -8,7 +8,10 @@ export default async function Onboarding() {
   return (
     <main>
       <div className="brand standalone"><BrandMark />Balance</div>
-      <PageHeader title="Set up your business" description="A few questions so the books match how your business works. About two minutes." />
+      <PageHeader
+        title="Set up your business"
+        description={'A few short steps so the books match how your business works, about three minutes. Not sure about something? Pick "Not sure yet" or "Ask my preparer" and change it later in Settings.'}
+      />
       <OnboardingForm defaultTimeZone="America/Chicago" sources={sourceChoices()} />
     </main>
   );

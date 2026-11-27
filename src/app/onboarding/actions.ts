@@ -9,6 +9,16 @@ import { parseRatePercent } from "@/core/sales-tax";
 
 export interface OnboardingState {
   error?: string;
+  /** The form field the error is about, so the step-by-step form can open its step. */
+  field?: string;
+}
+
+/** A Zod issue path as the form field name it came from. */
+function fieldName(path: PropertyKey[]): string | undefined {
+  const [head, key] = path.map(String);
+  if (head === "answers" && key) return `answer.${key}`;
+  if (head === "profile" && key) return `profile.${key}`;
+  return head;
 }
 
 export async function createBusiness(_prev: OnboardingState, form: FormData): Promise<OnboardingState> {
@@ -16,7 +26,8 @@ export async function createBusiness(_prev: OnboardingState, form: FormData): Pr
   const parsed = OnboardingInput.safeParse({
     name: form.get("name"),
     timeZone: form.get("timeZone"),
-    answers: Object.fromEntries(TAX_QUESTIONS.map((q) => [q.key, form.get(`answer.${q.key}`)])),
+    // A question the form left out (it doesn't apply, e.g. no sales tax) stays with the preparer.
+    answers: Object.fromEntries(TAX_QUESTIONS.map((q) => [q.key, form.get(`answer.${q.key}`) ?? ASK])),
     salesTaxRatePercent: form.get("salesTaxRatePercent") || undefined,
     receiptThreshold: form.get("receiptThreshold") || undefined,
     salesTaxFiling: form.get("salesTaxFiling") || undefined,
@@ -30,9 +41,12 @@ export async function createBusiness(_prev: OnboardingState, form: FormData): Pr
       ),
     ),
   });
-  if (!parsed.success) return { error: "Please answer every question. " + parsed.error.issues[0]?.message };
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    return { error: "Please check this answer: " + issue?.message, field: issue && fieldName(issue.path) };
+  }
   const sources = parseSourcesForm(form);
-  if (!sources.success) return { error: "Please check how money comes in. " + sources.error.issues[0]?.message };
+  if (!sources.success) return { error: "Please check how money comes in. " + sources.error.issues[0]?.message, field: "sources." };
   const s = toProfileColumns(sources.data);
   const input = parsed.data;
   const { values, askPreparer } = resolveTaxAnswers(input.answers);

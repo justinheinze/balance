@@ -92,6 +92,8 @@ hover, focus, the "More" sheet opening. Reduced motion turns it off.
 | Question with confirmation and notes | `ol.preparer-questions` of `li`: the question, a "Confirmed <date>" `badge ok`, the current setting as a `hint block`, then `ul.notes` (who, when, text, Withdraw on your own), then `div.question-actions` with "Mark confirmed" and a `details.add-note`. Owner and accountant only. |
 | Undone row | `tr.voided`: muted and struck through, with an "Undone" badge. |
 | Correct or expire a balance | `<AdjustForm>` inside a `details` under the balance it changes, owner and bookkeeper only. |
+| Step-by-step flow | Used by onboarding. One `form.wizard` holds every step so the action gets the whole form. `div.wizard-progress` (Step N of M, then a segmented bar), one `section.card.wizard-step` per step with `data-step`, an `h2` and a one-line `p.step-intro` on why Balance asks, then `div.wizard-nav` with Back and the primary Next. On phones the nav sticks to the bottom of the screen. Follow-up questions go in `fieldset.reveal`, hidden and disabled until an earlier answer calls for them. The last step reviews every answer in `div.review-group`s with a Change button. Steps, their order and review summaries live in `src/core/onboarding-steps.ts`. |
+| Number with a unit | `div.suffix-field` (add `prefix` when the unit comes first) around a `short` input and a `span` with `%` or `$`. |
 | Empty state | `p.empty` inside a panel: one calm sentence saying nothing is waiting. |
 | Status | `span.badge`, `badge ok`, `badge warn`. Short words: "Matched", "Missing", "Off by $2.00". |
 
