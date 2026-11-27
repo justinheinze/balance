@@ -126,3 +126,15 @@ export const AI_FEATURES = {
 } as const satisfies Record<string, { column: string; label: string; needs: AiCapability; help: string }>;
 export type AiFeature = keyof typeof AI_FEATURES;
 export const AI_FEATURE_KEYS = Object.keys(AI_FEATURES) as AiFeature[];
+
+/**
+ * Reads the text of a receipt on Balance's own servers, before anything is
+ * sent anywhere. Implemented under src/adapters/ (an OCR engine for photos,
+ * a text layer reader for PDFs).
+ */
+export interface TextReader {
+  /** Content types it can read. */
+  types: readonly string[];
+  /** The text, top to bottom. Confidence is 0 to 1 for photos, null when the file had a text layer. */
+  read(file: { data: Buffer; contentType: string }): Promise<{ text: string; confidence: number | null }>;
+}

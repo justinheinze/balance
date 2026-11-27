@@ -4,6 +4,10 @@ import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
 import { attachReceipt, receiptFile, receiptProblem } from "@/lib/receipts";
 import { requireMembership } from "@/lib/session";
+import { AI_ERROR_MESSAGES, AiError } from "@/core/assist";
+import { AssistanceError } from "@/core/assistance";
+import { decide } from "@/core/receipt-reading";
+import { readStoredReceipt } from "@/lib/receipt-reading";
 
 export interface AttachState {
   error?: string;
@@ -36,5 +40,33 @@ export async function removeReceipt(businessId: string, expenseId: string, recei
       [receiptId, expenseId, m.actor.userId],
     ),
   );
+  revalidatePath(`/b/${businessId}/expenses/${expenseId}`);
+}
+
+export interface CheckState {
+  error?: string;
+}
+
+/** Reads a stored receipt so it can be compared with the expense. Nothing in the books changes. */
+export async function checkReceipt(businessId: string, expenseId: string, receiptId: string, _prev: CheckState): Promise<CheckState> {
+  const m = await requireMembership(businessId);
+  if (!can(m.role, "recordExpense")) return { error: "Your role can't read receipts." };
+  try {
+    const r = await readStoredReceipt(m.actor, receiptId);
+    if (!r) return { error: "That receipt couldn't be opened." };
+  } catch (e) {
+    if (e instanceof AssistanceError) return { error: e.message };
+    if (e instanceof AiError) return { error: AI_ERROR_MESSAGES[e.code] };
+    throw e;
+  }
+  revalidatePath(`/b/${businessId}/expenses/${expenseId}`);
+  return {};
+}
+
+/** Records the person's verdict on a reading: it matches, or it's wrong. */
+export async function decideReceiptCheck(businessId: string, expenseId: string, suggestionId: string, verdict: "accepted" | "rejected"): Promise<void> {
+  const m = await requireMembership(businessId);
+  if (!can(m.role, "recordExpense")) return;
+  await ledger.tx(m.actor, (db) => decide(db, m.actor, suggestionId, verdict));
   revalidatePath(`/b/${businessId}/expenses/${expenseId}`);
 }

@@ -5,7 +5,11 @@ import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
 import { RECEIPT_ACCEPT } from "@/lib/receipts";
 import { requireMembership } from "@/lib/session";
-import { removeReceipt } from "./actions";
+import { decideReceiptCheck, removeReceipt } from "./actions";
+import { CheckReceipt } from "./CheckReceipt";
+import { receiptCheck } from "@/core/receipt-reading";
+import { canReadReceipts } from "@/lib/receipt-reading";
+import { DateTime } from "luxon";
 import { AttachReceipt } from "./AttachReceipt";
 import { BackLink, PageHeader } from "@/components/ui";
 import { listCategories } from "@/core/categories";
@@ -40,10 +44,16 @@ export default async function Expense({ params }: { params: Promise<{ businessId
          FROM receipts WHERE expense_id = $1 AND voided_at IS NULL ORDER BY uploaded_at`,
       [expenseId, businessId],
     );
-    return { expense, lines: lines.rows, receipts: receipts.rows, categories: await listCategories(db, businessId) };
+    return {
+      expense, lines: lines.rows, receipts: receipts.rows, categories: await listCategories(db, businessId),
+      check: await receiptCheck(db, businessId, expenseId),
+    };
   });
   if (!data) notFound();
-  const { expense, lines, receipts, categories } = data;
+  const { expense, lines, receipts, categories, check } = data;
+  const canRead = receipts.length > 0 && can(m.role, "recordExpense") && (await canReadReceipts(m.actor));
+  const readable = (t: string) => ["image/jpeg", "image/png", "image/webp", "application/pdf"].includes(t);
+  const day = (iso: string) => DateTime.fromISO(iso).toFormat("LLLL d, yyyy");
   const canFix = can(m.role, "editCategories");
   const money = (v: number | string) => formatMoney(Number(v), expense.currency);
   const canEdit = can(m.role, "recordExpense");
@@ -84,6 +94,11 @@ export default async function Expense({ params }: { params: Promise<{ businessId
                     </a>
                     <span className="hint"> · added {r.day}</span>
                   </td>
+                  {canRead && (
+                    <td className="num">
+                      {readable(r.content_type) && <CheckReceipt businessId={businessId} expenseId={expenseId} receiptId={r.id} />}
+                    </td>
+                  )}
                   {canEdit && (
                     <td className="num">
                       <form action={removeReceipt.bind(null, businessId, expenseId, r.id)}>
@@ -95,6 +110,23 @@ export default async function Expense({ params }: { params: Promise<{ businessId
               ))}
             </tbody>
           </table>
+        )}
+        {check && (
+          <div className="notice" role="status" style={{ marginTop: 12 }}>
+            <p><strong>What the receipt says</strong></p>
+            <ul>
+              <li>Total: {check.totalMinor === null ? "not found" : money(check.totalMinor)}{check.matches.total === false && " (the expense says " + money(expense.amount_minor) + ")"}{check.matches.total && " (matches)"}</li>
+              <li>Date: {check.date === null ? "not found" : day(check.date)}{check.matches.date === false && ` (the expense says ${expense.day})`}{check.matches.date && " (matches)"}</li>
+              <li>Vendor: {check.vendor ?? "not found"}{check.matches.vendor === false && ` (the expense says ${expense.vendor ?? "no vendor"})`}{check.matches.vendor && " (matches)"}</li>
+            </ul>
+            {Object.values(check.matches).includes(false) && (
+              <p className="hint">If the expense is wrong, void it and enter it again with the receipt. Balance doesn't change it for you.</p>
+            )}
+            <div style={{ display: "flex", gap: 12 }}>
+              <form action={decideReceiptCheck.bind(null, businessId, expenseId, check.suggestionId, "accepted")}><button type="submit">The receipt reading is right</button></form>
+              <form action={decideReceiptCheck.bind(null, businessId, expenseId, check.suggestionId, "rejected")}><button className="link" type="submit">It misread the receipt</button></form>
+            </div>
+          </div>
         )}
         {canEdit && <AttachReceipt businessId={businessId} expenseId={expenseId} accept={RECEIPT_ACCEPT} />}
       </section>
