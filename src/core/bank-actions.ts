@@ -12,6 +12,7 @@ import type { Adapter, Connection } from "./adapter";
 import type { Actor, Ledger } from "./ledger";
 import { openBankLines, loadRules } from "./inbox";
 import { firstMatch, normalizeText, RuleConditions, suggestVendorName } from "./rules";
+import { settleCategorySuggestion } from "./suggestions";
 
 export class BankActionError extends Error {}
 
@@ -74,6 +75,7 @@ export async function expenseFromBankLine(
     [actor.businessId, line.id, expenseId],
   );
   if (matched.rowCount !== 1) throw new BankActionError("Couldn't match the bank line to the new expense.");
+  await settleCategorySuggestion(db, actor.businessId, line.id, opts.categoryId);
   return expenseId;
 }
 

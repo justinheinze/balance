@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowDownLeft, ArrowUpRight, Check, CheckCheck, CircleAlert, Link2, PlugZap, Undo2 } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Check, CheckCheck, CircleAlert, Link2, PlugZap, Sparkles, Undo2 } from "lucide-react";
 import { listCategories } from "@/core/categories";
 import { DISMISS_REASONS, loadInbox, recentDismissals, type InboxItem } from "@/core/inbox";
 import { formatMoney } from "@/core/money";
@@ -10,8 +10,11 @@ import { requireMembership } from "@/lib/session";
 import { planFor, PROFILE_SOURCE_COLUMNS } from "@/lib/sources";
 import { PageHeader } from "@/components/ui";
 import {
-  addExpenseFromLine, confirmAllMatches, confirmSuggestedMatch, recordPaymentFromLine, retryConnection, setAside, undoSetAside,
+  addExpenseFromLine, confirmAllMatches, confirmSuggestedMatch, recordPaymentFromLine, retryConnection, setAside, suggestCategoriesAction, undoSetAside,
 } from "./actions";
+import { whyUnavailable } from "@/core/assistance";
+import { linesWaitingForSuggestions } from "@/core/category-suggestions";
+import { aiDeps } from "@/lib/assistance";
 
 const DONE: Record<string, string> = {
   expense: "Expense added and matched to its bank line.",
@@ -43,7 +46,7 @@ export default async function Inbox({ params, searchParams }: {
   const m = await requireMembership(businessId);
   if (!can(m.role, "viewReports")) notFound();
   const act = can(m.role, "reviewInbox");
-  const { inbox, categories, currency, dismissed } = await ledger.tx(m.actor, async (db) => {
+  const { inbox, categories, currency, dismissed, canSuggest } = await ledger.tx(m.actor, async (db) => {
     const profile = (await db.query(`SELECT ${PROFILE_SOURCE_COLUMNS} FROM business_profiles WHERE business_id = $1`, [businessId])).rows[0];
     const { features } = planFor(profile);
     return {
@@ -51,6 +54,9 @@ export default async function Inbox({ params, searchParams }: {
       categories: (await listCategories(db, businessId)).filter((c) => c.type === "expense"),
       currency: (await db.query("SELECT currency FROM businesses WHERE id = $1", [businessId])).rows[0].currency as string,
       dismissed: await recentDismissals(db, businessId),
+      // Offer the category helper when it's on, has a key, and there's spending it hasn't looked at.
+      canSuggest: act && features.bank && !(await whyUnavailable(db, aiDeps().adapters, businessId, "categories", "choose"))
+        ? await linesWaitingForSuggestions(db, businessId) : 0,
     };
   });
   const money = (v: number) => formatMoney(v, currency);
@@ -101,15 +107,20 @@ export default async function Inbox({ params, searchParams }: {
       case "money_out":
         return act ? (
           <div className="sort-out">
-            <form action={addExpenseFromLine.bind(null, businessId, i.id)} className="sort-form">
+            {/* Keyed by the suggestion so a new suggestion replaces the preselected category after the page refreshes. */}
+            <form action={addExpenseFromLine.bind(null, businessId, i.id)} className="sort-form"
+              key={i.suggestion?.categoryId ?? i.aiSuggestion?.categoryId ?? "none"}>
               <div className="row">
                 <div>
                   <label htmlFor={`cat-${i.id}`}>Category</label>
-                  <select id={`cat-${i.id}`} name="categoryId" required defaultValue={i.suggestion?.categoryId ?? ""}>
+                  <select id={`cat-${i.id}`} name="categoryId" required defaultValue={i.suggestion?.categoryId ?? i.aiSuggestion?.categoryId ?? ""}>
                     <option value="" disabled>Choose…</option>
                     {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                   </select>
                   {i.suggestion && <p className="hint">Suggested by your rule: {i.suggestion.ruleName}</p>}
+                  {i.aiSuggestion && (
+                    <p className="hint"><Sparkles size={14} aria-hidden /> {i.aiSuggestion.confidence >= 0.7 ? "Suggested by the category helper" : "The category helper's guess. Check it"}</p>
+                  )}
                 </div>
                 <div>
                   <label htmlFor={`vendor-${i.id}`}>Vendor</label>
@@ -148,7 +159,9 @@ export default async function Inbox({ params, searchParams }: {
 
   return (
     <>
-      {q.done && <p className="notice ok" role="status">{q.done === "matches" ? `Confirmed ${q.n ?? 0} match${q.n === "1" ? "" : "es"}.` : DONE[q.done]}</p>}
+      {q.done && <p className="notice ok" role="status">{q.done === "matches" ? `Confirmed ${q.n ?? 0} match${q.n === "1" ? "" : "es"}.`
+        : q.done === "suggested" ? (q.n === "0" ? "No confident suggestions this time. Choose those categories yourself." : `Suggested a category for ${q.n} line${q.n === "1" ? "" : "s"}. Check each one, then add the expense.`)
+        : DONE[q.done]}</p>}
       {q.error && <p className="error" role="alert">{q.error}</p>}
       <PageHeader
         title="Inbox"
@@ -166,6 +179,11 @@ export default async function Inbox({ params, searchParams }: {
         return (
           <section className="card inbox-group" key={g.title}>
             <h2>{g.title} <span className="badge">{items.length}</span></h2>
+            {g.kinds.includes("money_out") && canSuggest > 0 && (
+              <form action={suggestCategoriesAction.bind(null, businessId)} className="item-actions">
+                <button className="small" type="submit"><Sparkles size={16} aria-hidden />Suggest categories for {Math.min(canSuggest, 40)} line{canSuggest === 1 ? "" : "s"}</button>
+              </form>
+            )}
             <ul className="inbox-items">
               {items.map((i) => {
                 const amount = amountOf(i);

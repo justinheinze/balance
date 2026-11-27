@@ -2,53 +2,9 @@
 import Papa from "papaparse";
 import { useMemo, useState, useTransition } from "react";
 import { formatMoney } from "@/core/money";
-import { previewImport, runImport, type ImportState } from "./actions";
-
-type Target = "payments" | "payouts" | "bank_transactions";
-interface Field { key: string; label: string; required?: boolean; hint?: string; guess: RegExp; only?: "giftCards" | "packages" | "retail" | "salesTax" }
-
-const TARGETS: Record<Target, string> = {
-  payments: "Payments from clients",
-  payouts: "Deposits from a card processor",
-  bank_transactions: "A bank or card statement",
-};
-
-const FIELDS: Record<Target, Field[]> = {
-  payments: [
-    { key: "date", label: "Date", required: true, guess: /date/ },
-    { key: "time", label: "Time", guess: /time/ },
-    { key: "client", label: "Client name", guess: /client|customer|name/ },
-    { key: "lines.service", label: "Service amount", guess: /service|treatment|appointment/ },
-    { key: "lines.product", label: "Product amount", guess: /product|retail|item/, only: "retail" },
-    { key: "lines.tip", label: "Tip", guess: /tip|gratuity/ },
-    { key: "lines.sales_tax", label: "Sales tax", guess: /tax/, only: "salesTax" },
-    { key: "lines.discount", label: "Discount", guess: /discount|promo/ },
-    { key: "lines.gift_card_sale", label: "Gift card sold", guess: /gift.*(sale|sold)/, only: "giftCards" },
-    { key: "lines.package_sale", label: "Package or membership sold", guess: /package|membership/, only: "packages" },
-    { key: "gross", label: "Total collected", hint: "If chosen, each row's total is checked against the amounts above.", guess: /total|gross|collected/ },
-    { key: "fee", label: "Processing fee", guess: /fee/ },
-    { key: "tender", label: "Payment method", guess: /method|tender|payment type/ },
-    { key: "cardLastFour", label: "Card last 4", guess: /last ?(4|four)/ },
-    { key: "payoutId", label: "Deposit ID", hint: "Links each payment to the deposit it was paid out in.", guess: /deposit|payout|transfer/ },
-    { key: "id", label: "Transaction ID", hint: "Recommended when the export has one.", guess: /\bid\b|reference|transaction (id|number)|receipt (id|number)/ },
-  ],
-  payouts: [
-    { key: "id", label: "Deposit ID", required: true, guess: /\bid\b|reference/ },
-    { key: "date", label: "Deposit date", required: true, guess: /date/ },
-    { key: "gross", label: "Gross amount", required: true, guess: /gross|sales|total/ },
-    { key: "fees", label: "Fees", required: true, guess: /fee/ },
-    { key: "refunds", label: "Refunds", guess: /refund/ },
-    { key: "net", label: "Net deposited", required: true, guess: /net|deposit(ed)? amount|amount/ },
-  ],
-  bank_transactions: [
-    { key: "date", label: "Date", required: true, guess: /date/ },
-    { key: "description", label: "Description", required: true, guess: /description|memo|payee|details/ },
-    { key: "amount", label: "Amount (one column)", guess: /^amount$|amount/ },
-    { key: "debit", label: "Money out (debit)", guess: /debit|withdrawal|money out/ },
-    { key: "credit", label: "Money in (credit)", guess: /credit|deposit|money in/ },
-    { key: "id", label: "Transaction ID", hint: "Recommended when the export has one.", guess: /\bid\b|reference/ },
-  ],
-};
+import { guessColumnsAction, previewImport, runImport, type GuessState, type ImportState } from "./actions";
+import { Sparkles } from "lucide-react";
+import { FIELDS, TARGETS, type Field, type Target } from "@/core/import-fields";
 
 const DATE_FORMATS = ["MM/DD/YYYY", "M/D/YYYY", "YYYY-MM-DD", "DD/MM/YYYY", "D/M/YYYY"];
 const TENDER_LABELS: Record<string, string> = { card: "Card", cash: "Cash", check: "Check", transfer: "Bank transfer", gift_card: "Gift card", other: "Other" };
@@ -89,8 +45,10 @@ function guessTender(value: string): string {
   return "other";
 }
 
-export function ImportWizard({ businessId, formats, accounts, currency, tenders, show }: {
+export function ImportWizard({ businessId, formats, accounts, currency, tenders, show, canGuess = false }: {
   businessId: string;
+  /** The column helper is on and has a key. */
+  canGuess?: boolean;
   formats: { id: string; name: string; target: string }[];
   accounts: { id: string; label: string }[];
   currency: string;
@@ -114,6 +72,8 @@ export function ImportWizard({ businessId, formats, accounts, currency, tenders,
   const [accountType, setAccountType] = useState("checking");
   const [state, setState] = useState<ImportState>({});
   const [pending, start] = useTransition();
+  const [guess, setGuess] = useState<GuessState | null>(null);
+  const [guessing, startGuess] = useTransition();
 
   const fields = FIELDS[target].filter((f) => !f.only || show[f.only]);
   // Any change to the choices makes an earlier check stale.
@@ -124,6 +84,26 @@ export function ImportWizard({ businessId, formats, accounts, currency, tenders,
     setCols(g);
     setDateFormat(guessDateFormat(g.date ? rs[0]?.[g.date]?.trim() : undefined));
     setTenderValues({});
+    setGuess(null);
+  }
+
+  function askHelper() {
+    startGuess(async () => {
+      const g = await guessColumnsAction(businessId, { target, fieldKeys: fields.map((f) => f.key), headers, rows: rows.slice(0, 20) });
+      setGuess(g);
+      if (g.error || !g.columns) return;
+      const next = { ...cols };
+      // The helper's picks replace the name-based guesses; a column it used can't stay on another field.
+      for (const [k, v] of Object.entries(next)) if (Object.values(g.columns).includes(v) && g.columns[k] !== v) delete next[k];
+      Object.assign(next, g.columns);
+      if (target === "bank_transactions") {
+        if (g.columns.amount) { delete next.debit; delete next.credit; }
+        if (g.columns.debit && g.columns.credit) delete next.amount;
+      }
+      setCols(next);
+      if (g.columns.date) setDateFormat(guessDateFormat(rows[0]?.[g.columns.date]?.trim()));
+      changed();
+    });
   }
 
   function chooseFile(f: File | null) {
@@ -203,6 +183,7 @@ export function ImportWizard({ businessId, formats, accounts, currency, tenders,
       form.set("name", name);
       form.set("accountNickname", accountNickname);
       form.set("accountType", accountType);
+      if (guess?.suggestionId) form.set("suggestionId", guess.suggestionId);
     }
     start(async () => setState(await action(businessId, form)));
   }
@@ -280,6 +261,22 @@ export function ImportWizard({ businessId, formats, accounts, currency, tenders,
           <section className="card">
             <h2>Which column is which?</h2>
             <p className="hint">We guessed from the column names. Check each one, and leave blank anything the file doesn't have.</p>
+            {canGuess && (
+              <div className="add-row">
+                <button type="button" onClick={askHelper} disabled={guessing}>
+                  <Sparkles size={18} aria-hidden />{guessing ? "Asking the column helper…" : "Ask the column helper"}
+                </button>
+              </div>
+            )}
+            {canGuess && !guess && <p className="hint">It sees the column names and what kind of values each holds, never names or descriptions from the file.</p>}
+            {guess?.error && <p className="error" role="alert">{guess.error}</p>}
+            {guess?.columns && (
+              <p className="notice" role="status">
+                {Object.keys(guess.columns).length === 0
+                  ? "The helper wasn't sure of any column. Choose them below."
+                  : `The helper chose ${Object.keys(guess.columns).length} column${Object.keys(guess.columns).length === 1 ? "" : "s"}. Check them before importing.`}
+              </p>
+            )}
             {fields.map((f) => (
               <div key={f.key}>
                 <label htmlFor={`col-${f.key}`}>{f.label}{f.required && " (required)"}</label>

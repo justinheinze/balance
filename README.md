@@ -67,6 +67,23 @@ saved one (`src/core/receipt-reading.ts`):
    (or rejected if the person changed the total or date); on a saved expense, a
    person says whether the reading was right. It never edits an expense.
 
+### Category suggestions and column guesses
+
+- **Spending to sort** (`src/core/category-suggestions.ts`): "Suggest categories"
+  in the review inbox asks a `choose` model to pick one of the business's own
+  expense categories for each open money-out line that no rule catches. It sees
+  the redacted description, amount and date, and how similar lines were sorted
+  before. Confident picks (0.35 and up) preselect the category; the person
+  still adds the expense. Each line is asked about once. Adding the expense with
+  the suggested category accepts it; another category or setting the line
+  aside rejects it (`src/core/suggestions.ts`).
+- **New CSV formats** (`src/core/import-mapping-guess.ts`): "Ask the column
+  helper" on the import screen picks a column for each field. The model sees
+  column names and the shape of each column's values, with examples only for
+  dates, times, amounts and payment method words, never names or descriptions.
+  Picks under 0.5 are left for the person. Importing with every picked column
+  kept accepts the guess.
+
 ## Connected assistants (MCP)
 
 Assistants can read a business's books over the Model Context Protocol at

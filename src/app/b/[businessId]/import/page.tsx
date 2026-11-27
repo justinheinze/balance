@@ -6,6 +6,8 @@ import { formOptions } from "@/lib/queries";
 import { requireMembership } from "@/lib/session";
 import { ImportWizard } from "./ImportWizard";
 import { PageHeader } from "@/components/ui";
+import { whyUnavailable } from "@/core/assistance";
+import { aiDeps } from "@/lib/assistance";
 
 export default async function Import({ params }: { params: Promise<{ businessId: string }> }) {
   const { businessId } = await params;
@@ -21,6 +23,7 @@ export default async function Import({ params }: { params: Promise<{ businessId:
       )
     ).rows as { id: string; name: string; target: string }[],
   );
+  const canGuess = await ledger.tx(m.actor, async (db) => !(await whyUnavailable(db, aiDeps().adapters, businessId, "import_mapping", "choose")));
   return (
     <>
       <PageHeader
@@ -29,6 +32,7 @@ export default async function Import({ params }: { params: Promise<{ businessId:
       />
       <ImportWizard
         businessId={businessId}
+        canGuess={canGuess}
         formats={formats}
         accounts={options.accounts}
         currency={options.currency}
