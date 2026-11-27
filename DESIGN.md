@@ -52,11 +52,20 @@ hover, focus, the "More" sheet opening. Reduced motion turns it off.
 ## Layout
 
 - `src/app/b/[businessId]/layout.tsx` + `AppNav.tsx` build the shell. Desktop
-  (960 px and up): eucalyptus side rail with three groups, Front desk, Books,
-  Settings. Phone and tablet: eucalyptus header with the business name, and a
-  bottom tab bar with Today, Payment, Expense, Reports and More (a sheet with the rest).
-  Add a new screen by adding one item to `groups` in the layout, behind the same
-  `can(role, …)` check as its page.
+  (960 px and up): eucalyptus side rail with, top to bottom, two quiet
+  "+ Payment" / "+ Expense" buttons, the daily loop with no label (Today, Inbox,
+  Payments, Expenses, Reports), a "Tracking" group holding only what onboarding
+  turned on (Practitioners, Packages, Gift cards, Deposits, Bank), and a smaller
+  foot under a hairline (Import, Export, Settings, Sign out). Phone and tablet:
+  eucalyptus header with the business name, and a bottom tab bar with Today,
+  Payment, Expense, Reports and More; the More sheet repeats the rail's groups in
+  two columns so it fits without scrolling.
+  Settings is one entry: `/settings` is a hub (`LinkList`) built from
+  `settings/sections.ts`, and every settings screen gets a "Settings" back link
+  from `settings/layout.tsx`. Add a settings screen there, not to the rail.
+  Add any other screen by adding one item to `groups` (or `utility` for an
+  occasional tool) in the layout, behind the same `can(role, …)` check as its
+  page. Keep the unlabeled first group to five entries.
 - Content column: 720 px for standalone pages, 880 px inside the app.
 
 ## Components

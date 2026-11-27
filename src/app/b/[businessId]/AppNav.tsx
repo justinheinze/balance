@@ -3,21 +3,31 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import {
-  CalendarDays, ChartColumn, Gift, Ticket, Inbox, Cable, Download, Ellipsis, Wallet, Tags, HandCoins, Landmark, LogOut, PiggyBank, Receipt, ReceiptText, ScrollText, Upload, Users, Contact,
+  CalendarDays, ChartColumn, Gift, Ticket, Inbox, Download, Ellipsis, Wallet, HandCoins, Landmark, LogOut, PiggyBank, Plus, Receipt, ReceiptText, Settings, Upload, Contact,
   type LucideIcon,
 } from "lucide-react";
 import { BrandMark } from "@/components/ui";
 
 const ICONS: Record<string, LucideIcon> = {
   today: CalendarDays, payment: HandCoins, expense: ReceiptText, expenses: Receipt, import: Upload, deposits: PiggyBank,
-  bank: Landmark, reports: ChartColumn, tax: ScrollText, members: Users, payments: Wallet, export: Download, categories: Tags, inbox: Inbox, sources: Cable, packages: Ticket, giftcards: Gift, practitioners: Contact,
+  bank: Landmark, reports: ChartColumn, payments: Wallet, export: Download, inbox: Inbox, packages: Ticket, giftcards: Gift,
+  practitioners: Contact, settings: Settings,
 };
 
 export interface NavItem { key: string; href: string; label: string; short?: string }
-export interface NavGroup { label: string; items: NavItem[] }
+/** A run of menu entries. The first group has no label: it is the daily loop. */
+export interface NavGroup { label?: string; items: NavItem[] }
 
-export function AppNav({ base, business, role, groups, tabs, signOut, others = [] }: {
-  base: string; business: string; role: string; groups: NavGroup[]; tabs: string[]; signOut: () => Promise<void>;
+export function AppNav({ base, business, role, actions, groups, utility, tabs, signOut, others = [] }: {
+  base: string; business: string; role: string;
+  /** "New payment" and "New expense": buttons above the menu on desktop. */
+  actions: NavItem[];
+  groups: NavGroup[];
+  /** Occasional tools (Import, Export, Settings), set smaller at the foot. */
+  utility: NavItem[];
+  /** Keys shown in the phone tab bar; everything else goes in More. */
+  tabs: string[];
+  signOut: () => Promise<void>;
   /** The member's other businesses, for the switcher. */
   others?: { href: string; name: string }[];
 }) {
@@ -27,22 +37,40 @@ export function AppNav({ base, business, role, groups, tabs, signOut, others = [
   // Close the "More" sheet after navigating.
   useEffect(() => { if (more.current) more.current.open = false; }, [path]);
 
-  const all = groups.flatMap((g) => g.items);
+  const all = [...actions, ...groups.flatMap((g) => g.items), ...utility];
   const tabItems = tabs.map((k) => all.find((i) => i.key === k)).filter((i): i is NavItem => !!i);
-  const rest = groups.map((g) => ({ ...g, items: g.items.filter((i) => !tabs.includes(i.key)) })).filter((g) => g.items.length > 0);
-  const moreCurrent = rest.some((g) => g.items.some((i) => isCurrent(i.href)));
+  const notTab = (i: NavItem) => !tabs.includes(i.key);
+  const sheetActions = actions.filter(notTab);
+  const sheetGroups = groups.map((g) => ({ ...g, items: g.items.filter(notTab) })).filter((g) => g.items.length > 0);
+  const sheetUtility = utility.filter(notTab);
+  const moreCurrent = [...sheetActions, ...sheetGroups.flatMap((g) => g.items), ...sheetUtility].some((i) => isCurrent(i.href));
 
-  const link = (i: NavItem) => {
+  const link = (i: NavItem, className = "nav-link", size = 20) => {
     const Icon = ICONS[i.key];
     return (
-      <Link key={i.key} href={i.href} className="nav-link" aria-current={isCurrent(i.href) ? "page" : undefined}>
-        {Icon && <Icon size={20} aria-hidden />}{i.label}
+      <Link key={i.key} href={i.href} className={className} aria-current={isCurrent(i.href) ? "page" : undefined}>
+        {Icon && <Icon size={size} aria-hidden />}{i.label}
       </Link>
     );
   };
+  const groupList = (gs: NavGroup[]) => gs.map((g, n) => (
+    <div className="nav-group" key={g.label ?? n}>
+      {g.label && <p className="nav-group-label">{g.label}</p>}
+      {g.items.map((i) => link(i))}
+    </div>
+  ));
+  const actionRow = (items: NavItem[]) => items.length > 0 && (
+    <div className="nav-actions">
+      {items.map((i) => (
+        <Link key={i.key} href={i.href} className="nav-action" aria-current={isCurrent(i.href) ? "page" : undefined} aria-label={`New ${i.label.toLowerCase()}`}>
+          <Plus size={18} aria-hidden />{i.label}
+        </Link>
+      ))}
+    </div>
+  );
   const signOutForm = (
     <form action={signOut}>
-      <button type="submit" className="nav-link"><LogOut size={20} aria-hidden />Sign out</button>
+      <button type="submit" className="nav-link small"><LogOut size={18} aria-hidden />Sign out</button>
     </form>
   );
 
@@ -62,13 +90,12 @@ export function AppNav({ base, business, role, groups, tabs, signOut, others = [
             {others.map((o) => <Link key={o.href} href={o.href}>{o.name}</Link>)}
           </details>
         )}
-        {groups.map((g) => (
-          <div className="nav-group" key={g.label}>
-            <p className="nav-group-label">{g.label}</p>
-            {g.items.map(link)}
-          </div>
-        ))}
-        <div className="signout">{signOutForm}</div>
+        {actionRow(actions)}
+        {groupList(groups)}
+        <div className="nav-foot">
+          {utility.map((i) => link(i, "nav-link small", 18))}
+          {signOutForm}
+        </div>
       </nav>
 
       <nav className="tabbar" aria-label="Main">
@@ -83,13 +110,12 @@ export function AppNav({ base, business, role, groups, tabs, signOut, others = [
         <details className="more" ref={more}>
           <summary className="tab" aria-current={moreCurrent ? "page" : undefined}><Ellipsis size={24} aria-hidden />More</summary>
           <div className="sheet">
-            {rest.map((g) => (
-              <div className="nav-group" key={g.label}>
-                <p className="nav-group-label">{g.label}</p>
-                {g.items.map(link)}
-              </div>
-            ))}
-            {signOutForm}
+            {actionRow(sheetActions)}
+            {groupList(sheetGroups)}
+            <div className="nav-foot">
+              {sheetUtility.map((i) => link(i, "nav-link small", 18))}
+              {signOutForm}
+            </div>
           </div>
         </details>
       </nav>
