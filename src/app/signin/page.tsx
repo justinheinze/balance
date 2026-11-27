@@ -1,12 +1,15 @@
+import { BrandMark } from "@/components/ui";
 import { signIn } from "@/lib/auth";
 
 export default async function SignIn({ searchParams }: { searchParams: Promise<{ sent?: string }> }) {
   const { sent } = await searchParams;
   return (
-    <main>
+    <main className="signin">
+      <div className="brand standalone"><BrandMark />Balance</div>
       <h1>Sign in</h1>
+      <p className="hint">Bookkeeping for the front desk and the back office.</p>
       {sent ? (
-        <p className="card">Check your email for a sign-in link. It works once and expires in 24 hours.</p>
+        <p className="notice ok">Check your email for a sign-in link. It works once and expires in 24 hours.</p>
       ) : (
         <form
           className="card"

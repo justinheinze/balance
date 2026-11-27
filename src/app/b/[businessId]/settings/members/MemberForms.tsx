@@ -18,7 +18,7 @@ export function AddMember({ businessId, roles }: { businessId: string; roles: Ro
       </select>
       <p className="hint">No invitation is emailed yet. Tell them to sign in at this site with this address; the sign-in link goes to their inbox.</p>
       {state.error && <p className="error" role="alert">{state.error}</p>}
-      {state.message && <p className="notice" role="status">{state.message}</p>}
+      {state.message && <p className="notice ok" role="status">{state.message}</p>}
       <button className="primary" type="submit" disabled={pending}>{pending ? "Adding…" : "Add member"}</button>
     </form>
   );
@@ -29,18 +29,20 @@ export function MemberRow({ businessId, member, roles, isYou }: { businessId: st
   const [removed, remove, removing] = useActionState(removeMemberAction.bind(null, businessId, member.userId), start);
   const error = changed.error ?? removed.error;
   return (
-    <div style={{ padding: "12px 0", borderBottom: "1px solid var(--line)" }}>
-      <strong style={{ overflowWrap: "anywhere" }}>{member.email}</strong>{isYou && <span className="hint"> (you)</span>}
-      <div className="hint">{member.hasSignedIn ? "Has signed in" : "Hasn't signed in yet"}</div>
-      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginTop: 8 }}>
-        <form action={change} key={`${member.role}-${changed.round}`} style={{ display: "flex", gap: 8, flex: "1 1 220px" }}>
-          <select name="role" defaultValue={member.role} aria-label={`Role for ${member.email}`} style={{ flex: 1, margin: 0 }}>
+    <div className="member">
+      <div className="who">
+        <strong>{member.email}</strong>{isYou && <span className="hint"> (you)</span>}
+        <div>{member.hasSignedIn ? <span className="badge ok">Has signed in</span> : <span className="badge">Hasn't signed in yet</span>}</div>
+      </div>
+      <div className="member-actions">
+        <form action={change} key={`${member.role}-${changed.round}`} className="role-form">
+          <select name="role" defaultValue={member.role} aria-label={`Role for ${member.email}`}>
             {roles.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </select>
           <button type="submit" disabled={changing}>{changing ? "Saving…" : "Save"}</button>
         </form>
         <form action={remove}>
-          <button className="link" type="submit" disabled={removing}>{removing ? "Removing…" : "Remove access"}</button>
+          <button className="danger" type="submit" disabled={removing}>{removing ? "Removing…" : "Remove access"}</button>
         </form>
       </div>
       {error && <p className="error" role="alert">{error}</p>}
