@@ -1,6 +1,15 @@
 /** @type {import('next').NextConfig} */
 const config = {
-  serverExternalPackages: ["pg"],
+  // The receipt reader loads its WebAssembly engine and language data from disk at run time.
+  serverExternalPackages: ["pg", "tesseract.js", "tesseract.js-core", "@tesseract.js-data/eng", "unpdf"],
+  outputFileTracingIncludes: {
+    "/b/[businessId]/expenses/**": [
+      "./node_modules/@tesseract.js-data/eng/4.0.0/**",
+      "./node_modules/.pnpm/@tesseract.js-data+eng@*/node_modules/@tesseract.js-data/eng/4.0.0/**",
+      "./node_modules/.pnpm/tesseract.js-core@*/node_modules/tesseract.js-core/*.{js,wasm}",
+      "./node_modules/.pnpm/tesseract.js@*/node_modules/tesseract.js/src/**",
+    ],
+  },
   // The assistant consent screen must not be shown inside another site's frame.
   async headers() {
     return [{ source: "/oauth/:path*", headers: [{ key: "X-Frame-Options", value: "DENY" }, { key: "Content-Security-Policy", value: "frame-ancestors 'none'" }] }];

@@ -25,6 +25,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.9.0",
+    "@tesseract.js-data/eng": "1.0.0",
     "@vercel/blob": "^2.9.0",
     "drizzle-orm": "^0.45.4",
     "fflate": "0.8.2",
@@ -38,6 +39,8 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "server-only": "^0.0.1",
+    "tesseract.js": "7.0.0",
+    "unpdf": "2.1.0",
     "zod": "^4.6.7"
   }
 }

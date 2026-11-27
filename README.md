@@ -50,6 +50,23 @@ one call. Only the owner adds or removes keys; bookkeepers can use them.
 - Nothing reaches the books until a person accepts it. Changes made through an
   assistant are marked in `audit_log.via`.
 
+### Reading receipts
+
+"Fill in from the receipt" on a new expense, and "Check against expense" on a
+saved one (`src/core/receipt-reading.ts`):
+
+1. Balance reads the receipt's text on its own server: OCR for JPEG, PNG and
+   WebP photos, the text layer for PDFs (`src/adapters/ocr`). HEIC can be stored
+   but not read yet.
+2. The text is redacted, and Balance lists every amount, date and name on it
+   (`src/core/receipt-candidates.ts`).
+3. A `choose` model picks the total, date and vendor among those options, with a
+   confidence for each. Picks under 0.7 go to an `extract` model with the same
+   redacted text, plus the photo only when the owner turned on sending photos.
+4. The result is an `ai_suggestions` row. Saving the expense marks it accepted
+   (or rejected if the person changed the total or date); on a saved expense, a
+   person says whether the reading was right. It never edits an expense.
+
 ## Connected assistants (MCP)
 
 Assistants can read a business's books over the Model Context Protocol at

@@ -3,7 +3,11 @@ import { randomUUID } from "node:crypto";
 import { manualAdapter } from "@/adapters/manual";
 import { AdapterInputError } from "@/core/adapter";
 import { manualConnection } from "@/core/ledger";
-import { parseAmount } from "@/core/money";
+import { minorDigits, parseAmount } from "@/core/money";
+import { AI_ERROR_MESSAGES, AiError } from "@/core/assist";
+import { AssistanceError } from "@/core/assistance";
+import { readReceipt, settleReceiptSuggestion, SURE } from "@/core/receipt-reading";
+import { receiptDeps } from "@/lib/receipt-reading";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
 import { attachReceipt, receiptFile, receiptProblem } from "@/lib/receipts";
@@ -61,6 +65,12 @@ export async function recordExpense(businessId: string, prev: ExpenseState, form
     const expenseId = res.records.find((r) => r.type === "expense")?.id;
     if (!expenseId) return { ...next, ok: true, message: "Already saved." }; // identical resubmit
 
+    const suggestionId = String(form.get("suggestionId") ?? "");
+    if (/^[0-9a-f-]{36}$/.test(suggestionId)) {
+      const totalMinor = lines.reduce((t, l) => t + l.amountMinor, 0);
+      await ledger.tx(m.actor, (db) => settleReceiptSuggestion(db, m.actor, suggestionId, { totalMinor, date: body.incurredOn }));
+    }
+
     if (file && !(await attachReceipt(m.actor, expenseId, file))) {
       return { ...next, ok: true, expenseId, message: "Expense saved, but the receipt didn't upload. Open the expense to try again." };
     }
@@ -68,6 +78,46 @@ export async function recordExpense(businessId: string, prev: ExpenseState, form
   } catch (e) {
     if (e instanceof AdapterInputError || (e instanceof Error && e.name === "MoneyParseError")) return { ...prev, error: e.message };
     if (e instanceof Error && /amount/i.test(e.message)) return { ...prev, error: e.message };
+    throw e;
+  }
+}
+
+export interface ReceiptFill {
+  error?: string;
+  suggestionId?: string;
+  amount?: string;
+  date?: string;
+  vendorId?: string;
+  vendor?: string;
+  /** Fields the helper wasn't sure of, in words, for the "check these" note. */
+  unsure?: string[];
+  sentPhoto?: boolean;
+}
+
+/** Reads the chosen receipt and returns what to fill in. Nothing is saved to the books. */
+export async function fillFromReceipt(businessId: string, form: FormData): Promise<ReceiptFill> {
+  const m = await requireMembership(businessId);
+  if (!can(m.role, "recordExpense")) return { error: "Your role can't record expenses." };
+  const file = receiptFile(form.get("receipt"));
+  if (!file) return { error: "Choose a photo or PDF first." };
+  const problem = receiptProblem(file);
+  if (problem) return { error: problem };
+  try {
+    const r = await readReceipt(receiptDeps(), m.actor, { data: Buffer.from(await file.arrayBuffer()), contentType: file.type });
+    const unsure = (["total", "date", "vendor"] as const)
+      .filter((f) => !r.fields[f] || (r.fields[f]!.by === "choose" && r.fields[f]!.confidence! < SURE))
+      .map((f) => ({ total: "the amount", date: "the date", vendor: "the vendor" })[f]);
+    return {
+      suggestionId: r.suggestionId,
+      ...(r.totalMinor !== null ? { amount: (r.totalMinor / 10 ** minorDigits(r.currency)).toFixed(minorDigits(r.currency)) } : {}),
+      ...(r.date ? { date: r.date } : {}),
+      ...(r.vendorId ? { vendorId: r.vendorId } : r.vendor ? { vendor: r.vendor.slice(0, 120) } : {}),
+      unsure,
+      sentPhoto: r.sentPhoto,
+    };
+  } catch (e) {
+    if (e instanceof AssistanceError) return { error: e.message };
+    if (e instanceof AiError) return { error: AI_ERROR_MESSAGES[e.code] };
     throw e;
   }
 }

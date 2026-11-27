@@ -1,11 +1,13 @@
 "use client";
-import { useActionState, useState } from "react";
+import { useActionState, useRef, useState, useTransition } from "react";
 import type { FormOptions } from "@/lib/queries";
-import { recordExpense, type ExpenseState } from "./actions";
-import { Plus } from "lucide-react";
+import { fillFromReceipt, recordExpense, type ExpenseState, type ReceiptFill } from "./actions";
+import { Plus, ScanText } from "lucide-react";
 
-export function ExpenseForm({ businessId, options, today, entryId, prefill }: {
+export function ExpenseForm({ businessId, options, today, entryId, prefill, canRead = false }: {
   businessId: string; options: FormOptions; today: string; entryId: string;
+  /** Show "Fill in from the receipt": the receipt helper is on and has a key. */
+  canRead?: boolean;
   /** From a link such as the sales tax report's "Record a payment to the state". */
   prefill?: { categoryId?: string; memo?: string; vendorId?: string };
 }) {
@@ -15,11 +17,39 @@ export function ExpenseForm({ businessId, options, today, entryId, prefill }: {
   const [vendorId, setVendorId] = useState(prefill?.vendorId && payees.some((v) => v.id === prefill.vendorId) ? prefill.vendorId : "");
   const expenseCategories = options.categories.filter((c) => c.type === "expense" || c.type === "asset" || c.type === "equity" || c.type === "liability");
   const prefilled = Boolean(prefill?.categoryId && expenseCategories.some((c) => c.id === prefill.categoryId));
+  const formRef = useRef<HTMLFormElement>(null);
+  const [newVendor, setNewVendor] = useState("");
+  const [hasFile, setHasFile] = useState(false);
+  const [fill, setFill] = useState<ReceiptFill | null>(null);
+  const [reading, startReading] = useTransition();
+
+  function readReceipt() {
+    const formEl = formRef.current;
+    const input = formEl?.elements.namedItem("receipt") as HTMLInputElement | null;
+    const file = input?.files?.[0];
+    if (!formEl || !file) return;
+    const data = new FormData();
+    data.set("receipt", file);
+    startReading(async () => {
+      const r = await fillFromReceipt(businessId, data);
+      setFill(r);
+      if (r.error) return;
+      const set = (name: string, value: string | undefined) => {
+        const el = formEl.elements.namedItem(name) as HTMLInputElement | null;
+        if (el && value) el.value = value;
+      };
+      set("incurredOn", r.date);
+      set("line.0.amount", r.amount);
+      if (r.vendorId && payees.some((v) => v.id === r.vendorId)) setVendorId(r.vendorId);
+      else if (r.vendor) { setVendorId(""); setNewVendor(r.vendor); }
+    });
+  }
 
   return (
     // Keyed by entryId so a successful save resets the form for the next one.
-    <form action={action} key={state.entryId}>
+    <form action={action} key={state.entryId} ref={formRef}>
       <input type="hidden" name="lineCount" value={lineCount} />
+      {fill?.suggestionId && <input type="hidden" name="suggestionId" value={fill.suggestionId} />}
       <section className="card">
         <label htmlFor="date">Date on the receipt</label>
         <input id="date" name="incurredOn" type="date" defaultValue={today} required />
@@ -33,7 +63,7 @@ export function ExpenseForm({ businessId, options, today, entryId, prefill }: {
             </>
           ) : options.vendors.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
         </select>
-        {!vendorId && (<><label htmlFor="newVendor">Vendor name</label><input id="newVendor" name="newVendor" maxLength={120} /></>)}
+        {!vendorId && (<><label htmlFor="newVendor">Vendor name</label><input id="newVendor" name="newVendor" maxLength={120} value={newVendor} onChange={(e) => setNewVendor(e.target.value)} /></>)}
         <label htmlFor="account">Paid from</label>
         <select id="account" name="accountId">
           <option value="">Not specified</option>
@@ -73,8 +103,24 @@ export function ExpenseForm({ businessId, options, today, entryId, prefill }: {
 
       <section className="card">
         <label htmlFor="receipt">Receipt</label>
-        <input id="receipt" name="receipt" type="file" accept="image/jpeg,image/png,image/heic,image/webp,application/pdf" capture="environment" />
+        <input id="receipt" name="receipt" type="file" accept="image/jpeg,image/png,image/heic,image/webp,application/pdf" capture="environment"
+          onChange={(e) => { setHasFile(Boolean(e.target.files?.length)); setFill(null); }} />
         <p className="hint">Photo or PDF, up to 10 MB. Stored privately; only people in this business can open it.</p>
+        {canRead && (
+          <div className="add-row">
+            <button type="button" onClick={readReceipt} disabled={!hasFile || reading}>
+              <ScanText size={18} aria-hidden />{reading ? "Reading the receipt…" : "Fill in from the receipt"}
+            </button>
+          </div>
+        )}
+        {fill?.error && <p className="error" role="alert">{fill.error}</p>}
+        {fill && !fill.error && (
+          <p className="notice" role="status">
+            Filled in {listWords([fill.amount && "the amount", fill.date && "the date", (fill.vendorId || fill.vendor) && "the vendor"])} from the receipt.
+            {fill.unsure && fill.unsure.length > 0 ? ` Check ${fill.unsure.join(" and ")}; Balance wasn't sure.` : " Check them before saving."}
+            {fill.sentPhoto && " The photo was sent to read it, as the owner allowed."}
+          </p>
+        )}
       </section>
 
       {state.error && <p className="error" role="alert">{state.error}</p>}
@@ -89,4 +135,9 @@ export function ExpenseForm({ businessId, options, today, entryId, prefill }: {
       </div>
     </form>
   );
+}
+
+function listWords(items: (string | false | undefined)[]): string {
+  const w = items.filter((x): x is string => Boolean(x));
+  return w.length <= 1 ? (w[0] ?? "") : `${w.slice(0, -1).join(", ")} and ${w.at(-1)}`;
 }
