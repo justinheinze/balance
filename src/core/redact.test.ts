@@ -37,6 +37,10 @@ describe("redact", () => {
     expect(r("2026-11-05 SPOTLESS LINEN 84.20")).toBe("2026-11-05 SPOTLESS LINEN 84.20");
   });
 
+  it("leaves record ids alone, even ones full of digits", () => {
+    expect(r("id 12345678-1234-4123-8123-123456789012 at 2026-11-05")).toBe("id 12345678-1234-4123-8123-123456789012 at 2026-11-05");
+  });
+
   it("replaces account nicknames", () => {
     expect(r("Transfer from main checking")).toBe("Transfer from [account]");
   });

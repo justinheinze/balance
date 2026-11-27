@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { ASSISTANT_ROLES, checkAuthorizeRequest, GrantError } from "@/core/grants";
+import { ASSISTANT_ROLES, canWrite, checkAuthorizeRequest, GrantError, WRITE_ROLES } from "@/core/grants";
 import { ROLE_LABELS } from "@/core/roles";
 import { auth } from "@/lib/auth";
 import { pool } from "@/lib/db";
@@ -33,8 +33,8 @@ export default async function Authorize({ searchParams }: { searchParams: Promis
     <Shell>
       <h1>Connect {req.client.name}?</h1>
       <p className="hint">
-        It will be able to read your books in Balance as you, and see what your role can see. It can&apos;t change anything,
-        and client names are never shared with it. You can remove it any time in Settings, Connected assistants.
+        It will be able to read your books in Balance as you, and see what your role can see. Client names are never shared
+        with it. You can remove it any time in Settings, Connected assistants.
       </p>
       {businesses.length === 0 ? (
         <p className="notice">Connecting an assistant needs an owner, bookkeeper or accountant role in a business. Ask the owner to change your role.</p>
@@ -52,8 +52,14 @@ export default async function Authorize({ searchParams }: { searchParams: Promis
               ))}
             </div>
           </fieldset>
+          {canWrite(req.scope) && businesses.some((b) => WRITE_ROLES.includes(b.role)) && (
+            <label className="choice confirm">
+              <input type="checkbox" name="write" /> Also let it record payments and expenses and sort bank lines
+              <span className="hint block">Only as an owner or bookkeeper. Everything it records is listed in Settings, Connected assistants, where you can undo it.</span>
+            </label>
+          )}
           <p className="hint">After you allow it, you&apos;ll go back to {host}.</p>
-          <button className="primary" type="submit" name="answer" value="allow">Allow read access</button>
+          <button className="primary" type="submit" name="answer" value="allow">Allow</button>
           <button type="submit" name="answer" value="deny" formNoValidate>Don&apos;t allow</button>
         </form>
       )}

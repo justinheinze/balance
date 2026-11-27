@@ -9,6 +9,8 @@
 // strings in the business's currency, so nothing has to divide by 100.
 
 import type pg from "pg";
+import type { Adapter, Connection } from "../adapter";
+import type { Ledger } from "../ledger";
 import { z } from "zod";
 import { listCategories } from "../categories";
 import { loadInbox, type InboxOptions } from "../inbox";
@@ -24,14 +26,20 @@ import { tool, ToolError, type Tool } from "./server";
 
 export interface McpCtx {
   businessId: string;
+  userId: string;
+  grantId: string;
   role: Role;
+  scope: "read" | "read write";
+  ledger: Ledger;
+  /** The entry adapter and its built-in connection, for recording. */
+  entry: { adapter: Adapter; connection: Connection };
   /** Set inside the call's transaction. */
   db: pg.ClientBase | null;
   /** Which helpers the business uses, for the review inbox. */
   inboxOptions: (db: pg.ClientBase, businessId: string) => Promise<InboxOptions>;
 }
 
-const db = (c: McpCtx) => {
+export const db = (c: McpCtx) => {
   if (!c.db) throw new Error("Tool ran outside a transaction");
   return c.db;
 };
@@ -53,7 +61,7 @@ async function period(c: McpCtx, a: { period?: string; from?: string; to?: strin
 
 const range = (p: Period) => ({ from: p.from, to: p.to });
 
-async function redactContext(c: McpCtx): Promise<RedactContext> {
+export async function redactContext(c: McpCtx): Promise<RedactContext> {
   const { rows } = await db(c).query("SELECT id, display_name FROM parties WHERE business_id = $1 AND type = 'client'", [c.businessId]);
   // Account nicknames are labels the owner chose ("Main checking"), not identifiers; numbers are masked regardless.
   return { clients: rows.map((r) => ({ id: r.id, name: r.display_name })), accountNicknames: [] };
@@ -75,14 +83,14 @@ export function decimalAmounts(v: unknown, currency: string): unknown {
   return walk(v);
 }
 
-async function out(c: McpCtx, data: unknown, currency?: string) {
+export async function out(c: McpCtx, data: unknown, currency?: string) {
   const cur = currency ?? (await periodContext(db(c), c.businessId)).currency;
   return redactValue(decimalAmounts(data, cur), await redactContext(c));
 }
 
 const reads = (c: McpCtx) => can(c.role, "viewReports");
 
-export const TOOLS: Tool<McpCtx>[] = [
+export const READ_TOOLS: Tool<McpCtx>[] = [
   tool({
     name: "get_business",
     title: "About this business",
@@ -238,7 +246,10 @@ export const TOOLS: Tool<McpCtx>[] = [
       const inbox = await loadInbox(db(c), c.businessId, await c.inboxOptions(db(c), c.businessId));
       const items = inbox.items.slice(0, 50).map((i) => {
         const { id, kind, title, detail } = i;
-        return { id, kind, title, detail, when: "when" in i ? i.when : undefined, amountMinor: "amountMinor" in i ? i.amountMinor : undefined };
+        return {
+          id, kind, title, detail, when: "when" in i ? i.when : undefined, amountMinor: "amountMinor" in i ? i.amountMinor : undefined,
+          suggestedCategoryId: "suggestion" in i ? i.suggestion?.categoryId ?? undefined : undefined,
+        };
       });
       return out(c, { total: inbox.items.length, counts: inbox.counts, items });
     },
@@ -250,7 +261,8 @@ export const SERVER_INFO = {
   title: "Balance",
   version: "1.0.0",
   instructions:
-    "Balance is the bookkeeping ledger for one wellness business. These tools read its books as the member who connected you. " +
+    "Balance is the bookkeeping ledger for one wellness business. These tools work on its books as the member who connected you. " +
+    "If you were allowed to record, confirm each entry with the person before saving it; every change you make is listed for them and can be undone. " +
     "Totals come from Balance's own reports: quote them, don't add them up yourself. Tax rules are questions for the business's tax preparer. " +
     "Clients appear only as codes; use find_client to look one up by name.",
 };

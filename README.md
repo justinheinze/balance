@@ -55,8 +55,19 @@ one call. Only the owner adds or removes keys; bookkeepers can use them.
 Assistants can read a business's books over the Model Context Protocol at
 `/api/mcp` (Streamable HTTP, stateless JSON). An assistant always acts as one
 member in one business, so row-level security still applies, and front desk
-staff can't connect one. Tools are read-only for now, and client names come
-back only as codes such as "Client 4F2A" (`find_client` looks one up).
+staff can't connect one. Client names come back only as codes such as
+"Client 4F2A" (`find_client` looks one up).
+
+- A connection reads, or reads and records (owners and bookkeepers only, chosen
+  on the consent screen or when making a token). Recording tools add expenses
+  and payments, turn bank lines into expenses and change categories. Each change
+  is listed in `assistant_changes` and in Settings, Connected assistants, where
+  a person can undo it (payments and expenses are voided, categories put back).
+  There are no tools for tax settings, mappings, members or connections.
+- Ready-made prompts (month-end review, sorting bank lines, chasing receipts, a
+  summary for the preparer) are offered through MCP prompts.
+- Limits: 120 calls a minute per connection (30 that record), 20 client
+  registrations an hour and 60 token requests a minute per address.
 
 - Assistant apps sign in with OAuth 2.1: Balance is its own authorization
   server (`/.well-known/oauth-authorization-server`, dynamic client

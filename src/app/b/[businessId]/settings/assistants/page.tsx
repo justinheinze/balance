@@ -1,11 +1,12 @@
 import { notFound } from "next/navigation";
-import { listGrants } from "@/core/grants";
+import { listChanges } from "@/core/assistant-changes";
+import { canWrite, listGrants, WRITE_ROLES } from "@/core/grants";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
 import { appOrigin } from "@/lib/feeds";
 import { requireMembership } from "@/lib/session";
 import { PageHeader } from "@/components/ui";
-import { createTokenAction, revokeAction } from "./actions";
+import { createTokenAction, revokeAction, undoAction } from "./actions";
 import { TokenForm } from "./TokenForm";
 
 export default async function ConnectedAssistants({ params, searchParams }: {
@@ -16,8 +17,10 @@ export default async function ConnectedAssistants({ params, searchParams }: {
   const m = await requireMembership(businessId);
   if (!can(m.role, "connectAssistants")) notFound();
   const q = await searchParams;
-  const { grants, timeZone } = await ledger.tx(m.actor, async (db) => ({
+  const canRecord = WRITE_ROLES.includes(m.role);
+  const { grants, changes, timeZone } = await ledger.tx(m.actor, async (db) => ({
     grants: await listGrants(db, businessId),
+    changes: await listChanges(db, businessId, { limit: 50 }),
     timeZone: (await db.query("SELECT time_zone FROM businesses WHERE id = $1", [businessId])).rows[0].time_zone as string,
   }));
   const endpoint = `${await appOrigin()}/api/mcp`;
@@ -27,7 +30,7 @@ export default async function ConnectedAssistants({ params, searchParams }: {
     <>
       <PageHeader
         title="Connected assistants"
-        description="Let an AI assistant read your books, as you. It sees what your role sees, can't change anything for now, and never gets client names."
+        description="Let an AI assistant work on your books, as you. It sees what your role sees and never gets client names. Anything it records shows up below, where you can undo it."
       />
       {q.error && <p className="error" role="alert">{q.error}</p>}
       {q.saved && <p className="notice ok" role="status">{q.saved}</p>}
@@ -48,7 +51,7 @@ export default async function ConnectedAssistants({ params, searchParams }: {
           For an agent or script with no browser. Send it as <code>Authorization: Bearer</code> to the address above.
           It works until you remove it.
         </p>
-        <TokenForm action={createTokenAction.bind(null, businessId)} />
+        <TokenForm action={createTokenAction.bind(null, businessId)} canRecord={canRecord} />
       </section>
 
       <section className="card">
@@ -61,6 +64,7 @@ export default async function ConnectedAssistants({ params, searchParams }: {
               <strong>{g.name}</strong>
               <span className="hint block">
                 {g.kind === "oauth" ? "Signed in" : `Access token ending in ${g.hint}`}
+                {canWrite(g.scope) ? ", can record" : ", read only"}
                 {g.userId !== m.actor.userId && `, for ${g.userEmail}`}. Added {when(g.createdAt)}.{" "}
                 {g.lastUsedAt ? `Last used ${when(g.lastUsedAt)}.` : "Not used yet."}
               </span>
@@ -73,6 +77,28 @@ export default async function ConnectedAssistants({ params, searchParams }: {
           </div>
         ))}
       </section>
+
+      {changes.length > 0 && (
+        <section className="card">
+          <h2>What assistants changed</h2>
+          <p className="hint">The newest 50. Undoing voids a payment or expense, or puts a category back; nothing is deleted.</p>
+          {changes.map((ch) => (
+            <div className="member" key={ch.id}>
+              <div className="who">
+                <strong>{ch.summary}</strong>
+                <span className="hint block">By {ch.grantName}, {when(ch.createdAt)}.{ch.undoneAt && ` Undone ${when(ch.undoneAt)}.`}</span>
+              </div>
+              {canRecord && !ch.undoneAt && (
+                <div className="member-actions">
+                  <form action={undoAction.bind(null, businessId, ch.id)}>
+                    <button type="submit">Undo</button>
+                  </form>
+                </div>
+              )}
+            </div>
+          ))}
+        </section>
+      )}
     </>
   );
 }

@@ -32,6 +32,8 @@ const EMAIL = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
 const PHONE = /(?:\+?\d{1,2}[ .-]?)?(?:\(\d{3}\)|\d{3})[ .-]\d{3}[ .-]\d{4}\b/g;
 
 const ISO_DATE = /\b\d{4}-\d{2}-\d{2}(?:T[\d:.]+Z?)?\b/g;
+// Record ids, which can hold digit runs that would otherwise be masked as account numbers.
+const UUID = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi;
 
 const escape =(s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -46,14 +48,15 @@ export function redactor(ctx: RedactContext): (text: string) => string {
     .map((n) => new RegExp(`(?<![\\p{L}\\p{N}])${escape(n.trim()).replace(/\s+/g, "\\s+")}(?![\\p{L}\\p{N}])`, "giu"))
     .sort((a, b) => b.source.length - a.source.length);
   return (text: string) => {
-    let out = text.replace(EMAIL, "[email]").replace(PHONE, "[phone]");
-    // Keep ISO dates out of maskDigits, which would read 2026-11-05 as 8 digits.
-    const dates: string[] = [];
-    out = out.replace(ISO_DATE, (d) => `\u0000${dates.push(d) - 1}\u0000`);
-    out = maskDigits(out).replace(/\u0000(\d+)\u0000/g, (_, i) => dates[Number(i)]!);
+    // Keep record ids and ISO dates out of the number masking, which would read
+    // 2026-11-05 as 8 digits. They are put back at the end.
+    const kept: string[] = [];
+    const keep = (m: string) => `\u0000${String.fromCharCode(0xe000 + kept.push(m) - 1)}\u0000`;
+    let out = text.replace(UUID, keep).replace(ISO_DATE, keep);
+    out = maskDigits(out.replace(EMAIL, "[email]").replace(PHONE, "[phone]"));
     for (const n of names) out = out.replace(n.re, n.code);
     for (const a of accounts) out = out.replace(a, "[account]");
-    return out;
+    return out.replace(/\u0000([\ue000-\uf8ff])\u0000/g, (_, ch: string) => kept[ch.charCodeAt(0) - 0xe000]!);
   };
 }
 
