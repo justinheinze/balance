@@ -88,7 +88,16 @@ const ExpenseEntry = z.strictObject({
     .max(20),
 });
 
-export const ManualEntry = z.discriminatedUnion("entryType", [PaymentEntry, RefundEntry, ExpenseEntry]);
+// A practitioner or vendor added by name (Practitioners screen). How they're
+// paid and whether a W-9 is on file are business settings, set separately.
+const PartyEntry = z.strictObject({
+  entryType: z.literal("party"),
+  entryId: z.uuid(),
+  partyType: z.enum(["practitioner", "vendor"]),
+  party: newParty,
+});
+
+export const ManualEntry = z.discriminatedUnion("entryType", [PaymentEntry, RefundEntry, ExpenseEntry, PartyEntry]);
 export type ManualEntry = z.infer<typeof ManualEntry>;
 
 /** Line keys are positions, 1-based, so the form and refunds can refer to them. */
@@ -145,6 +154,11 @@ function toRecords(entry: ManualEntry): CanonicalRecord[] {
           lines: entry.lines.map((l, i) => ({ key: lineKey(i), paymentLineKey: l.paymentLineKey, amountMinor: l.amountMinor })),
         },
       ];
+    case "party":
+      return [{
+        type: "party", externalId: entry.entryId, partyType: entry.partyType,
+        displayName: entry.party.name, email: entry.party.email, phone: entry.party.phone, is1099Contractor: false,
+      }];
     case "expense": {
       const records: CanonicalRecord[] = [];
       let vendorRef = entry.vendorRef;

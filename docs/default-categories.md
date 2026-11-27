@@ -18,6 +18,7 @@ flag.
 | Gift card revenue (redeemed) | income | yes | Line 1: Gross receipts |
 | Discounts given | income | yes | Line 2: Returns and allowances |
 | Refunds to clients | income | yes | Line 2: Returns and allowances |
+| Room rent from practitioners | income | yes | Line 6: Other income |
 | Other income | income | yes | Line 6: Other income |
 | Cost of retail products sold | expense | yes | Line 4: Cost of goods sold |
 | Advertising and marketing | expense | yes | Line 8: Advertising |
@@ -67,6 +68,7 @@ flag.
 | Discount | Discounts given |
 | Gift card sale | Gift cards outstanding (liability) |
 | Package sale | Packages unredeemed (liability) |
+| Room rent | Room rent from practitioners |
 | Processor fee | Card processing fees |
 
 ## Questions for the tax preparer
@@ -82,3 +84,6 @@ flag.
 - Which services and products are taxable, and at what named rates? Each payment line records taxable or not and its rate; the Sales tax report compares tax collected with taxable sales × rate. Do tips, gift card sales or package sales carry sales tax anywhere this center operates?
 - Are packages and memberships income when sold, or as each session is used? On cash books Balance counts the sale as income; on accrual books it holds the sale in Packages unredeemed and moves each session to Package and membership revenue when it is used.
 - When can unused gift card and package balances be counted as income, and do any have to be reported to the state as unclaimed property? Balance never writes these off on its own. An owner or bookkeeper records an expired balance from the Gift cards or Packages page; on accrual books it shows on the P&L as "Expired gift cards and packages".
+- Are practitioners correctly classified as employees, contractors or room renters, and which need a 1099-NEC? Balance records how each is paid and whether a W-9 is on file (yes or no, never the tax ID). The Contractor payments report shows what each contractor was paid, with credit card payments and tips paid out shown apart, since whether those count is for the preparer to say.
+- How should room rent from practitioners be reported, and does it carry sales or rental tax? Room rent is a payment line of its own, in Room rent from practitioners (placeholder: Schedule C line 6, Other income), and is never counted as a sale.
+- Do tips paid out to employees have to go through payroll? Tip payouts recorded in Balance are expenses in Tips owed to practitioners, which lower what's owed and stay off the P&L.

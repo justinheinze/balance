@@ -9,7 +9,7 @@ import { PageHeader } from "@/components/ui";
 
 export default async function NewExpense({ params, searchParams }: {
   params: Promise<{ businessId: string }>;
-  searchParams: Promise<{ category?: string; memo?: string; for?: string }>;
+  searchParams: Promise<{ category?: string; memo?: string; for?: string; vendor?: string }>;
 }) {
   const { businessId } = await params;
   const q = await searchParams;
@@ -21,7 +21,7 @@ export default async function NewExpense({ params, searchParams }: {
       <PageHeader title={q.for === "sales-tax" ? "Sales tax payment" : "New expense"}
         description={q.for === "sales-tax" ? "What you paid the state for the sales tax you collected. It reduces what's owed on the sales tax report." : undefined} />
       <ExpenseForm businessId={businessId} options={options} entryId={randomUUID()}
-        prefill={{ categoryId: q.category, memo: q.memo?.slice(0, 140) }}
+        prefill={{ categoryId: q.category, memo: q.memo?.slice(0, 140), vendorId: q.vendor }}
         today={DateTime.now().setZone(options.timeZone).toISODate()!} />
     </>
   );

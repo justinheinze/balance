@@ -19,6 +19,8 @@ const ABILITIES = {
   useSessions: ["owner", "bookkeeper", "staff"],
   /** Undo a session, correct a gift card or package balance, or record one as expired. */
   adjustBalances: ["owner", "bookkeeper"],
+  /** Add practitioners, set how they're paid and whether a W-9 is on file, pay out tips. */
+  managePayees: ["owner", "bookkeeper"],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Ability = keyof typeof ABILITIES;

@@ -14,7 +14,7 @@ type TenderRow = { tender: string; amount: string; cardLastFour: string; giftCar
 
 const KIND_LABELS: Record<string, string> = {
   service: "Service", product: "Product", tip: "Tip", sales_tax: "Sales tax", discount: "Discount",
-  gift_card_sale: "Gift card sold", package_sale: "Package sold",
+  gift_card_sale: "Gift card sold", package_sale: "Package sold", room_rent: "Room rent",
 };
 const TENDER_LABELS: Record<string, string> = {
   card: "Card", cash: "Cash", check: "Check", transfer: "Transfer", gift_card: "Gift card", other: "Other",
@@ -30,12 +30,14 @@ function toMinor(v: string, currency: string): number | null {
 export function PaymentForm({ businessId, options, nowLocal }: { businessId: string; options: FormOptions; nowLocal: string }) {
   const { currency, profile } = options;
   // Features follow onboarding answers; "not sure" (null) keeps them available.
-  const kinds = ["service", "product", "tip", "sales_tax", "discount", "gift_card_sale", "package_sale"].filter(
+  const rentsRooms = [null, undefined, "room_renters", "mixed"].includes(profile.practitioner_arrangement);
+  const kinds = ["service", "product", "tip", "sales_tax", "discount", "gift_card_sale", "package_sale", "room_rent"].filter(
     (k) =>
       !(k === "product" && profile.sells_retail === false) &&
       !(k === "sales_tax" && profile.collects_sales_tax === false) &&
       !(k === "gift_card_sale" && profile.sells_gift_cards === false) &&
-      !(k === "package_sale" && profile.sells_packages === false),
+      !(k === "package_sale" && profile.sells_packages === false) &&
+      !(k === "room_rent" && (!rentsRooms || options.practitioners.length === 0)),
   );
   // Sales tax: the taxable box shows unless onboarding said no sales tax.
   const showTax = profile.collects_sales_tax !== false;
@@ -187,9 +189,9 @@ export function PaymentForm({ businessId, options, nowLocal }: { businessId: str
                 <option value="">Default category</option>
                 {incomeCategories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
-              {(l.kind === "service" || l.kind === "tip") && options.practitioners.length > 0 && (
+              {(l.kind === "service" || l.kind === "tip" || l.kind === "room_rent") && options.practitioners.length > 0 && (
                 <select aria-label="Practitioner" value={l.practitionerId} onChange={(e) => setLine(i, { practitionerId: e.target.value })}>
-                  <option value="">Practitioner (optional)</option>
+                  <option value="">{l.kind === "room_rent" ? "Who paid the rent" : "Practitioner (optional)"}</option>
                   {options.practitioners.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                 </select>
               )}

@@ -12,7 +12,7 @@ export interface FormOptions {
   accounts: { id: string; label: string }[];
   profile: {
     sells_retail: boolean | null; collects_sales_tax: boolean | null; sells_gift_cards: boolean | null;
-    sells_packages: boolean | null; onboarding_completed_at: Date | null;
+    sells_packages: boolean | null; onboarding_completed_at: Date | null; practitioner_arrangement: string | null;
   };
   /** The business's named sales tax rates, active ones only, in display order. */
   salesTaxRates: { id: string; name: string; milliPct: number }[];

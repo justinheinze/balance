@@ -85,6 +85,7 @@ hover, focus, the "More" sheet opening. Reduced motion turns it off.
 | Filter above a list | `form.filter-row` with `method="get"`: a label, one select or date field, and a Show button. Used by Packages (client) and Balances owed (as-of date). |
 | List with one action per row | `ul.package-list` of `li`: who and what (a link, then a `hint block`), a status badge, then a small button in its own form. On phones the button goes full width under the row. Used for "Use a session". |
 | Short fields side by side | `div.field-row` around two or three label + input pairs (date, count, practitioner). Wraps on phones. |
+| Badge in a table cell | `span.badge` right after the cell text or link; the cell rule adds the gap. Used for "W-9 on file" / "No W-9" and "Not set". |
 | Undone row | `tr.voided`: muted and struck through, with an "Undone" badge. |
 | Correct or expire a balance | `<AdjustForm>` inside a `details` under the balance it changes, owner and bookkeeper only. |
 | Empty state | `p.empty` inside a panel: one calm sentence saying nothing is waiting. |

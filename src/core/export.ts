@@ -87,6 +87,7 @@ const QUERIES: Record<ExportName, string> = {
       FROM categories c WHERE c.business_id = $1 ORDER BY c.sort_order, c.name`,
   people: `
     SELECT pa.type, pa.display_name AS name, pa.email, pa.phone, ${yesNo("pa.is_1099_contractor")} AS contractor_1099,
+           pa.pay_arrangement, ${yesNo("pa.w9_on_file")} AS w9_on_file,
            ${yesNo("pa.voided_at IS NOT NULL")} AS voided
       FROM parties pa WHERE pa.business_id = $1 ORDER BY pa.type, pa.display_name`,
 };

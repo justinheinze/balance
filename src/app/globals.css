@@ -521,3 +521,4 @@ form.inline { display: inline; }
 .field-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: var(--space-3); }
 tr.voided td { color: var(--ink-muted); text-decoration: line-through; }
 tr.voided td .badge { text-decoration: none; margin-left: var(--space-2); }
+td > .badge, td > a + .badge, td > .badge + .badge { margin-left: var(--space-2); }

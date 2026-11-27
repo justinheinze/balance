@@ -220,7 +220,15 @@ export function preparerQuestions(opts: {
       currentSetting: "Balance never writes these off on its own. Record an expired balance from Gift cards or Packages when you decide to.",
     });
   if (p.practitioner_arrangement === null || ["contractors", "room_renters", "mixed"].includes(p.practitioner_arrangement))
-    out.push({ topic: "practitioners", question: "Are practitioners correctly classified, and which need a 1099-NEC?" });
+    out.push({
+      topic: "practitioners",
+      question: "Are practitioners correctly classified, and which need a 1099-NEC? Do card payments or tips paid to them count?",
+      currentSetting: "Each practitioner's page says how they're paid and whether a W-9 is on file. The Contractor payments report lists what each was paid.",
+    });
+  if (p.practitioner_arrangement === null || ["room_renters", "mixed"].includes(p.practitioner_arrangement))
+    out.push({ topic: "room_rent", question: "How should room rent from practitioners be reported, and does it carry sales or rental tax?" });
+  if (p.practitioner_arrangement === null || ["employees", "mixed"].includes(p.practitioner_arrangement))
+    out.push({ topic: "tip_payouts", question: "Do tips paid out to employees have to go through payroll?" });
   if (p.accepts_hsa_fsa !== false)
     out.push({ topic: "hsa_fsa", question: "Do HSA or FSA card payments need any special handling or documentation?" });
   if (opts.askPreparer.includes("receipt_threshold") || opts.receiptThreshold?.minor === null)
