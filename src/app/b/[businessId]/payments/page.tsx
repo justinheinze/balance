@@ -6,6 +6,7 @@ import { listPayments } from "@/core/payments";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
 import { requireMembership } from "@/lib/session";
+import { MonthNav, PageHeader } from "@/components/ui";
 
 export default async function Payments({ params, searchParams }: { params: Promise<{ businessId: string }>; searchParams: Promise<{ month?: string; voided?: string }> }) {
   const { businessId } = await params;
@@ -22,13 +23,13 @@ export default async function Payments({ params, searchParams }: { params: Promi
   const total = payments.reduce((t, p) => t + p.grossMinor - p.refundedMinor, 0);
   return (
     <>
-      <h1>Payments</h1>
-      {q.voided && <p className="notice" role="status">Payment voided. It no longer counts in any report.</p>}
-      <p>
-        <Link href={`?month=${d.minus({ months: 1 }).toFormat("yyyy-MM")}`}>← {d.minus({ months: 1 }).toFormat("LLLL")}</Link>{" · "}
-        <strong>{d.toFormat("LLLL yyyy")}</strong>{" · "}
-        <Link href={`?month=${d.plus({ months: 1 }).toFormat("yyyy-MM")}`}>{d.plus({ months: 1 }).toFormat("LLLL")} →</Link>
-      </p>
+      <PageHeader title="Payments" />
+      {q.voided && <p className="notice ok" role="status">Payment voided. It no longer counts in any report.</p>}
+      <MonthNav
+        prevHref={`?month=${d.minus({ months: 1 }).toFormat("yyyy-MM")}`} prevLabel={d.minus({ months: 1 }).toFormat("LLLL")}
+        current={d.toFormat("LLLL yyyy")}
+        nextHref={`?month=${d.plus({ months: 1 }).toFormat("yyyy-MM")}`} nextLabel={d.plus({ months: 1 }).toFormat("LLLL")}
+      />
       <div className="card">
         <table>
           <thead><tr><th>When</th><th>Client</th><th className="num">Amount</th></tr></thead>
@@ -36,7 +37,7 @@ export default async function Payments({ params, searchParams }: { params: Promi
             {payments.length === 0 && <tr><td colSpan={3} className="hint">No payments this month.</td></tr>}
             {payments.map((p) => (
               <tr key={p.id}>
-                <td><Link href={`/b/${businessId}/payments/${p.id}`}>{DateTime.fromISO(p.date).toFormat("LLL d")}</Link><div className="hint">{p.time}</div></td>
+                <td className="nowrap"><Link href={`/b/${businessId}/payments/${p.id}`}>{DateTime.fromISO(p.date).toFormat("LLL d")}</Link><div className="hint">{p.time}</div></td>
                 <td>{p.client ?? "Walk-in"}</td>
                 <td className="num">
                   {money(p.grossMinor)}

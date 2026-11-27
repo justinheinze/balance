@@ -35,7 +35,7 @@ export default async function Expenses({ params, searchParams }: { params: Promi
           {can(m.role, "recordExpense") && <Link className="button primary" href={`/b/${businessId}/expenses/new`}><Plus size={18} aria-hidden />Record an expense</Link>}
         </>}
       />
-      {q.voided && <p className="notice" role="status">Expense voided. It no longer counts in any report.</p>}
+      {q.voided && <p className="notice ok" role="status">Expense voided. It no longer counts in any report.</p>}
       <div className="card">
         <table>
           <thead><tr><th>Date</th><th>Vendor</th><th>Receipt</th><th className="num">Amount</th></tr></thead>

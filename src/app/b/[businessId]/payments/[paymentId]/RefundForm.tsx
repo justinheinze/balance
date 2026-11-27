@@ -10,7 +10,7 @@ export function RefundForm({ businessId, paymentId, entryId, today, minDate, lin
   const [state, action, pending] = useActionState(recordRefund.bind(null, businessId, paymentId), { entryId } as RefundState);
   return (
     <>
-    {state.message && <p className="notice" role="status">{state.message}</p>}
+    {state.message && <p className="notice ok" role="status">{state.message}</p>}
     <details open={state.error ? true : undefined}>
       <summary>Record a refund</summary>
       <form action={action} key={state.entryId}>
@@ -28,7 +28,7 @@ export function RefundForm({ businessId, paymentId, entryId, today, minDate, lin
         <label htmlFor="refund-date">Date</label>
         <input id="refund-date" name="date" type="date" defaultValue={today} min={minDate} max={today} required />
         {state.error && <p className="error" role="alert">{state.error}</p>}
-        <button className="primary" type="submit" disabled={pending}>{pending ? "Saving…" : "Save refund"}</button>
+        <div className="submit-bar"><button className="primary" type="submit" disabled={pending}>{pending ? "Saving…" : "Save refund"}</button></div>
       </form>
     </details>
     </>

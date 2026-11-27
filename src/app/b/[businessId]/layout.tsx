@@ -34,6 +34,7 @@ export default async function BusinessLayout({ children, params }: { children: R
         ...(can(r, "viewReports") && features.bank ? [{ key: "bank", href: `${base}/bank`, label: "Bank" }] : []),
         ...(can(r, "importCsv") ? [{ key: "import", href: `${base}/import`, label: "Import" }] : []),
         ...(can(r, "viewReports") ? [{ key: "pnl", href: `${base}/reports/pnl`, label: "Profit & loss", short: "P&L" }] : []),
+        ...(can(r, "exportData") ? [{ key: "export", href: `${base}/export`, label: "Export" }] : []),
       ],
     },
     {
@@ -42,7 +43,6 @@ export default async function BusinessLayout({ children, params }: { children: R
         ...(can(r, "viewReports") ? [{ key: "sources", href: `${base}/settings/sources`, label: "Money sources" }] : []),
         ...(can(r, "viewReports") ? [{ key: "tax", href: `${base}/settings/tax`, label: "Tax settings" }] : []),
         ...(can(r, "viewReports") ? [{ key: "categories", href: `${base}/settings/categories`, label: "Categories" }] : []),
-        ...(can(r, "exportData") ? [{ key: "export", href: `${base}/export`, label: "Export" }] : []),
         ...(can(r, "manageMembers") ? [{ key: "members", href: `${base}/settings/members`, label: "Members" }] : []),
       ],
     },

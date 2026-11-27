@@ -13,8 +13,8 @@ export function CategoryPicker({ businessId, table, recordId, current, categorie
   const [state, action, pending] = useActionState(setCategoryAction.bind(null, businessId, table, recordId), none);
   return (
     <form action={action}>
-      <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-        <select name="categoryId" defaultValue={current ?? ""} aria-label={label} style={{ flex: 1, margin: 0, minWidth: 0 }} required>
+      <div className="inline-form">
+        <select name="categoryId" defaultValue={current ?? ""} aria-label={label} required>
           {!current && <option value="" disabled>Choose a category</option>}
           {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
@@ -37,7 +37,7 @@ export function VoidForm({ businessId, table, id, what }: { businessId: string; 
         <label htmlFor="void-reason">Reason</label>
         <input id="void-reason" name="reason" required minLength={3} maxLength={200} placeholder="e.g. Entered twice" />
         {state.error && <p className="error" role="alert">{state.error}</p>}
-        <button type="submit" disabled={pending}>{pending ? "Voiding…" : `Void this ${what}`}</button>
+        <div className="submit-bar"><button className="danger" type="submit" disabled={pending}>{pending ? "Voiding…" : `Void this ${what}`}</button></div>
       </form>
     </details>
   );

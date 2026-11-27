@@ -4,6 +4,7 @@ import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
 import { requireMembership } from "@/lib/session";
 import { AddCategory, CategoryEditor } from "./CategoryForms";
+import { PageHeader } from "@/components/ui";
 
 const GROUPS: [CategoryType, string, string][] = [
   ["income", "Income", ""],
@@ -22,11 +23,10 @@ export default async function Categories({ params }: { params: Promise<{ busines
   const unconfirmed = categories.filter((c) => !c.archived && c.taxLineIsPlaceholder && (c.taxLineCode || c.taxLineLabel)).length;
   return (
     <>
-      <h1>Categories</h1>
-      <p className="hint">
-        Each category can point at a line on your tax form. The lines filled in here are suggestions for a typical
-        service business, not advice. Go through them with your preparer, then change or confirm each one.
-      </p>
+      <PageHeader
+        title="Categories"
+        description="Each category can point at a line on your tax form. The lines filled in here are suggestions for a typical service business, not advice. Go through them with your preparer, then change or confirm each one."
+      />
       {unconfirmed > 0 && <p className="notice">{unconfirmed} tax {unconfirmed === 1 ? "line is" : "lines are"} still a suggestion nobody has confirmed.</p>}
       {GROUPS.map(([type, title, hint]) => {
         const rows = categories.filter((c) => c.type === type);

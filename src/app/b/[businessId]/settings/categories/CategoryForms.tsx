@@ -9,10 +9,11 @@ export function CategoryEditor({ businessId, category: c, canEdit }: { businessI
   const [state, action, pending] = useActionState(saveCategory.bind(null, businessId, c.id), start);
   const tax = [c.taxLineCode, c.taxLineLabel].filter(Boolean).join(" · ") || "No tax line";
   return (
-    <details style={{ borderBottom: "1px solid var(--line)", padding: "10px 0" }}>
+    <details className="item">
       <summary>
         <strong>{c.name}</strong>{c.archived && <span className="hint"> (archived)</span>}
-        <div className="hint">{tax}{c.taxLineIsPlaceholder && (c.taxLineCode || c.taxLineLabel) ? " · suggested, not confirmed" : ""}</div>
+        <div className="hint">{tax}</div>
+        {c.taxLineIsPlaceholder && (c.taxLineCode || c.taxLineLabel) ? <span className="badge warn">Suggested, not confirmed</span> : null}
       </summary>
       {canEdit ? (
         <form action={action} key={state.round}>
@@ -24,7 +25,7 @@ export function CategoryEditor({ businessId, category: c, canEdit }: { businessI
           <input id={`label-${c.id}`} name="taxLineLabel" defaultValue={c.taxLineLabel ?? ""} maxLength={120} />
           {state.error && <p className="error" role="alert">{state.error}</p>}
           {state.message && <p className="hint" role="status">{state.message}</p>}
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginTop: 8 }}>
+          <div className="actions form-actions">
             <button className="primary" type="submit" name="intent" value="save" disabled={pending}>Save</button>
             {c.taxLineIsPlaceholder && (c.taxLineCode || c.taxLineLabel) && (
               <button type="submit" name="intent" value="confirm" disabled={pending} formNoValidate>My preparer confirmed this line</button>
@@ -58,8 +59,8 @@ export function AddCategory({ businessId }: { businessId: string }) {
       <input id="new-label" name="taxLineLabel" maxLength={120} />
       <p className="hint">Leave the tax line blank if you aren't sure, and ask your preparer.</p>
       {state.error && <p className="error" role="alert">{state.error}</p>}
-      {state.message && <p className="notice" role="status">{state.message}</p>}
-      <button className="primary" type="submit" disabled={pending}>{pending ? "Adding…" : "Add category"}</button>
+      {state.message && <p className="notice ok" role="status">{state.message}</p>}
+      <div className="submit-bar"><button className="primary" type="submit" disabled={pending}>{pending ? "Adding…" : "Add category"}</button></div>
     </form>
   );
 }

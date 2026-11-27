@@ -7,9 +7,9 @@ import { RECEIPT_ACCEPT } from "@/lib/receipts";
 import { requireMembership } from "@/lib/session";
 import { removeReceipt } from "./actions";
 import { AttachReceipt } from "./AttachReceipt";
+import { BackLink, PageHeader } from "@/components/ui";
 import { listCategories } from "@/core/categories";
 import { CategoryPicker, VoidForm } from "../../_components/Fixes";
-import { BackLink, PageHeader } from "@/components/ui";
 
 export default async function Expense({ params }: { params: Promise<{ businessId: string; expenseId: string }> }) {
   const { businessId, expenseId } = await params;

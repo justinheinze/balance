@@ -380,6 +380,34 @@ main.signin .hint { margin-bottom: var(--space-5); }
 main.signin form.card label { margin-top: 0; }
 main.signin button.primary { width: 100%; margin-top: var(--space-3); }
 
+/* ---------- Item rows and disclosures ---------- */
+/* A row in a panel's list: line items, categories. */
+.item { padding: var(--space-3) 0; border-bottom: 1px solid var(--line); }
+.item:first-of-type { padding-top: 0; }
+.item:last-child { border-bottom: 0; padding-bottom: 0; }
+.item-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3); margin-bottom: var(--space-2); }
+.inline-form { display: flex; gap: var(--space-2); align-items: center; }
+.inline-form select { flex: 1; min-width: 0; }
+.form-actions { margin-top: var(--space-4); }
+
+/* "Show more" sections: Record a refund, Entered by mistake?, a category to edit */
+details > summary { cursor: pointer; list-style: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--space-3);
+  min-height: 44px; font-weight: 600; color: var(--accent); }
+details > summary::-webkit-details-marker { display: none; }
+details > summary::before { content: ""; width: 8px; height: 8px; flex: none; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg); transition: transform 150ms var(--ease); margin-right: 4px; }
+details[open] > summary::before { transform: rotate(45deg); }
+details > summary:hover { color: var(--accent-hover); }
+details.item > summary { color: var(--ink); }
+details.item > summary > strong { flex: 1 1 auto; }
+details.item > summary > .hint { flex-basis: 100%; margin: 0 0 0 20px; }
+details.item > summary > .badge { margin-left: 20px; }
+details > form { padding: var(--space-2) 0 var(--space-3); }
+/* The tab bar's More menu is a details too: keep it plain */
+details.more > summary { min-height: var(--tabbar); color: var(--ink-muted); }
+details.more > summary::before { display: none; }
+details.more[open] > summary { color: var(--accent); }
+
 /* Second line inside an option tile (a source's description) */
 .choice .hint.block { display: block; font-weight: 400; margin: 2px 0 0; }
 
@@ -399,7 +427,7 @@ main.signin button.primary { width: 100%; margin-top: var(--space-3); }
 .inbox-items { list-style: none; margin: 0; padding: 0; }
 .inbox-item { padding: var(--space-4) 0; border-top: 1px solid var(--line); display: grid; gap: var(--space-3); }
 .inbox-item:first-child { border-top: 0; padding-top: 0; }
-.inbox-item .item-head { display: flex; gap: var(--space-3); align-items: flex-start; }
+.inbox-item .item-head { display: flex; gap: var(--space-3); align-items: flex-start; justify-content: flex-start; margin-bottom: 0; }
 .inbox-item .item-head > svg { flex: none; margin-top: 3px; color: var(--ink-muted); }
 .inbox-item .grow { flex: 1; min-width: 0; }
 .inbox-item .grow .hint { margin: 2px 0 0; overflow-wrap: anywhere; }
