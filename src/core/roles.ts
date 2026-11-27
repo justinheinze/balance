@@ -1,0 +1,27 @@
+// What each role can do in the app. The database enforces the same rules
+// with row-level security; this only decides what the UI offers.
+export type Role = "owner" | "bookkeeper" | "staff" | "accountant";
+
+const ABILITIES = {
+  recordPayment: ["owner", "bookkeeper", "staff"],
+  recordExpense: ["owner", "bookkeeper"],
+  importCsv: ["owner", "bookkeeper"],
+  viewReports: ["owner", "bookkeeper", "accountant"],
+  editCategories: ["owner", "bookkeeper"],
+  editTaxSettings: ["owner"],
+  manageMembers: ["owner"],
+  exportData: ["owner", "accountant"],
+} as const satisfies Record<string, readonly Role[]>;
+
+export type Ability = keyof typeof ABILITIES;
+
+export function can(role: Role, ability: Ability): boolean {
+  return (ABILITIES[ability] as readonly Role[]).includes(role);
+}
+
+export const ROLE_LABELS: Record<Role, string> = {
+  owner: "Owner",
+  bookkeeper: "Bookkeeper",
+  staff: "Front desk",
+  accountant: "Accountant (read-only)",
+};

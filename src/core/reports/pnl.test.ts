@@ -1,0 +1,68 @@
+import { afterAll, describe, expect, it } from "vitest";
+import { Ledger, manualConnection } from "@/core/ledger";
+import { monthlyPnl } from "./pnl";
+import { manualAdapter } from "@/adapters/manual";
+import entries from "@/adapters/manual/fixtures/entries.json";
+import { app, closePools, hasDb, newBusiness, owner } from "../../../tests/helpers/db";
+
+describe.skipIf(!hasDb)("monthly P&L", () => {
+  afterAll(closePools);
+
+  async function seeded() {
+    const biz = await newBusiness();
+    const actor = { userId: biz.ownerUserId, businessId: biz.businessId };
+    const ledger = new Ledger(app());
+    const conn = manualConnection(biz.businessId);
+    const inputs = [];
+    for (const body of entries) inputs.push(...(await manualAdapter.handleWebhook!({ headers: {}, body, authenticatedUserId: actor.userId }, conn)));
+    expect((await ledger.ingest(actor, manualAdapter, conn, inputs)).failed).toEqual([]);
+    return { biz, actor, ledger };
+  }
+  const row = (rows: { name: string; amountMinor: number }[], name: string) => rows.find((r) => r.name === name)?.amountMinor;
+
+  it("totals the fixture month with the default (placeholder) settings", async () => {
+    const { biz, actor, ledger } = await seeded();
+    const r = await ledger.tx(actor, (db) => monthlyPnl(db, biz.businessId, "2026-11"));
+    expect(row(r.income, "Massage services")).toBe(20000);
+    expect(row(r.income, "Discounts given")).toBe(-1000);
+    expect(row(r.income, "Retail product sales")).toBe(0); // sold 24.00, refunded 24.00
+    expect(r.totals.incomeMinor).toBe(19000);
+    // Uncategorized: linen 84.00 + phone 80.00 at 60% business use = 84.00 + 48.00
+    expect(r.expenses).toEqual([{ categoryId: null, name: "Uncategorized", amountMinor: 13200, fullAmountMinor: 16400 }]);
+    expect(r.totals.netMinor).toBe(5800);
+    // Tips and sales tax are held, not income, until the owner says otherwise.
+    expect(row(r.notOnPnl, "Tips owed to practitioners")).toBe(4000);
+    expect(row(r.notOnPnl, "Sales tax collected")).toBe(0);
+    expect(r.unconfirmedSettings).toContain("tips_in_gross_receipts");
+  });
+
+  it("follows the owner's tax settings", async () => {
+    const { biz, actor, ledger } = await seeded();
+    await owner().query(
+      `UPDATE business_tax_settings SET tips_in_gross_receipts = true, apply_business_use_pct = false,
+              confirmed_by_preparer = '{"tips_in_gross_receipts": "2026-11-20"}' WHERE business_id = $1`,
+      [biz.businessId],
+    );
+    const r = await ledger.tx(actor, (db) => monthlyPnl(db, biz.businessId, "2026-11"));
+    expect(row(r.income, "Tips (reported as income)")).toBe(4000);
+    expect(r.totals.incomeMinor).toBe(23000);
+    expect(r.totals.expensesMinor).toBe(16400);
+    expect(r.unconfirmedSettings).not.toContain("tips_in_gross_receipts");
+  });
+
+  it("an empty month is all zeros, and other months' entries stay out", async () => {
+    const { biz, actor, ledger } = await seeded();
+    const r = await ledger.tx(actor, (db) => monthlyPnl(db, biz.businessId, "2026-10"));
+    expect(r.totals).toEqual({ incomeMinor: 0, expensesMinor: 0, netMinor: 0 });
+  });
+
+  it("is not readable by front-desk staff", async () => {
+    const { biz, ledger } = await seeded();
+    const staff = crypto.randomUUID();
+    await owner().query("INSERT INTO auth.users (id, email) VALUES ($1, $2)", [staff, `staff-${staff}@example.test`]);
+    await owner().query("INSERT INTO memberships (business_id, user_id, role) VALUES ($1, $2, 'staff')", [biz.businessId, staff]);
+    const r = await ledger.tx({ userId: staff, businessId: biz.businessId }, (db) => monthlyPnl(db, biz.businessId, "2026-11"));
+    // RLS hides every payment and expense from staff, so the report is empty.
+    expect(r.totals).toEqual({ incomeMinor: 0, expensesMinor: 0, netMinor: 0 });
+  });
+});
