@@ -9,8 +9,12 @@ import { planFor, PROFILE_SOURCE_COLUMNS } from "@/lib/sources";
 import { Plus } from "lucide-react";
 import { PageHeader } from "@/components/ui";
 
-export default async function Today({ params }: { params: Promise<{ businessId: string }> }) {
+export default async function Today({ params, searchParams }: {
+  params: Promise<{ businessId: string }>;
+  searchParams: Promise<Record<string, string | undefined>>;
+}) {
   const { businessId } = await params;
+  const justFilled = (await searchParams).sample === "1";
   const m = await requireMembership(businessId);
   // The accountant's home is Reports.
   if (m.role === "accountant") redirect(`/b/${businessId}/reports`);
@@ -45,6 +49,13 @@ export default async function Today({ params }: { params: Promise<{ businessId: 
           <Link className="button primary" href={`/b/${businessId}/payments/new`}><Plus size={18} aria-hidden />Record a payment</Link>
         )}
       />
+      {justFilled && (
+        <p className="notice ok" role="status">
+          Your sample business is ready, with made-up books from January to today that follow your answers. Try{" "}
+          <Link href={`/b/${businessId}/inbox`}>the inbox</Link>, <Link href={`/b/${businessId}/reports`}>Reports</Link> and{" "}
+          <Link href={`/b/${businessId}/payments`}>Payments</Link>.
+        </p>
+      )}
       {waiting > 0 && (
         <p className="notice">
           {waiting === 1 ? "1 item is" : `${waiting} items are`} waiting for review. <Link href={`/b/${businessId}/inbox`}>Open the inbox</Link>

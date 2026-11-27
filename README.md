@@ -114,6 +114,28 @@ staff can't connect one. Client names come back only as codes such as
   or the member losing access, stops it at once. Each call is marked
   `assistant:<grant id>` in `app.via` for the audit log.
 
+## Demo mode
+
+For showing Balance before anyone uses it for real. Set `DEMO_MODE=on` and
+the last onboarding step offers "Fill this business with sample data"
+(checked by default). The new business then gets about a year of made-up
+books: clients, payments, deposits, fees, gift cards, packages, expenses,
+receipts and bank lines, shaped by the onboarding answers (no retail answer,
+no product sales; cash only, no deposits; and so on). If the owner collects
+sales tax but left the rate blank, a "Sales tax (sample rate)" of 8.25% is
+added. Every name is clearly fictional.
+
+A sample business shows a banner on every page. Its owner can choose
+"Start over" there to delete the business and everything in it and go
+through onboarding again.
+
+Real businesses are never touched. Only a brand-new, empty business can be
+marked as a sample, in the same transaction onboarding creates it
+(`app.mark_demo_business` in `db/migrations/0019_demo.sql`). Only a marked
+business can be filled or deleted, and the no-delete guards on financial
+records still refuse every other delete. Turn `DEMO_MODE` off before real
+people use the app; existing samples keep working and can still be deleted.
+
 ## Running locally
 
 1. Copy `.env.example` to `.env.local` and fill it in (Neon branch, Resend key, Blob token).

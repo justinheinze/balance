@@ -260,6 +260,14 @@ tr.sum.net td { font-size: var(--text-lg); }
 .notice a { color: inherit; font-weight: 700; }
 .notice.ok, .notice[role="status"] { background: var(--accent-soft); color: var(--ink); }
 .error { color: var(--danger); }
+
+/* Sample business (demo mode): a calm banner with Start over */
+.notice.sample-banner { background: var(--accent-soft); color: var(--ink); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
+.sample-banner > p { margin: 0; flex: 1 1 260px; }
+.sample-banner details > summary { font-weight: 600; color: var(--accent); min-height: 36px; }
+.sample-banner details[open] { flex-basis: 100%; }
+.sample-banner details > p { margin: var(--space-2) 0 0; }
+.review-list + fieldset.sample-data { border-top: 1px solid var(--line); margin-top: var(--space-4); }
 p.error, .error[role] { background: var(--danger-soft); }
 td.error, span.error { background: none; padding: 0; }
 
@@ -611,3 +619,4 @@ main.picker .link-list .hint { margin: 0; }
 /* Assistant consent screen: the sign-in layout with a second, quieter button. */
 main.consent form.card > button:not(.primary) { width: 100%; margin-top: var(--space-2); }
 main.consent fieldset { margin-bottom: var(--space-3); }
+.sample-data .hint.block { display: block; font-weight: 400; margin-top: 2px; }

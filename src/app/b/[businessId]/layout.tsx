@@ -3,7 +3,9 @@ import { signOut } from "@/lib/auth";
 import { ledger } from "@/lib/db";
 import { homeFor, requireMembership } from "@/lib/session";
 import { planFor, PROFILE_SOURCE_COLUMNS } from "@/lib/sources";
+import { isDemoBusiness } from "@/core/demo";
 import { AppNav, type NavGroup } from "./AppNav";
+import { startDemoOver } from "./_components/demo-actions";
 
 export default async function BusinessLayout({ children, params }: { children: React.ReactNode; params: Promise<{ businessId: string }> }) {
   const { businessId } = await params;
@@ -11,7 +13,7 @@ export default async function BusinessLayout({ children, params }: { children: R
   const base = `/b/${businessId}`;
   const r = m.role;
   // Deposits and Bank only show when the onboarding answers call for them.
-  const { features, sells, practitioners } = await ledger.tx(m.actor, async (db) => {
+  const { features, sells, practitioners, sample } = await ledger.tx(m.actor, async (db) => {
     const p = (await db.query(`SELECT ${PROFILE_SOURCE_COLUMNS}, sells_packages, sells_gift_cards, practitioner_arrangement FROM business_profiles WHERE business_id = $1`, [businessId])).rows[0];
     // Packages and gift cards show unless onboarding said the business doesn't sell them.
     return {
@@ -19,6 +21,7 @@ export default async function BusinessLayout({ children, params }: { children: R
       sells: { packages: p?.sells_packages !== false, giftCards: p?.sells_gift_cards !== false },
       // Practitioners show unless onboarding said the owner does every treatment.
       practitioners: p?.practitioner_arrangement !== "owner_only",
+      sample: await isDemoBusiness(db, businessId),
     };
   });
   const groups: NavGroup[] = [
@@ -70,7 +73,25 @@ export default async function BusinessLayout({ children, params }: { children: R
         others={m.businesses.filter((b) => b.businessId !== businessId).map((b) => ({ href: homeFor(b), name: b.name }))}
         signOut={async () => { "use server"; await signOut({ redirectTo: "/signin" }); }}
       />
-      <div className="app-main"><main>{children}</main></div>
+      <div className="app-main">
+        <main>
+          {sample && (
+            <div className="notice sample-banner" role="note">
+              <p><strong>Sample business.</strong> Every client, payment and bank line here is made up for a demo.</p>
+              {can(r, "manageMembers") && (
+                <details>
+                  <summary>Start over</summary>
+                  <p>Deletes this sample business and everything in it, then opens onboarding so you can answer the questions again.</p>
+                  <form action={startDemoOver.bind(null, businessId)}>
+                    <button className="small danger" type="submit">Delete it and start over</button>
+                  </form>
+                </details>
+              )}
+            </div>
+          )}
+          {children}
+        </main>
+      </div>
     </div>
   );
 }

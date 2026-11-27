@@ -8,6 +8,7 @@ import { requireMembership } from "@/lib/session";
 import { planFor, PROFILE_SOURCE_COLUMNS, sourceChoices } from "@/lib/sources";
 import { PageHeader } from "@/components/ui";
 import { SourcesQuestions } from "@/components/SourcesQuestions";
+import { isDemoBusiness } from "@/core/demo";
 import { connectSource, disconnectSource, finishPending, saveSourceAnswers, syncNow } from "./actions";
 
 interface ConnectionRow {
@@ -26,7 +27,8 @@ export default async function Sources({ params, searchParams }: {
   const q = await searchParams;
   const m = await requireMembership(businessId);
   if (!can(m.role, "viewReports")) notFound();
-  const { profile, connections, tz } = await ledger.tx(m.actor, async (db) => ({
+  const { profile, connections, tz, sample } = await ledger.tx(m.actor, async (db) => ({
+    sample: await isDemoBusiness(db, businessId),
     profile: (await db.query(`SELECT ${PROFILE_SOURCE_COLUMNS} FROM business_profiles WHERE business_id = $1`, [businessId])).rows[0],
     connections: (await db.query(
       `SELECT id, adapter_key, display_name, status, last_synced_at, last_sync_error,
@@ -127,6 +129,12 @@ export default async function Sources({ params, searchParams }: {
       {q.disconnected && <p className="notice ok" role="status">Disconnected. Its stored sign-in was deleted; everything already imported stays.</p>}
       {q.error && <p className="error" role="alert">{q.error}</p>}
       <PageHeader title="Money sources" description="Where Balance gets payments, deposits and bank lines, based on how you said your business takes money." />
+      {sample && (
+        <p className="notice ok" role="status">
+          In this sample business, card payments, deposits and bank lines came from made-up sources, so nothing below is connected.
+          A real business connects its sources here, and their records then arrive on their own.
+        </p>
+      )}
 
       <section className="card">
         <h2>Your sources</h2>
