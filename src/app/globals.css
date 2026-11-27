@@ -379,3 +379,41 @@ main.signin h1 { margin-bottom: var(--space-1); }
 main.signin .hint { margin-bottom: var(--space-5); }
 main.signin form.card label { margin-top: 0; }
 main.signin button.primary { width: 100%; margin-top: var(--space-3); }
+
+/* Second line inside an option tile (a source's description) */
+.choice .hint.block { display: block; font-weight: 400; margin: 2px 0 0; }
+
+/* Money sources: one step per way money comes in */
+.source-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-4); }
+.source-step { display: flex; gap: var(--space-3); align-items: flex-start; padding-bottom: var(--space-4); border-bottom: 1px solid var(--line); }
+.source-step:last-child { border-bottom: 0; padding-bottom: 0; }
+.source-step > svg { flex: none; margin-top: 2px; color: var(--accent); }
+.source-step .grow { flex: 1; min-width: 0; display: grid; gap: var(--space-2); justify-items: start; }
+.source-step .hint { margin: 0; }
+.source-conn { width: 100%; display: flex; flex-wrap: wrap; gap: var(--space-3); justify-content: space-between; align-items: center;
+  padding: var(--space-3) 0; }
+.source-conn .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+
+/* Review inbox */
+.inbox-group h2 { display: flex; align-items: center; gap: var(--space-2); }
+.inbox-items { list-style: none; margin: 0; padding: 0; }
+.inbox-item { padding: var(--space-4) 0; border-top: 1px solid var(--line); display: grid; gap: var(--space-3); }
+.inbox-item:first-child { border-top: 0; padding-top: 0; }
+.inbox-item .item-head { display: flex; gap: var(--space-3); align-items: flex-start; }
+.inbox-item .item-head > svg { flex: none; margin-top: 3px; color: var(--ink-muted); }
+.inbox-item .grow { flex: 1; min-width: 0; }
+.inbox-item .grow .hint { margin: 2px 0 0; overflow-wrap: anywhere; }
+.inbox-item .amount { font-weight: 700; white-space: nowrap; }
+.item-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.item-actions .hint { margin: 0; display: inline-flex; gap: 4px; align-items: center; }
+.aside-form { display: flex; gap: var(--space-2); align-items: center; }
+.aside-form select { width: auto; min-height: 36px; padding: 6px 10px; font-size: var(--text-sm); }
+.sort-out { display: grid; gap: var(--space-3); }
+.sort-form { display: grid; gap: var(--space-3); justify-items: start; }
+.sort-form .row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); width: 100%; }
+.sort-form label { margin-top: 0; }
+.sort-form .remember { display: grid; gap: var(--space-2); width: 100%; }
+.sort-form .remember .choice { font-size: var(--text-sm); }
+@media (max-width: 600px) { .sort-form .row { grid-template-columns: 1fr; } }
+.empty { display: flex; gap: var(--space-2); align-items: center; margin: 0; color: var(--ink-muted); }
+span.hint.block { display: block; }

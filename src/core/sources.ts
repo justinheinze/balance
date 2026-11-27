@@ -65,7 +65,7 @@ export interface SourcesProfile {
 
 export function toProfileColumns(input: SourcesInput) {
   return {
-    payment_channels: input.paymentChannels,
+    payment_channels: input.paymentChannels.length ? input.paymentChannels : null,
     card_processor_key: input.cardProcessor && input.cardProcessor !== UNSURE ? input.cardProcessor : null,
     booking_platform_key: input.bookingPlatform && input.bookingPlatform !== UNSURE ? input.bookingPlatform : null,
     booking_platform_name: input.bookingPlatformName ?? null,

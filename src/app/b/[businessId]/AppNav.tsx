@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import {
-  CalendarDays, ChartColumn, CreditCard, Download, Tags, Ellipsis, HandCoins, Landmark, LogOut, PiggyBank, Receipt, ReceiptText, ScrollText, Upload, Users,
+  CalendarDays, ChartColumn, Inbox, Cable, CreditCard, Download, Tags, Ellipsis, HandCoins, Landmark, LogOut, PiggyBank, Receipt, ReceiptText, ScrollText, Upload, Users,
   type LucideIcon,
 } from "lucide-react";
 import { BrandMark } from "@/components/ui";
@@ -11,7 +11,7 @@ import { BrandMark } from "@/components/ui";
 const ICONS: Record<string, LucideIcon> = {
   today: CalendarDays, payment: HandCoins, expense: ReceiptText, expenses: Receipt, import: Upload, deposits: PiggyBank,
   bank: Landmark, pnl: ChartColumn, tax: ScrollText, members: Users,
-  payments: CreditCard, categories: Tags, export: Download,
+  payments: CreditCard, categories: Tags, export: Download, inbox: Inbox, sources: Cable,
 };
 
 export interface NavItem { key: string; href: string; label: string; short?: string }

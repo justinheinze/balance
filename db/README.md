@@ -20,6 +20,14 @@ CREATE ROLE ledger_app_login LOGIN PASSWORD '<generate one>' NOBYPASSRLS IN ROLE
 SELECT rolbypassrls FROM pg_roles WHERE rolname = 'ledger_app_login';
 ```
 
+## Background work
+
+Syncs and webhooks have no signed-in user. They run as the member who made the
+connection (`connections.connected_by`), so row-level security still applies.
+To find that connection they use three narrow `SECURITY DEFINER` functions
+granted only to `ledger_app`: `app.connections_due_for_sync`,
+`app.connection_for_webhook` and `app.record_sync_failure`.
+
 ## Request context
 
 Every app query runs in a transaction that first sets:
