@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { countForPreparer, ONBOARDING_STEPS, summarizeStep, taxQuestionApplies, visibleSteps, type Answers } from "./onboarding-steps";
 import { ASK, TAX_QUESTIONS } from "./onboarding";
 
-const names = { cardProcessors: [{ key: "square", label: "Square" }], bookingPlatforms: [] };
+const names = { cardProcessors: [{ key: "acme_pay", label: "Acme Pay" }], bookingPlatforms: [] };
 const fresh: Answers = {
   name: "Quiet Pine Wellness", timeZone: "America/Chicago",
   "profile.sells_retail": "unsure", "profile.collects_sales_tax": "unsure", "profile.sells_gift_cards": "unsure",
@@ -37,11 +37,11 @@ describe("onboarding steps", () => {
   });
 
   it("summarizes answers in plain words", () => {
-    const a = { ...fresh, "profile.sells_gift_cards": "yes", giftCardTracking: "per_card", "sources.paymentChannels": ["card_processor", "cash"], "sources.cardProcessor": "square" };
+    const a = { ...fresh, "profile.sells_gift_cards": "yes", giftCardTracking: "per_card", "sources.paymentChannels": ["card_processor", "cash"], "sources.cardProcessor": "acme_pay" };
     expect(summarizeStep("offers", a, names)).toContainEqual({ label: "Gift card balances", value: "Each card by its code" });
     const money = summarizeStep("money", a, names);
     expect(money[0]!.value).toContain("Cash");
-    expect(money).toContainEqual({ label: "Card processor", value: "Square", open: false });
+    expect(money).toContainEqual({ label: "Card processor", value: "Acme Pay", open: false });
     expect(summarizeStep("offers", { ...fresh, "profile.sells_gift_cards": "no" }, names).map((l) => l.label)).not.toContain("Gift card balances");
   });
 });

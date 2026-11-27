@@ -16,8 +16,10 @@ const ICONS: Record<string, LucideIcon> = {
 export interface NavItem { key: string; href: string; label: string; short?: string }
 export interface NavGroup { label: string; items: NavItem[] }
 
-export function AppNav({ base, business, role, groups, tabs, signOut }: {
+export function AppNav({ base, business, role, groups, tabs, signOut, others = [] }: {
   base: string; business: string; role: string; groups: NavGroup[]; tabs: string[]; signOut: () => Promise<void>;
+  /** The member's other businesses, for the switcher. */
+  others?: { href: string; name: string }[];
 }) {
   const path = usePathname();
   const more = useRef<HTMLDetailsElement>(null);
@@ -47,13 +49,19 @@ export function AppNav({ base, business, role, groups, tabs, signOut }: {
   return (
     <>
       <header className="topbar">
-        <span className="biz">{business}</span>
+        {others.length ? <Link href="/" className="biz" aria-label={`${business}. Switch business`}>{business}</Link> : <span className="biz">{business}</span>}
         <span className="role">{role}</span>
       </header>
 
       <nav className="rail" aria-label="Main">
         <div className="brand"><BrandMark />Balance</div>
         <div className="biz"><strong>{business}</strong><span>{role}</span></div>
+        {others.length > 0 && (
+          <details className="switch">
+            <summary>Switch business</summary>
+            {others.map((o) => <Link key={o.href} href={o.href}>{o.name}</Link>)}
+          </details>
+        )}
         {groups.map((g) => (
           <div className="nav-group" key={g.label}>
             <p className="nav-group-label">{g.label}</p>

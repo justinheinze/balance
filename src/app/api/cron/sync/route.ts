@@ -1,9 +1,11 @@
 // Daily sync of every active connection, as the member who connected each
-// one. Vercel Cron calls this with CRON_SECRET as a bearer token.
+// one, then any year-end package left unbuilt, as the member who asked.
+// Vercel Cron calls this with CRON_SECRET as a bearer token.
 import { NextResponse, type NextRequest } from "next/server";
 import { syncConnection } from "@/core/connections";
 import { pool } from "@/lib/db";
 import { feedDeps } from "@/lib/feeds";
+import { runPackageBuild } from "@/lib/yearend";
 
 export const maxDuration = 300;
 
@@ -26,5 +28,12 @@ export async function GET(req: NextRequest) {
       ]);
     }
   }
-  return NextResponse.json({ connections: rows.length, ok, failed });
+  // Year-end packages whose background build never started or stalled.
+  const due = await pool.query("SELECT * FROM app.packages_due()");
+  const packages: Record<string, number> = {};
+  for (const p of due.rows) {
+    const r = await runPackageBuild({ userId: p.requested_by, businessId: p.business_id }, p.package_id);
+    packages[r] = (packages[r] ?? 0) + 1;
+  }
+  return NextResponse.json({ connections: rows.length, ok, failed, packages });
 }

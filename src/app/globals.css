@@ -571,3 +571,39 @@ fieldset.reveal > fieldset:first-child { border-top: 1px solid var(--line); marg
 .review-group dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 .review-group dd.open { font-weight: 400; color: var(--ink-muted); }
 @media (max-width: 520px) { .review-group dl > div { grid-template-columns: 1fr; gap: 0; } }
+
+/* Year-end package builds: what and its status on the left, actions on the right. */
+.package-builds { list-style: none; padding: 0; margin: var(--space-4) 0 0; }
+.package-builds > li { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; justify-content: space-between;
+  padding: var(--space-3) 0; border-top: 1px solid var(--line); }
+.package-builds > li > div:first-child { flex: 1 1 18rem; min-width: 0; }
+.package-builds strong + .badge, .package-builds .badge + .badge { margin-left: var(--space-2); }
+.package-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.share-link { flex-basis: 100%; }
+.share-row { display: flex; gap: var(--space-2); }
+.share-row input { flex: 1; min-width: 0; font-size: var(--text-sm); }
+@media (max-width: 520px) { .package-actions { width: 100%; } .package-actions > * { flex: 1 1 auto; } }
+
+/* Hidden on screen, read by screen readers. */
+.visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* Preparer questions: each with its confirmed badge, notes, and the confirm / note actions. */
+.preparer-questions { padding-left: 1.4em; }
+.preparer-questions > li { padding: var(--space-3) 0; border-top: 1px solid var(--line); }
+.preparer-questions > li:first-child { border-top: 0; }
+.preparer-questions > li > p { margin: 0; }
+.preparer-questions .badge { margin-left: var(--space-2); }
+.preparer-questions .notes { list-style: none; padding: 0; margin: var(--space-2) 0 0; }
+.preparer-questions .notes li { padding: var(--space-2) var(--space-3); background: var(--surface-sunk); border-radius: 8px; margin-top: var(--space-1); }
+.question-actions { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); align-items: flex-start; margin-top: var(--space-2); }
+.question-actions .add-note { flex: 1 1 16rem; }
+.question-actions .add-note > summary { min-height: 36px; font-weight: 600; color: var(--accent); }
+.question-actions .add-note textarea { width: 100%; margin-bottom: var(--space-2); }
+main.picker .link-list .hint { margin: 0; }
+
+/* Business switcher in the side rail, for members of more than one business. */
+.rail .switch { margin: calc(var(--space-2) * -1) 0 var(--space-3); }
+.rail .switch > summary { color: color-mix(in srgb, white 80%, transparent); font-size: var(--text-sm); font-weight: 600; min-height: 36px; }
+.rail .switch a { display: block; padding: 6px 0 6px 20px; color: white; text-decoration: none; font-size: var(--text-sm); }
+.rail .switch a:hover { text-decoration: underline; }
+.topbar a.biz { color: inherit; text-decoration: none; }
