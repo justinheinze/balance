@@ -9,7 +9,7 @@ const load = (name: string) => JSON.parse(fs.readFileSync(path.join(dir, name), 
 
 export interface FakeCall { path: string; body: Record<string, unknown> }
 
-export function fakePlaidApi(opts: { loginRequired?: boolean; verificationKey?: JsonWebKey & { kid?: string } } = {}) {
+export function fakePlaidApi(opts: { loginRequired?: boolean; verificationKey?: JsonWebKey & { kid?: string }; itemId?: string } = {}) {
   const calls: FakeCall[] = [];
   const fetchFn = async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
     const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
@@ -23,7 +23,7 @@ export function fakePlaidApi(opts: { loginRequired?: boolean; verificationKey?: 
     switch (url.pathname) {
       case "/link/token/create": return json(200, load("link-token-create.json"));
       case "/link/token/get": return json(200, load("link-token-get.json"));
-      case "/item/public_token/exchange": return json(200, load("item-public-token-exchange.json"));
+      case "/item/public_token/exchange": return json(200, { ...load("item-public-token-exchange.json"), ...(opts.itemId ? { item_id: opts.itemId } : {}) });
       case "/accounts/get": return json(200, load("accounts-get.json"));
       case "/transactions/sync":
         return json(200, load(

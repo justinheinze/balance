@@ -76,11 +76,12 @@ export function suggestPhrase(description: string): string {
 
 /** A readable vendor name from a bank description ("LINEN SUPPLY" becomes "Linen Supply"). */
 export function suggestVendorName(description: string): string {
-  const phrase = suggestPhrase(description) || normalizeText(description).split(" ").slice(0, 3).join(" ");
-  return phrase
-    .toLowerCase()
-    .replace(/\b[a-z]/g, (c) => c.toUpperCase())
-    .slice(0, 120) || "Unknown vendor";
+  const words = normalizeText(description)
+    .split(" ")
+    .filter((w) => w.length > 1 && !NOISE.has(w) && !/\d/.test(w))
+    .slice(0, 3);
+  if (words.length === 0) return "Unknown vendor";
+  return words.join(" ").toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase()).slice(0, 120);
 }
 
 export function rowToRule(r: {
