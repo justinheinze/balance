@@ -607,3 +607,7 @@ main.picker .link-list .hint { margin: 0; }
 .rail .switch a { display: block; padding: 6px 0 6px 20px; color: white; text-decoration: none; font-size: var(--text-sm); }
 .rail .switch a:hover { text-decoration: underline; }
 .topbar a.biz { color: inherit; text-decoration: none; }
+
+/* Assistant consent screen: the sign-in layout with a second, quieter button. */
+main.consent form.card > button:not(.primary) { width: 100%; margin-top: var(--space-2); }
+main.consent fieldset { margin-bottom: var(--space-3); }

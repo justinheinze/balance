@@ -13,6 +13,8 @@ const ABILITIES = {
   // Turn assistance helpers on or off, add or remove AI keys, set the monthly cap.
   manageAssistance: ["owner"],
   viewAssistance: ["owner", "bookkeeper"],
+  /** Connect an assistant over MCP, as yourself. Read-only for now. */
+  connectAssistants: ["owner", "bookkeeper", "accountant"],
   exportData: ["owner", "accountant"],
   manageConnections: ["owner"],
   syncConnections: ["owner", "bookkeeper"],
