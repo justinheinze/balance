@@ -1,6 +1,7 @@
 // Every report in the year-end package, as tables. Each one reads the same
 // core function as its screen, so the package and the app always agree.
 
+import { headingTerms, loadTerms } from "../business-types";
 import type pg from "pg";
 import { contractorPayments, practitionerSummary } from "../practitioners";
 import { liabilityBalances } from "../liabilities";
@@ -154,10 +155,11 @@ export async function packageReports(
       notes: ["Who needs a 1099-NEC, and whether card payments and tips count, is for the preparer. Balance stores only whether a W-9 is on file, never a tax ID."],
     });
     const ps = await practitionerSummary(db, businessId, range);
+    const terms = await loadTerms(db, businessId);
     add({
-      name: "Tips by practitioner", title: "Tips by practitioner", subtitle: through,
+      name: "Tips by practitioner", title: `Tips by ${terms.person}`, subtitle: through,
       sections: [{
-        columns: [{ label: "Practitioner" }, { label: "Collected", num: true }, { label: "Paid out", num: true }, { label: "Owed at year end", num: true }],
+        columns: [{ label: headingTerms(terms).Person }, { label: "Collected", num: true }, { label: "Paid out", num: true }, { label: "Owed at year end", num: true }],
         rows: ps.rows.filter((r) => r.tipsCollectedMinor || r.tipsPaidMinor || r.tipsOwedMinor)
           .map((r) => [r.name, money(r.tipsCollectedMinor), money(r.tipsPaidMinor), money(r.tipsOwedMinor)]),
         total: ["Total", money(ps.totals.tipsCollectedMinor), money(ps.totals.tipsPaidMinor), money(ps.totals.tipsOwedMinor)],

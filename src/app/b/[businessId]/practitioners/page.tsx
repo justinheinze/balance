@@ -1,14 +1,14 @@
 import Link from "next/link";
 import { randomUUID } from "node:crypto";
 import { formatMoney } from "@/core/money";
-import { PAY_ARRANGEMENTS, practitionerSummary } from "@/core/practitioners";
+import { payArrangements, practitionerSummary } from "@/core/practitioners";
+import { headingTerms, loadTerms } from "@/core/business-types";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
 import { reportPage, type ReportSearch } from "@/lib/reports";
 import { PageHeader, PeriodNav } from "@/components/ui";
 import { addPractitioner } from "./actions";
 
-const LABEL = Object.fromEntries(PAY_ARRANGEMENTS.map((a) => [a.value, a.label]));
 // The onboarding answer suggests how a new practitioner is paid.
 const SUGGESTED: Record<string, string> = { employees: "employee", contractors: "contractor", room_renters: "room_renter" };
 
@@ -21,11 +21,15 @@ export default async function Practitioners({ params, searchParams }: {
   const { businessId } = await params;
   const q = await searchParams;
   const { m, ctx, period, range } = await reportPage(businessId, q, "year");
-  const { r, arrangement } = await ledger.tx(m.actor, async (db) => ({
+  const { r, arrangement, terms } = await ledger.tx(m.actor, async (db) => ({
+    terms: await loadTerms(db, businessId),
     r: await practitionerSummary(db, businessId, range),
     arrangement: (await db.query("SELECT practitioner_arrangement FROM business_profiles WHERE business_id = $1", [businessId])).rows[0]?.practitioner_arrangement as string | null,
   }));
   const money = (v: number) => formatMoney(v, r.currency);
+  const { Person, People } = headingTerms(terms);
+  const arrangements = payArrangements(terms);
+  const LABEL = Object.fromEntries(arrangements.map((a) => [a.value, a.label]));
   const manage = can(m.role, "managePayees");
   const people = r.rows.filter((x) => x.id);
   const missingW9 = people.filter((x) => x.contractor && !x.w9OnFile).length;
@@ -33,22 +37,22 @@ export default async function Practitioners({ params, searchParams }: {
 
   return (
     <>
-      <PageHeader title="Practitioners" description="How each practitioner is paid, the work they did and the tips owed to them." />
+      <PageHeader title={People} description={`How each ${terms.person} is paid, the work they did and the tips owed to them.`} />
       {q.error && <p className="error" role="alert">{q.error}</p>}
       {q.saved && <p className="notice ok" role="status">{q.saved}</p>}
       <PeriodNav period={period} ctx={ctx} />
       {unset > 0 && (
-        <p className="notice">{unset === 1 ? "One practitioner doesn't" : `${unset} practitioners don't`} say how they&apos;re paid yet. Open them to set it.</p>
+        <p className="notice">{unset === 1 ? `One ${terms.person} doesn't` : `${unset} ${terms.people} don't`} say how they&apos;re paid yet. Open them to set it.</p>
       )}
       {missingW9 > 0 && (
         <p className="notice">{missingW9 === 1 ? "One contractor has" : `${missingW9} contractors have`} no W-9 on file. Ask for one before you pay them.</p>
       )}
       <section className="card">
-        <h2>Practitioners</h2>
+        <h2>{People}</h2>
         <table>
           <thead><tr><th>Name</th><th>How they&apos;re paid</th><th className="num">Services</th><th className="num">Tips owed</th></tr></thead>
           <tbody>
-            {r.rows.length === 0 && <tr><td colSpan={4} className="hint">No practitioners yet.</td></tr>}
+            {r.rows.length === 0 && <tr><td colSpan={4} className="hint">No {terms.people} yet.</td></tr>}
             {r.rows.map((x) => (
               <tr key={x.id ?? "none"}>
                 <td>{x.id ? <Link href={`/b/${businessId}/practitioners/${x.id}?${period.query}`}>{x.name}</Link> : <span className="hint">{x.name}</span>}</td>
@@ -70,7 +74,7 @@ export default async function Practitioners({ params, searchParams }: {
 
       {manage && (
         <section className="card no-print">
-          <h2>Add a practitioner</h2>
+          <h2>Add a {terms.person}</h2>
           <form action={addPractitioner.bind(null, businessId)}>
             <input type="hidden" name="entryId" value={randomUUID()} />
             <div className="field-row">
@@ -82,12 +86,12 @@ export default async function Practitioners({ params, searchParams }: {
                 <label htmlFor="pr-how">How they&apos;re paid</label>
                 <select id="pr-how" name="arrangement" defaultValue={SUGGESTED[arrangement ?? ""] ?? ""}>
                   <option value="">Not sure yet</option>
-                  {PAY_ARRANGEMENTS.map((a) => <option key={a.value} value={a.value}>{a.label}</option>)}
+                  {arrangements.map((a) => <option key={a.value} value={a.value}>{a.label}</option>)}
                 </select>
               </div>
             </div>
             <p className="hint">Name only. Balance never stores Social Security or tax ID numbers.</p>
-            <div className="submit-bar"><button className="primary" type="submit">Add practitioner</button></div>
+            <div className="submit-bar"><button className="primary" type="submit">Add {terms.person}</button></div>
           </form>
         </section>
       )}

@@ -1,6 +1,7 @@
 import "server-only";
 import type { Actor } from "@/core/ledger";
 import { ledger } from "./db";
+import { businessTypeInfo, type BusinessTerms } from "@/core/business-types";
 
 export interface FormOptions {
   currency: string;
@@ -21,6 +22,8 @@ export interface FormOptions {
   /** "per_card": the form asks which card was sold or spent. */
   giftCardTracking: "total" | "per_card";
   giftCards: { id: string; reference: string }[];
+  /** The business's words for the people who do the work and the rent they pay. */
+  terms: BusinessTerms;
 }
 
 /** Everything the entry forms need, read as the user (RLS applies). */
@@ -56,6 +59,7 @@ export function formOptions(actor: Actor): Promise<FormOptions> {
       categories: categories.rows.map((c) => ({ id: c.id, name: c.name, type: c.type, onPnl: c.on_pnl })),
       clients: byType("client"),
       vendors: byType("vendor"),
+      terms: businessTypeInfo(profile.business_type).terms,
       practitioners: byType("practitioner"),
       accounts: accounts.rows.map((a) => ({ id: a.id, label: a.last_four ? `${a.nickname} ••${a.last_four}` : a.nickname })),
       profile,

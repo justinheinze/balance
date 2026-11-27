@@ -1,4 +1,5 @@
 "use client";
+import { headingTerms } from "@/core/business-types";
 import { useMemo, useState, useTransition } from "react";
 import { formatMoney, parseAmount } from "@/core/money";
 import type { FormOptions } from "@/lib/queries";
@@ -174,7 +175,7 @@ export function PaymentForm({ businessId, options, nowLocal }: { businessId: str
               <div>
                 <label htmlFor={`kind-${i}`}>Type</label>
                 <select id={`kind-${i}`} value={l.kind} onChange={(e) => setKind(i, e.target.value)}>
-                  {kinds.map((k) => <option key={k} value={k}>{KIND_LABELS[k]}</option>)}
+                  {kinds.map((k) => <option key={k} value={k}>{k === "room_rent" ? options.terms.rentLabel : KIND_LABELS[k]}</option>)}
                 </select>
               </div>
               <div>
@@ -190,8 +191,8 @@ export function PaymentForm({ businessId, options, nowLocal }: { businessId: str
                 {incomeCategories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
               {(l.kind === "service" || l.kind === "tip" || l.kind === "room_rent") && options.practitioners.length > 0 && (
-                <select aria-label="Practitioner" value={l.practitionerId} onChange={(e) => setLine(i, { practitionerId: e.target.value })}>
-                  <option value="">{l.kind === "room_rent" ? "Who paid the rent" : "Practitioner (optional)"}</option>
+                <select aria-label={headingTerms(options.terms).Person} value={l.practitionerId} onChange={(e) => setLine(i, { practitionerId: e.target.value })}>
+                  <option value="">{l.kind === "room_rent" ? "Who paid the rent" : `${headingTerms(options.terms).Person} (optional)`}</option>
                   {options.practitioners.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                 </select>
               )}
@@ -221,7 +222,7 @@ export function PaymentForm({ businessId, options, nowLocal }: { businessId: str
             )}
             {l.kind === "package_sale" && (
               <div className="sub">
-                <input aria-label="Package name" value={l.packageName} maxLength={80} autoComplete="off" placeholder="Package name, like 5 massages"
+                <input aria-label="Package name" value={l.packageName} maxLength={80} autoComplete="off" placeholder="Package name, like 5 visits"
                   onChange={(e) => setLine(i, { packageName: e.target.value })} />
                 <input aria-label="Sessions included" className="num short" inputMode="numeric" value={l.packageSessions} placeholder="Sessions"
                   onChange={(e) => setLine(i, { packageSessions: e.target.value.replace(/\D/g, "").slice(0, 4) })} />

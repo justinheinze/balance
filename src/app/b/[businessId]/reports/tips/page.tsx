@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { formatMoney } from "@/core/money";
 import { practitionerSummary } from "@/core/practitioners";
+import { headingTerms, loadTerms } from "@/core/business-types";
 import { ledger } from "@/lib/db";
 import { reportPage, type ReportSearch } from "@/lib/reports";
 import { BackLink, PageHeader, PeriodNav } from "@/components/ui";
@@ -10,23 +11,24 @@ export default async function Tips({ params, searchParams }: { params: Promise<{
   const { businessId } = await params;
   const q = await searchParams;
   const { m, ctx, period, range } = await reportPage(businessId, q);
-  const r = await ledger.tx(m.actor, (db) => practitionerSummary(db, businessId, range));
+  const { r, terms } = await ledger.tx(m.actor, async (db) => ({ r: await practitionerSummary(db, businessId, range), terms: await loadTerms(db, businessId) }));
+  const { Person } = headingTerms(terms);
   const money = (v: number) => formatMoney(v, r.currency);
   const rows = r.rows.filter((x) => x.tipsCollectedMinor || x.tipsPaidMinor || x.tipsOwedMinor);
 
   return (
     <>
       <BackLink href={`/b/${businessId}/reports`}>Reports</BackLink>
-      <PageHeader title="Tips by practitioner" description={<span className="no-print">Tips collected on payments, what was paid out, and what each practitioner is still owed.</span>} />
+      <PageHeader title={`Tips by ${terms.person}`} description={<span className="no-print">Tips collected on payments, what was paid out, and what each {terms.person} is still owed.</span>} />
       <h2 className="print-only">{period.label}</h2>
       <PeriodNav period={period} ctx={ctx} />
       {r.rows.some((x) => !x.id && x.tipsOwedMinor !== 0) && (
-        <p className="notice">Some tips don&apos;t name a practitioner. Open the payment and pick who did the service so they can be paid out.</p>
+        <p className="notice">Some tips don&apos;t name a {terms.person}. Open the payment and pick who did the service so they can be paid out.</p>
       )}
       <section className="card">
         <h2>Tips</h2>
         <table>
-          <thead><tr><th>Practitioner</th><th className="num">Collected</th><th className="num">Paid out</th><th className="num">Owed at end</th></tr></thead>
+          <thead><tr><th>{Person}</th><th className="num">Collected</th><th className="num">Paid out</th><th className="num">Owed at end</th></tr></thead>
           <tbody>
             {rows.length === 0 && <tr><td colSpan={4} className="hint">No tips in {period.label}.</td></tr>}
             {rows.map((x) => (
@@ -43,7 +45,7 @@ export default async function Tips({ params, searchParams }: { params: Promise<{
           </tbody>
         </table>
         <p className="hint">
-          Collected counts tip lines by payment date, less refunds. Paid out is expenses in Tips owed to practitioners that name them.
+          Collected counts tip lines by payment date, less refunds. Paid out is expenses in Tips owed to {terms.people} that name them.
           Whether tips are business income is a setting on Tax settings, for you and your preparer.
         </p>
       </section>

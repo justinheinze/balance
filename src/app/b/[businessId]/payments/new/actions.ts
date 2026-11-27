@@ -34,7 +34,7 @@ export async function recordPayment(businessId: string, s: PaymentSubmission): P
     }));
     if (s.lines.some((l) => l.salesTaxRateId && !rateIds.has(l.salesTaxRateId))) return { ok: false, error: "That sales tax rate was removed. Reload and pick another." };
     if (s.lines.some((l) => l.kind === "room_rent" && !l.practitionerId))
-      return { ok: false, error: "Pick the practitioner who paid the room rent." };
+      return { ok: false, error: "Pick who paid the rent." };
     if (s.lines.some((l) => l.kind === "package_sale" && l.package) && !s.clientId && !s.newClientName?.trim())
       return { ok: false, error: "Pick the client the package is for, so their sessions can be used later." };
     const when = DateTime.fromISO(s.occurredLocal, { zone: tz });

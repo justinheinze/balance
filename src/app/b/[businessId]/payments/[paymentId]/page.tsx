@@ -1,3 +1,4 @@
+import { loadTerms } from "@/core/business-types";
 import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { DateTime } from "luxon";
@@ -13,7 +14,7 @@ import { CategoryPicker, VoidForm } from "../../_components/Fixes";
 import { RefundForm } from "./RefundForm";
 import { BackLink, PageHeader } from "@/components/ui";
 
-const KINDS: Record<string, string> = {
+const KIND_NAMES: Record<string, string> = {
   service: "Service", product: "Product", tip: "Tip", sales_tax: "Sales tax", discount: "Discount",
   gift_card_sale: "Gift card sold", package_sale: "Package or membership sold", room_rent: "Room rent",
 };
@@ -27,10 +28,11 @@ export default async function Payment({ params }: { params: Promise<{ businessId
     const p = await paymentDetail(db, businessId, paymentId);
     if (!p) return null;
     const tz = (await db.query("SELECT time_zone FROM businesses WHERE id = $1", [businessId])).rows[0].time_zone as string;
-    return { p, tz, categories: await listCategories(db, businessId) };
+    return { p, tz, categories: await listCategories(db, businessId), terms: await loadTerms(db, businessId) };
   });
   if (!data) notFound();
-  const { p, tz, categories } = data;
+  const { p, tz, categories, terms } = data;
+  const KINDS: Record<string, string> = { ...KIND_NAMES, room_rent: terms.rentLabel };
   const money = (v: number) => formatMoney(v, p.currency);
   const canFix = can(m.role, "editCategories") && !p.voided;
   const refundable = p.lines.filter((l) => l.amountMinor > 0 && l.amountMinor - l.refundedMinor > 0);

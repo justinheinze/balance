@@ -4,7 +4,7 @@
 // The app never decides these.
 
 import { z } from "zod";
-import { BUSINESS_TYPES } from "./business-types";
+import { BUSINESS_TYPES, BUSINESS_TYPE_INFO, type BusinessTerms } from "./business-types";
 
 export const ASK = "ask_preparer" as const;
 
@@ -218,8 +218,11 @@ export function preparerQuestions(opts: {
   receiptThreshold?: { minor: number | null; label: string | null };
   /** The set-aside rate in basis points, or null when not set, and the estimate periods setting. */
   estimates?: { bps: number | null; periods: string };
+  /** The business's words; wellness when left out. */
+  terms?: BusinessTerms;
 }): PreparerQuestion[] {
   const out: PreparerQuestion[] = [];
+  const t = opts.terms ?? BUSINESS_TYPE_INFO.wellness.terms;
   for (const q of TAX_QUESTIONS) {
     const current = q.choices.find((c) => c.value === opts.values[q.key])?.label;
     out.push({ topic: q.key, question: q.question, currentSetting: current ? `${current}${opts.askPreparer.includes(q.key) ? " (placeholder)" : ""}` : undefined });
@@ -245,11 +248,11 @@ export function preparerQuestions(opts: {
   if (p.practitioner_arrangement === null || ["contractors", "room_renters", "mixed"].includes(p.practitioner_arrangement))
     out.push({
       topic: "practitioners",
-      question: "Are practitioners correctly classified, and which need a 1099-NEC? Do card payments or tips paid to them count?",
-      currentSetting: "Each practitioner's page says how they're paid and whether a W-9 is on file. The Contractor payments report lists what each was paid.",
+      question: `Are ${t.people} correctly classified, and which need a 1099-NEC? Do card payments or tips paid to them count?`,
+      currentSetting: `Each ${t.person}'s page says how they're paid and whether a W-9 is on file. The Contractor payments report lists what each was paid.`,
     });
   if (p.practitioner_arrangement === null || ["room_renters", "mixed"].includes(p.practitioner_arrangement))
-    out.push({ topic: "room_rent", question: "How should room rent from practitioners be reported, and does it carry sales or rental tax?" });
+    out.push({ topic: "room_rent", question: `How should ${t.rentLabel.toLowerCase()} from ${t.people} be reported, and does it carry sales or rental tax?` });
   if (p.practitioner_arrangement === null || ["employees", "mixed"].includes(p.practitioner_arrangement))
     out.push({ topic: "tip_payouts", question: "Do tips paid out to employees have to go through payroll?" });
   if (p.accepts_hsa_fsa !== false)

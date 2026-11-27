@@ -22,6 +22,12 @@ export const PAY_ARRANGEMENTS: { value: PayArrangement; label: string; hint: str
   { value: "room_renter", label: "Rents a room", hint: "Pays you rent and keeps their own clients' payments." },
 ];
 
+/** The arrangements, worded for the business ("Rents a chair" for a salon). */
+export function payArrangements(t: { space: string }): typeof PAY_ARRANGEMENTS {
+  const rents = `Rents a ${t.space}`.replace(/ a (studio time|space)$/, " $1");
+  return PAY_ARRANGEMENTS.map((a) => (a.value === "room_renter" ? { ...a, label: rents } : a));
+}
+
 export interface PractitionerRow {
   id: string | null; // null: tips with no practitioner named
   name: string;

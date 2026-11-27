@@ -1,3 +1,4 @@
+import { headingTerms, loadTerms } from "@/core/business-types";
 import { can, ROLE_LABELS } from "@/core/roles";
 import { signOut } from "@/lib/auth";
 import { ledger } from "@/lib/db";
@@ -14,7 +15,7 @@ export default async function BusinessLayout({ children, params }: { children: R
   const base = `/b/${businessId}`;
   const r = m.role;
   // Deposits and Bank only show when the onboarding answers call for them.
-  const { features, sells, practitioners, sample } = await ledger.tx(m.actor, async (db) => {
+  const { features, sells, practitioners, sample, terms } = await ledger.tx(m.actor, async (db) => {
     const p = (await db.query(`SELECT ${PROFILE_SOURCE_COLUMNS}, sells_packages, sells_gift_cards, practitioner_arrangement FROM business_profiles WHERE business_id = $1`, [businessId])).rows[0];
     // Packages and gift cards show unless onboarding said the business doesn't sell them.
     return {
@@ -23,6 +24,7 @@ export default async function BusinessLayout({ children, params }: { children: R
       // Practitioners show unless onboarding said the owner does every treatment.
       practitioners: p?.practitioner_arrangement !== "owner_only",
       sample: await isDemoBusiness(db, businessId),
+      terms: await loadTerms(db, businessId),
     };
   });
   const settings = settingsSections(base, r);
@@ -46,7 +48,7 @@ export default async function BusinessLayout({ children, params }: { children: R
       // Only what onboarding turned on: balances owed to clients and staff, and money to match.
       label: "Tracking",
       items: [
-        ...(can(r, "viewReports") && practitioners ? [{ key: "practitioners", href: `${base}/practitioners`, label: "Practitioners" }] : []),
+        ...(can(r, "viewReports") && practitioners ? [{ key: "practitioners", href: `${base}/practitioners`, label: headingTerms(terms).People }] : []),
         ...(can(r, "recordPayment") && sells.packages ? [{ key: "packages", href: `${base}/packages`, label: "Packages" }] : []),
         ...(can(r, "viewReports") && sells.giftCards ? [{ key: "giftcards", href: `${base}/gift-cards`, label: "Gift cards" }] : []),
         ...(can(r, "viewReports") && features.deposits ? [{ key: "deposits", href: `${base}/deposits`, label: "Deposits" }] : []),

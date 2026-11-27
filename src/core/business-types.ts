@@ -17,6 +17,8 @@ export interface BusinessTerms {
   /** The onboarding question about who does the work, and its label on the review step. */
   teamQuestion: string;
   teamLabel: string;
+  /** Rent a renter pays for their space: "Room rent", "Chair rent". */
+  rentLabel: string;
   /** Examples for the retail question. */
   retailExamples: string;
 }
@@ -31,27 +33,27 @@ export const BUSINESS_TYPE_INFO: Record<BusinessType, BusinessTypeInfo> = {
   wellness: {
     label: "Massage, spa or wellness",
     hint: "Massage, bodywork, facials, acupuncture and similar.",
-    terms: { person: "practitioner", people: "practitioners", work: "treatments", space: "room", teamQuestion: "Who does the treatments?", teamLabel: "Treatments by", retailExamples: "oils, lotions, gift items" },
+    terms: { person: "practitioner", people: "practitioners", work: "treatments", space: "room", teamQuestion: "Who does the treatments?", teamLabel: "Treatments by", rentLabel: "Room rent", retailExamples: "oils, lotions, gift items" },
   },
   hair: {
     label: "Hair salon or barber",
     hint: "Cuts, color and styling, in a salon, a suite or at home.",
-    terms: { person: "stylist", people: "stylists", work: "services", space: "chair", teamQuestion: "Who does your clients' hair?", teamLabel: "Hair done by", retailExamples: "shampoo, styling products, tools" },
+    terms: { person: "stylist", people: "stylists", work: "services", space: "chair", teamQuestion: "Who does your clients' hair?", teamLabel: "Hair done by", rentLabel: "Chair rent", retailExamples: "shampoo, styling products, tools" },
   },
   beauty: {
     label: "Nails, skin, lashes or brows",
     hint: "Nail salons, estheticians, lash and brow studios.",
-    terms: { person: "technician", people: "technicians", work: "services", space: "booth", teamQuestion: "Who does the services?", teamLabel: "Services by", retailExamples: "polish, skin care, aftercare kits" },
+    terms: { person: "technician", people: "technicians", work: "services", space: "booth", teamQuestion: "Who does the services?", teamLabel: "Services by", rentLabel: "Booth rent", retailExamples: "polish, skin care, aftercare kits" },
   },
   fitness: {
     label: "Fitness, yoga or pilates",
     hint: "Classes, private sessions and memberships.",
-    terms: { person: "instructor", people: "instructors", work: "classes and sessions", space: "studio time", teamQuestion: "Who teaches the classes and sessions?", teamLabel: "Taught by", retailExamples: "apparel, mats, water bottles" },
+    terms: { person: "instructor", people: "instructors", work: "classes and sessions", space: "studio time", teamQuestion: "Who teaches the classes and sessions?", teamLabel: "Taught by", rentLabel: "Studio rent", retailExamples: "apparel, mats, water bottles" },
   },
   other: {
     label: "Another personal service",
     hint: "Any appointment business. Rename the categories to fit after setup.",
-    terms: { person: "provider", people: "providers", work: "services", space: "space", teamQuestion: "Who does the work for clients?", teamLabel: "Work done by", retailExamples: "products you resell" },
+    terms: { person: "provider", people: "providers", work: "services", space: "space", teamQuestion: "Who does the work for clients?", teamLabel: "Work done by", rentLabel: "Space rent", retailExamples: "products you resell" },
   },
 };
 
@@ -65,3 +67,14 @@ export function businessTypeInfo(v: unknown): BusinessTypeInfo {
 }
 
 export const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** Capitalized forms for headings and labels. */
+export function headingTerms(t: BusinessTerms) {
+  return { Person: capitalize(t.person), People: capitalize(t.people) };
+}
+
+/** The business's words, read from its profile. Needs the request's RLS context. */
+export async function loadTerms(db: { query: (sql: string, params: unknown[]) => Promise<{ rows: Record<string, unknown>[] }> }, businessId: string): Promise<BusinessTerms> {
+  const { rows } = await db.query("SELECT business_type::text AS t FROM business_profiles WHERE business_id = $1", [businessId]);
+  return businessTypeInfo(rows[0]?.t).terms;
+}

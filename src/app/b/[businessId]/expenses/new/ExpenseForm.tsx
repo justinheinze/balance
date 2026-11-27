@@ -1,4 +1,5 @@
 "use client";
+import { headingTerms } from "@/core/business-types";
 import { useActionState, useRef, useState, useTransition } from "react";
 import type { FormOptions } from "@/lib/queries";
 import { fillFromReceipt, recordExpense, type ExpenseState, type ReceiptFill } from "./actions";
@@ -59,7 +60,7 @@ export function ExpenseForm({ businessId, options, today, entryId, prefill, canR
           {options.practitioners.length > 0 ? (
             <>
               <optgroup label="Vendors">{options.vendors.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</optgroup>
-              <optgroup label="Practitioners">{options.practitioners.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</optgroup>
+              <optgroup label={headingTerms(options.terms).People}>{options.practitioners.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</optgroup>
             </>
           ) : options.vendors.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
         </select>

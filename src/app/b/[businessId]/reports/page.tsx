@@ -1,3 +1,4 @@
+import { loadTerms } from "@/core/business-types";
 import { notFound } from "next/navigation";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
@@ -14,9 +15,9 @@ export default async function Reports({ params }: { params: Promise<{ businessId
   const { businessId } = await params;
   const m = await requireMembership(businessId);
   if (!can(m.role, "viewReports")) notFound();
-  const { features, salesTax, practitioners } = await ledger.tx(m.actor, async (db) => {
+  const { features, salesTax, practitioners, terms } = await ledger.tx(m.actor, async (db) => {
     const p = (await db.query(`SELECT ${PROFILE_SOURCE_COLUMNS}, collects_sales_tax, practitioner_arrangement FROM business_profiles WHERE business_id = $1`, [businessId])).rows[0];
-    return { ...planFor(p), salesTax: p?.collects_sales_tax !== false, practitioners: p?.practitioner_arrangement !== "owner_only" };
+    return { ...planFor(p), salesTax: p?.collects_sales_tax !== false, practitioners: p?.practitioner_arrangement !== "owner_only", terms: await loadTerms(db, businessId) };
   });
   const base = `/b/${businessId}/reports`;
   const asking = await canAsk(aiDeps(), m.actor, m.role);
@@ -32,7 +33,7 @@ export default async function Reports({ params }: { params: Promise<{ businessId
             { href: `${base}/pnl`, title: "Profit and loss", description: "Income and expenses by category." },
             { href: `${base}/receipts`, title: "Missing receipts", description: "Expenses with no receipt attached." },
             ...(practitioners
-              ? [{ href: `${base}/tips`, title: "Tips by practitioner", description: "Tips collected, paid out and still owed to each practitioner." }]
+              ? [{ href: `${base}/tips`, title: `Tips by ${terms.person}`, description: `Tips collected, paid out and still owed to each ${terms.person}.` }]
               : []),
             ...(features.deposits
               ? [{ href: `${base}/payouts`, title: "Payout reconciliation", description: "Card payments, refunds and fees against the deposits that arrived." }]

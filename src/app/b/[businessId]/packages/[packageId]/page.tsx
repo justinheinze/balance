@@ -1,3 +1,4 @@
+import { headingTerms, loadTerms } from "@/core/business-types";
 import Link from "next/link";
 import { DateTime } from "luxon";
 import { notFound } from "next/navigation";
@@ -22,14 +23,14 @@ export default async function PackageDetail({ params, searchParams }: {
   const m = await requireMembership(businessId);
   if (!can(m.role, "useSessions") || !UUID.test(packageId)) notFound();
   const q = await searchParams;
-  const { p, practitioners, today } = await ledger.tx(m.actor, async (db) => {
+  const { p, practitioners, today, terms } = await ledger.tx(m.actor, async (db) => {
     const p = await clientPackage(db, businessId, packageId);
     const practitioners = (await db.query(
       "SELECT id, display_name AS name FROM parties WHERE business_id = $1 AND type = 'practitioner' AND voided_at IS NULL ORDER BY lower(display_name)",
       [businessId],
     )).rows as { id: string; name: string }[];
     const tz = (await db.query("SELECT time_zone FROM businesses WHERE id = $1", [businessId])).rows[0].time_zone as string;
-    return { p, practitioners, today: DateTime.now().setZone(tz).toISODate()! };
+    return { p, practitioners, today: DateTime.now().setZone(tz).toISODate()!, terms: await loadTerms(db, businessId) };
   });
   if (!p) notFound();
   const money = (v: number) => formatMoney(v, p.currency);
@@ -70,7 +71,7 @@ export default async function PackageDetail({ params, searchParams }: {
               </div>
               {practitioners.length > 0 && (
                 <div>
-                  <label htmlFor="use-practitioner">Practitioner</label>
+                  <label htmlFor="use-practitioner">{headingTerms(terms).Person}</label>
                   <select id="use-practitioner" name="practitionerId" defaultValue="">
                     <option value="">Not recorded</option>
                     {practitioners.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
@@ -88,7 +89,7 @@ export default async function PackageDetail({ params, searchParams }: {
       <section className="card">
         <h2>Sessions used</h2>
         <table>
-          <thead><tr><th>Date</th><th>Practitioner</th><th className="num">Sessions</th>{showMoney && <th className="num">Counted as income</th>}{books && <th aria-label="Undo" />}</tr></thead>
+          <thead><tr><th>Date</th><th>{headingTerms(terms).Person}</th><th className="num">Sessions</th>{showMoney && <th className="num">Counted as income</th>}{books && <th aria-label="Undo" />}</tr></thead>
           <tbody>
             {p.uses.length === 0 && <tr><td colSpan={5} className="hint">None yet.</td></tr>}
             {p.uses.map((u) => (

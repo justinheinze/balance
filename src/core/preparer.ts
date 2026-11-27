@@ -1,6 +1,7 @@
 // The preparer question list for a business, read from its settings and
 // onboarding answers. Shown on Tax settings and put in the year-end package.
 
+import { businessTypeInfo } from "./business-types";
 import type pg from "pg";
 import { formatMoney } from "./money";
 import { preparerQuestions, TAX_QUESTIONS, type PreparerQuestion } from "./onboarding";
@@ -31,6 +32,7 @@ export async function loadPreparerQuestions(db: pg.ClientBase, businessId: strin
     },
     receiptThreshold: { minor: threshold, label: threshold === null ? null : formatMoney(threshold, t.currency) },
     salesTaxFiling: t.sales_tax_filing_frequency,
+    terms: businessTypeInfo(p.business_type).terms,
     estimates: { bps: t.estimate_set_aside_bps === null ? null : Number(t.estimate_set_aside_bps), periods: t.estimate_periods },
   });
   return { questions, settings: t, profile: p, confirmed: t.confirmed_by_preparer ?? {} };
