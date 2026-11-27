@@ -132,6 +132,17 @@ staff can't connect one. Client names come back only as codes such as
   or the member losing access, stops it at once. Each call is marked
   `assistant:<grant id>` in `app.via` for the audit log.
 
+### Skills pack
+
+Settings, Connected assistants has a "Download the skills pack" zip
+(`src/core/skills.ts`): one folder per skill with a SKILL.md, for assistant
+apps that load skills. They cover closing a month, sorting bank lines,
+chasing receipts, the preparer summary, a sales tax check and recording from
+notes. Each uses only the connector's tools, quotes Balance's totals, and
+lists tax-rule questions for the preparer. The two that record ask the person
+to confirm first and use `request_id`, and a test checks every tool a skill
+names exists.
+
 ## Demo mode
 
 For showing Balance before anyone uses it for real. Set `DEMO_MODE=on` and

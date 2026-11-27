@@ -8,6 +8,8 @@ import { requireMembership } from "@/lib/session";
 import { PageHeader } from "@/components/ui";
 import { createTokenAction, revokeAction, undoAction } from "./actions";
 import { TokenForm } from "./TokenForm";
+import { SKILLS } from "@/core/skills";
+import { Download } from "lucide-react";
 
 export default async function ConnectedAssistants({ params, searchParams }: {
   params: Promise<{ businessId: string }>;
@@ -43,6 +45,19 @@ export default async function ConnectedAssistants({ params, searchParams }: {
         </p>
         <label htmlFor="mcp-url">Connector address</label>
         <input id="mcp-url" readOnly value={endpoint} spellCheck={false} />
+      </section>
+
+      <section className="card">
+        <h2>Skills</h2>
+        <p className="hint">
+          Ready-made tasks for a connected assistant. Add the pack to your assistant app, then ask for any of these in your own words.
+        </p>
+        <ul>
+          {SKILLS.map((s) => (
+            <li key={s.name}>{s.description}{s.records && <span className="hint"> Needs a connection that can record.</span>}</li>
+          ))}
+        </ul>
+        <a className="button" href={`/b/${businessId}/settings/assistants/skills`} download><Download size={18} aria-hidden />Download the skills pack</a>
       </section>
 
       <section className="card">
