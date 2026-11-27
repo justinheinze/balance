@@ -20,6 +20,7 @@ export default async function BusinessLayout({ children, params }: { children: R
         {can(m.role, "viewReports") && <Link href={`${base}/bank`}>Bank</Link>}
         {can(m.role, "viewReports") && <Link href={`${base}/reports/pnl`}>Profit &amp; loss</Link>}
         {can(m.role, "viewReports") && <Link href={`${base}/settings/tax`}>Tax settings</Link>}
+        {can(m.role, "manageMembers") && <Link href={`${base}/settings/members`}>Members</Link>}
         <form action={async () => { "use server"; await signOut({ redirectTo: "/signin" }); }}>
           <button className="link" type="submit">Sign out</button>
         </form>

@@ -57,6 +57,13 @@
       "when": 1795741508947,
       "tag": "0007_ingest_and_profile",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795746498103,
+      "tag": "0008_members",
+      "breakpoints": true
     }
   ]
 }
