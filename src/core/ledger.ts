@@ -23,6 +23,7 @@ export interface Actor {
 export interface IngestResult {
   inserted: number; // new raw events stored
   duplicates: number; // identical raw events already stored (no-op)
+  retried: number; // identical raw events stored earlier that had failed to normalize, tried again
   failed: { externalId: string; error: string }[];
   records: { type: CanonicalRecord["type"]; externalId: string; id: string }[];
 }
@@ -102,7 +103,7 @@ export class Ledger {
   async ingest(actor: Actor, adapter: Adapter, connection: Connection, inputs: RawEventInput[]): Promise<IngestResult> {
     return this.tx(actor, async (db) => {
       const ctx = { ...(await this.businessContext(db, actor)), connection };
-      const result: IngestResult = { inserted: 0, duplicates: 0, failed: [], records: [] };
+      const result: IngestResult = { inserted: 0, duplicates: 0, retried: 0, failed: [], records: [] };
       for (const input of inputs) {
         const { rows } = await db.query(
           `INSERT INTO raw_events (business_id, connection_id, source, external_id, payload, received_by)
@@ -112,10 +113,23 @@ export class Ledger {
           [actor.businessId, connection.id, input.source, input.externalId, JSON.stringify(input.payload), actor.userId],
         );
         if (!rows[0]) {
-          result.duplicates++;
-          continue;
+          // Already stored. If that copy never normalized (say the mapping or a
+          // category was wrong at the time), try it again instead of skipping it.
+          const stuck = await db.query(
+            `SELECT id, received_at FROM raw_events
+              WHERE business_id = $1 AND source = $2 AND external_id = $3 AND payload = $4::jsonb AND normalized_at IS NULL
+              LIMIT 1`,
+            [actor.businessId, input.source, input.externalId, JSON.stringify(input.payload)],
+          );
+          if (!stuck.rows[0]) {
+            result.duplicates++;
+            continue;
+          }
+          result.retried++;
+          rows.push(stuck.rows[0]);
+        } else {
+          result.inserted++;
         }
-        result.inserted++;
         const raw: RawEvent = {
           ...input, id: rows[0].id, businessId: actor.businessId, connectionId: connection.id,
           receivedAt: rows[0].received_at.toISOString(),
@@ -141,7 +155,7 @@ export class Ledger {
           ORDER BY source, external_id, received_at DESC`,
         [actor.businessId, connection.id, adapter.key],
       );
-      const result: IngestResult = { inserted: 0, duplicates: 0, failed: [], records: [] };
+      const result: IngestResult = { inserted: 0, duplicates: 0, retried: 0, failed: [], records: [] };
       for (const r of rows) {
         const raw: RawEvent = {
           id: r.id, source: r.source, externalId: r.external_id, payload: r.payload, businessId: actor.businessId,
