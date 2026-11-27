@@ -604,6 +604,18 @@ export function generateDemoBooks(input: DemoInput): DemoDataset {
     const days = [...byDay.keys()].sort();
     // One deposit is short by a processor hold, so the deposit check has something to show.
     const offDay = days[Math.max(0, days.length - 30)];
+    // A card refund on a day with no card sales rides the next deposit (or the
+    // last one), so every card refund comes out of some deposit.
+    let carried: RefundRec[] = [];
+    let lastPayDay: string | null = null;
+    for (const day of days) {
+      const b = byDay.get(day)!;
+      if (b.pays.length === 0) { carried.push(...b.refs); b.refs = []; continue; }
+      b.refs = [...carried, ...b.refs];
+      carried = [];
+      lastPayDay = day;
+    }
+    if (lastPayDay) byDay.get(lastPayDay)!.refs.push(...carried);
     for (const day of days) {
       const { pays, refs } = byDay.get(day)!;
       if (pays.length === 0) continue;

@@ -40,6 +40,16 @@ function fakeInput(over: Partial<DemoInput["profile"]> = {}, tax: Partial<DemoIn
 }
 
 describe("sample books", () => {
+  it("takes every card refund out of a deposit, even one on a day with no card sales", () => {
+    // These ids give a refund on a day with no card sales.
+    for (const id of ["0d21363d-8f95-4ad0-8c43-b8f1c6a22b86", "71b1d5be-a092-4678-8560-ea4d8dbb74f1"]) {
+      const rows = generateDemoBooks({ ...fakeInput(), businessId: id }).rows;
+      const inDeposit = new Set(rows.payout_items.map((x) => x.refund_id).filter(Boolean));
+      const left = rows.refunds.filter((x) => x.tender === "card" && !inDeposit.has(x.id));
+      expect(left.map((x) => x.amount_minor)).toEqual([]);
+    }
+  }, 30_000);
+
   it("every raw event is a valid canonical record", () => {
     const data = generateDemoBooks(fakeInput());
     for (const raw of data.rows.raw_events) expect(() => CanonicalRecord.parse(raw.payload)).not.toThrow();
