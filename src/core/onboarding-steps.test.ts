@@ -19,6 +19,12 @@ describe("onboarding steps", () => {
     expect(visibleSteps(fresh).length).toBe(ONBOARDING_STEPS.length);
   });
 
+  it("puts assistance just before review and lists the helpers turned on", () => {
+    expect(ONBOARDING_STEPS.at(-2)?.id).toBe("assistance");
+    expect(summarizeStep("assistance", fresh, names)).toEqual([{ label: "Helpers", value: "None for now" }]);
+    expect(summarizeStep("assistance", { ...fresh, "ai.categories": "on", "ai.receipts": "on" }, names)[0]!.value).toBe("Read receipts; Suggest categories");
+  });
+
   it("asks whether sales tax is in gross receipts only when sales tax may apply", () => {
     expect(taxQuestionApplies(fresh, "sales_tax_in_gross_receipts")).toBe(true);
     const noTax = { ...fresh, "profile.collects_sales_tax": "no" };

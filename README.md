@@ -33,6 +33,23 @@ a platform.
 - See `.env.example` for the source keys each adapter needs. Fixtures and tests
   use fake sandbox-shaped data only.
 
+## Assistance
+
+Optional AI helpers, all off until the owner turns them on in onboarding or
+Settings, Assistance. Each business brings its own key for each provider; keys
+are checked, encrypted with `CONNECTION_SECRETS_KEY` bound to the business and
+provider, shown only by their last four characters, and decrypted in memory for
+one call. Only the owner adds or removes keys; bookkeepers can use them.
+
+- Providers are adapters in `src/adapters/ai`, picked by capability (`choose`,
+  `extract`, `extract_image`). No other code names an AI provider.
+- `src/core/redact.ts` replaces client names with short codes and masks account
+  numbers, emails and phone numbers before anything is sent.
+- Every call is logged in `ai_usage` with its cost, and calls stop when the
+  month's spending reaches the business's cap (default $10).
+- Nothing reaches the books until a person accepts it. Changes made through an
+  assistant are marked in `audit_log.via`.
+
 ## Running locally
 
 1. Copy `.env.example` to `.env.local` and fill it in (Neon branch, Resend key, Blob token).

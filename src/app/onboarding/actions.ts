@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { amountToMinor, ASK, percentToBps, OnboardingInput, resolveTaxAnswers, TAX_QUESTIONS } from "@/core/onboarding";
 import { pool } from "@/lib/db";
 import { requireUserId } from "@/lib/session";
+import { AI_FEATURE_KEYS } from "@/core/assist";
 import { parseSourcesForm } from "@/lib/sources";
 import { toProfileColumns } from "@/core/sources";
 import { parseRatePercent } from "@/core/sales-tax";
@@ -96,12 +97,14 @@ export async function createBusiness(_prev: OnboardingState, form: FormData): Pr
       `UPDATE business_profiles SET sells_retail = $2, collects_sales_tax = $3, sells_gift_cards = $4, sells_packages = $5,
          accepts_hsa_fsa = $6, practitioner_arrangement = $7, onboarding_completed_at = now(), updated_by = $8,
          payment_channels = $9, card_processor_key = $10, booking_platform_key = $11, booking_platform_name = $12,
-         bank_feed_mode = $13::bank_feed_mode
+         bank_feed_mode = $13::bank_feed_mode,
+         ai_receipts = $14, ai_categories = $15, ai_import_mapping = $16, ai_questions = $17
        WHERE business_id = $1`,
       [
         businessId, p.sells_retail, p.collects_sales_tax, p.sells_gift_cards, p.sells_packages, p.accepts_hsa_fsa,
         p.practitioner_arrangement === "unsure" ? null : p.practitioner_arrangement, userId,
         s.payment_channels, s.card_processor_key, s.booking_platform_key, s.booking_platform_name, s.bank_feed_mode,
+        ...AI_FEATURE_KEYS.map((f) => form.get(`ai.${f}`) === "on"),
       ],
     );
     await db.query("COMMIT");

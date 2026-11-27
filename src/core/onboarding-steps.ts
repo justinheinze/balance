@@ -1,8 +1,7 @@
 // The order of the onboarding steps, which ones apply, and the plain-language
 // summary shown on the review step. The questions themselves, and what each
 // answer saves, live in onboarding.ts and the onboarding action; this file only
-// decides how they are walked through. To add a step (for example the Phase 4
-// "Assistance" step), add an entry to ONBOARDING_STEPS and a matching panel in
+// decides how they are walked through. To add a step add an entry to ONBOARDING_STEPS and a matching panel in
 // OnboardingForm.tsx with data-step set to its id.
 
 import {
@@ -14,6 +13,7 @@ import {
   TAXABLE_DEFAULTS,
   type TaxSettingKey,
 } from "./onboarding";
+import { AI_FEATURE_KEYS, AI_FEATURES } from "./assist";
 import { BANK_FEED_LABELS, CHANNEL_LABELS, OTHER, UNSURE, type BankFeedMode, type PaymentChannel } from "./sources";
 
 /** The form's current answers, read with FormData: field name to value (or values, for checkboxes). */
@@ -37,6 +37,7 @@ export const ONBOARDING_STEPS: OnboardingStep[] = [
   { id: "tax_setup", title: "Your tax setup", intro: "These are questions for you and your tax preparer. Not sure? \"Ask my preparer\" uses a safe default and adds the question to a list you can print for them." },
   { id: "tax_income", title: "How income is reported", intro: "Also for your preparer. Each one changes how the profit and loss report adds up." },
   { id: "records", title: "Receipts and estimated taxes", intro: "Leave any of these blank to ask your preparer. Balance works without them." },
+  { id: "assistance", title: "Assistance", intro: "Optional helpers that fill in forms and suggest choices. All are off unless you turn them on, and you add your own AI key later in Settings." },
   { id: "review", title: "Check your answers", intro: "Change anything here, or later in Settings." },
 ];
 
@@ -172,6 +173,10 @@ export function summarizeStep(stepId: string, a: Answers, names: SourceNames): S
         { label: "Set aside for taxes", value: setAside ? `${setAside}% of profit` : "Ask my preparer", open: !setAside },
         { label: "Estimate periods", value: periods === ASK ? "Ask my preparer" : label(ESTIMATE_PERIOD_CHOICES, periods) ?? periods, open: periods === ASK },
       ];
+    }
+    case "assistance": {
+      const on = AI_FEATURE_KEYS.filter((f) => one(a, `ai.${f}`) === "on").map((f) => AI_FEATURES[f].label);
+      return [{ label: "Helpers", value: on.length ? on.join("; ") : "None for now" }];
     }
     default:
       return [];

@@ -1,12 +1,12 @@
 // Rule from the brief: nothing outside src/adapters/ may reference a specific
-// platform. This test fails the build if a platform name or SDK shows up in
+// platform, including AI providers. This test fails the build if a platform name or SDK shows up in
 // core code, the app, the database migrations or other tests.
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 
 const ROOT = path.resolve(__dirname, "..");
-const PLATFORMS = /\b(square|squareup|stripe|plaid|vagaro|mindbody|janeapp|jane\.app|paypal|venmo|zelle|quickbooks|intuit|clover|toast|shopify)\b/i;
+const PLATFORMS = /\b(square|squareup|stripe|plaid|vagaro|mindbody|janeapp|jane\.app|paypal|venmo|zelle|quickbooks|intuit|clover|toast|shopify|anthropic|claude|typesafe|jev|openai|gpt)\b/i;
 const SCAN = ["src", "db", "tests", "app"];
 const SKIP_DIRS = new Set(["node_modules", ".next", "adapters", "meta"]);
 const EXTENSIONS = /\.(ts|tsx|js|mjs|sql|json)$/;

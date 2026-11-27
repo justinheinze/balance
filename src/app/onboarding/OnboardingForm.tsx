@@ -10,6 +10,7 @@ import { ASK, ESTIMATE_PERIOD_CHOICES, GIFT_CARD_TRACKING, SALES_TAX_FILING, TAX
 import {
   countForPreparer, saidNo, summarizeStep, TAX_STEP_QUESTIONS, taxQuestionApplies, visibleSteps, type Answers, type OnboardingStep,
 } from "@/core/onboarding-steps";
+import { AI_FEATURE_KEYS, AI_FEATURES } from "@/core/assist";
 import { SourcesQuestions } from "@/components/SourcesQuestions";
 import type { SourceChoices } from "@/lib/sources";
 import { createBusiness } from "./actions";
@@ -297,6 +298,21 @@ export function OnboardingForm({ defaultTimeZone, sources }: { defaultTimeZone: 
             <label className="choice">
               <input type="radio" name="estimatePeriods" value={ASK} defaultChecked /> Ask my preparer
             </label>
+          </div>
+        </fieldset>
+      </Step>
+
+      <Step current={step.id} s={byId("assistance")}>
+        <fieldset>
+          <legend>Which helpers would you like?</legend>
+          <p className="hint">Nothing a helper suggests reaches your books until a person accepts it. Client names and account numbers are removed before anything is sent, and the cost is billed to your own key.</p>
+          <div className="options">
+            {AI_FEATURE_KEYS.map((f) => (
+              <label className="choice" key={f}>
+                <input type="checkbox" name={`ai.${f}`} /> {AI_FEATURES[f].label}
+                <span className="hint block">{AI_FEATURES[f].help}</span>
+              </label>
+            ))}
           </div>
         </fieldset>
       </Step>
