@@ -53,6 +53,7 @@ export default async function BusinessLayout({ children, params }: { children: R
         ...(can(r, "viewReports") ? [{ key: "tax", href: `${base}/settings/tax`, label: "Tax settings" }] : []),
         ...(can(r, "viewReports") ? [{ key: "categories", href: `${base}/settings/categories`, label: "Categories" }] : []),
         ...(can(r, "manageMembers") ? [{ key: "members", href: `${base}/settings/members`, label: "Members" }] : []),
+        ...(can(r, "viewAssistance") ? [{ key: "assistance", href: `${base}/settings/assistance`, label: "Assistance" }] : []),
       ],
     },
   ].filter((g) => g.items.length > 0);

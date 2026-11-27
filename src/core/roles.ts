@@ -10,6 +10,9 @@ const ABILITIES = {
   editCategories: ["owner", "bookkeeper"],
   editTaxSettings: ["owner"],
   manageMembers: ["owner"],
+  // Turn assistance helpers on or off, add or remove AI keys, set the monthly cap.
+  manageAssistance: ["owner"],
+  viewAssistance: ["owner", "bookkeeper"],
   exportData: ["owner", "accountant"],
   manageConnections: ["owner"],
   syncConnections: ["owner", "bookkeeper"],

@@ -1,0 +1,12 @@
+{
+  "model": "jev-1.14.0",
+  "answers": {
+    "category": {
+      "type": "choice",
+      "choice": "laundry",
+      "confidence": 0.91,
+      "probabilities": { "laundry": 0.95, "supplies": 0.04, "rent": 0.01 }
+    }
+  },
+  "usage": { "input_tokens": 412, "output_tokens": 30 }
+}
