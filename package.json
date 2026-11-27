@@ -1,13 +1,15 @@
 {
-  "name": "hands-off",
+  "name": "balance",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "env:init": "node scripts/env-init.mjs",
     "db:new": "drizzle-kit generate --custom --name",
     "db:migrate": "drizzle-kit migrate",
+    "db:setup": "node scripts/db-setup.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "test:db": "db/tests/run.sh"

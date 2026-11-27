@@ -1,5 +1,5 @@
 // What assistants changed in the books, so a person can see each change and
-// undo it. Assistant writes land directly (Justin's call), are marked
+// undo it. Assistant writes land directly (a product decision), are marked
 // "assistant:<grant>" in the audit log, and are listed here. Undoing never
 // deletes: a payment or expense is voided, and a category goes back to what it
 // was before.

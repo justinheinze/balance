@@ -1,0 +1,14 @@
+# Local Postgres for trying Balance on your own machine: `docker compose up -d`.
+# Matches `pnpm env:init --local`. Data stays in the balance-db volume;
+# `docker compose down -v` wipes it.
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: balance
+      POSTGRES_PASSWORD: balance
+      POSTGRES_DB: balance
+    ports: ["5432:5432"]
+    volumes: ["balance-db:/var/lib/postgresql/data"]
+volumes:
+  balance-db:

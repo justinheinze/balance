@@ -1,0 +1,36 @@
+// `pnpm env:init` creates .env.local from .env.example and fills in the
+// secrets you'd otherwise generate by hand: AUTH_SECRET,
+// CONNECTION_SECRETS_KEY and CRON_SECRET.
+//
+// `pnpm env:init --local` also points the app at the Postgres started by
+// `docker compose up -d` and turns demo mode on, for trying Balance on your
+// own machine. It never overwrites a value you've already set.
+import { randomBytes } from "node:crypto";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+
+const local = process.argv.includes("--local");
+const target = ".env.local";
+const text = readFileSync(existsSync(target) ? target : ".env.example", "utf8");
+
+const fill = {
+  AUTH_SECRET: randomBytes(32).toString("base64"),
+  CONNECTION_SECRETS_KEY: randomBytes(32).toString("base64"),
+  CRON_SECRET: randomBytes(24).toString("hex"),
+};
+if (local) {
+  const pw = randomBytes(18).toString("hex");
+  fill.DATABASE_URL_OWNER = "postgres://balance:balance@localhost:5432/balance";
+  fill.DATABASE_URL = `postgres://ledger_app_login:${pw}@localhost:5432/balance`;
+  fill.DEMO_MODE = "on";
+}
+
+const set = [];
+const out = text.replace(/^([A-Z0-9_]+)=(.*)$/gm, (line, key, value) => {
+  if (fill[key] && value.trim() === "") {
+    set.push(key);
+    return `${key}=${fill[key]}`;
+  }
+  return line;
+});
+writeFileSync(target, out);
+console.log(set.length ? `Wrote ${target}, filled in: ${set.join(", ")}` : `${target} already has those values; nothing changed.`);
