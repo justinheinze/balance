@@ -1,7 +1,7 @@
 import { can, ROLE_LABELS } from "@/core/roles";
 import { signOut } from "@/lib/auth";
 import { ledger } from "@/lib/db";
-import { requireMembership } from "@/lib/session";
+import { homeFor, requireMembership } from "@/lib/session";
 import { planFor, PROFILE_SOURCE_COLUMNS } from "@/lib/sources";
 import { AppNav, type NavGroup } from "./AppNav";
 
@@ -25,7 +25,7 @@ export default async function BusinessLayout({ children, params }: { children: R
     {
       label: "Front desk",
       items: [
-        { key: "today", href: base, label: "Today" },
+        ...(r === "accountant" ? [] : [{ key: "today", href: base, label: "Today" }]),
         ...(can(r, "recordPayment") ? [{ key: "payment", href: `${base}/payments/new`, label: "New payment", short: "Payment" }] : []),
         ...(can(r, "recordExpense") ? [{ key: "expense", href: `${base}/expenses/new`, label: "New expense", short: "Expense" }] : []),
         ...(can(r, "recordPayment") && sells.packages ? [{ key: "packages", href: `${base}/packages`, label: "Packages" }] : []),
@@ -64,7 +64,8 @@ export default async function BusinessLayout({ children, params }: { children: R
         business={m.name}
         role={ROLE_LABELS[m.role]}
         groups={groups}
-        tabs={["today", "payment", "expense", "reports"]}
+        tabs={r === "accountant" ? ["reports", "payments", "export", "tax"] : ["today", "payment", "expense", "reports"]}
+        others={m.businesses.filter((b) => b.businessId !== businessId).map((b) => ({ href: homeFor(b), name: b.name }))}
         signOut={async () => { "use server"; await signOut({ redirectTo: "/signin" }); }}
       />
       <div className="app-main"><main>{children}</main></div>

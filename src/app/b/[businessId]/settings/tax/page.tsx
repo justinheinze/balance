@@ -1,9 +1,11 @@
 import { notFound } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { amountToMinor, ASK, ESTIMATE_PERIOD_CHOICES, GIFT_CARD_TRACKING, percentToBps, preparerQuestions, SALES_TAX_FILING, TAX_QUESTIONS, TAXABLE_DEFAULTS } from "@/core/onboarding";
+import { amountToMinor, ASK, ESTIMATE_PERIOD_CHOICES, GIFT_CARD_TRACKING, percentToBps, SALES_TAX_FILING, TAX_QUESTIONS, TAXABLE_DEFAULTS } from "@/core/onboarding";
 import { addSalesTaxRate, formatRate, listSalesTaxRates, setSalesTaxRateArchived, updateSalesTaxRate } from "@/core/sales-tax";
 import { redirect } from "next/navigation";
-import { formatMoney, minorDigits } from "@/core/money";
+import { minorDigits } from "@/core/money";
+import { DateTime } from "luxon";
+import { addPreparerNote, loadPreparerQuestions, preparerNotes, setPreparerConfirmed, withdrawPreparerNote } from "@/core/preparer";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
 import { requireMembership } from "@/lib/session";
@@ -11,13 +13,12 @@ import { PageHeader } from "@/components/ui";
 
 async function load(actor: { userId: string; businessId: string }) {
   return ledger.tx(actor, async (db) => {
-    const t = (await db.query(
-      `SELECT t.*, b.entity_type, b.name, b.currency FROM business_tax_settings t JOIN businesses b ON b.id = t.business_id WHERE t.business_id = $1`,
-      [actor.businessId],
-    )).rows[0];
-    const p = (await db.query("SELECT * FROM business_profiles WHERE business_id = $1", [actor.businessId])).rows[0];
+    const { questions, settings: t, profile: p } = await loadPreparerQuestions(db, actor.businessId);
     const rates = await listSalesTaxRates(db, actor.businessId, { includeArchived: true });
-    return { t, p, rates };
+    const notes = await preparerNotes(db, actor.businessId, actor.userId);
+    const tz = (await db.query("SELECT time_zone FROM businesses WHERE id = $1", [actor.businessId])).rows[0].time_zone as string;
+    t.time_zone = tz;
+    return { t, p, rates, questions, notes };
   });
 }
 
@@ -25,18 +26,34 @@ export default async function TaxSettings({ params, searchParams }: { params: Pr
   const { businessId } = await params;
   const m = await requireMembership(businessId);
   if (!can(m.role, "viewReports")) notFound();
-  const { t, p, rates } = await load(m.actor);
+  const { t, p, rates, questions, notes } = await load(m.actor);
   const sp = await searchParams;
   const salesTax = p.collects_sales_tax !== false;
   const values: Record<string, string> = Object.fromEntries(TAX_QUESTIONS.map((q) => [q.key, String(q.key === "entity_type" ? t.entity_type : t[q.key])]));
   const threshold = t.missing_receipt_threshold_minor === null ? null : Number(t.missing_receipt_threshold_minor);
-  const thresholdLabel = threshold === null ? null : formatMoney(threshold, t.currency);
-  const questions = preparerQuestions({
-    askPreparer: t.ask_preparer, values, confirmed: t.confirmed_by_preparer, profile: p,
-    receiptThreshold: { minor: threshold, label: thresholdLabel }, salesTaxFiling: t.sales_tax_filing_frequency,
-    estimates: { bps: t.estimate_set_aside_bps === null ? null : Number(t.estimate_set_aside_bps), periods: t.estimate_periods },
-  });
   const editable = can(m.role, "editTaxSettings");
+  const canConfirm = m.role === "owner" || m.role === "accountant";
+
+  async function confirm(form: FormData) {
+    "use server";
+    const mm = await requireMembership(businessId);
+    if (mm.role !== "owner" && mm.role !== "accountant") return;
+    await ledger.tx(mm.actor, (db) => setPreparerConfirmed(db, businessId, String(form.get("topic")), form.get("confirmed") === "1"));
+    revalidatePath(`/b/${businessId}/settings/tax`);
+  }
+  async function addNote(form: FormData) {
+    "use server";
+    const mm = await requireMembership(businessId);
+    if (mm.role !== "owner" && mm.role !== "accountant") return;
+    await ledger.tx(mm.actor, (db) => addPreparerNote(db, businessId, mm.role as "owner" | "accountant", String(form.get("topic")), String(form.get("body") ?? "")));
+    revalidatePath(`/b/${businessId}/settings/tax`);
+  }
+  async function withdrawNote(form: FormData) {
+    "use server";
+    const mm = await requireMembership(businessId);
+    await ledger.tx(mm.actor, (db) => withdrawPreparerNote(db, String(form.get("id"))));
+    revalidatePath(`/b/${businessId}/settings/tax`);
+  }
 
   async function save(form: FormData) {
     "use server";
@@ -44,15 +61,22 @@ export default async function TaxSettings({ params, searchParams }: { params: Pr
     if (!can(mm.role, "editTaxSettings")) return;
     const answers = Object.fromEntries(TAX_QUESTIONS.map((q) => [q.key, String(form.get(q.key) ?? ASK)]));
     const ask = TAX_QUESTIONS.filter((q) => answers[q.key] === ASK).map((q) => q.key);
-    const confirmed = Object.fromEntries(
-      TAX_QUESTIONS.filter((q) => form.get(`confirmed.${q.key}`) === "on" && answers[q.key] !== ASK).map((q) => [q.key, new Date().toISOString().slice(0, 10)]),
-    );
+    const confirmedNow = (prev: Record<string, string>) => ({
+      // Confirmations of other questions (made on the list above) are kept as they are.
+      ...Object.fromEntries(Object.entries(prev).filter(([k]) => !TAX_QUESTIONS.some((q) => q.key === k))),
+      ...Object.fromEntries(
+        TAX_QUESTIONS.filter((q) => form.get(`confirmed.${q.key}`) === "on" && answers[q.key] !== ASK)
+          .map((q) => [q.key, prev[q.key] ?? new Date().toISOString().slice(0, 10)]),
+      ),
+    });
     const rawThreshold = String(form.get("receiptThreshold") ?? "").trim().replace(/^\$/, "");
     const thresholdMinor = /^\d{1,7}(\.\d{1,2})?$/.test(rawThreshold) ? amountToMinor(rawThreshold) : null;
     const v = (k: string) => (answers[k] === ASK ? TAX_QUESTIONS.find((q) => q.key === k)!.safeDefault : answers[k]!);
     await ledger.tx(mm.actor, async (db) => {
       // Keep the open questions that aren't edited on this form (taxable items, tax lines).
-      const prev: string[] = (await db.query("SELECT ask_preparer FROM business_tax_settings WHERE business_id = $1", [businessId])).rows[0].ask_preparer;
+      const before = (await db.query("SELECT ask_preparer, confirmed_by_preparer FROM business_tax_settings WHERE business_id = $1", [businessId])).rows[0];
+      const prev: string[] = before.ask_preparer;
+      const confirmed = confirmedNow(before.confirmed_by_preparer ?? {});
       const salesTaxShown = form.get("salesTaxShown") === "1";
       const keep = prev.filter((k) => !TAX_QUESTIONS.some((q) => q.key === k) && !["receipt_threshold", "estimate_set_aside", "estimate_periods"].includes(k)
         && !(salesTaxShown && k === "sales_tax_filing_frequency"));
@@ -126,12 +150,58 @@ export default async function TaxSettings({ params, searchParams }: { params: Pr
       <PageHeader title="Tax settings" />
       <section className="card">
         <h2>Questions for your tax preparer</h2>
-        <ol>
-          {questions.map((q) => (
-            <li key={q.topic}>{q.question}{q.currentSetting && <span className="hint"> Current setting: {q.currentSetting}.</span>}</li>
-          ))}
+        <ol className="preparer-questions">
+          {questions.map((q) => {
+            const done = t.confirmed_by_preparer?.[q.topic] as string | undefined;
+            const qNotes = notes.get(q.topic) ?? [];
+            return (
+              <li key={q.topic}>
+                <p>
+                  {q.question}
+                  {done && <span className="badge ok">Confirmed {DateTime.fromISO(done).toFormat("LLL d, yyyy")}</span>}
+                  {q.currentSetting && <span className="hint block">Current setting: {q.currentSetting}.</span>}
+                </p>
+                {qNotes.length > 0 && (
+                  <ul className="notes">
+                    {qNotes.map((n) => (
+                      <li key={n.id}>
+                        <span className="hint">{n.authorRole === "accountant" ? "Accountant" : "Owner"}, {DateTime.fromJSDate(n.createdAt).setZone(t.time_zone ?? "UTC").toFormat("LLL d")}:</span> {n.body}
+                        {n.mine && (
+                          <form action={withdrawNote} className="inline no-print">
+                            <input type="hidden" name="id" value={n.id} />
+                            <button type="submit" className="link">Withdraw</button>
+                          </form>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {canConfirm && (
+                  <div className="question-actions no-print">
+                    <form action={confirm} className="inline">
+                      <input type="hidden" name="topic" value={q.topic} />
+                      <input type="hidden" name="confirmed" value={done ? "0" : "1"} />
+                      <button type="submit" className="small">{done ? "Mark not confirmed" : "Mark confirmed"}</button>
+                    </form>
+                    <details className="add-note">
+                      <summary>Add a note</summary>
+                      <form action={addNote}>
+                        <input type="hidden" name="topic" value={q.topic} />
+                        <label htmlFor={`note-${q.topic}`} className="visually-hidden">Note on: {q.question}</label>
+                        <textarea id={`note-${q.topic}`} name="body" rows={3} maxLength={2000} required />
+                        <button type="submit" className="small">Save note</button>
+                      </form>
+                    </details>
+                  </div>
+                )}
+              </li>
+            );
+          })}
         </ol>
-        <p className="hint">The app records and organizes numbers; it doesn't give tax advice. Your preparer decides these.</p>
+        <p className="hint">
+          The app records and organizes numbers; it doesn&apos;t give tax advice. Your preparer decides these.
+          {canConfirm && m.role === "accountant" && " As the accountant you can confirm questions and leave notes; only the owner changes the answers."}
+        </p>
       </section>
 
       <form action={save} className="no-print">

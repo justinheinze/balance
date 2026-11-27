@@ -35,6 +35,17 @@ export default async function Reports({ params }: { params: Promise<{ businessId
           ]}
         />
       </section>
+      {can(m.role, "exportData") && (
+        <section className="card">
+          <h2>For your preparer</h2>
+          <LinkList
+            items={[
+              { href: `/b/${businessId}/export#year-end`, title: "Year-end package", description: "Every report for the year, the receipts and the raw records, in one zip to download or share by link." },
+              { href: `/b/${businessId}/settings/tax`, title: "Questions for the preparer", description: m.role === "accountant" ? "Confirm the owner's settings and leave notes." : "What your preparer should confirm, with their notes." },
+            ]}
+          />
+        </section>
+      )}
       <section className="card">
         <h2>Tax time</h2>
         <LinkList
