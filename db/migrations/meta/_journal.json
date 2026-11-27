@@ -43,6 +43,13 @@
       "when": 1795738706834,
       "tag": "0005_rules_overrides",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795740891401,
+      "tag": "0006_category_seed",
+      "breakpoints": true
     }
   ]
 }

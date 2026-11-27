@@ -1,0 +1,63 @@
+-- Category seed and onboarding tests. Run after rls_and_integrity.sql (it
+-- reuses its helpers and fake users).
+\set QUIET on
+SET client_min_messages = notice;
+\pset tuples_only on
+\pset format unaligned
+
+SET ROLE test_app_login;
+DO $$ BEGIN PERFORM set_config('app.user_id', 'a1000000-0000-0000-0000-000000000000', false),
+                    set_config('app.business_id', '', false); END $$;
+
+\o /dev/null
+SELECT set_config('test.new_b', app.create_business('Birch Bodywork (fake)', 'sole_proprietor', 'America/Chicago')::text, false);
+\o
+\o /dev/null
+SELECT set_config('app.business_id', current_setting('test.new_b'), false);
+\o
+
+SELECT test.ok('onboarding makes the creator the owner',
+  (SELECT role FROM memberships WHERE business_id = current_setting('test.new_b')::uuid) = 'owner');
+SELECT test.ok('onboarding seeds 44 default categories',
+  (SELECT count(*) FROM categories WHERE business_id = current_setting('test.new_b')::uuid) = 44);
+SELECT test.ok('every seeded tax line is flagged as a placeholder',
+  NOT EXISTS (SELECT 1 FROM categories WHERE business_id = current_setting('test.new_b')::uuid AND NOT tax_line_is_placeholder));
+SELECT test.ok('sole proprietor P&L categories get a Schedule C placeholder line',
+  NOT EXISTS (SELECT 1 FROM categories WHERE business_id = current_setting('test.new_b')::uuid AND on_pnl AND tax_line_code IS NULL));
+SELECT test.ok('non-P&L categories get no tax line',
+  NOT EXISTS (SELECT 1 FROM categories WHERE business_id = current_setting('test.new_b')::uuid AND NOT on_pnl AND tax_line_code IS NOT NULL));
+SELECT test.ok('tips default to a liability, not income',
+  (SELECT c.type FROM category_defaults d JOIN categories c ON c.id = d.category_id
+    WHERE d.business_id = current_setting('test.new_b')::uuid AND d.purpose = 'payment_line:tip') = 'liability');
+SELECT test.ok('all 9 line-kind defaults are set',
+  (SELECT count(*) FROM category_defaults WHERE business_id = current_setting('test.new_b')::uuid) = 9);
+SELECT test.ok('re-seeding adds nothing', app.seed_default_categories(current_setting('test.new_b')::uuid) = 0);
+
+UPDATE categories SET tax_line_code = 'sched_c:27a', tax_line_label = 'Schedule C line 27a: Other expenses'
+ WHERE business_id = current_setting('test.new_b')::uuid AND template_key = 'exp_supplies';
+SELECT test.ok('editing a mapping clears its placeholder flag',
+  (SELECT NOT tax_line_is_placeholder FROM categories
+    WHERE business_id = current_setting('test.new_b')::uuid AND template_key = 'exp_supplies'));
+
+\o /dev/null
+SELECT set_config('test.s_corp', app.create_business('Aspen Spa Inc (fake)', 's_corp', 'America/Denver')::text, false);
+\o
+\o /dev/null
+SELECT set_config('app.business_id', current_setting('test.s_corp'), false);
+\o
+SELECT test.ok('other entity types get categories but no tax lines, for the preparer to fill',
+  (SELECT count(*) FILTER (WHERE tax_line_code IS NOT NULL) = 0 AND count(*) = 44
+     FROM categories WHERE business_id = current_setting('test.s_corp')::uuid));
+
+-- Staff of Willow cannot seed it.
+DO $$ BEGIN PERFORM set_config('app.user_id', 'a2000000-0000-0000-0000-000000000000', false),
+                    set_config('app.business_id', 'a0000000-0000-0000-0000-000000000000', false); END $$;
+SELECT test.fails('staff cannot seed categories', $$ SELECT app.seed_default_categories('a0000000-0000-0000-0000-000000000000') $$);
+DO $$ BEGIN PERFORM set_config('app.user_id', '', false); END $$;
+SELECT test.fails('creating a business requires sign-in', $$ SELECT app.create_business('X', 'other', 'UTC') $$);
+SELECT test.fails('creating a business with a bad time zone', $$
+  SELECT set_config('app.user_id', 'a1000000-0000-0000-0000-000000000000', true);
+  SELECT app.create_business('X', 'other', 'Mars/Olympus') $$);
+
+RESET ROLE;
+\echo 'All category seed tests passed.'
