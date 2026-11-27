@@ -1,0 +1,204 @@
+"use client";
+import { useMemo, useState, useTransition } from "react";
+import { formatMoney, parseAmount } from "@/core/money";
+import type { FormOptions } from "@/lib/queries";
+import { recordPayment } from "./actions";
+
+type Line = { kind: string; amount: string; practitionerId: string; categoryId: string; taxable: boolean };
+type TenderRow = { tender: string; amount: string; cardLastFour: string };
+
+const KIND_LABELS: Record<string, string> = {
+  service: "Service", product: "Product", tip: "Tip", sales_tax: "Sales tax", discount: "Discount",
+  gift_card_sale: "Gift card sold", package_sale: "Package sold",
+};
+const TENDER_LABELS: Record<string, string> = {
+  card: "Card", cash: "Cash", check: "Check", transfer: "Transfer", gift_card: "Gift card", other: "Other",
+};
+
+function toMinor(v: string, currency: string): number | null {
+  if (!v.trim()) return 0;
+  try { return Math.abs(parseAmount(v, currency)); } catch { return null; }
+}
+
+export function PaymentForm({ businessId, options, nowLocal }: { businessId: string; options: FormOptions; nowLocal: string }) {
+  const { currency, profile } = options;
+  // Features follow onboarding answers; "not sure" (null) keeps them available.
+  const kinds = ["service", "product", "tip", "sales_tax", "discount", "gift_card_sale", "package_sale"].filter(
+    (k) =>
+      !(k === "product" && profile.sells_retail === false) &&
+      !(k === "sales_tax" && profile.collects_sales_tax === false) &&
+      !(k === "gift_card_sale" && profile.sells_gift_cards === false) &&
+      !(k === "package_sale" && profile.sells_packages === false),
+  );
+  const tenders = Object.keys(TENDER_LABELS).filter((t) => !(t === "gift_card" && profile.sells_gift_cards === false));
+
+  const [entryId, setEntryId] = useState(() => crypto.randomUUID()); // one per form; a double-tap saves once
+  const [occurredLocal, setOccurredLocal] = useState(nowLocal);
+  const [clientId, setClientId] = useState("");
+  const [newClientName, setNewClientName] = useState("");
+  const [lines, setLines] = useState<Line[]>([{ kind: "service", amount: "", practitionerId: "", categoryId: "", taxable: false }]);
+  const [tenderRows, setTenderRows] = useState<TenderRow[]>([{ tender: "card", amount: "", cardLastFour: "" }]);
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  const lineMinor = lines.map((l) => {
+    const v = toMinor(l.amount, currency);
+    return v === null ? null : l.kind === "discount" ? -v : v;
+  });
+  const total = lineMinor.every((v) => v !== null) ? (lineMinor as number[]).reduce((s, v) => s + v, 0) : null;
+  const singleTender = tenderRows.length === 1;
+  const tenderMinor = singleTender ? [total ?? 0] : tenderRows.map((t) => toMinor(t.amount, currency));
+  const tenderTotal = tenderMinor.every((v) => v !== null) ? (tenderMinor as number[]).reduce((s, v) => s + v, 0) : null;
+  const taxableBase = useMemo(
+    () => lines.reduce((s, l, i) => s + (l.taxable && (l.kind === "service" || l.kind === "product") ? lineMinor[i] ?? 0 : 0), 0),
+    [lines, lineMinor],
+  );
+
+  const setLine = (i: number, patch: Partial<Line>) => setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)));
+  const setTender = (i: number, patch: Partial<TenderRow>) => setTenderRows((ts) => ts.map((t, j) => (j === i ? { ...t, ...patch } : t)));
+
+  function addSalesTax() {
+    if (!options.salesTaxRateBps) return;
+    // Rounds half up to the cent; the line stays editable.
+    const tax = Math.round((taxableBase * options.salesTaxRateBps) / 10000);
+    const amount = (tax / 100).toFixed(2);
+    setLines((ls) => {
+      const i = ls.findIndex((l) => l.kind === "sales_tax");
+      if (i >= 0) return ls.map((l, j) => (j === i ? { ...l, amount } : l));
+      return [...ls, { kind: "sales_tax", amount, practitionerId: "", categoryId: "", taxable: false }];
+    });
+  }
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setMessage(null);
+    if (total === null || tenderTotal === null) return setMessage({ ok: false, text: "Check the amounts: one isn't a number." });
+    if (total !== tenderTotal) return setMessage({ ok: false, text: `Payment methods total ${formatMoney(tenderTotal, currency)} but the lines total ${formatMoney(total, currency)}.` });
+    startTransition(async () => {
+      const res = await recordPayment(businessId, {
+        entryId,
+        occurredLocal,
+        clientId: clientId || undefined,
+        newClientName: clientId ? undefined : newClientName,
+        lines: lines
+          .map((l, i) => ({ kind: l.kind, amountMinor: lineMinor[i]!, practitionerId: l.practitionerId || undefined, categoryId: l.categoryId || undefined }))
+          .filter((l) => l.amountMinor !== 0),
+        tenders: tenderRows.map((t, i) => ({ tender: t.tender, amountMinor: tenderMinor[i]!, cardLastFour: t.cardLastFour || undefined })),
+      });
+      if (res.ok) {
+        setMessage({ ok: true, text: `Saved ${formatMoney(total, currency)}.` });
+        setEntryId(crypto.randomUUID());
+        setLines([{ kind: "service", amount: "", practitionerId: "", categoryId: "", taxable: false }]);
+        setTenderRows([{ tender: "card", amount: "", cardLastFour: "" }]);
+        setClientId("");
+        setNewClientName("");
+      } else {
+        setMessage({ ok: false, text: res.error });
+      }
+    });
+  }
+
+  const incomeCategories = options.categories.filter((c) => c.type === "income" || c.type === "liability");
+
+  return (
+    <form onSubmit={submit}>
+      <section className="card">
+        <label htmlFor="when">Date and time</label>
+        <input id="when" type="datetime-local" value={occurredLocal} onChange={(e) => setOccurredLocal(e.target.value)} required />
+        <label htmlFor="client">Client</label>
+        <select id="client" value={clientId} onChange={(e) => setClientId(e.target.value)}>
+          <option value="">New client or walk-in</option>
+          {options.clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>
+        {!clientId && (
+          <>
+            <label htmlFor="newClient">New client's name (optional)</label>
+            <input id="newClient" value={newClientName} onChange={(e) => setNewClientName(e.target.value)} maxLength={120} autoComplete="off" />
+            <p className="hint">Name only. Don't add health or treatment details.</p>
+          </>
+        )}
+      </section>
+
+      <section className="card">
+        <h2>What was paid for</h2>
+        {lines.map((l, i) => (
+          <div key={i}>
+            <div className="row wide">
+              <div>
+                <label htmlFor={`kind-${i}`}>Type</label>
+                <select id={`kind-${i}`} value={l.kind} onChange={(e) => setLine(i, { kind: e.target.value })}>
+                  {kinds.map((k) => <option key={k} value={k}>{KIND_LABELS[k]}</option>)}
+                </select>
+              </div>
+              <div>
+                <label htmlFor={`amt-${i}`}>Amount</label>
+                <input id={`amt-${i}`} inputMode="decimal" placeholder="0.00" value={l.amount}
+                  onChange={(e) => setLine(i, { amount: e.target.value })} aria-invalid={lineMinor[i] === null} />
+              </div>
+              <div>
+                <label htmlFor={`cat-${i}`}>Category</label>
+                <select id={`cat-${i}`} value={l.categoryId} onChange={(e) => setLine(i, { categoryId: e.target.value })}>
+                  <option value="">Default</option>
+                  {incomeCategories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+              </div>
+              <button type="button" onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))} disabled={lines.length === 1} aria-label={`Remove line ${i + 1}`}>✕</button>
+            </div>
+            {(l.kind === "service" || l.kind === "tip") && options.practitioners.length > 0 && (
+              <select aria-label="Practitioner" value={l.practitionerId} onChange={(e) => setLine(i, { practitionerId: e.target.value })}>
+                <option value="">Practitioner (optional)</option>
+                {options.practitioners.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>
+            )}
+            {options.salesTaxRateBps !== null && (l.kind === "service" || l.kind === "product") && (
+              <label className="choice"><input type="checkbox" checked={l.taxable} onChange={(e) => setLine(i, { taxable: e.target.checked })} /> Taxable</label>
+            )}
+          </div>
+        ))}
+        <button type="button" onClick={() => setLines((ls) => [...ls, { kind: "tip", amount: "", practitionerId: "", categoryId: "", taxable: false }])}>+ Add line</button>{" "}
+        {options.salesTaxRateBps !== null && kinds.includes("sales_tax") && (
+          <button type="button" onClick={addSalesTax} disabled={taxableBase === 0}>
+            Add sales tax at {(options.salesTaxRateBps / 100).toFixed(2)}%
+          </button>
+        )}
+        <div className="total"><span>Total</span><span>{total === null ? "—" : formatMoney(total, currency)}</span></div>
+      </section>
+
+      <section className="card">
+        <h2>How they paid</h2>
+        {tenderRows.map((t, i) => (
+          <div className="row wide" key={i}>
+            <div>
+              <label htmlFor={`tender-${i}`}>Method</label>
+              <select id={`tender-${i}`} value={t.tender} onChange={(e) => setTender(i, { tender: e.target.value })}>
+                {tenders.map((k) => <option key={k} value={k}>{TENDER_LABELS[k]}</option>)}
+              </select>
+            </div>
+            <div>
+              <label htmlFor={`tamt-${i}`}>Amount</label>
+              <input id={`tamt-${i}`} inputMode="decimal" disabled={singleTender}
+                value={singleTender ? (total === null ? "" : (total / 100).toFixed(2)) : t.amount}
+                onChange={(e) => setTender(i, { amount: e.target.value })} />
+            </div>
+            <div>
+              {t.tender === "card" && (
+                <>
+                  <label htmlFor={`l4-${i}`}>Card last 4</label>
+                  <input id={`l4-${i}`} inputMode="numeric" maxLength={4} pattern="\d{4}" value={t.cardLastFour}
+                    onChange={(e) => setTender(i, { cardLastFour: e.target.value.replace(/\D/g, "").slice(0, 4) })} />
+                </>
+              )}
+            </div>
+            <button type="button" onClick={() => setTenderRows((ts) => ts.filter((_, j) => j !== i))} disabled={singleTender} aria-label={`Remove method ${i + 1}`}>✕</button>
+          </div>
+        ))}
+        <button type="button" onClick={() => setTenderRows((ts) => [...ts.map((x, j) => (ts.length === 1 && j === 0 ? { ...x, amount: total === null ? "" : (total / 100).toFixed(2) } : x)), { tender: "cash", amount: "", cardLastFour: "" }])}>
+          + Split payment
+        </button>
+      </section>
+
+      {message && <p className={message.ok ? "notice" : "error"} role="status">{message.text}</p>}
+      <button className="primary" type="submit" disabled={pending}>{pending ? "Saving…" : "Save payment"}</button>
+    </form>
+  );
+}

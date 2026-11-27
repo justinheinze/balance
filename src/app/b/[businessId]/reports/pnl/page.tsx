@@ -1,0 +1,67 @@
+import Link from "next/link";
+import { DateTime } from "luxon";
+import { notFound } from "next/navigation";
+import { formatMoney } from "@/core/money";
+import { monthlyPnl, type PnlRow } from "@/core/reports/pnl";
+import { can } from "@/core/roles";
+import { TAX_QUESTIONS } from "@/core/onboarding";
+import { ledger } from "@/lib/db";
+import { requireMembership } from "@/lib/session";
+
+export default async function Pnl({ params, searchParams }: { params: Promise<{ businessId: string }>; searchParams: Promise<{ month?: string }> }) {
+  const { businessId } = await params;
+  const m = await requireMembership(businessId);
+  if (!can(m.role, "viewReports")) notFound();
+  const tz = await ledger.tx(m.actor, async (db) => (await db.query("SELECT time_zone FROM businesses WHERE id = $1", [businessId])).rows[0].time_zone);
+  const requested = (await searchParams).month;
+  const month = requested && /^\d{4}-\d{2}$/.test(requested) ? requested : DateTime.now().setZone(tz).toFormat("yyyy-MM");
+  const r = await ledger.tx(m.actor, (db) => monthlyPnl(db, businessId, month));
+  const d = DateTime.fromFormat(month, "yyyy-MM");
+  const money = (v: number) => formatMoney(v, r.currency);
+  const showFull = r.expenses.some((e) => e.fullAmountMinor !== undefined && e.fullAmountMinor !== e.amountMinor);
+
+  const table = (rows: PnlRow[], total?: number, label?: string, full = false) => (
+    <table>
+      <tbody>
+        {rows.length === 0 && <tr><td className="hint">None this month.</td></tr>}
+        {rows.map((row) => (
+          <tr key={(row.categoryId ?? "") + row.name}>
+            <td>{row.name}</td>
+            {full && <td className="num hint">{row.fullAmountMinor !== undefined && row.fullAmountMinor !== row.amountMinor ? `of ${money(row.fullAmountMinor)}` : ""}</td>}
+            <td className="num">{money(row.amountMinor)}</td>
+          </tr>
+        ))}
+        {total !== undefined && <tr className="sum"><td colSpan={full ? 2 : 1}>{label}</td><td className="num">{money(total)}</td></tr>}
+      </tbody>
+    </table>
+  );
+
+  return (
+    <>
+      <h1>Profit and loss</h1>
+      <p className="no-print">
+        <Link href={`?month=${d.minus({ months: 1 }).toFormat("yyyy-MM")}`}>← {d.minus({ months: 1 }).toFormat("LLLL")}</Link>{" · "}
+        <strong>{d.toFormat("LLLL yyyy")}</strong>{" · "}
+        <Link href={`?month=${d.plus({ months: 1 }).toFormat("yyyy-MM")}`}>{d.plus({ months: 1 }).toFormat("LLLL")} →</Link>
+      </p>
+      {r.unconfirmedSettings.length > 0 && (
+        <p className="notice">
+          Not yet confirmed with your preparer:{" "}
+          {r.unconfirmedSettings.map((k) => TAX_QUESTIONS.find((q) => q.key === k)?.question ?? k).join(" ")}{" "}
+          <Link href={`/b/${businessId}/settings/tax`}>Review</Link>
+        </p>
+      )}
+      {r.notes.map((n) => <p className="hint" key={n}>{n}</p>)}
+      <section className="card"><h2>Income</h2>{table(r.income, r.totals.incomeMinor, "Total income")}</section>
+      <section className="card"><h2>Expenses</h2>{table(r.expenses, r.totals.expensesMinor, "Total expenses", showFull)}</section>
+      <section className="card">
+        <table><tbody><tr className="sum"><td>Net profit</td><td className="num">{money(r.totals.netMinor)}</td></tr></tbody></table>
+      </section>
+      <section className="card">
+        <h2>Held, not income or expense</h2>
+        <p className="hint">Tips owed, sales tax collected, gift cards, transfers and owner draws, under your current settings.</p>
+        {table(r.notOnPnl)}
+      </section>
+    </>
+  );
+}

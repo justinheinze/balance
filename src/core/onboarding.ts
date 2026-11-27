@@ -1,0 +1,175 @@
+// First-run onboarding questions. The tax-treatment questions are for the
+// owner and their preparer to answer; every one offers "Ask my preparer",
+// which keeps the safe default and puts the question on the preparer list.
+// The app never decides these.
+
+import { z } from "zod";
+
+export const ASK = "ask_preparer" as const;
+
+export interface Choice {
+  value: string;
+  label: string;
+}
+export interface TaxQuestion {
+  key: TaxSettingKey;
+  question: string;
+  help: string;
+  choices: Choice[];
+  safeDefault: string;
+}
+
+export type TaxSettingKey =
+  | "entity_type"
+  | "accounting_basis"
+  | "tips_in_gross_receipts"
+  | "revenue_presentation"
+  | "sales_tax_in_gross_receipts"
+  | "apply_business_use_pct";
+
+export const TAX_QUESTIONS: TaxQuestion[] = [
+  {
+    key: "entity_type",
+    question: "How is the business set up?",
+    help: "Decides which tax form lines the categories map to.",
+    choices: [
+      { value: "sole_proprietor", label: "Sole proprietor" },
+      { value: "single_member_llc", label: "Single-member LLC" },
+      { value: "partnership", label: "Partnership or multi-member LLC" },
+      { value: "s_corp", label: "S corporation" },
+      { value: "c_corp", label: "C corporation" },
+      { value: "other", label: "Other" },
+    ],
+    safeDefault: "other",
+  },
+  {
+    key: "accounting_basis",
+    question: "Do you report on a cash or accrual basis?",
+    help: "Decides which month income lands in, and how gift cards and packages are reported.",
+    choices: [
+      { value: "cash", label: "Cash: income when paid" },
+      { value: "accrual", label: "Accrual: income when earned" },
+    ],
+    safeDefault: "cash",
+  },
+  {
+    key: "tips_in_gross_receipts",
+    question: "Do card tips count as business income?",
+    help: "Some businesses report tips as income and then pay them out; others pass them straight through.",
+    choices: [
+      { value: "true", label: "Yes, report tips as income" },
+      { value: "false", label: "No, tips pass through to practitioners" },
+    ],
+    safeDefault: "false",
+  },
+  {
+    key: "revenue_presentation",
+    question: "How should card processing fees appear?",
+    help: "Reporting gross sales with fees as an expense matches the 1099-K.",
+    choices: [
+      { value: "gross_with_fee_expense", label: "Gross sales, fees as an expense" },
+      { value: "net_of_fees", label: "Sales net of fees" },
+    ],
+    safeDefault: "gross_with_fee_expense",
+  },
+  {
+    key: "sales_tax_in_gross_receipts",
+    question: "Is sales tax you collect included in gross receipts?",
+    help: "Only matters if you collect sales tax.",
+    choices: [
+      { value: "false", label: "No, it's held for the state" },
+      { value: "true", label: "Yes, included, then deducted when paid" },
+    ],
+    safeDefault: "false",
+  },
+  {
+    key: "apply_business_use_pct",
+    question: "Should mixed-use expenses count only their business share?",
+    help: "For example, a phone used 60% for the business.",
+    choices: [
+      { value: "true", label: "Yes, count only the business share" },
+      { value: "false", label: "No, show the full amount" },
+    ],
+    safeDefault: "true",
+  },
+];
+
+const yesNoUnknown = z.enum(["yes", "no", "unsure"]).transform((v) => (v === "unsure" ? null : v === "yes"));
+
+export const OnboardingInput = z.object({
+  name: z.string().trim().min(1).max(120),
+  timeZone: z.string().min(1),
+  answers: z.object(
+    Object.fromEntries(TAX_QUESTIONS.map((q) => [q.key, z.enum([ASK, ...q.choices.map((c) => c.value)] as [string, ...string[]])])),
+  ),
+  salesTaxRatePercent: z
+    .string()
+    .trim()
+    .regex(/^(\d{1,2}(\.\d{1,3})?)?$/, "enter a rate like 8.25")
+    .optional(),
+  profile: z.object({
+    sells_retail: yesNoUnknown,
+    collects_sales_tax: yesNoUnknown,
+    sells_gift_cards: yesNoUnknown,
+    sells_packages: yesNoUnknown,
+    accepts_hsa_fsa: yesNoUnknown,
+    practitioner_arrangement: z.enum(["owner_only", "employees", "contractors", "room_renters", "mixed", "unsure"]),
+  }),
+});
+export type OnboardingInput = z.infer<typeof OnboardingInput>;
+
+/** Resolves answers: "Ask my preparer" becomes the safe default plus a flag. */
+export function resolveTaxAnswers(answers: Record<string, string>) {
+  const values: Record<string, string> = {};
+  const askPreparer: string[] = [];
+  for (const q of TAX_QUESTIONS) {
+    const a = answers[q.key];
+    if (!a || a === ASK) {
+      values[q.key] = q.safeDefault;
+      askPreparer.push(q.key);
+    } else {
+      values[q.key] = a;
+    }
+  }
+  return { values, askPreparer };
+}
+
+/** Rate percent string ("8.25") to basis points (825), without floats. */
+export function percentToBps(p: string | undefined): number | null {
+  if (!p) return null;
+  const [w, f = ""] = p.split(".");
+  return Number(w) * 100 + Number((f + "00").slice(0, 2));
+}
+
+export interface PreparerQuestion {
+  topic: string;
+  question: string;
+  currentSetting?: string;
+}
+
+/** Everything the preparer should confirm, built from settings and profile. */
+export function preparerQuestions(opts: {
+  askPreparer: string[];
+  values: Record<string, string>;
+  confirmed: Record<string, unknown>;
+  profile: { sells_retail: boolean | null; collects_sales_tax: boolean | null; sells_gift_cards: boolean | null;
+    sells_packages: boolean | null; practitioner_arrangement: string | null; accepts_hsa_fsa: boolean | null };
+}): PreparerQuestion[] {
+  const out: PreparerQuestion[] = [];
+  for (const q of TAX_QUESTIONS) {
+    if (opts.askPreparer.includes(q.key) || !opts.confirmed[q.key]) {
+      const current = q.choices.find((c) => c.value === opts.values[q.key])?.label;
+      out.push({ topic: q.key, question: q.question, currentSetting: current ? `${current}${opts.askPreparer.includes(q.key) ? " (placeholder)" : ""}` : undefined });
+    }
+  }
+  const p = opts.profile;
+  if (p.collects_sales_tax !== false) out.push({ topic: "sales_tax_taxable_items", question: "Which services and products are taxable, and at what rate?" });
+  if (p.sells_gift_cards !== false || p.sells_packages !== false)
+    out.push({ topic: "gift_cards_packages", question: "How should unredeemed gift cards and packages be reported?" });
+  if (p.practitioner_arrangement === null || ["contractors", "room_renters", "mixed"].includes(p.practitioner_arrangement))
+    out.push({ topic: "practitioners", question: "Are practitioners correctly classified, and which need a 1099-NEC?" });
+  if (p.accepts_hsa_fsa !== false)
+    out.push({ topic: "hsa_fsa", question: "Do HSA or FSA card payments need any special handling or documentation?" });
+  out.push({ topic: "category_tax_lines", question: "Please review the tax form line assigned to each category (all are placeholders)." });
+  return out;
+}

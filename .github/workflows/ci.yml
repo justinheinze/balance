@@ -38,3 +38,7 @@ jobs:
         run: psql "$SCRATCH_DATABASE_URL" -c "ALTER ROLE test_app_login PASSWORD 'test'"
       - name: Unit and adapter contract tests
         run: pnpm test
+      - name: Production build
+        run: pnpm build
+        env:
+          AUTH_SECRET: ci-only-not-a-secret

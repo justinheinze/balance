@@ -1,0 +1,87 @@
+"use client";
+import { useActionState } from "react";
+import { ASK, TAX_QUESTIONS } from "@/core/onboarding";
+import { createBusiness } from "./actions";
+
+const YES_NO = [
+  { value: "yes", label: "Yes" },
+  { value: "no", label: "No" },
+  { value: "unsure", label: "Not sure yet" },
+];
+const PROFILE = [
+  { key: "sells_retail", q: "Do you sell retail products (oils, lotions, gift items)?" },
+  { key: "collects_sales_tax", q: "Do you collect sales tax on anything?" },
+  { key: "sells_gift_cards", q: "Do you sell gift cards?" },
+  { key: "sells_packages", q: "Do you sell packages or memberships?" },
+  { key: "accepts_hsa_fsa", q: "Do clients pay with HSA or FSA cards?" },
+];
+
+export function OnboardingForm({ defaultTimeZone }: { defaultTimeZone: string }) {
+  const [state, action, pending] = useActionState(createBusiness, {});
+  return (
+    <form action={action}>
+      <section className="card">
+        <h2>The business</h2>
+        <label htmlFor="name">Business name</label>
+        <input id="name" name="name" required maxLength={120} />
+        <label htmlFor="timeZone">Time zone</label>
+        <input id="timeZone" name="timeZone" defaultValue={defaultTimeZone} required />
+        <p className="hint">Used to decide which day and month each payment belongs to.</p>
+      </section>
+
+      <section className="card">
+        <h2>What the business does</h2>
+        <p className="hint">This turns features on or off. You can change it later.</p>
+        {PROFILE.map(({ key, q }) => (
+          <fieldset key={key}>
+            <legend>{q}</legend>
+            {YES_NO.map((o) => (
+              <label className="choice" key={o.value}>
+                <input type="radio" name={`profile.${key}`} value={o.value} required defaultChecked={o.value === "unsure"} /> {o.label}
+              </label>
+            ))}
+          </fieldset>
+        ))}
+        <fieldset>
+          <legend>Who does the treatments?</legend>
+          {[
+            ["owner_only", "Just me"], ["employees", "Employees"], ["contractors", "Independent contractors"],
+            ["room_renters", "Practitioners who rent a room"], ["mixed", "A mix"], ["unsure", "Not sure yet"],
+          ].map(([v, l]) => (
+            <label className="choice" key={v}>
+              <input type="radio" name="profile.practitioner_arrangement" value={v} required defaultChecked={v === "unsure"} /> {l}
+            </label>
+          ))}
+        </fieldset>
+        <label htmlFor="rate">Sales tax rate, if you collect it (%)</label>
+        <input id="rate" name="salesTaxRatePercent" inputMode="decimal" placeholder="e.g. 8.25" />
+        <p className="hint">Only pre-fills the sales tax line on the payment form. Nothing is calculated automatically.</p>
+      </section>
+
+      <section className="card">
+        <h2>Tax treatment</h2>
+        <p className="hint">
+          These are questions for you and your tax preparer. If you're not sure, pick "Ask my preparer": the app uses a
+          safe default and adds the question to a list you can print for them.
+        </p>
+        {TAX_QUESTIONS.map((q) => (
+          <fieldset key={q.key}>
+            <legend>{q.question}</legend>
+            <p className="hint">{q.help}</p>
+            {q.choices.map((c) => (
+              <label className="choice" key={c.value}>
+                <input type="radio" name={`answer.${q.key}`} value={c.value} required /> {c.label}
+              </label>
+            ))}
+            <label className="choice">
+              <input type="radio" name={`answer.${q.key}`} value={ASK} defaultChecked /> Ask my preparer
+            </label>
+          </fieldset>
+        ))}
+      </section>
+
+      {state.error && <p className="error" role="alert">{state.error}</p>}
+      <button className="primary" type="submit" disabled={pending}>{pending ? "Setting up…" : "Create the business"}</button>
+    </form>
+  );
+}
