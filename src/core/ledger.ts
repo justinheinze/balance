@@ -374,6 +374,7 @@ export class Ledger {
         kind: l.kind, amount_minor: l.amountMinor, quantity: l.quantity, catalog_item_id: null,
         practitioner_party_id: await this.ref(db, "parties", raw, l.practitionerRef),
         category_id: l.categoryId ?? (await this.defaultCategory(db, raw, `payment_line:${l.kind}`)),
+        taxable: l.taxable ?? null, sales_tax_rate_id: l.salesTaxRateId ?? null,
       });
     }
     await this.voidMissing(db, "payment_lines", "payment_id", id, d.lines.map((l) => l.key));

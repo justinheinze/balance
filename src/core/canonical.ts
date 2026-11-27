@@ -33,6 +33,8 @@ export const LINE_KINDS = [
   "service", "product", "tip", "sales_tax", "discount", "gift_card_sale", "package_sale",
 ] as const;
 export const LineKind = z.enum(LINE_KINDS);
+/** Line kinds that can be marked taxable. */
+export const TAXABLE_KINDS: readonly LineKind[] = ["service", "product", "discount"];
 export type LineKind = z.infer<typeof LineKind>;
 
 export const PartyDraft = z.object({
@@ -53,9 +55,21 @@ export const PaymentLineDraft = z
     quantity: z.number().int().positive().default(1),
     practitionerRef: externalId.optional(),
     categoryId: uuid.optional(), // omitted = the business's default for this kind
+    // Sales tax, as the source recorded it. Omitted = the source doesn't say.
+    // taxable: whether a sale line (or a discount against one) was taxed.
+    taxable: z.boolean().optional(),
+    // A rate the business named: what a taxable line was taxed at, or what a
+    // sales tax line collected. Only hand entries know the business's rates.
+    salesTaxRateId: uuid.optional(),
   })
   .refine((l) => (l.kind === "discount") === (l.amountMinor < 0), {
     message: "discount lines are negative; all other lines are zero or positive",
+  })
+  .refine((l) => l.taxable === undefined || TAXABLE_KINDS.includes(l.kind), {
+    message: "only service, product and discount lines can be marked taxable",
+  })
+  .refine((l) => l.salesTaxRateId === undefined || l.kind === "sales_tax" || (TAXABLE_KINDS.includes(l.kind) && l.taxable === true), {
+    message: "a sales tax rate goes on a sales tax line or a taxable line",
   });
 
 export const TenderDraft = z.object({

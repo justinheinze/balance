@@ -13,13 +13,15 @@
             "key": "li:li-massage",
             "kind": "service",
             "amountMinor": 9000,
-            "quantity": 1
+            "quantity": 1,
+            "taxable": false
           },
           {
             "key": "li:li-oil",
             "kind": "product",
             "amountMinor": 1800,
-            "quantity": 1
+            "quantity": 1,
+            "taxable": true
           },
           {
             "key": "tax",
@@ -67,7 +69,8 @@
             "key": "li:li-facial",
             "kind": "service",
             "amountMinor": 2000,
-            "quantity": 1
+            "quantity": 1,
+            "taxable": false
           }
         ],
         "tenders": [
@@ -94,7 +97,8 @@
             "key": "li:li-facial",
             "kind": "service",
             "amountMinor": 10000,
-            "quantity": 1
+            "quantity": 1,
+            "taxable": false
           }
         ],
         "tenders": [
@@ -130,7 +134,8 @@
             "key": "li:li-massage-c",
             "kind": "service",
             "amountMinor": 9000,
-            "quantity": 1
+            "quantity": 1,
+            "taxable": false
           },
           {
             "key": "disc:disc-loyal",
@@ -283,7 +288,8 @@
             "key": "li:li-custom",
             "kind": "service",
             "amountMinor": 6000,
-            "quantity": 1
+            "quantity": 1,
+            "taxable": false
           }
         ],
         "tenders": [

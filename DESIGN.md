@@ -68,6 +68,7 @@ hover, focus, the "More" sheet opening. Reduced motion turns it off.
 | Month switch | `<MonthNav prevHref prevLabel current nextHref nextLabel />` |
 | Report period | `<PeriodNav period ctx keep? />` on every report: a segmented Month / Quarter / Year / Custom switch, then the previous / current / next pills. Custom shows two date fields and Show. Read the period with `reportPage()` from `src/lib/reports.ts`. |
 | List of destinations | `<LinkList items />` inside a panel: each row is a title, one line on what it answers, an optional badge, and a chevron; the whole row is the link. Used by the Reports hub. |
+| Small editable list (named rates) | `.rate-row` grid: name, value, then Save and Retire. A value already used on records is read-only with a one-line reason under it; retired items sit below under "Retired" with a "Bring back" link. Used for sales tax rates on Tax settings. |
 | Report page | `BackLink` to Reports, `PageHeader`, a `print-only` h2 with the period, `PeriodNav`, a `p.notice` for anything unconfirmed with the preparer, then one panel per section with `tr.sum` totals. |
 | Panel | `<section className="card">` with an `h2` first. Never nest panels. |
 | Table | Inside a panel it bleeds to the panel edges. `th`/`td` with `className="num"` for amounts, `nowrap` for dates. |

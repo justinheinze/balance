@@ -165,6 +165,12 @@ async function load(db: pg.ClientBase, businessId: string, range: DateRange): Pr
       (c) => [c.id, c],
     ),
   );
+  // When collected sales tax counts in gross receipts, paying it to the state
+  // is deducted; otherwise both stay off the P&L as a liability.
+  const salesTaxCategory: string | null = (await db.query(
+    "SELECT category_id FROM category_defaults WHERE business_id = $1 AND purpose = 'payment_line:sales_tax'",
+    [businessId],
+  )).rows[0]?.category_id ?? null;
   const catName = (id: string | null) => (id ? cats.get(id)?.name ?? "Unknown category" : "Uncategorized");
 
   const entries: PnlEntry[] = [];
@@ -203,7 +209,9 @@ async function load(db: pg.ClientBase, businessId: string, range: DateRange): Pr
       description: [r.vendor ?? "No vendor", r.memo].filter(Boolean).join(", "),
       source: { type: "expense" as const, id: r.expense_id },
     };
-    if (cat && !cat.on_pnl) add("notOnPnl", r.category_id, cat.name, full, rest);
+    if (s.sales_tax_in_gross_receipts && salesTaxCategory && r.category_id === salesTaxCategory)
+      add("expenses", null, "Sales tax paid (deducted from gross receipts)", full, { ...rest, fullAmountMinor: full });
+    else if (cat && !cat.on_pnl) add("notOnPnl", r.category_id, cat.name, full, rest);
     else add("expenses", r.category_id, catName(r.category_id), shown, { ...rest, fullAmountMinor: full });
   }
   return { s, cats, entries };

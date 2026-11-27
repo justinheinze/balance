@@ -32,6 +32,8 @@ const PaymentEntry = z.strictObject({
         amountMinor: minor,
         practitionerRef: dbRef.optional(),
         categoryId: z.uuid().optional(),
+        taxable: z.boolean().optional(),
+        salesTaxRateId: z.uuid().optional(),
       }),
     )
     .min(1)
@@ -111,6 +113,7 @@ function toRecords(entry: ManualEntry): CanonicalRecord[] {
         lines: entry.lines.map((l, i) => ({
           key: lineKey(i), kind: l.kind, amountMinor: l.amountMinor, quantity: 1,
           practitionerRef: l.practitionerRef, categoryId: l.categoryId,
+          taxable: l.taxable, salesTaxRateId: l.salesTaxRateId,
         })),
         tenders: entry.tenders.map((t, i) => ({ key: lineKey(i), ...t })),
       });

@@ -137,6 +137,7 @@ td .hint, li .hint, span.hint { margin: 0; }
 
 /* ---------- Forms ---------- */
 label { display: block; font-weight: 600; font-size: var(--text-sm); margin: var(--space-4) 0 var(--space-1); }
+.field-label { font-weight: 600; font-size: var(--text-sm); margin: var(--space-4) 0 var(--space-1); }
 .card > label:first-child, .card > h2 + label { margin-top: 0; }
 input, select, textarea {
   font: inherit; font-size: var(--text-md); width: 100%; min-height: 48px; padding: 10px 12px;
@@ -482,3 +483,20 @@ details.more[open] > summary { color: var(--accent); }
 @media (max-width: 600px) { .sort-form .row { grid-template-columns: 1fr; } }
 .empty { display: flex; gap: var(--space-2); align-items: center; margin: 0; color: var(--ink-muted); }
 span.hint.block { display: block; }
+
+/* Sales tax rates on the tax settings page: name, rate, actions on one row. */
+.rate-row { display: grid; grid-template-columns: minmax(0, 1fr) 7.5rem auto; gap: var(--space-3); align-items: end;
+  padding: var(--space-3) 0; border-top: 1px solid var(--line); }
+.rate-row:first-of-type { border-top: 0; }
+.rate-row label { margin-top: 0; }
+.rate-row > .hint { grid-column: 1 / -1; margin: 0; }
+.rate-row input[readonly] { background: var(--surface-sunk); color: var(--ink-muted); }
+.rate-actions { display: flex; gap: var(--space-2); }
+.rate-row.add { border-top: 1px dashed var(--line-strong); margin-top: var(--space-2); }
+@media (max-width: 520px) {
+  .rate-row { grid-template-columns: minmax(0, 1fr) 6rem; }
+  .rate-actions { grid-column: 1 / -1; }
+}
+ul.plain { list-style: none; padding: 0; margin: 0; }
+ul.plain li { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; }
+form.inline { display: inline; }

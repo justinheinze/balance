@@ -94,6 +94,20 @@ export const TAX_QUESTIONS: TaxQuestion[] = [
   },
 ];
 
+/** How often the business files sales tax. A tax rule, so "Ask my preparer" is offered. */
+export const SALES_TAX_FILING: Choice[] = [
+  { value: "monthly", label: "Monthly" },
+  { value: "quarterly", label: "Quarterly" },
+  { value: "yearly", label: "Yearly" },
+];
+/** What the payment form ticks "Taxable" on by default. Only saves typing; each line can be changed. */
+export const TAXABLE_DEFAULTS: Choice[] = [
+  { value: "products", label: "Products" },
+  { value: "services", label: "Services" },
+  { value: "both", label: "Both" },
+  { value: "none", label: "Neither, I'll tick each line" },
+];
+
 const yesNoUnknown = z.enum(["yes", "no", "unsure"]).transform((v) => (v === "unsure" ? null : v === "yes"));
 
 export const OnboardingInput = z.object({
@@ -107,6 +121,8 @@ export const OnboardingInput = z.object({
     .trim()
     .regex(/^(\d{1,2}(\.\d{1,3})?)?$/, "enter a rate like 8.25")
     .optional(),
+  salesTaxFiling: z.enum([ASK, "monthly", "quarterly", "yearly"]).default(ASK),
+  taxableDefault: z.enum(["products", "services", "both", "none"]).default("none"),
   /** Blank = ask my preparer; until then every expense without a receipt is listed. */
   receiptThreshold: z
     .string()
@@ -167,6 +183,8 @@ export function preparerQuestions(opts: {
   confirmed: Record<string, unknown>;
   profile: { sells_retail: boolean | null; collects_sales_tax: boolean | null; sells_gift_cards: boolean | null;
     sells_packages: boolean | null; practitioner_arrangement: string | null; accepts_hsa_fsa: boolean | null };
+  /** The sales tax filing frequency, or null when not set. */
+  salesTaxFiling?: string | null;
   /** Minor units, or null when not set. Formatted by the caller for display. */
   receiptThreshold?: { minor: number | null; label: string | null };
 }): PreparerQuestion[] {
@@ -178,7 +196,15 @@ export function preparerQuestions(opts: {
     }
   }
   const p = opts.profile;
-  if (p.collects_sales_tax !== false) out.push({ topic: "sales_tax_taxable_items", question: "Which services and products are taxable, and at what rate?" });
+  if (p.collects_sales_tax !== false) {
+    out.push({ topic: "sales_tax_taxable_items", question: "Which services and products are taxable, and at what rate?" });
+    if (opts.askPreparer.includes("sales_tax_filing_frequency") || !opts.salesTaxFiling)
+      out.push({
+        topic: "sales_tax_filing_frequency",
+        question: "How often do we file sales tax returns?",
+        currentSetting: opts.salesTaxFiling ? SALES_TAX_FILING.find((c) => c.value === opts.salesTaxFiling)?.label : "Not set: the sales tax report opens on the month",
+      });
+  }
   if (p.sells_gift_cards !== false || p.sells_packages !== false)
     out.push({ topic: "gift_cards_packages", question: "How should unredeemed gift cards and packages be reported?" });
   if (p.practitioner_arrangement === null || ["contractors", "room_renters", "mixed"].includes(p.practitioner_arrangement))

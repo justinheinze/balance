@@ -1,10 +1,11 @@
 "use server";
 import { redirect } from "next/navigation";
-import { amountToMinor, OnboardingInput, percentToBps, resolveTaxAnswers, TAX_QUESTIONS } from "@/core/onboarding";
+import { amountToMinor, ASK, OnboardingInput, resolveTaxAnswers, TAX_QUESTIONS } from "@/core/onboarding";
 import { pool } from "@/lib/db";
 import { requireUserId } from "@/lib/session";
 import { parseSourcesForm } from "@/lib/sources";
 import { toProfileColumns } from "@/core/sources";
+import { parseRatePercent } from "@/core/sales-tax";
 
 export interface OnboardingState {
   error?: string;
@@ -18,6 +19,8 @@ export async function createBusiness(_prev: OnboardingState, form: FormData): Pr
     answers: Object.fromEntries(TAX_QUESTIONS.map((q) => [q.key, form.get(`answer.${q.key}`)])),
     salesTaxRatePercent: form.get("salesTaxRatePercent") || undefined,
     receiptThreshold: form.get("receiptThreshold") || undefined,
+    salesTaxFiling: form.get("salesTaxFiling") || undefined,
+    taxableDefault: form.get("taxableDefault") || undefined,
     profile: Object.fromEntries(
       ["sells_retail", "collects_sales_tax", "sells_gift_cards", "sells_packages", "accepts_hsa_fsa", "practitioner_arrangement"].map(
         (k) => [k, form.get(`profile.${k}`)],
@@ -31,6 +34,7 @@ export async function createBusiness(_prev: OnboardingState, form: FormData): Pr
   const input = parsed.data;
   const { values, askPreparer } = resolveTaxAnswers(input.answers);
   const p = input.profile;
+  const collectsTax = p.collects_sales_tax !== false;
 
   const db = await pool.connect();
   let businessId: string;
@@ -45,20 +49,26 @@ export async function createBusiness(_prev: OnboardingState, form: FormData): Pr
     await db.query(
       `UPDATE business_tax_settings SET
          accounting_basis = $2, tips_in_gross_receipts = $3, revenue_presentation = $4,
-         sales_tax_in_gross_receipts = $5, apply_business_use_pct = $6, sales_tax_prefill_rate_bps = $7,
+         sales_tax_in_gross_receipts = $5, apply_business_use_pct = $6,
+         sales_tax_filing_frequency = $7::sales_tax_filing, sales_tax_taxable_default = $11::sales_tax_taxable_default,
          ask_preparer = $8, updated_by = $9, missing_receipt_threshold_minor = $10, updated_at = now()
        WHERE business_id = $1`,
       [
         businessId, values.accounting_basis, values.tips_in_gross_receipts === "true", values.revenue_presentation,
         values.sales_tax_in_gross_receipts === "true", values.apply_business_use_pct === "true",
-        p.collects_sales_tax === false ? null : percentToBps(input.salesTaxRatePercent),
+        collectsTax && input.salesTaxFiling !== ASK ? input.salesTaxFiling : null,
         [
-          ...askPreparer, ...(p.collects_sales_tax !== false ? ["sales_tax_taxable_items"] : []), "category_tax_lines",
+          ...askPreparer, ...(collectsTax ? ["sales_tax_taxable_items"] : []), "category_tax_lines",
           ...(input.receiptThreshold ? [] : ["receipt_threshold"]),
+          ...(collectsTax && input.salesTaxFiling === ASK ? ["sales_tax_filing_frequency"] : []),
         ],
-        userId, amountToMinor(input.receiptThreshold),
+        userId, amountToMinor(input.receiptThreshold), collectsTax ? input.taxableDefault : null,
       ],
     );
+    // The rate typed here becomes the business's first named rate.
+    if (collectsTax && input.salesTaxRatePercent) {
+      await db.query("INSERT INTO sales_tax_rates (business_id, name, rate_milli_pct) VALUES ($1, 'Sales tax', $2)", [businessId, parseRatePercent(input.salesTaxRatePercent)]);
+    }
     await db.query(
       `UPDATE business_profiles SET sells_retail = $2, collects_sales_tax = $3, sells_gift_cards = $4, sells_packages = $5,
          accepts_hsa_fsa = $6, practitioner_arrangement = $7, onboarding_completed_at = now(), updated_by = $8,

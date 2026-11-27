@@ -189,7 +189,9 @@ function orderLines(order: SqOrder, b: PaymentBundle, settings: Settings): Line[
     const item = li.catalog_object_id ? b.items[li.catalog_object_id] : undefined;
     const kind: Line["kind"] =
       li.item_type === "GIFT_CARD" ? "gift_card_sale" : item && products.has(item.itemId) ? "product" : "service";
-    lines.push({ key: `li:${li.uid}`, kind, amountMinor: amt(li.gross_sales_money), quantity: 1 });
+    // Taxable when the platform charged tax on the item. Gift card sales are never taxed.
+    const taxable = kind === "gift_card_sale" || !li.total_tax_money ? undefined : amt(li.total_tax_money) > 0;
+    lines.push({ key: `li:${li.uid}`, kind, amountMinor: amt(li.gross_sales_money), quantity: 1, ...(taxable === undefined ? {} : { taxable }) });
   }
   for (const sc of order.service_charges ?? []) {
     lines.push({ key: `sc:${sc.uid}`, kind: "service", amountMinor: amt(sc.applied_money), quantity: 1 });

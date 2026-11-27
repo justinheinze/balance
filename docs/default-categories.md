@@ -78,3 +78,5 @@ flag.
 - Equipment purchases are kept off the P&L as an asset. Should any be expensed in the year of purchase instead of depreciated?
 - Above what amount does an expense need a receipt kept? The owner sets this in Tax settings; until then the Missing receipts report lists every expense without one.
 - Does the gross on each 1099-K match card payments in the books? The Payout reconciliation report shows the difference once the form's figure is entered.
+- How often are sales tax returns filed (monthly, quarterly or yearly)? The Sales tax report opens on the last filing period once this is set.
+- Which services and products are taxable, and at what named rates? Each payment line records taxable or not and its rate; the Sales tax report compares tax collected with taxable sales × rate. Do tips, gift card sales or package sales carry sales tax anywhere this center operates?

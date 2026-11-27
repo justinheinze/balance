@@ -1,6 +1,6 @@
 "use client";
 import { useActionState } from "react";
-import { ASK, TAX_QUESTIONS } from "@/core/onboarding";
+import { ASK, SALES_TAX_FILING, TAX_QUESTIONS, TAXABLE_DEFAULTS } from "@/core/onboarding";
 import { SourcesQuestions } from "@/components/SourcesQuestions";
 import type { SourceChoices } from "@/lib/sources";
 import { createBusiness } from "./actions";
@@ -60,9 +60,24 @@ export function OnboardingForm({ defaultTimeZone, sources }: { defaultTimeZone: 
           </div>
         </fieldset>
         <fieldset>
-        <label htmlFor="rate">Sales tax rate, if you collect it (%)</label>
-        <input id="rate" name="salesTaxRatePercent" className="num short" inputMode="decimal" placeholder="8.25" />
-        <p className="hint">Only pre-fills the sales tax line on the payment form. Nothing is calculated automatically.</p>
+          <legend>If you collect sales tax</legend>
+          <label htmlFor="rate">Sales tax rate (%)</label>
+          <input id="rate" name="salesTaxRatePercent" className="num short" inputMode="decimal" placeholder="8.25" />
+          <p className="hint">Only fills in the sales tax line on the payment form. Nothing is calculated without you. You can add more rates later.</p>
+          <p className="field-label">How often do you file sales tax?</p>
+          <div className="options inline">
+            {SALES_TAX_FILING.map((c) => (
+              <label className="choice" key={c.value}><input type="radio" name="salesTaxFiling" value={c.value} /> {c.label}</label>
+            ))}
+            <label className="choice"><input type="radio" name="salesTaxFiling" value={ASK} defaultChecked /> Ask my preparer</label>
+          </div>
+          <p className="field-label">What's usually taxable?</p>
+          <div className="options">
+            {TAXABLE_DEFAULTS.map((c) => (
+              <label className="choice" key={c.value}><input type="radio" name="taxableDefault" value={c.value} defaultChecked={c.value === "none"} /> {c.label}</label>
+            ))}
+          </div>
+          <p className="hint">Ticks "Taxable" on new payment lines. You can change it on any line.</p>
         </fieldset>
       </section>
 
