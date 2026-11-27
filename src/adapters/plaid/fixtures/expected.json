@@ -1,0 +1,80 @@
+[
+  {
+    "externalId": "txn_06",
+    "records": [
+      {
+        "type": "bank_transaction",
+        "externalId": "txn_06",
+        "accountId": "00000000-0000-4000-8000-aaaa00000001",
+        "postedOn": "2026-11-01",
+        "amountMinor": -180000,
+        "description": "RENT PAYMENT OAK PROPERTIES"
+      }
+    ]
+  },
+  {
+    "externalId": "txn_01",
+    "records": [
+      {
+        "type": "bank_transaction",
+        "externalId": "txn_01",
+        "accountId": "00000000-0000-4000-8000-aaaa00000001",
+        "postedOn": "2026-11-04",
+        "amountMinor": 35754,
+        "description": "SQ DEPOSIT L2FAKE1 PPD ID ••••3210"
+      }
+    ]
+  },
+  {
+    "externalId": "txn_02",
+    "records": [
+      {
+        "type": "bank_transaction",
+        "externalId": "txn_02",
+        "accountId": "00000000-0000-4000-8000-aaaa00000001",
+        "postedOn": "2026-11-05",
+        "amountMinor": -8400,
+        "description": "FRESH LINEN CO 555-0100"
+      }
+    ]
+  },
+  {
+    "externalId": "txn_03",
+    "records": [
+      {
+        "type": "bank_transaction",
+        "externalId": "txn_03",
+        "accountId": "00000000-0000-4000-8000-aaaa00000002",
+        "postedOn": "2026-11-05",
+        "amountMinor": -4291,
+        "description": "ESSENTIAL OILS WHOLESALE"
+      }
+    ]
+  },
+  {
+    "externalId": "txn_04",
+    "records": [
+      {
+        "type": "bank_transaction",
+        "externalId": "txn_04",
+        "accountId": "00000000-0000-4000-8000-aaaa00000001",
+        "postedOn": "2026-11-05",
+        "amountMinor": 15000,
+        "description": "ZELLE FROM J SMITH ••••7890"
+      }
+    ]
+  },
+  {
+    "externalId": "txn_07",
+    "records": [
+      {
+        "type": "bank_transaction",
+        "externalId": "txn_07",
+        "accountId": "00000000-0000-4000-8000-aaaa00000002",
+        "postedOn": "2026-11-07",
+        "amountMinor": -1250,
+        "description": "COFFEE SHOP"
+      }
+    ]
+  }
+]

@@ -1,0 +1,88 @@
+{
+  "payout_entries": [
+    {
+      "id": "poe_1",
+      "payout_id": "po_1",
+      "effective_at": "2026-11-03T23:00:00.000Z",
+      "type": "CHARGE",
+      "gross_amount_money": {
+        "amount": 12749,
+        "currency": "USD"
+      },
+      "fee_amount_money": {
+        "amount": 341,
+        "currency": "USD"
+      },
+      "net_amount_money": {
+        "amount": 12408,
+        "currency": "USD"
+      },
+      "type_charge_details": {
+        "payment_id": "pay_A1"
+      }
+    },
+    {
+      "id": "poe_2",
+      "payout_id": "po_1",
+      "effective_at": "2026-11-03T23:00:00.000Z",
+      "type": "CHARGE",
+      "gross_amount_money": {
+        "amount": 10000,
+        "currency": "USD"
+      },
+      "fee_amount_money": {
+        "amount": 270,
+        "currency": "USD"
+      },
+      "net_amount_money": {
+        "amount": 9730,
+        "currency": "USD"
+      },
+      "type_charge_details": {
+        "payment_id": "pay_B2"
+      }
+    },
+    {
+      "id": "poe_3",
+      "payout_id": "po_1",
+      "effective_at": "2026-11-03T23:00:00.000Z",
+      "type": "CHARGE",
+      "gross_amount_money": {
+        "amount": 9000,
+        "currency": "USD"
+      },
+      "fee_amount_money": {
+        "amount": 244,
+        "currency": "USD"
+      },
+      "net_amount_money": {
+        "amount": 8756,
+        "currency": "USD"
+      },
+      "type_charge_details": {
+        "payment_id": "pay_C1"
+      }
+    },
+    {
+      "id": "poe_4",
+      "payout_id": "po_1",
+      "effective_at": "2026-11-03T23:00:00.000Z",
+      "type": "CHARGE",
+      "gross_amount_money": {
+        "amount": 5000,
+        "currency": "USD"
+      },
+      "fee_amount_money": {
+        "amount": 140,
+        "currency": "USD"
+      },
+      "net_amount_money": {
+        "amount": 4860,
+        "currency": "USD"
+      },
+      "type_charge_details": {
+        "payment_id": "pay_D1"
+      }
+    }
+  ]
+}

@@ -81,3 +81,33 @@ export function sum(values: readonly number[]): number {
   }
   return total;
 }
+
+/**
+ * Splits `target` across parts in proportion to `weights`, in whole minor
+ * units, so the parts always add up to exactly `target` (largest remainder,
+ * ties to the earlier part). Integer arithmetic only. Weights may be
+ * negative (a discount line) but must not sum to zero.
+ */
+export function allocate(weights: number[], target: number): number[] {
+  const total = weights.reduce((s, w) => s + w, 0);
+  if (weights.length === 0) return [];
+  if (total === 0) throw new Error("can't allocate across weights that sum to zero");
+  const T = BigInt(total);
+  const sign = T < 0n ? -1n : 1n;
+  const parts = weights.map((w, i) => {
+    const num = BigInt(w) * BigInt(target) * sign;
+    const den = T * sign; // positive
+    let q = num / den;
+    let r = num % den;
+    if (r < 0n) { q -= 1n; r += den; } // floor toward minus infinity
+    return { i, q, r };
+  });
+  let short = BigInt(target) - parts.reduce((s, p) => s + p.q, 0n);
+  const order = [...parts].sort((a, b) => (b.r > a.r ? 1 : b.r < a.r ? -1 : a.i - b.i));
+  for (const p of order) {
+    if (short <= 0n) break;
+    p.q += 1n;
+    short -= 1n;
+  }
+  return parts.map((p) => Number(p.q));
+}

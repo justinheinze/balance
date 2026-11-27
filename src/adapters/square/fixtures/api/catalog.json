@@ -1,0 +1,54 @@
+{
+  "objects": [
+    {
+      "type": "ITEM_VARIATION",
+      "id": "VFAKEMASSAGE60",
+      "item_variation_data": {
+        "item_id": "IFAKEMASSAGE",
+        "name": "60 min"
+      }
+    },
+    {
+      "type": "ITEM_VARIATION",
+      "id": "VFAKEOIL",
+      "item_variation_data": {
+        "item_id": "IFAKEOIL",
+        "name": "Regular"
+      }
+    },
+    {
+      "type": "ITEM_VARIATION",
+      "id": "VFAKEFACIAL",
+      "item_variation_data": {
+        "item_id": "IFAKEFACIAL",
+        "name": "Regular"
+      }
+    }
+  ],
+  "related_objects": [
+    {
+      "type": "ITEM",
+      "id": "IFAKEMASSAGE",
+      "item_data": {
+        "name": "Massage",
+        "product_type": "APPOINTMENTS_SERVICE"
+      }
+    },
+    {
+      "type": "ITEM",
+      "id": "IFAKEOIL",
+      "item_data": {
+        "name": "Lavender oil",
+        "product_type": "REGULAR"
+      }
+    },
+    {
+      "type": "ITEM",
+      "id": "IFAKEFACIAL",
+      "item_data": {
+        "name": "Signature facial",
+        "product_type": "APPOINTMENTS_SERVICE"
+      }
+    }
+  ]
+}

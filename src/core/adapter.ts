@@ -37,6 +37,12 @@ export interface Connection {
   adapterKey: string;
   settings: Record<string, unknown>;
   syncCursor: unknown;
+  /**
+   * Decrypted credentials, present only server-side while syncing or
+   * disconnecting. Never stored on this object anywhere else, never logged,
+   * never sent to the browser.
+   */
+  credentials?: unknown;
 }
 
 export interface NormalizeContext extends BusinessContext {
@@ -46,6 +52,10 @@ export interface NormalizeContext extends BusinessContext {
 export interface InboundRequest {
   headers: Record<string, string | undefined>;
   body: unknown;
+  /** The exact body bytes as text, for signature checks. */
+  rawBody?: string;
+  /** The full URL the request was sent to, for signature checks. */
+  url?: string;
   /** Set by the app after it has authenticated the caller (manual entry). */
   authenticatedUserId?: string;
 }
@@ -60,19 +70,98 @@ export interface ConnectResult {
   redirectUrl?: string;
   settings?: Record<string, unknown>;
   credentialsRef?: string;
+  /**
+   * Short-lived values the adapter needs to finish connecting (for example a
+   * one-time link token). Encrypted and stored like credentials.
+   */
+  pending?: unknown;
 }
+
+/** What connect() is given for sources that send the user away to authorize. */
+export interface ConnectOptions {
+  /** The app's callback URL; the adapter sends the user back here. */
+  redirectUri: string;
+  /** Opaque value the adapter must hand back unchanged (CSRF protection). */
+  state: string;
+  /** Where the source should send change notifications, if it supports them. */
+  webhookUrl?: string;
+}
+
+/** An account at the source (for example one bank account), to create in the ledger. */
+export interface SourceAccount {
+  externalId: string;
+  nickname: string;
+  type: "checking" | "savings" | "credit_card" | "other";
+  /** Last four digits only, as the source provides them. Never a full number. */
+  lastFour?: string;
+}
+
+export interface FinishConnectResult {
+  credentials: unknown;
+  /** The source's opaque id for the connected account, used to route webhooks. */
+  externalAccountRef: string;
+  displayName?: string;
+  settings?: Record<string, unknown>;
+  /** Accounts to create in the ledger; their ids are saved in settings.accountMap. */
+  accounts?: SourceAccount[];
+}
+
+export interface SyncResult {
+  events: RawEventInput[];
+  nextCursor: unknown;
+  /** Replacement credentials, when the source rotated them (token refresh). */
+  credentials?: unknown;
+}
+
+export interface WebhookResult {
+  /** The source account the notification is about (matches externalAccountRef). */
+  externalAccountRef: string;
+  /** Raw events carried in the notification, if any. */
+  events: RawEventInput[];
+  /** True when the app should run a sync for that connection now. */
+  syncNow: boolean;
+}
+
+/** How a source is offered in onboarding and on the connections screen. */
+export interface SourceSetup {
+  /** What job the source does for the business. */
+  kind: "card_processor" | "booking_platform" | "bank_feed";
+  /** One sentence shown under the name. */
+  description: string;
+  /** Environment variables the server needs before this source can be connected. */
+  requiredEnv: readonly string[];
+}
+
+/** Thrown when the source says the stored authorization no longer works. */
+export class NeedsReauthError extends Error {}
 
 export interface Adapter {
   key: string;
   displayName: string;
   capabilities: readonly Capability[];
 
+  /** Present on sources that are connected (not built in or file uploads). */
+  setup?: SourceSetup;
+
   /** Starts authorization and returns what to store on the connection. */
-  connect(business: BusinessContext): Promise<ConnectResult>;
+  connect(business: BusinessContext, options?: ConnectOptions): Promise<ConnectResult>;
+  /**
+   * Completes authorization after the user comes back. Given the callback's
+   * query parameters and the pending values connect() returned. Optional.
+   */
+  finishConnect?(params: Record<string, string>, pending: unknown, business: BusinessContext): Promise<FinishConnectResult>;
   /** Raw events since the cursor, plus the next cursor. Safe to run twice. */
-  sync(connection: Connection, cursor: unknown): Promise<{ events: RawEventInput[]; nextCursor: unknown }>;
-  /** Verifies the caller and returns raw events. Optional. */
+  sync(connection: Connection, cursor: unknown): Promise<SyncResult>;
+  /**
+   * Verifies the caller. For the manual adapter, returns the entry as raw
+   * events; for connected sources, use handleSourceWebhook. Optional.
+   */
   handleWebhook?(request: InboundRequest, connection: Connection): Promise<RawEventInput[]>;
+  /**
+   * Verifies a notification from a connected source (signature, freshness)
+   * and says which connection it is about. Throws on a bad signature.
+   */
+  handleSourceWebhook?(request: InboundRequest): Promise<WebhookResult | null>;
   /** Turns an uploaded export into raw events. Optional. */
   parseFile?(file: UploadedFile, connection: Connection, business: BusinessContext): Promise<RawEventInput[]>;
   /**

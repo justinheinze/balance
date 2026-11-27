@@ -101,7 +101,12 @@ export class Ledger {
 
   /** Stores raw events and normalizes the new ones. */
   async ingest(actor: Actor, adapter: Adapter, connection: Connection, inputs: RawEventInput[]): Promise<IngestResult> {
-    return this.tx(actor, async (db) => {
+    return this.tx(actor, (db) => this.ingestIn(db, actor, adapter, connection, inputs));
+  }
+
+  /** ingest() inside a transaction the caller already opened with tx(). */
+  async ingestIn(db: Db, actor: Actor, adapter: Adapter, connection: Connection, inputs: RawEventInput[]): Promise<IngestResult> {
+    {
       const ctx = { ...(await this.businessContext(db, actor)), connection };
       const result: IngestResult = { inserted: 0, duplicates: 0, retried: 0, failed: [], records: [] };
       for (const input of inputs) {
@@ -137,7 +142,7 @@ export class Ledger {
         await this.normalizeOne(db, adapter, raw, ctx, result);
       }
       return result;
-    });
+    }
   }
 
   /**
@@ -207,34 +212,42 @@ export class Ledger {
       // (and only this raw event is skipped) instead of failing the commit.
       await db.query("SET CONSTRAINTS ALL IMMEDIATE");
       await db.query("SET CONSTRAINTS ALL DEFERRED");
-      await db.query("UPDATE raw_events SET normalized_at = now() WHERE id = $1", [raw.id]);
+      await db.query("UPDATE raw_events SET normalized_at = now(), normalize_error = NULL WHERE id = $1", [raw.id]);
       await db.query("RELEASE SAVEPOINT normalize");
       result.records.push(...written);
     } catch (e) {
       await db.query("ROLLBACK TO SAVEPOINT normalize");
       await db.query("RELEASE SAVEPOINT normalize");
-      result.failed.push({ externalId: raw.externalId, error: e instanceof Error ? e.message : String(e) });
+      const error = e instanceof Error ? e.message : String(e);
+      result.failed.push({ externalId: raw.externalId, error });
+      // Kept on the raw event so the review inbox can say what went wrong.
+      // Only the message: never the payload, which can hold source details.
+      await db.query("UPDATE raw_events SET normalize_error = left($2, 500) WHERE id = $1", [raw.id, error]);
     }
   }
 
   private async write(db: Db, raw: RawEvent, d: CanonicalRecord, adapterKey: string): Promise<string> {
     let id: string;
-    let details: Record<string, unknown> = {};
+    const details: Record<string, unknown> = {};
     switch (d.type) {
       case "party": id = await this.writeParty(db, raw, d); break;
       case "payment":
         id = await this.writePayment(db, raw, d, adapterKey);
-        if (d.payoutRef) details = { payoutRef: d.payoutRef };
+        if (d.payoutRef) details.payoutRef = d.payoutRef;
         break;
       case "refund": id = await this.writeRefund(db, raw, d); break;
       case "fee":
         id = await this.writeFee(db, raw, d, adapterKey);
-        if (d.payoutRef) details = { payoutRef: d.payoutRef };
+        if (d.payoutRef) details.payoutRef = d.payoutRef;
         break;
-      case "payout": id = await this.writePayout(db, raw, d, adapterKey); break;
+      case "payout":
+        id = await this.writePayout(db, raw, d, adapterKey);
+        if (d.itemRefs) details.itemRefs = d.itemRefs;
+        break;
       case "expense": id = await this.writeExpense(db, raw, d); break;
       case "bank_transaction": id = await this.writeBankTransaction(db, raw, d); break;
     }
+    if ("review" in d && d.review) details.review = d.review;
     await db.query(
       `INSERT INTO external_refs (business_id, record_table, record_id, source, external_id, raw_event_id, details)
        VALUES ($1, $2, $3, $4, $5, $6, $7)
@@ -243,7 +256,49 @@ export class Ledger {
          WHERE (external_refs.raw_event_id, external_refs.details) IS DISTINCT FROM (EXCLUDED.raw_event_id, EXCLUDED.details)`,
       [raw.businessId, RECORD_TABLE[d.type], id, raw.source, d.externalId, raw.id, details],
     );
+    if (d.type === "payout" && d.itemRefs) await this.linkPayoutItems(db, raw, id, d.itemRefs);
+    if (d.type === "payment" || d.type === "refund" || d.type === "fee") await this.linkToListingPayout(db, raw, d.type, d.externalId, id);
     return id;
+  }
+
+  /** Links the payments, refunds and fees a payout lists (same source) that are already imported. */
+  private async linkPayoutItems(db: Db, raw: RawEvent, payoutId: string, refs: { payments: string[]; refunds: string[]; fees: string[] }) {
+    const groups = [["payments", "payment_id", refs.payments], ["refunds", "refund_id", refs.refunds], ["fees", "fee_id", refs.fees]] as const;
+    for (const [table, col, ids] of groups) {
+      if (ids.length === 0) continue;
+      await db.query(
+        `INSERT INTO payout_items (business_id, payout_id, ${col})
+         SELECT business_id, $2, id FROM ${table}
+          WHERE business_id = $1 AND source = $3 AND external_id = ANY($4)
+         ON CONFLICT DO NOTHING`,
+        [raw.businessId, payoutId, raw.source, ids],
+      );
+    }
+    await db.query(
+      `UPDATE fees f SET payout_id = $2 FROM payout_items i
+        WHERE f.business_id = $1 AND i.payout_id = $2 AND i.fee_id = f.id AND f.payout_id IS DISTINCT FROM $2`,
+      [raw.businessId, payoutId],
+    );
+  }
+
+  /** A payment, refund or fee arriving after the payout that lists it is linked to that payout. */
+  private async linkToListingPayout(db: Db, raw: RawEvent, type: "payment" | "refund" | "fee", externalId: string, id: string) {
+    const key = { payment: "payments", refund: "refunds", fee: "fees" }[type];
+    const col = { payment: "payment_id", refund: "refund_id", fee: "fee_id" }[type];
+    const { rows } = await db.query(
+      `SELECT record_id FROM external_refs
+        WHERE business_id = $1 AND record_table = 'payouts' AND source = $2
+          AND details->'itemRefs'->$3 ? $4
+        LIMIT 1`,
+      [raw.businessId, raw.source, key, externalId],
+    );
+    if (!rows[0]) return;
+    await db.query(`INSERT INTO payout_items (business_id, payout_id, ${col}) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`, [
+      raw.businessId, rows[0].record_id, id,
+    ]);
+    if (type === "fee") {
+      await db.query("UPDATE fees SET payout_id = $2 WHERE id = $1 AND payout_id IS DISTINCT FROM $2", [id, rows[0].record_id]);
+    }
   }
 
   /** Inserts or updates a sourced record; updates only when something changed. */

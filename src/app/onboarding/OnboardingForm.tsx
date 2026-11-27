@@ -1,6 +1,8 @@
 "use client";
 import { useActionState } from "react";
 import { ASK, TAX_QUESTIONS } from "@/core/onboarding";
+import { SourcesQuestions } from "@/components/SourcesQuestions";
+import type { SourceChoices } from "@/lib/sources";
 import { createBusiness } from "./actions";
 
 const YES_NO = [
@@ -16,7 +18,7 @@ const PROFILE = [
   { key: "accepts_hsa_fsa", q: "Do clients pay with HSA or FSA cards?" },
 ];
 
-export function OnboardingForm({ defaultTimeZone }: { defaultTimeZone: string }) {
+export function OnboardingForm({ defaultTimeZone, sources }: { defaultTimeZone: string; sources: SourceChoices }) {
   const [state, action, pending] = useActionState(createBusiness, {});
   return (
     <form action={action}>
@@ -62,6 +64,12 @@ export function OnboardingForm({ defaultTimeZone }: { defaultTimeZone: string })
         <input id="rate" name="salesTaxRatePercent" className="num short" inputMode="decimal" placeholder="8.25" />
         <p className="hint">Only pre-fills the sales tax line on the payment form. Nothing is calculated automatically.</p>
         </fieldset>
+      </section>
+
+      <section className="card">
+        <h2>How money comes in</h2>
+        <p className="hint">Balance supports each of these. Your answers decide which ones it sets up for you. You can change them later.</p>
+        <SourcesQuestions choices={sources} />
       </section>
 
       <section className="card">

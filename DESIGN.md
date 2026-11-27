@@ -75,6 +75,10 @@ hover, focus, the "More" sheet opening. Reduced motion turns it off.
 | Repeating lines | `div.entry-line` > `div.row` (field, amount, remove button with `className="remove"` and an `X` icon), then `div.sub` for secondary fields. `div.add-row` for the add buttons. |
 | Form submit | `div.submit-bar` with the primary button; it goes full width on phones. |
 | Messages | `p.notice` (needs attention), `p.notice.ok` (done), `p.error` with `role="alert"`. |
+| Long hint | `span.hint.block` (or `.choice .hint.block`) puts a hint on its own line under a label or option. |
+| Setup steps | `ul.source-steps` of `li.source-step`: an icon, a title, one line on what happens, and the step's button on the right. Connected sources are `div.source-conn` cards with status, last sync and Sync / Disconnect. |
+| Review items | `ul.inbox-items` of `li.inbox-item`: date, description and amount on top, then the actions (one primary, the rest secondary), then a small "Set aside" form with a reason. Group items under an `h2` per kind with a count. |
+| Empty state | `p.empty` inside a panel: one calm sentence saying nothing is waiting. |
 | Status | `span.badge`, `badge ok`, `badge warn`. Short words: "Matched", "Missing", "Off by $2.00". |
 
 ## Don'ts

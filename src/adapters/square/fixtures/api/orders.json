@@ -1,0 +1,535 @@
+{
+  "orders": [
+    {
+      "id": "ord_A1",
+      "location_id": "LFAKELOC0001",
+      "line_items": [
+        {
+          "uid": "li-massage",
+          "name": "60 min massage",
+          "quantity": "1",
+          "item_type": "ITEM",
+          "base_price_money": {
+            "amount": 9000,
+            "currency": "USD"
+          },
+          "gross_sales_money": {
+            "amount": 9000,
+            "currency": "USD"
+          },
+          "total_tax_money": {
+            "amount": 0,
+            "currency": "USD"
+          },
+          "total_discount_money": {
+            "amount": 0,
+            "currency": "USD"
+          },
+          "total_money": {
+            "amount": 9000,
+            "currency": "USD"
+          },
+          "variation_total_price_money": {
+            "amount": 9000,
+            "currency": "USD"
+          },
+          "catalog_object_id": "VFAKEMASSAGE60",
+          "variation_name": "Regular"
+        },
+        {
+          "uid": "li-oil",
+          "name": "Lavender oil",
+          "quantity": "1",
+          "item_type": "ITEM",
+          "base_price_money": {
+            "amount": 1800,
+            "currency": "USD"
+          },
+          "gross_sales_money": {
+            "amount": 1800,
+            "currency": "USD"
+          },
+          "total_tax_money": {
+            "amount": 149,
+            "currency": "USD"
+          },
+          "total_discount_money": {
+            "amount": 0,
+            "currency": "USD"
+          },
+          "total_money": {
+            "amount": 1949,
+            "currency": "USD"
+          },
+          "variation_total_price_money": {
+            "amount": 1800,
+            "currency": "USD"
+          },
+          "catalog_object_id": "VFAKEOIL",
+          "variation_name": "Regular"
+        }
+      ],
+      "taxes": [
+        {
+          "uid": "tax-state",
+          "name": "Sales tax",
+          "percentage": "8.25",
+          "type": "ADDITIVE",
+          "applied_money": {
+            "amount": 149,
+            "currency": "USD"
+          },
+          "scope": "LINE_ITEM"
+        }
+      ],
+      "discounts": [],
+      "net_amounts": {
+        "total_money": {
+          "amount": 12749,
+          "currency": "USD"
+        },
+        "tax_money": {
+          "amount": 149,
+          "currency": "USD"
+        },
+        "discount_money": {
+          "amount": 0,
+          "currency": "USD"
+        },
+        "tip_money": {
+          "amount": 1800,
+          "currency": "USD"
+        },
+        "service_charge_money": {
+          "amount": 0,
+          "currency": "USD"
+        }
+      },
+      "total_money": {
+        "amount": 12749,
+        "currency": "USD"
+      },
+      "total_tax_money": {
+        "amount": 149,
+        "currency": "USD"
+      },
+      "total_discount_money": {
+        "amount": 0,
+        "currency": "USD"
+      },
+      "total_tip_money": {
+        "amount": 1800,
+        "currency": "USD"
+      },
+      "total_service_charge_money": {
+        "amount": 0,
+        "currency": "USD"
+      },
+      "tenders": [
+        {
+          "id": "pay_A1",
+          "payment_id": "pay_A1"
+        }
+      ],
+      "state": "COMPLETED",
+      "created_at": "2026-11-02T15:00:00.000Z",
+      "updated_at": "2026-11-02T15:00:00.000Z",
+      "version": 3,
+      "source": {
+        "name": "Point of Sale"
+      }
+    },
+    {
+      "id": "ord_B1",
+      "location_id": "LFAKELOC0001",
+      "line_items": [
+        {
+          "uid": "li-facial",
+          "name": "Signature facial",
+          "quantity": "1",
+          "item_type": "ITEM",
+          "base_price_money": {
+            "amount": 12000,
+            "currency": "USD"
+          },
+          "gross_sales_money": {
+            "amount": 12000,
+            "currency": "USD"
+          },
+          "total_tax_money": {
+            "amount": 0,
+            "currency": "USD"
+          },
+          "total_discount_money": {
+            "amount": 0,
+            "currency": "USD"
+          },
+          "total_money": {
+            "amount": 12000,
+            "currency": "USD"
+          },
+          "variation_total_price_money": {
+            "amount": 12000,
+            "currency": "USD"
+          },
+          "catalog_object_id": "VFAKEFACIAL",
+          "variation_name": "Regular"
+        }
+      ],
+      "taxes": [],
+      "discounts": [],
+      "net_amounts": {
+        "total_money": {
+          "amount": 12000,
+          "currency": "USD"
+        },
+        "tax_money": {
+          "amount": 0,
+          "currency": "USD"
+        },
+        "discount_money": {
+          "amount": 0,
+          "currency": "USD"
+        },
+        "tip_money": {
+          "amount": 0,
+          "currency": "USD"
+        },
+        "service_charge_money": {
+          "amount": 0,
+          "currency": "USD"
+        }
+      },
+      "total_money": {
+        "amount": 12000,
+        "currency": "USD"
+      },
+      "total_tax_money": {
+        "amount": 0,
+        "currency": "USD"
+      },
+      "total_discount_money": {
+        "amount": 0,
+        "currency": "USD"
+      },
+      "total_tip_money": {
+        "amount": 0,
+        "currency": "USD"
+      },
+      "total_service_charge_money": {
+        "amount": 0,
+        "currency": "USD"
+      },
+      "tenders": [
+        {
+          "id": "pay_B1",
+          "payment_id": "pay_B1"
+        },
+        {
+          "id": "pay_B2",
+          "payment_id": "pay_B2"
+        }
+      ],
+      "state": "COMPLETED",
+      "created_at": "2026-11-02T15:00:00.000Z",
+      "updated_at": "2026-11-02T15:00:00.000Z",
+      "version": 3,
+      "source": {
+        "name": "Point of Sale"
+      }
+    },
+    {
+      "id": "ord_C1",
+      "location_id": "LFAKELOC0001",
+      "line_items": [
+        {
+          "uid": "li-massage-c",
+          "name": "60 min massage",
+          "quantity": "1",
+          "item_type": "ITEM",
+          "base_price_money": {
+            "amount": 9000,
+            "currency": "USD"
+          },
+          "gross_sales_money": {
+            "amount": 9000,
+            "currency": "USD"
+          },
+          "total_tax_money": {
+            "amount": 0,
+            "currency": "USD"
+          },
+          "total_discount_money": {
+            "amount": 1000,
+            "currency": "USD"
+          },
+          "total_money": {
+            "amount": 8000,
+            "currency": "USD"
+          },
+          "variation_total_price_money": {
+            "amount": 9000,
+            "currency": "USD"
+          },
+          "catalog_object_id": "VFAKEMASSAGE60",
+          "variation_name": "Regular"
+        }
+      ],
+      "taxes": [],
+      "discounts": [
+        {
+          "uid": "disc-loyal",
+          "name": "Loyalty",
+          "percentage": "11.11",
+          "applied_money": {
+            "amount": 1000,
+            "currency": "USD"
+          },
+          "type": "FIXED_AMOUNT",
+          "scope": "ORDER"
+        }
+      ],
+      "net_amounts": {
+        "total_money": {
+          "amount": 9000,
+          "currency": "USD"
+        },
+        "tax_money": {
+          "amount": 0,
+          "currency": "USD"
+        },
+        "discount_money": {
+          "amount": 1000,
+          "currency": "USD"
+        },
+        "tip_money": {
+          "amount": 1000,
+          "currency": "USD"
+        },
+        "service_charge_money": {
+          "amount": 0,
+          "currency": "USD"
+        }
+      },
+      "total_money": {
+        "amount": 9000,
+        "currency": "USD"
+      },
+      "total_tax_money": {
+        "amount": 0,
+        "currency": "USD"
+      },
+      "total_discount_money": {
+        "amount": 1000,
+        "currency": "USD"
+      },
+      "total_tip_money": {
+        "amount": 1000,
+        "currency": "USD"
+      },
+      "total_service_charge_money": {
+        "amount": 0,
+        "currency": "USD"
+      },
+      "tenders": [
+        {
+          "id": "pay_C1",
+          "payment_id": "pay_C1"
+        }
+      ],
+      "state": "COMPLETED",
+      "created_at": "2026-11-02T15:00:00.000Z",
+      "updated_at": "2026-11-02T15:00:00.000Z",
+      "version": 3,
+      "source": {
+        "name": "Point of Sale"
+      }
+    },
+    {
+      "id": "ord_E1",
+      "location_id": "LFAKELOC0001",
+      "line_items": [
+        {
+          "uid": "li-gift",
+          "name": "Gift card",
+          "quantity": "1",
+          "item_type": "GIFT_CARD",
+          "base_price_money": {
+            "amount": 10000,
+            "currency": "USD"
+          },
+          "gross_sales_money": {
+            "amount": 10000,
+            "currency": "USD"
+          },
+          "total_tax_money": {
+            "amount": 0,
+            "currency": "USD"
+          },
+          "total_discount_money": {
+            "amount": 0,
+            "currency": "USD"
+          },
+          "total_money": {
+            "amount": 10000,
+            "currency": "USD"
+          },
+          "variation_total_price_money": {
+            "amount": 10000,
+            "currency": "USD"
+          }
+        }
+      ],
+      "taxes": [],
+      "discounts": [],
+      "net_amounts": {
+        "total_money": {
+          "amount": 10000,
+          "currency": "USD"
+        },
+        "tax_money": {
+          "amount": 0,
+          "currency": "USD"
+        },
+        "discount_money": {
+          "amount": 0,
+          "currency": "USD"
+        },
+        "tip_money": {
+          "amount": 0,
+          "currency": "USD"
+        },
+        "service_charge_money": {
+          "amount": 0,
+          "currency": "USD"
+        }
+      },
+      "total_money": {
+        "amount": 10000,
+        "currency": "USD"
+      },
+      "total_tax_money": {
+        "amount": 0,
+        "currency": "USD"
+      },
+      "total_discount_money": {
+        "amount": 0,
+        "currency": "USD"
+      },
+      "total_tip_money": {
+        "amount": 0,
+        "currency": "USD"
+      },
+      "total_service_charge_money": {
+        "amount": 0,
+        "currency": "USD"
+      },
+      "tenders": [
+        {
+          "id": "pay_E1",
+          "payment_id": "pay_E1"
+        }
+      ],
+      "state": "COMPLETED",
+      "created_at": "2026-11-02T15:00:00.000Z",
+      "updated_at": "2026-11-02T15:00:00.000Z",
+      "version": 3,
+      "source": {
+        "name": "Point of Sale"
+      }
+    },
+    {
+      "id": "ord_F1",
+      "location_id": "LFAKELOC0001",
+      "line_items": [
+        {
+          "uid": "li-custom",
+          "name": "Custom amount",
+          "quantity": "1",
+          "item_type": "CUSTOM_AMOUNT",
+          "base_price_money": {
+            "amount": 6000,
+            "currency": "USD"
+          },
+          "gross_sales_money": {
+            "amount": 6000,
+            "currency": "USD"
+          },
+          "total_tax_money": {
+            "amount": 0,
+            "currency": "USD"
+          },
+          "total_discount_money": {
+            "amount": 0,
+            "currency": "USD"
+          },
+          "total_money": {
+            "amount": 6000,
+            "currency": "USD"
+          },
+          "variation_total_price_money": {
+            "amount": 6000,
+            "currency": "USD"
+          }
+        }
+      ],
+      "taxes": [],
+      "discounts": [],
+      "net_amounts": {
+        "total_money": {
+          "amount": 6000,
+          "currency": "USD"
+        },
+        "tax_money": {
+          "amount": 0,
+          "currency": "USD"
+        },
+        "discount_money": {
+          "amount": 0,
+          "currency": "USD"
+        },
+        "tip_money": {
+          "amount": 0,
+          "currency": "USD"
+        },
+        "service_charge_money": {
+          "amount": 0,
+          "currency": "USD"
+        }
+      },
+      "total_money": {
+        "amount": 6000,
+        "currency": "USD"
+      },
+      "total_tax_money": {
+        "amount": 0,
+        "currency": "USD"
+      },
+      "total_discount_money": {
+        "amount": 0,
+        "currency": "USD"
+      },
+      "total_tip_money": {
+        "amount": 0,
+        "currency": "USD"
+      },
+      "total_service_charge_money": {
+        "amount": 0,
+        "currency": "USD"
+      },
+      "tenders": [
+        {
+          "id": "pay_F1",
+          "payment_id": "pay_F1"
+        }
+      ],
+      "state": "OPEN",
+      "created_at": "2026-11-02T15:00:00.000Z",
+      "updated_at": "2026-11-02T15:00:00.000Z",
+      "version": 3,
+      "source": {
+        "name": "Point of Sale"
+      }
+    }
+  ]
+}

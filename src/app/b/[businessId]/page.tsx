@@ -1,8 +1,10 @@
 import Link from "next/link";
+import { loadInbox } from "@/core/inbox";
 import { formatMoney } from "@/core/money";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
 import { requireMembership } from "@/lib/session";
+import { planFor, PROFILE_SOURCE_COLUMNS } from "@/lib/sources";
 import { Plus } from "lucide-react";
 import { PageHeader } from "@/components/ui";
 
@@ -22,6 +24,14 @@ export default async function Today({ params }: { params: Promise<{ businessId: 
       )
     ).rows,
   );
+  // Owners and bookkeepers see how much is waiting in the inbox.
+  const waiting = can(m.role, "reviewInbox")
+    ? await ledger.tx(m.actor, async (db) => {
+        const p = (await db.query(`SELECT ${PROFILE_SOURCE_COLUMNS} FROM business_profiles WHERE business_id = $1`, [businessId])).rows[0];
+        const { features } = planFor(p);
+        return (await loadInbox(db, businessId, { bank: features.bank, deposits: features.deposits })).items.length;
+      })
+    : 0;
   const total = rows.reduce((s, r) => s + Number(r.gross_minor), 0);
   const currency = rows[0]?.currency ?? "USD";
   return (
@@ -32,6 +42,11 @@ export default async function Today({ params }: { params: Promise<{ businessId: 
           <Link className="button primary" href={`/b/${businessId}/payments/new`}><Plus size={18} aria-hidden />Record a payment</Link>
         )}
       />
+      {waiting > 0 && (
+        <p className="notice">
+          {waiting === 1 ? "1 item is" : `${waiting} items are`} waiting for review. <Link href={`/b/${businessId}/inbox`}>Open the inbox</Link>
+        </p>
+      )}
       <div className="card">
         <table>
           <thead><tr><th>Time</th><th>Client</th><th className="num">Amount</th></tr></thead>

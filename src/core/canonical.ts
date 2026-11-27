@@ -15,6 +15,12 @@ const key = z.string().min(1).max(64);
 const isoDate = z.iso.date(); // calendar date, YYYY-MM-DD
 const isoInstant = z.iso.datetime({ offset: true }); // UTC instant
 const uuid = z.uuid();
+/**
+ * A note from the adapter that a person should look at this record (for
+ * example "partial refund split across lines by amount"). It goes to the
+ * review inbox; the record is still written.
+ */
+const review = z.string().min(1).max(200).optional();
 
 export const TENDERS = ["card", "cash", "check", "transfer", "gift_card", "other"] as const;
 export const Tender = z.enum(TENDERS);
@@ -72,6 +78,7 @@ export const PaymentDraft = z
     tenders: z.array(TenderDraft).min(1),
     // Set when the source says which payout settled this payment.
     payoutRef: externalId.optional(),
+    review,
   })
   .superRefine((p, ctx) => {
     const lines = p.lines.reduce((s, l) => s + l.amountMinor, 0);
@@ -92,6 +99,7 @@ export const RefundDraft = z
     tender: Tender,
     // Each reversed line names the original payment line by its key.
     lines: z.array(z.object({ key, paymentLineKey: key, amountMinor: minor.refine((v) => v !== 0) })).min(1),
+    review,
   })
   .superRefine((r, ctx) => {
     const total = r.lines.reduce((s, l) => s + l.amountMinor, 0);
@@ -105,7 +113,8 @@ export const FeeDraft = z.object({
   occurredAt: isoInstant,
   paymentRef: externalId.optional(),
   payoutRef: externalId.optional(),
-  amountMinor: positiveMinor,
+  // Negative when the processor gives a fee back (for example on a refund).
+  amountMinor: minor.refine((v) => v !== 0, "a fee can't be zero"),
   categoryId: uuid.optional(),
 });
 
@@ -120,6 +129,17 @@ export const PayoutDraft = z
     refundsMinor: minor.refine((v) => v >= 0),
     netMinor: minor,
     destinationAccountId: uuid.optional(),
+    // Set when the source lists what a payout contains (external ids of
+    // payments, refunds and fees from the same source). Records imported
+    // later are linked as they arrive.
+    itemRefs: z
+      .object({
+        payments: z.array(externalId).default([]),
+        refunds: z.array(externalId).default([]),
+        fees: z.array(externalId).default([]),
+      })
+      .optional(),
+    review,
   })
   .refine((p) => p.netMinor === p.grossMinor - p.feesMinor - p.refundsMinor, {
     message: "net must equal gross minus fees minus refunds",
@@ -162,6 +182,7 @@ export const BankTransactionDraft = z.object({
     .min(1)
     .max(500)
     .refine((d) => !/\d{8,}/.test(d), "description contains an unmasked account-like number"),
+  review,
 });
 
 export const CanonicalRecord = z.union([

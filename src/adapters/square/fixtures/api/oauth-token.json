@@ -1,0 +1,8 @@
+{
+  "access_token": "EAAAFAKEACCESSTOKEN",
+  "token_type": "bearer",
+  "expires_at": "2026-12-27T00:00:00Z",
+  "merchant_id": "MFAKEMERCHANT1",
+  "refresh_token": "EQAAFAKEREFRESHTOKEN",
+  "short_lived": false
+}

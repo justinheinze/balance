@@ -1,0 +1,358 @@
+[
+  {
+    "externalId": "payment:pay_A1",
+    "records": [
+      {
+        "type": "payment",
+        "externalId": "pay_A1",
+        "occurredAt": "2026-11-02T15:10:00.000Z",
+        "status": "completed",
+        "grossMinor": 12749,
+        "lines": [
+          {
+            "key": "li:li-massage",
+            "kind": "service",
+            "amountMinor": 9000,
+            "quantity": 1
+          },
+          {
+            "key": "li:li-oil",
+            "kind": "product",
+            "amountMinor": 1800,
+            "quantity": 1
+          },
+          {
+            "key": "tax",
+            "kind": "sales_tax",
+            "amountMinor": 149,
+            "quantity": 1
+          },
+          {
+            "key": "tip",
+            "kind": "tip",
+            "amountMinor": 1800,
+            "quantity": 1
+          }
+        ],
+        "tenders": [
+          {
+            "key": "1",
+            "tender": "card",
+            "cardBrand": "visa",
+            "cardLastFour": "1111",
+            "amountMinor": 12749
+          }
+        ]
+      },
+      {
+        "type": "fee",
+        "externalId": "fee:pay_A1",
+        "occurredAt": "2026-11-02T15:10:00.000Z",
+        "paymentRef": "pay_A1",
+        "amountMinor": 341
+      }
+    ]
+  },
+  {
+    "externalId": "payment:pay_B1",
+    "records": [
+      {
+        "type": "payment",
+        "externalId": "pay_B1",
+        "occurredAt": "2026-11-02T18:00:00.000Z",
+        "status": "completed",
+        "grossMinor": 2000,
+        "lines": [
+          {
+            "key": "li:li-facial",
+            "kind": "service",
+            "amountMinor": 2000,
+            "quantity": 1
+          }
+        ],
+        "tenders": [
+          {
+            "key": "1",
+            "tender": "cash",
+            "amountMinor": 2000
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "externalId": "payment:pay_B2",
+    "records": [
+      {
+        "type": "payment",
+        "externalId": "pay_B2",
+        "occurredAt": "2026-11-02T18:01:00.000Z",
+        "status": "completed",
+        "grossMinor": 10000,
+        "lines": [
+          {
+            "key": "li:li-facial",
+            "kind": "service",
+            "amountMinor": 10000,
+            "quantity": 1
+          }
+        ],
+        "tenders": [
+          {
+            "key": "1",
+            "tender": "card",
+            "cardBrand": "mastercard",
+            "cardLastFour": "4444",
+            "amountMinor": 10000
+          }
+        ]
+      },
+      {
+        "type": "fee",
+        "externalId": "fee:pay_B2",
+        "occurredAt": "2026-11-02T18:01:00.000Z",
+        "paymentRef": "pay_B2",
+        "amountMinor": 270
+      }
+    ]
+  },
+  {
+    "externalId": "payment:pay_C1",
+    "records": [
+      {
+        "type": "payment",
+        "externalId": "pay_C1",
+        "occurredAt": "2026-11-03T16:00:00.000Z",
+        "status": "completed",
+        "grossMinor": 9000,
+        "lines": [
+          {
+            "key": "li:li-massage-c",
+            "kind": "service",
+            "amountMinor": 9000,
+            "quantity": 1
+          },
+          {
+            "key": "disc:disc-loyal",
+            "kind": "discount",
+            "amountMinor": -1000,
+            "quantity": 1
+          },
+          {
+            "key": "tip",
+            "kind": "tip",
+            "amountMinor": 1000,
+            "quantity": 1
+          }
+        ],
+        "tenders": [
+          {
+            "key": "1",
+            "tender": "card",
+            "cardBrand": "visa",
+            "cardLastFour": "1111",
+            "amountMinor": 9000
+          }
+        ]
+      },
+      {
+        "type": "fee",
+        "externalId": "fee:pay_C1",
+        "occurredAt": "2026-11-03T16:00:00.000Z",
+        "paymentRef": "pay_C1",
+        "amountMinor": 244
+      },
+      {
+        "type": "refund",
+        "externalId": "ref_C1",
+        "paymentRef": "pay_C1",
+        "occurredAt": "2026-11-05T14:00:00.000Z",
+        "amountMinor": 4500,
+        "tender": "card",
+        "lines": [
+          {
+            "key": "li:li-massage-c",
+            "paymentLineKey": "li:li-massage-c",
+            "amountMinor": 4500
+          },
+          {
+            "key": "disc:disc-loyal",
+            "paymentLineKey": "disc:disc-loyal",
+            "amountMinor": -500
+          },
+          {
+            "key": "tip",
+            "paymentLineKey": "tip",
+            "amountMinor": 500
+          }
+        ],
+        "review": "Partial refund of $45.00, split across the sale's lines in proportion. Check which items it was for."
+      },
+      {
+        "type": "fee",
+        "externalId": "fee:ref_C1",
+        "occurredAt": "2026-11-05T14:00:00.000Z",
+        "paymentRef": "pay_C1",
+        "amountMinor": -117
+      }
+    ]
+  },
+  {
+    "externalId": "payment:pay_D1",
+    "records": [
+      {
+        "type": "payment",
+        "externalId": "pay_D1",
+        "occurredAt": "2026-11-03T20:00:00.000Z",
+        "status": "completed",
+        "grossMinor": 5000,
+        "lines": [
+          {
+            "key": "sale",
+            "kind": "service",
+            "amountMinor": 5000,
+            "quantity": 1
+          }
+        ],
+        "tenders": [
+          {
+            "key": "1",
+            "tender": "card",
+            "cardBrand": "american_express",
+            "cardLastFour": "1005",
+            "amountMinor": 5000
+          }
+        ]
+      },
+      {
+        "type": "fee",
+        "externalId": "fee:pay_D1",
+        "occurredAt": "2026-11-03T20:00:00.000Z",
+        "paymentRef": "pay_D1",
+        "amountMinor": 140
+      }
+    ]
+  },
+  {
+    "externalId": "payment:pay_E1",
+    "records": [
+      {
+        "type": "payment",
+        "externalId": "pay_E1",
+        "occurredAt": "2026-11-04T17:00:00.000Z",
+        "status": "completed",
+        "grossMinor": 10000,
+        "lines": [
+          {
+            "key": "li:li-gift",
+            "kind": "gift_card_sale",
+            "amountMinor": 10000,
+            "quantity": 1
+          }
+        ],
+        "tenders": [
+          {
+            "key": "1",
+            "tender": "card",
+            "cardBrand": "visa",
+            "cardLastFour": "1111",
+            "amountMinor": 10000
+          }
+        ]
+      },
+      {
+        "type": "fee",
+        "externalId": "fee:pay_E1",
+        "occurredAt": "2026-11-04T17:00:00.000Z",
+        "paymentRef": "pay_E1",
+        "amountMinor": 270
+      }
+    ]
+  },
+  {
+    "externalId": "payment:pay_F1",
+    "records": [
+      {
+        "type": "payment",
+        "externalId": "pay_F1",
+        "occurredAt": "2026-11-04T19:30:00.000Z",
+        "status": "failed",
+        "grossMinor": 6000,
+        "lines": [
+          {
+            "key": "li:li-custom",
+            "kind": "service",
+            "amountMinor": 6000,
+            "quantity": 1
+          }
+        ],
+        "tenders": [
+          {
+            "key": "1",
+            "tender": "card",
+            "cardBrand": "visa",
+            "cardLastFour": "1111",
+            "amountMinor": 6000
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "externalId": "payout:po_1",
+    "records": [
+      {
+        "type": "payout",
+        "externalId": "po_1",
+        "arrivalOn": "2026-11-04",
+        "status": "paid",
+        "grossMinor": 36749,
+        "feesMinor": 995,
+        "refundsMinor": 0,
+        "netMinor": 35754,
+        "itemRefs": {
+          "payments": [
+            "pay_A1",
+            "pay_B2",
+            "pay_C1",
+            "pay_D1"
+          ],
+          "refunds": [],
+          "fees": [
+            "fee:pay_A1",
+            "fee:pay_B2",
+            "fee:pay_C1",
+            "fee:pay_D1"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "externalId": "payout:po_2",
+    "records": [
+      {
+        "type": "payout",
+        "externalId": "po_2",
+        "arrivalOn": "2026-11-06",
+        "status": "paid",
+        "grossMinor": 10000,
+        "feesMinor": 153,
+        "refundsMinor": 4500,
+        "netMinor": 5347,
+        "itemRefs": {
+          "payments": [
+            "pay_E1"
+          ],
+          "refunds": [
+            "ref_C1"
+          ],
+          "fees": [
+            "fee:pay_E1",
+            "fee:ref_C1"
+          ]
+        }
+      }
+    ]
+  }
+]

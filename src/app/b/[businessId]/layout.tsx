@@ -1,6 +1,8 @@
 import { can, ROLE_LABELS } from "@/core/roles";
 import { signOut } from "@/lib/auth";
+import { ledger } from "@/lib/db";
 import { requireMembership } from "@/lib/session";
+import { planFor, PROFILE_SOURCE_COLUMNS } from "@/lib/sources";
 import { AppNav, type NavGroup } from "./AppNav";
 
 export default async function BusinessLayout({ children, params }: { children: React.ReactNode; params: Promise<{ businessId: string }> }) {
@@ -8,6 +10,11 @@ export default async function BusinessLayout({ children, params }: { children: R
   const m = await requireMembership(businessId);
   const base = `/b/${businessId}`;
   const r = m.role;
+  // Deposits and Bank only show when the onboarding answers call for them.
+  const { features } = await ledger.tx(m.actor, async (db) => {
+    const p = (await db.query(`SELECT ${PROFILE_SOURCE_COLUMNS} FROM business_profiles WHERE business_id = $1`, [businessId])).rows[0];
+    return planFor(p);
+  });
   const groups: NavGroup[] = [
     {
       label: "Front desk",
@@ -20,10 +27,11 @@ export default async function BusinessLayout({ children, params }: { children: R
     {
       label: "Books",
       items: [
+        ...(can(r, "reviewInbox") ? [{ key: "inbox", href: `${base}/inbox`, label: "Inbox" }] : []),
         ...(can(r, "viewReports") ? [{ key: "payments", href: `${base}/payments`, label: "Payments" }] : []),
         ...(can(r, "recordExpense") || can(r, "viewReports") ? [{ key: "expenses", href: `${base}/expenses`, label: "Expenses" }] : []),
-        ...(can(r, "viewReports") ? [{ key: "deposits", href: `${base}/deposits`, label: "Deposits" }] : []),
-        ...(can(r, "viewReports") ? [{ key: "bank", href: `${base}/bank`, label: "Bank" }] : []),
+        ...(can(r, "viewReports") && features.deposits ? [{ key: "deposits", href: `${base}/deposits`, label: "Deposits" }] : []),
+        ...(can(r, "viewReports") && features.bank ? [{ key: "bank", href: `${base}/bank`, label: "Bank" }] : []),
         ...(can(r, "importCsv") ? [{ key: "import", href: `${base}/import`, label: "Import" }] : []),
         ...(can(r, "viewReports") ? [{ key: "pnl", href: `${base}/reports/pnl`, label: "Profit & loss", short: "P&L" }] : []),
         ...(can(r, "exportData") ? [{ key: "export", href: `${base}/export`, label: "Export" }] : []),
@@ -32,6 +40,7 @@ export default async function BusinessLayout({ children, params }: { children: R
     {
       label: "Settings",
       items: [
+        ...(can(r, "viewReports") ? [{ key: "sources", href: `${base}/settings/sources`, label: "Money sources" }] : []),
         ...(can(r, "viewReports") ? [{ key: "tax", href: `${base}/settings/tax`, label: "Tax settings" }] : []),
         ...(can(r, "viewReports") ? [{ key: "categories", href: `${base}/settings/categories`, label: "Categories" }] : []),
         ...(can(r, "manageMembers") ? [{ key: "members", href: `${base}/settings/members`, label: "Members" }] : []),

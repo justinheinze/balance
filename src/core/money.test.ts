@@ -26,3 +26,14 @@ describe("parseAmount", () => {
 describe("formatMoney", () => {
   it("formats minor units", () => expect(formatMoney(-123456, "USD")).toBe("-$1,234.56"));
 });
+
+import { allocate } from "./money";
+describe("allocate", () => {
+  it("splits exactly, largest remainder first", () => {
+    expect(allocate([9000, -1000, 1000], 4500)).toEqual([4500, -500, 500]);
+    expect(allocate([1, 1, 1], 100)).toEqual([34, 33, 33]);
+    expect(allocate([9000, 1800, 149], 2000)).toEqual([1644, 329, 27]);
+    expect(allocate([9000, 1800, 149], 2000).reduce((a, b) => a + b)).toBe(2000);
+    expect(allocate([5], 5)).toEqual([5]);
+  });
+});

@@ -1,0 +1,98 @@
+"use server";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { getAdapter } from "@/adapters/registry";
+import { AdapterInputError } from "@/core/adapter";
+import { ConnectionError, disconnect, finishConnect, startConnect, syncConnection } from "@/core/connections";
+import { can } from "@/core/roles";
+import { toProfileColumns } from "@/core/sources";
+import { ledger } from "@/lib/db";
+import { appOrigin, CONNECT_COOKIE, feedDeps, secretKeys } from "@/lib/feeds";
+import { requireMembership } from "@/lib/session";
+import { parseSourcesForm } from "@/lib/sources";
+
+const UUID = /^[0-9a-f-]{36}$/;
+const KEY = /^[a-z][a-z0-9_-]*$/;
+const page = (b: string, q = "") => `/b/${b}/settings/sources${q ? `?${q}` : ""}`;
+const msg = (e: unknown, fallback: string) => (e instanceof ConnectionError || e instanceof AdapterInputError ? e.message : fallback);
+
+export async function saveSourceAnswers(businessId: string, form: FormData) {
+  const m = await requireMembership(businessId);
+  if (!can(m.role, "manageConnections")) return;
+  const parsed = parseSourcesForm(form);
+  if (!parsed.success) redirect(page(businessId, "error=" + encodeURIComponent(parsed.error.issues[0]?.message ?? "Check your answers.")));
+  const s = toProfileColumns(parsed.data);
+  await ledger.tx(m.actor, (db) =>
+    db.query(
+      `UPDATE business_profiles SET payment_channels = $2, card_processor_key = $3, booking_platform_key = $4,
+         booking_platform_name = $5, bank_feed_mode = $6::bank_feed_mode, updated_by = $7 WHERE business_id = $1`,
+      [businessId, s.payment_channels, s.card_processor_key, s.booking_platform_key, s.booking_platform_name, s.bank_feed_mode, m.actor.userId],
+    ),
+  );
+  revalidatePath(`/b/${businessId}`, "layout");
+  redirect(page(businessId, "saved=1"));
+}
+
+export async function connectSource(businessId: string, adapterKey: string) {
+  const m = await requireMembership(businessId);
+  if (!can(m.role, "manageConnections") || !KEY.test(adapterKey)) return;
+  let url: string;
+  try {
+    const adapter = getAdapter(adapterKey);
+    const origin = await appOrigin();
+    const started = await ledger.tx(m.actor, async (db) =>
+      startConnect(db, secretKeys(), adapter, await ledger.businessContext(db, m.actor), {
+        callbackUrl: `${origin}/api/connect/${adapter.key}/callback`,
+        webhookUrl: adapter.handleSourceWebhook ? `${origin}/api/webhooks/${adapter.key}` : undefined,
+      }),
+    );
+    url = started.redirectUrl;
+  } catch (e) {
+    redirect(page(businessId, "error=" + encodeURIComponent(msg(e, "Couldn't start connecting. Check the server settings for this source."))));
+  }
+  (await cookies()).set(CONNECT_COOKIE, businessId, { httpOnly: true, secure: true, sameSite: "lax", maxAge: 60 * 30, path: "/api/connect" });
+  redirect(url);
+}
+
+/** For sources whose sign-in page may not send the owner back: check whether it finished. */
+export async function finishPending(businessId: string, connectionId: string) {
+  const m = await requireMembership(businessId);
+  if (!can(m.role, "manageConnections") || !UUID.test(connectionId)) return;
+  try {
+    await ledger.tx(m.actor, async (db) => {
+      const { rows } = await db.query("SELECT adapter_key FROM connections WHERE id = $1 AND business_id = $2 AND status = 'pending'", [connectionId, businessId]);
+      if (!rows[0]) throw new ConnectionError("That connection isn't waiting to finish.");
+      await finishConnect(db, secretKeys(), getAdapter(rows[0].adapter_key), await ledger.businessContext(db, m.actor), connectionId, {});
+    });
+  } catch (e) {
+    redirect(page(businessId, "error=" + encodeURIComponent(msg(e, "It hasn't finished yet. Complete the sign-in first."))));
+  }
+  await syncConnection(feedDeps(businessId), m.actor, connectionId).catch(() => {});
+  revalidatePath(`/b/${businessId}`, "layout");
+  redirect(page(businessId, `connected=${connectionId}`));
+}
+
+export async function syncNow(businessId: string, connectionId: string) {
+  const m = await requireMembership(businessId);
+  if (!can(m.role, "syncConnections") || !UUID.test(connectionId)) return;
+  let q: string;
+  try {
+    const r = await syncConnection(feedDeps(businessId), m.actor, connectionId);
+    q = r.ok
+      ? `synced=${r.ingest!.inserted + r.ingest!.retried}&auto=${r.autoApplied ?? 0}&failed=${r.ingest!.failed}`
+      : "error=" + encodeURIComponent(r.error ?? "Sync didn't finish.");
+  } catch (e) {
+    q = "error=" + encodeURIComponent(msg(e, "Sync didn't finish. Try again in a minute."));
+  }
+  revalidatePath(`/b/${businessId}`, "layout");
+  redirect(page(businessId, q));
+}
+
+export async function disconnectSource(businessId: string, connectionId: string) {
+  const m = await requireMembership(businessId);
+  if (!can(m.role, "manageConnections") || !UUID.test(connectionId)) return;
+  await disconnect(feedDeps(businessId), m.actor, connectionId);
+  revalidatePath(`/b/${businessId}`, "layout");
+  redirect(page(businessId, "disconnected=1"));
+}

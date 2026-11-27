@@ -1,0 +1,169 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { CheckCircle2, CircleDashed, FileUp, HandCoins, PlugZap, RefreshCw, TriangleAlert, Unplug } from "lucide-react";
+import { can } from "@/core/roles";
+import type { PlannedSource } from "@/core/sources";
+import { ledger } from "@/lib/db";
+import { requireMembership } from "@/lib/session";
+import { planFor, PROFILE_SOURCE_COLUMNS, sourceChoices } from "@/lib/sources";
+import { PageHeader } from "@/components/ui";
+import { SourcesQuestions } from "@/components/SourcesQuestions";
+import { connectSource, disconnectSource, finishPending, saveSourceAnswers, syncNow } from "./actions";
+
+interface ConnectionRow {
+  id: string; adapter_key: string; display_name: string; status: string;
+  last_synced_at: Date | null; last_sync_error: string | null; accounts: number;
+}
+
+const when = (d: Date | null, tz: string) =>
+  d ? d.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: tz }) : "never";
+
+export default async function Sources({ params, searchParams }: {
+  params: Promise<{ businessId: string }>;
+  searchParams: Promise<Record<string, string | undefined>>;
+}) {
+  const { businessId } = await params;
+  const q = await searchParams;
+  const m = await requireMembership(businessId);
+  if (!can(m.role, "viewReports")) notFound();
+  const { profile, connections, tz } = await ledger.tx(m.actor, async (db) => ({
+    profile: (await db.query(`SELECT ${PROFILE_SOURCE_COLUMNS} FROM business_profiles WHERE business_id = $1`, [businessId])).rows[0],
+    connections: (await db.query(
+      `SELECT id, adapter_key, display_name, status, last_synced_at, last_sync_error,
+              (SELECT count(*) FROM jsonb_object_keys(coalesce(settings->'accountMap', '{}'))) ::int AS accounts
+         FROM connections
+        WHERE business_id = $1 AND (status = 'pending' OR (status <> 'disconnected' AND credentials_ref IS NOT NULL))
+        ORDER BY created_at`,
+      [businessId],
+    )).rows as ConnectionRow[],
+    tz: (await db.query("SELECT time_zone FROM businesses WHERE id = $1", [businessId])).rows[0].time_zone as string,
+  }));
+  const plan = planFor(profile);
+  const choices = sourceChoices();
+  const ready = new Set([...choices.cardProcessors, ...choices.bookingPlatforms, ...choices.bankFeeds].filter((o) => o.available).map((o) => o.key));
+  const owner = can(m.role, "manageConnections");
+  const canSync = can(m.role, "syncConnections");
+  const base = `/b/${businessId}`;
+
+  const connectionCard = (c: ConnectionRow) => (
+    <div className="source-conn" key={c.id}>
+      <div>
+        <strong>{c.display_name}</strong>
+        <div className="hint">
+          {c.status === "pending" ? "Waiting for you to finish signing in."
+            : c.status === "needs_reauth" ? "Needs reconnecting."
+            : `Last synced ${when(c.last_synced_at, tz)}${c.accounts ? ` · ${c.accounts} account${c.accounts === 1 ? "" : "s"}` : ""}`}
+        </div>
+        {c.last_sync_error && c.status === "active" && <p className="error" role="alert">{c.last_sync_error}</p>}
+      </div>
+      <div className="actions">
+        {c.status === "active" && <span className="badge ok"><CheckCircle2 size={14} aria-hidden />Connected</span>}
+        {c.status === "needs_reauth" && <span className="badge warn"><TriangleAlert size={14} aria-hidden />Reconnect</span>}
+        {c.status === "active" && canSync && (
+          <form action={syncNow.bind(null, businessId, c.id)}><button className="small" type="submit"><RefreshCw size={16} aria-hidden />Sync now</button></form>
+        )}
+        {c.status === "pending" && owner && (
+          <form action={finishPending.bind(null, businessId, c.id)}><button className="small primary" type="submit">I've finished signing in</button></form>
+        )}
+        {c.status === "needs_reauth" && owner && (
+          <form action={connectSource.bind(null, businessId, c.adapter_key)}><button className="small primary" type="submit"><PlugZap size={16} aria-hidden />Reconnect</button></form>
+        )}
+        {owner && (
+          <form action={disconnectSource.bind(null, businessId, c.id)}>
+            <button className="small" type="submit"><Unplug size={16} aria-hidden />{c.status === "pending" ? "Cancel" : "Disconnect"}</button>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+
+  const step = (s: PlannedSource, i: number) => {
+    if (s.how === "connect") {
+      const mine = connections.filter((c) => c.adapter_key === s.adapterKey);
+      return (
+        <li key={i} className="source-step">
+          <PlugZap size={20} aria-hidden />
+          <div className="grow">
+            <strong>{s.label}</strong>
+            {mine.map(connectionCard)}
+            {mine.length === 0 && (
+              ready.has(s.adapterKey)
+                ? owner
+                  ? <form action={connectSource.bind(null, businessId, s.adapterKey)}><button className="primary" type="submit"><PlugZap size={18} aria-hidden />Connect {s.label}</button></form>
+                  : <p className="hint">An owner can connect this.</p>
+                : <p className="notice">Balance isn't set up to connect to {s.label} yet. Until it is, import its export files from <Link href={`${base}/import`}>Import</Link>.</p>
+            )}
+            {mine.length > 0 && s.purpose === "bank_feed" && owner && ready.has(s.adapterKey) && (
+              <form action={connectSource.bind(null, businessId, s.adapterKey)}><button className="small" type="submit">Connect another bank</button></form>
+            )}
+          </div>
+        </li>
+      );
+    }
+    const Icon = s.how === "upload" ? FileUp : HandCoins;
+    return (
+      <li key={i} className="source-step">
+        <Icon size={20} aria-hidden />
+        <div className="grow">
+          <strong>{s.label}</strong>
+          <p className="hint">{s.hint}</p>
+          {s.how === "upload" && <Link className="button small" href={`${base}/import`}>Import a file</Link>}
+        </div>
+      </li>
+    );
+  };
+
+  return (
+    <>
+      {q.welcome && <p className="notice ok" role="status">Your business is set up. Connect the sources below, then review the questions for your tax preparer.</p>}
+      {q.connected && <p className="notice ok" role="status">Connected. The first sync is running; new items will show in the inbox.</p>}
+      {q.synced !== undefined && (
+        <p className="notice ok" role="status">
+          Synced: {q.synced} new or changed record{q.synced === "1" ? "" : "s"}{q.auto && q.auto !== "0" ? `, ${q.auto} expense${q.auto === "1" ? "" : "s"} added by your rules` : ""}.
+          {q.failed && q.failed !== "0" && <> {q.failed} couldn't be added; see the <Link href={`${base}/inbox`}>inbox</Link>.</>}
+        </p>
+      )}
+      {q.saved && <p className="notice ok" role="status">Saved. The list below follows your answers.</p>}
+      {q.disconnected && <p className="notice ok" role="status">Disconnected. Its stored sign-in was deleted; everything already imported stays.</p>}
+      {q.error && <p className="error" role="alert">{q.error}</p>}
+      <PageHeader title="Money sources" description="Where Balance gets payments, deposits and bank lines, based on how you said your business takes money." />
+
+      <section className="card">
+        <h2>Your sources</h2>
+        {plan.steps.length === 0 && <p className="hint">Nothing to set up yet. Answer the questions below.</p>}
+        <ul className="source-steps">{plan.steps.map(step)}</ul>
+        {connections.filter((c) => !plan.steps.some((s) => s.how === "connect" && s.adapterKey === c.adapter_key)).length > 0 && (
+          <>
+            <h3>Other connections</h3>
+            <p className="hint">Still connected, though your answers no longer use them.</p>
+            {connections.filter((c) => !plan.steps.some((s) => s.how === "connect" && s.adapterKey === c.adapter_key)).map(connectionCard)}
+          </>
+        )}
+        {plan.unanswered.length > 0 && (
+          <p className="hint"><CircleDashed size={14} aria-hidden /> Some questions are still "Not sure yet", so every screen stays on until you answer them.</p>
+        )}
+      </section>
+
+      <form action={saveSourceAnswers.bind(null, businessId)}>
+        <section className="card">
+          <h2>How money comes in</h2>
+          <SourcesQuestions
+            choices={choices}
+            disabled={!owner}
+            defaults={{
+              paymentChannels: profile?.payment_channels ?? [],
+              cardProcessor: profile?.card_processor_key ?? null,
+              bookingPlatform: profile?.booking_platform_key ?? null,
+              bookingPlatformName: profile?.booking_platform_name ?? null,
+              bankFeedMode: profile?.bank_feed_mode ?? null,
+            }}
+          />
+          {owner ? <div className="submit-bar"><button className="primary" type="submit">Save answers</button></div>
+            : <p className="hint">Only an owner can change these.</p>}
+        </section>
+      </form>
+
+      <p><Link href={`${base}/settings/tax${q.welcome ? "?welcome=1" : ""}`}>Next: questions for your tax preparer</Link></p>
+    </>
+  );
+}

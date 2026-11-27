@@ -1,0 +1,9 @@
+{
+  "merchant": {
+    "id": "MFAKEMERCHANT1",
+    "business_name": "Willow Wellness (fake)",
+    "country": "US",
+    "currency": "USD",
+    "status": "ACTIVE"
+  }
+}

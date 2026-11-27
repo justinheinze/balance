@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { OnboardingInput, percentToBps, resolveTaxAnswers, TAX_QUESTIONS } from "@/core/onboarding";
 import { pool } from "@/lib/db";
 import { requireUserId } from "@/lib/session";
+import { parseSourcesForm } from "@/lib/sources";
+import { toProfileColumns } from "@/core/sources";
 
 export interface OnboardingState {
   error?: string;
@@ -22,6 +24,9 @@ export async function createBusiness(_prev: OnboardingState, form: FormData): Pr
     ),
   });
   if (!parsed.success) return { error: "Please answer every question. " + parsed.error.issues[0]?.message };
+  const sources = parseSourcesForm(form);
+  if (!sources.success) return { error: "Please check how money comes in. " + sources.error.issues[0]?.message };
+  const s = toProfileColumns(sources.data);
   const input = parsed.data;
   const { values, askPreparer } = resolveTaxAnswers(input.answers);
   const p = input.profile;
@@ -52,11 +57,14 @@ export async function createBusiness(_prev: OnboardingState, form: FormData): Pr
     );
     await db.query(
       `UPDATE business_profiles SET sells_retail = $2, collects_sales_tax = $3, sells_gift_cards = $4, sells_packages = $5,
-         accepts_hsa_fsa = $6, practitioner_arrangement = $7, onboarding_completed_at = now(), updated_by = $8
+         accepts_hsa_fsa = $6, practitioner_arrangement = $7, onboarding_completed_at = now(), updated_by = $8,
+         payment_channels = $9, card_processor_key = $10, booking_platform_key = $11, booking_platform_name = $12,
+         bank_feed_mode = $13::bank_feed_mode
        WHERE business_id = $1`,
       [
         businessId, p.sells_retail, p.collects_sales_tax, p.sells_gift_cards, p.sells_packages, p.accepts_hsa_fsa,
         p.practitioner_arrangement === "unsure" ? null : p.practitioner_arrangement, userId,
+        s.payment_channels, s.card_processor_key, s.booking_platform_key, s.booking_platform_name, s.bank_feed_mode,
       ],
     );
     await db.query("COMMIT");
@@ -66,5 +74,5 @@ export async function createBusiness(_prev: OnboardingState, form: FormData): Pr
   } finally {
     db.release();
   }
-  redirect(`/b/${businessId}/settings/tax?welcome=1`);
+  redirect(`/b/${businessId}/settings/sources?welcome=1`);
 }
