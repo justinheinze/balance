@@ -1,3 +1,4 @@
+import { loadTerms } from "@/core/business-types";
 import Link from "next/link";
 import { formatMoney } from "@/core/money";
 import { contractorPayments } from "@/core/practitioners";
@@ -12,7 +13,7 @@ export default async function Contractors({ params, searchParams }: { params: Pr
   const { businessId } = await params;
   const q = await searchParams;
   const { m, ctx, period, range } = await reportPage(businessId, q, "year");
-  const r = await ledger.tx(m.actor, (db) => contractorPayments(db, businessId, range));
+  const { r, terms } = await ledger.tx(m.actor, async (db) => ({ r: await contractorPayments(db, businessId, range), terms: await loadTerms(db, businessId) }));
   const money = (v: number) => formatMoney(v, r.currency);
   const person = (id: string) => `/b/${businessId}/practitioners/${id}?${period.query}`;
   const total = (k: "paidMinor" | "paidByCardMinor" | "tipsPaidMinor") => r.contractors.reduce((t, c) => t + c[k], 0);
@@ -27,7 +28,7 @@ export default async function Contractors({ params, searchParams }: { params: Pr
       {noW9 > 0 && <p className="notice">{noW9 === 1 ? "One contractor you paid has" : `${noW9} contractors you paid have`} no W-9 on file.</p>}
       {r.unmarked.length > 0 && (
         <p className="notice">
-          {r.unmarked.length === 1 ? "One payee isn't" : `${r.unmarked.length} payees aren't`} marked as a contractor but {r.unmarked.length === 1 ? "has" : "have"} expenses in Contract practitioners:{" "}
+          {r.unmarked.length === 1 ? "One payee isn't" : `${r.unmarked.length} payees aren't`} marked as a contractor but {r.unmarked.length === 1 ? "has" : "have"} expenses in Contract {terms.people}:{" "}
           {r.unmarked.map((u, i) => <span key={u.id}>{i > 0 && ", "}<Link href={person(u.id)}>{u.name}</Link> ({money(u.paidMinor)})</span>)}.
         </p>
       )}
@@ -36,7 +37,7 @@ export default async function Contractors({ params, searchParams }: { params: Pr
         <table>
           <thead><tr><th>Contractor</th><th className="num">Paid for work</th><th className="num">Of that, by credit card</th><th className="num">Tips paid out</th></tr></thead>
           <tbody>
-            {r.contractors.length === 0 && <tr><td colSpan={4} className="hint">No one is marked as a contractor. Mark them on their practitioner page.</td></tr>}
+            {r.contractors.length === 0 && <tr><td colSpan={4} className="hint">No one is marked as a contractor. Mark them on their {terms.person} page.</td></tr>}
             {r.contractors.map((c) => (
               <tr key={c.id}>
                 <td>

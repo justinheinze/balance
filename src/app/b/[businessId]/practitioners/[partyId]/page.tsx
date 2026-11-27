@@ -3,7 +3,8 @@ import { DateTime } from "luxon";
 import { randomUUID } from "node:crypto";
 import { notFound } from "next/navigation";
 import { formatMoney, minorDigits } from "@/core/money";
-import { PAY_ARRANGEMENTS, payee, payeeExpenses, practitionerSummary } from "@/core/practitioners";
+import { headingTerms, loadTerms } from "@/core/business-types";
+import { payArrangements, payee, payeeExpenses, practitionerSummary } from "@/core/practitioners";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
 import { reportPage, type ReportSearch } from "@/lib/reports";
@@ -31,12 +32,14 @@ export default async function PractitionerDetail({ params, searchParams }: {
     )).rows.map((a) => ({ id: a.id as string, label: a.last_four ? `${a.nickname} ••${a.last_four}` : (a.nickname as string) }));
     const summary = await practitionerSummary(db, businessId, range);
     return {
+      terms: await loadTerms(db, businessId),
       p, accounts, currency: summary.currency, row: summary.rows.find((x) => x.id === partyId) ?? null,
       expenses: await payeeExpenses(db, businessId, partyId, range), today: DateTime.now().setZone(tz).toISODate()!,
     };
   });
   if (!data) notFound();
-  const { p, row, expenses, accounts, today } = data;
+  const { p, row, expenses, accounts, today, terms } = data;
+  const { Person, People } = headingTerms(terms);
   const money = (v: number) => formatMoney(v, data.currency);
   const manage = can(m.role, "managePayees");
   const practitioner = p.type === "practitioner";
@@ -46,8 +49,8 @@ export default async function PractitionerDetail({ params, searchParams }: {
 
   return (
     <>
-      <BackLink href={`/b/${businessId}/practitioners?${period.query}`}>Practitioners</BackLink>
-      <PageHeader title={p.name} description={practitioner ? "Practitioner" : "Vendor"} />
+      <BackLink href={`/b/${businessId}/practitioners?${period.query}`}>{People}</BackLink>
+      <PageHeader title={p.name} description={practitioner ? Person : "Vendor"} />
       {q.error && <p className="error" role="alert">{q.error}</p>}
       {q.saved && <p className="notice ok" role="status">{q.saved}</p>}
 
@@ -59,7 +62,7 @@ export default async function PractitionerDetail({ params, searchParams }: {
               <>
                 <legend>Arrangement</legend>
                 <div className="options">
-                  {PAY_ARRANGEMENTS.map((a) => (
+                  {payArrangements(terms).map((a) => (
                     <label className="choice" key={a.value}>
                       <input type="radio" name="arrangement" value={a.value} defaultChecked={p.arrangement === a.value} /> {a.label}
                       <span className="hint block">{a.hint}</span>
@@ -91,7 +94,7 @@ export default async function PractitionerDetail({ params, searchParams }: {
           <tbody>
             {practitioner && <tr><td>Services they performed</td><td className="num">{money(row?.servicesMinor ?? 0)}</td></tr>}
             <tr><td>Paid to them for their work</td><td className="num">{money(row?.paidMinor ?? expenses.filter((e) => !e.tips).reduce((t, e) => t + e.amountMinor, 0))}</td></tr>
-            {practitioner && (row?.roomRentMinor ?? 0) !== 0 && <tr><td>Room rent they paid you</td><td className="num">{money(row!.roomRentMinor)}</td></tr>}
+            {practitioner && (row?.roomRentMinor ?? 0) !== 0 && <tr><td>{terms.rentLabel} they paid you</td><td className="num">{money(row!.roomRentMinor)}</td></tr>}
             {practitioner && <tr><td>Tips collected for them</td><td className="num">{money(row?.tipsCollectedMinor ?? 0)}</td></tr>}
             {practitioner && <tr><td>Tips paid out to them</td><td className="num">{money(row?.tipsPaidMinor ?? 0)}</td></tr>}
             {practitioner && <tr className="sum"><td>Tips still owed, end of {period.label}</td><td className="num">{money(row?.tipsOwedMinor ?? 0)}</td></tr>}
@@ -100,7 +103,7 @@ export default async function PractitionerDetail({ params, searchParams }: {
         {manage && (
           <div className="add-row no-print">
             <Link className="button" href={contractorLink}>Record a payment to them</Link>
-            {practitioner && p.arrangement === "room_renter" && can(m.role, "recordPayment") && <Link className="button" href={`/b/${businessId}/payments/new`}>Record room rent</Link>}
+            {practitioner && p.arrangement === "room_renter" && can(m.role, "recordPayment") && <Link className="button" href={`/b/${businessId}/payments/new`}>Record {terms.rentLabel.toLowerCase()}</Link>}
           </div>
         )}
       </section>
@@ -130,7 +133,7 @@ export default async function PractitionerDetail({ params, searchParams }: {
                 </div>
               )}
             </div>
-            <p className="hint">Saved as an expense in Tips owed to practitioners, so it lowers what&apos;s owed and stays off the P&amp;L. Tips paid through payroll go through your payroll provider instead.</p>
+            <p className="hint">Saved as an expense in Tips owed to {terms.people}, so it lowers what&apos;s owed and stays off the P&amp;L. Tips paid through payroll go through your payroll provider instead.</p>
             <div className="submit-bar"><button className="primary" type="submit">Record tip payout</button></div>
           </form>
         </section>
