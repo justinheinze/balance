@@ -28,7 +28,7 @@ export default async function Today({ params }: { params: Promise<{ businessId: 
   const waiting = can(m.role, "reviewInbox")
     ? await ledger.tx(m.actor, async (db) => {
         const p = (await db.query(`SELECT ${PROFILE_SOURCE_COLUMNS} FROM business_profiles WHERE business_id = $1`, [businessId])).rows[0];
-        const { features } = planFor(p ?? { payment_channels: null, card_processor_key: null, booking_platform_key: null, booking_platform_name: null, bank_feed_mode: null });
+        const { features } = planFor(p);
         return (await loadInbox(db, businessId, { bank: features.bank, deposits: features.deposits })).items.length;
       })
     : 0;

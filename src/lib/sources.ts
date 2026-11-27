@@ -18,8 +18,13 @@ export function sourceChoices(): SourceChoices {
   };
 }
 
-export function planFor(profile: SourcesProfile) {
-  return planSources(profile, listAdapters());
+const UNANSWERED: SourcesProfile = {
+  payment_channels: null, card_processor_key: null, booking_platform_key: null, booking_platform_name: null, bank_feed_mode: null,
+};
+
+/** The plan for a business; a missing profile row counts as every question unanswered. */
+export function planFor(profile: SourcesProfile | undefined) {
+  return planSources(profile ?? UNANSWERED, listAdapters());
 }
 
 /** Reads the "how money comes in" questions from a submitted form. */

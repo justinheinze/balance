@@ -13,7 +13,7 @@ export default async function BusinessLayout({ children, params }: { children: R
   // Deposits and Bank only show when the onboarding answers call for them.
   const { features } = await ledger.tx(m.actor, async (db) => {
     const p = (await db.query(`SELECT ${PROFILE_SOURCE_COLUMNS} FROM business_profiles WHERE business_id = $1`, [businessId])).rows[0];
-    return planFor(p ?? { payment_channels: null, card_processor_key: null, booking_platform_key: null, booking_platform_name: null, bank_feed_mode: null });
+    return planFor(p);
   });
   const groups: NavGroup[] = [
     {
