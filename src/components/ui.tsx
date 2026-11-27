@@ -17,14 +17,16 @@ export function PageHeader({ title, description, actions }: { title: string; des
 }
 
 /** Previous / current / next month, as links that keep the rest of the URL to the caller. */
-export function MonthNav({ prevHref, prevLabel, current, nextHref, nextLabel }: {
+export function MonthNav({ prevHref, prevLabel, current, nextHref, nextLabel, noun = "month" }: {
   prevHref: string; prevLabel: string; current: string; nextHref: string; nextLabel: string;
+  /** What one step is, for screen readers: "month" or "year". */
+  noun?: string;
 }) {
   return (
-    <nav className="month-nav no-print" aria-label="Month">
-      <Link href={prevHref} aria-label={`Previous month, ${prevLabel}`}><ChevronLeft size={18} aria-hidden />{prevLabel}</Link>
+    <nav className="month-nav no-print" aria-label={noun[0]!.toUpperCase() + noun.slice(1)}>
+      <Link href={prevHref} aria-label={`Previous ${noun}, ${prevLabel}`}><ChevronLeft size={18} aria-hidden />{prevLabel}</Link>
       <strong aria-current="page">{current}</strong>
-      <Link href={nextHref} aria-label={`Next month, ${nextLabel}`}>{nextLabel}<ChevronRight size={18} aria-hidden /></Link>
+      <Link href={nextHref} aria-label={`Next ${noun}, ${nextLabel}`}>{nextLabel}<ChevronRight size={18} aria-hidden /></Link>
     </nav>
   );
 }

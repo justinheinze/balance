@@ -86,6 +86,7 @@ hover, focus, the "More" sheet opening. Reduced motion turns it off.
 | List with one action per row | `ul.package-list` of `li`: who and what (a link, then a `hint block`), a status badge, then a small button in its own form. On phones the button goes full width under the row. Used for "Use a session". |
 | Short fields side by side | `div.field-row` around two or three label + input pairs (date, count, practitioner). Wraps on phones. |
 | Badge in a table cell | `span.badge` right after the cell text or link; the cell rule adds the gap. Used for "W-9 on file" / "No W-9" and "Not set". |
+| Wide table on phones | Give a column that repeats a figure shown elsewhere on the page `className="wide-only"` on its `th` and `td`s; it is hidden under 520 px. Used for "Year to date" on the Estimate worksheet. |
 | Undone row | `tr.voided`: muted and struck through, with an "Undone" badge. |
 | Correct or expire a balance | `<AdjustForm>` inside a `details` under the balance it changes, owner and bookkeeper only. |
 | Empty state | `p.empty` inside a panel: one calm sentence saying nothing is waiting. |
