@@ -2,6 +2,7 @@
 import { useMemo, useState, useTransition } from "react";
 import { formatMoney, parseAmount } from "@/core/money";
 import type { FormOptions } from "@/lib/queries";
+import { Plus, X } from "lucide-react";
 import { recordPayment } from "./actions";
 
 type Line = { kind: string; amount: string; practitionerId: string; categoryId: string; taxable: boolean };
@@ -122,8 +123,8 @@ export function PaymentForm({ businessId, options, nowLocal }: { businessId: str
       <section className="card">
         <h2>What was paid for</h2>
         {lines.map((l, i) => (
-          <div key={i}>
-            <div className="row wide">
+          <div className="entry-line" key={i}>
+            <div className="row">
               <div>
                 <label htmlFor={`kind-${i}`}>Type</label>
                 <select id={`kind-${i}`} value={l.kind} onChange={(e) => setLine(i, { kind: e.target.value })}>
@@ -132,73 +133,79 @@ export function PaymentForm({ businessId, options, nowLocal }: { businessId: str
               </div>
               <div>
                 <label htmlFor={`amt-${i}`}>Amount</label>
-                <input id={`amt-${i}`} inputMode="decimal" placeholder="0.00" value={l.amount}
+                <input id={`amt-${i}`} className="num" inputMode="decimal" placeholder="0.00" value={l.amount}
                   onChange={(e) => setLine(i, { amount: e.target.value })} aria-invalid={lineMinor[i] === null} />
               </div>
-              <div>
-                <label htmlFor={`cat-${i}`}>Category</label>
-                <select id={`cat-${i}`} value={l.categoryId} onChange={(e) => setLine(i, { categoryId: e.target.value })}>
-                  <option value="">Default</option>
-                  {incomeCategories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                </select>
-              </div>
-              <button type="button" onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))} disabled={lines.length === 1} aria-label={`Remove line ${i + 1}`}>✕</button>
+              <button type="button" className="remove" onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))} disabled={lines.length === 1} aria-label={`Remove line ${i + 1}`}><X size={20} aria-hidden /></button>
             </div>
-            {(l.kind === "service" || l.kind === "tip") && options.practitioners.length > 0 && (
-              <select aria-label="Practitioner" value={l.practitionerId} onChange={(e) => setLine(i, { practitionerId: e.target.value })}>
-                <option value="">Practitioner (optional)</option>
-                {options.practitioners.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            <div className="sub">
+              <select id={`cat-${i}`} aria-label="Category" value={l.categoryId} onChange={(e) => setLine(i, { categoryId: e.target.value })}>
+                <option value="">Default category</option>
+                {incomeCategories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
-            )}
-            {options.salesTaxRateBps !== null && (l.kind === "service" || l.kind === "product") && (
-              <label className="choice"><input type="checkbox" checked={l.taxable} onChange={(e) => setLine(i, { taxable: e.target.checked })} /> Taxable</label>
-            )}
+              {(l.kind === "service" || l.kind === "tip") && options.practitioners.length > 0 && (
+                <select aria-label="Practitioner" value={l.practitionerId} onChange={(e) => setLine(i, { practitionerId: e.target.value })}>
+                  <option value="">Practitioner (optional)</option>
+                  {options.practitioners.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </select>
+              )}
+              {options.salesTaxRateBps !== null && (l.kind === "service" || l.kind === "product") && (
+                <label className="choice"><input type="checkbox" checked={l.taxable} onChange={(e) => setLine(i, { taxable: e.target.checked })} /> Taxable</label>
+              )}
+            </div>
           </div>
         ))}
-        <button type="button" onClick={() => setLines((ls) => [...ls, { kind: "tip", amount: "", practitionerId: "", categoryId: "", taxable: false }])}>+ Add line</button>{" "}
-        {options.salesTaxRateBps !== null && kinds.includes("sales_tax") && (
-          <button type="button" onClick={addSalesTax} disabled={taxableBase === 0}>
-            Add sales tax at {(options.salesTaxRateBps / 100).toFixed(2)}%
-          </button>
-        )}
+        <div className="add-row">
+          <button type="button" onClick={() => setLines((ls) => [...ls, { kind: "tip", amount: "", practitionerId: "", categoryId: "", taxable: false }])}><Plus size={18} aria-hidden />Add line</button>
+          {options.salesTaxRateBps !== null && kinds.includes("sales_tax") && (
+            <button type="button" onClick={addSalesTax} disabled={taxableBase === 0}>
+              <Plus size={18} aria-hidden />Sales tax at {(options.salesTaxRateBps / 100).toFixed(2)}%
+            </button>
+          )}
+        </div>
         <div className="total"><span>Total</span><span>{total === null ? "—" : formatMoney(total, currency)}</span></div>
       </section>
 
       <section className="card">
         <h2>How they paid</h2>
         {tenderRows.map((t, i) => (
-          <div className="row wide" key={i}>
-            <div>
-              <label htmlFor={`tender-${i}`}>Method</label>
-              <select id={`tender-${i}`} value={t.tender} onChange={(e) => setTender(i, { tender: e.target.value })}>
-                {tenders.map((k) => <option key={k} value={k}>{TENDER_LABELS[k]}</option>)}
-              </select>
+          <div className="entry-line" key={i}>
+            <div className="row">
+              <div>
+                <label htmlFor={`tender-${i}`}>Method</label>
+                <select id={`tender-${i}`} value={t.tender} onChange={(e) => setTender(i, { tender: e.target.value })}>
+                  {tenders.map((k) => <option key={k} value={k}>{TENDER_LABELS[k]}</option>)}
+                </select>
+              </div>
+              <div>
+                <label htmlFor={`tamt-${i}`}>Amount</label>
+                <input id={`tamt-${i}`} className="num" inputMode="decimal" disabled={singleTender}
+                  value={singleTender ? (total === null ? "" : (total / 100).toFixed(2)) : t.amount}
+                  onChange={(e) => setTender(i, { amount: e.target.value })} />
+              </div>
+              <button type="button" className="remove" onClick={() => setTenderRows((ts) => ts.filter((_, j) => j !== i))} disabled={singleTender} aria-label={`Remove method ${i + 1}`}><X size={20} aria-hidden /></button>
             </div>
-            <div>
-              <label htmlFor={`tamt-${i}`}>Amount</label>
-              <input id={`tamt-${i}`} inputMode="decimal" disabled={singleTender}
-                value={singleTender ? (total === null ? "" : (total / 100).toFixed(2)) : t.amount}
-                onChange={(e) => setTender(i, { amount: e.target.value })} />
-            </div>
-            <div>
-              {t.tender === "card" && (
-                <>
-                  <label htmlFor={`l4-${i}`}>Card last 4</label>
-                  <input id={`l4-${i}`} inputMode="numeric" maxLength={4} pattern="\d{4}" value={t.cardLastFour}
-                    onChange={(e) => setTender(i, { cardLastFour: e.target.value.replace(/\D/g, "").slice(0, 4) })} />
-                </>
-              )}
-            </div>
-            <button type="button" onClick={() => setTenderRows((ts) => ts.filter((_, j) => j !== i))} disabled={singleTender} aria-label={`Remove method ${i + 1}`}>✕</button>
+            {t.tender === "card" && (
+              <div className="sub">
+                <label htmlFor={`l4-${i}`} className="inline-label">Card last 4</label>
+                <input id={`l4-${i}`} className="num short" inputMode="numeric" maxLength={4} pattern="\d{4}" value={t.cardLastFour}
+                  placeholder="Optional" onChange={(e) => setTender(i, { cardLastFour: e.target.value.replace(/\D/g, "").slice(0, 4) })} />
+              </div>
+            )}
           </div>
         ))}
-        <button type="button" onClick={() => setTenderRows((ts) => [...ts.map((x, j) => (ts.length === 1 && j === 0 ? { ...x, amount: total === null ? "" : (total / 100).toFixed(2) } : x)), { tender: "cash", amount: "", cardLastFour: "" }])}>
-          + Split payment
-        </button>
+        {singleTender && <p className="hint">One method pays the whole total. Split it to enter amounts.</p>}
+        <div className="add-row">
+          <button type="button" onClick={() => setTenderRows((ts) => [...ts.map((x, j) => (ts.length === 1 && j === 0 ? { ...x, amount: total === null ? "" : (total / 100).toFixed(2) } : x)), { tender: "cash", amount: "", cardLastFour: "" }])}>
+            <Plus size={18} aria-hidden />Split payment
+          </button>
+        </div>
       </section>
 
-      {message && <p className={message.ok ? "notice" : "error"} role="status">{message.text}</p>}
-      <button className="primary" type="submit" disabled={pending}>{pending ? "Saving…" : "Save payment"}</button>
+      {message && <p className={message.ok ? "notice ok" : "error"} role="status">{message.text}</p>}
+      <div className="submit-bar">
+        <button className="primary" type="submit" disabled={pending}>{pending ? "Saving…" : "Save payment"}</button>
+      </div>
     </form>
   );
 }

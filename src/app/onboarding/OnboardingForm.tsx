@@ -35,15 +35,18 @@ export function OnboardingForm({ defaultTimeZone }: { defaultTimeZone: string })
         {PROFILE.map(({ key, q }) => (
           <fieldset key={key}>
             <legend>{q}</legend>
-            {YES_NO.map((o) => (
-              <label className="choice" key={o.value}>
-                <input type="radio" name={`profile.${key}`} value={o.value} required defaultChecked={o.value === "unsure"} /> {o.label}
-              </label>
-            ))}
+            <div className="options inline">
+              {YES_NO.map((o) => (
+                <label className="choice" key={o.value}>
+                  <input type="radio" name={`profile.${key}`} value={o.value} required defaultChecked={o.value === "unsure"} /> {o.label}
+                </label>
+              ))}
+            </div>
           </fieldset>
         ))}
         <fieldset>
           <legend>Who does the treatments?</legend>
+          <div className="options">
           {[
             ["owner_only", "Just me"], ["employees", "Employees"], ["contractors", "Independent contractors"],
             ["room_renters", "Practitioners who rent a room"], ["mixed", "A mix"], ["unsure", "Not sure yet"],
@@ -52,10 +55,13 @@ export function OnboardingForm({ defaultTimeZone }: { defaultTimeZone: string })
               <input type="radio" name="profile.practitioner_arrangement" value={v} required defaultChecked={v === "unsure"} /> {l}
             </label>
           ))}
+          </div>
         </fieldset>
+        <fieldset>
         <label htmlFor="rate">Sales tax rate, if you collect it (%)</label>
-        <input id="rate" name="salesTaxRatePercent" inputMode="decimal" placeholder="e.g. 8.25" />
+        <input id="rate" name="salesTaxRatePercent" className="num short" inputMode="decimal" placeholder="8.25" />
         <p className="hint">Only pre-fills the sales tax line on the payment form. Nothing is calculated automatically.</p>
+        </fieldset>
       </section>
 
       <section className="card">
@@ -68,20 +74,24 @@ export function OnboardingForm({ defaultTimeZone }: { defaultTimeZone: string })
           <fieldset key={q.key}>
             <legend>{q.question}</legend>
             <p className="hint">{q.help}</p>
-            {q.choices.map((c) => (
-              <label className="choice" key={c.value}>
-                <input type="radio" name={`answer.${q.key}`} value={c.value} required /> {c.label}
+            <div className="options">
+              {q.choices.map((c) => (
+                <label className="choice" key={c.value}>
+                  <input type="radio" name={`answer.${q.key}`} value={c.value} required /> {c.label}
+                </label>
+              ))}
+              <label className="choice">
+                <input type="radio" name={`answer.${q.key}`} value={ASK} defaultChecked /> Ask my preparer
               </label>
-            ))}
-            <label className="choice">
-              <input type="radio" name={`answer.${q.key}`} value={ASK} defaultChecked /> Ask my preparer
-            </label>
+            </div>
           </fieldset>
         ))}
       </section>
 
       {state.error && <p className="error" role="alert">{state.error}</p>}
-      <button className="primary" type="submit" disabled={pending}>{pending ? "Setting up…" : "Create the business"}</button>
+      <div className="submit-bar">
+        <button className="primary" type="submit" disabled={pending}>{pending ? "Setting up…" : "Create the business"}</button>
+      </div>
     </form>
   );
 }

@@ -7,6 +7,7 @@ import { can } from "@/core/roles";
 import { TAX_QUESTIONS } from "@/core/onboarding";
 import { ledger } from "@/lib/db";
 import { requireMembership } from "@/lib/session";
+import { MonthNav, PageHeader } from "@/components/ui";
 
 export default async function Pnl({ params, searchParams }: { params: Promise<{ businessId: string }>; searchParams: Promise<{ month?: string }> }) {
   const { businessId } = await params;
@@ -38,13 +39,13 @@ export default async function Pnl({ params, searchParams }: { params: Promise<{ 
 
   return (
     <>
-      <h1>Profit and loss</h1>
-      <p className="hint no-print">Select any line to see the entries behind it.</p>
-      <p className="no-print">
-        <Link href={`?month=${d.minus({ months: 1 }).toFormat("yyyy-MM")}`}>← {d.minus({ months: 1 }).toFormat("LLLL")}</Link>{" · "}
-        <strong>{d.toFormat("LLLL yyyy")}</strong>{" · "}
-        <Link href={`?month=${d.plus({ months: 1 }).toFormat("yyyy-MM")}`}>{d.plus({ months: 1 }).toFormat("LLLL")} →</Link>
-      </p>
+      <PageHeader title="Profit and loss" description={<span className="no-print">Select any line to see the entries behind it.</span>} />
+      <h2 className="print-only">{d.toFormat("LLLL yyyy")}</h2>
+      <MonthNav
+        prevHref={`?month=${d.minus({ months: 1 }).toFormat("yyyy-MM")}`} prevLabel={d.minus({ months: 1 }).toFormat("LLLL")}
+        current={d.toFormat("LLLL yyyy")}
+        nextHref={`?month=${d.plus({ months: 1 }).toFormat("yyyy-MM")}`} nextLabel={d.plus({ months: 1 }).toFormat("LLLL")}
+      />
       {r.unconfirmedSettings.length > 0 && (
         <p className="notice">
           Not yet confirmed with your preparer:{" "}
@@ -56,7 +57,7 @@ export default async function Pnl({ params, searchParams }: { params: Promise<{ 
       <section className="card"><h2>Income</h2>{table("income", r.income, r.totals.incomeMinor, "Total income")}</section>
       <section className="card"><h2>Expenses</h2>{table("expenses", r.expenses, r.totals.expensesMinor, "Total expenses", showFull)}</section>
       <section className="card">
-        <table><tbody><tr className="sum"><td>Net profit</td><td className="num">{money(r.totals.netMinor)}</td></tr></tbody></table>
+        <table><tbody><tr className="sum net"><td>Net profit</td><td className="num">{money(r.totals.netMinor)}</td></tr></tbody></table>
       </section>
       <section className="card">
         <h2>Held, not income or expense</h2>

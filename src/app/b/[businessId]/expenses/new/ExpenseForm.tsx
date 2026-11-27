@@ -2,6 +2,7 @@
 import { useActionState, useState } from "react";
 import type { FormOptions } from "@/lib/queries";
 import { recordExpense, type ExpenseState } from "./actions";
+import { Plus } from "lucide-react";
 
 export function ExpenseForm({ businessId, options, today, entryId }: { businessId: string; options: FormOptions; today: string; entryId: string }) {
   const [state, action, pending] = useActionState(recordExpense.bind(null, businessId), { entryId } as ExpenseState);
@@ -54,7 +55,9 @@ export function ExpenseForm({ businessId, options, today, entryId }: { businessI
             <span />
           </div>
         ))}
-        <button type="button" onClick={() => setLineCount((n) => Math.min(n + 1, 20))}>+ Split into another category</button>
+        <div className="add-row">
+          <button type="button" onClick={() => setLineCount((n) => Math.min(n + 1, 20))}><Plus size={18} aria-hidden />Split into another category</button>
+        </div>
       </section>
 
       <section className="card">
@@ -70,7 +73,9 @@ export function ExpenseForm({ businessId, options, today, entryId }: { businessI
           {state.expenseId && <a href={`/b/${businessId}/expenses/${state.expenseId}`}>Open the expense</a>}
         </p>
       )}
-      <button className="primary" type="submit" disabled={pending}>{pending ? "Saving…" : "Save expense"}</button>
+      <div className="submit-bar">
+        <button className="primary" type="submit" disabled={pending}>{pending ? "Saving…" : "Save expense"}</button>
+      </div>
     </form>
   );
 }

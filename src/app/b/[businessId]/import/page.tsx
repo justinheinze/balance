@@ -5,6 +5,7 @@ import { ledger } from "@/lib/db";
 import { formOptions } from "@/lib/queries";
 import { requireMembership } from "@/lib/session";
 import { ImportWizard } from "./ImportWizard";
+import { PageHeader } from "@/components/ui";
 
 export default async function Import({ params }: { params: Promise<{ businessId: string }> }) {
   const { businessId } = await params;
@@ -22,11 +23,10 @@ export default async function Import({ params }: { params: Promise<{ businessId:
   );
   return (
     <>
-      <h1>Import a file</h1>
-      <p className="hint">
-        Upload a CSV export of payments, deposits or a bank or card statement. Tell us once which column is which, and
-        that format is saved for next time. Importing the same file twice never creates duplicates.
-      </p>
+      <PageHeader
+        title="Import a file"
+        description="Upload a CSV export of payments, deposits or a bank or card statement. Tell us once which column is which, and that format is saved for next time. Importing the same file twice never creates duplicates."
+      />
       <ImportWizard
         businessId={businessId}
         formats={formats}

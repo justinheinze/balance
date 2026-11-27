@@ -4,6 +4,7 @@ import { can, ROLE_LABELS } from "@/core/roles";
 import { ledger } from "@/lib/db";
 import { requireMembership } from "@/lib/session";
 import { AddMember, MemberRow } from "./MemberForms";
+import { PageHeader } from "@/components/ui";
 
 const WHAT_ROLES_DO: [string, string][] = [
   ["owner", "Everything, including tax settings and managing members."],
@@ -20,9 +21,11 @@ export default async function Members({ params }: { params: Promise<{ businessId
   const roles: [string, string][] = ROLES.map((r) => [r, ROLE_LABELS[r]]);
   return (
     <>
-      <h1>Members</h1>
-      <p className="hint">Who can get into {m.name}, and what they can do. Removing someone ends their access right away; nothing they entered is deleted.</p>
-      <section className="card">
+      <PageHeader
+        title="Members"
+        description={`Who can get into ${m.name}, and what they can do. Removing someone ends their access right away; nothing they entered is deleted.`}
+      />
+      <section className="card members">
         {members.map((mem) => (
           <MemberRow key={mem.userId} businessId={businessId} member={mem} roles={roles} isYou={mem.userId === m.actor.userId} />
         ))}

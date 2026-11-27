@@ -6,6 +6,7 @@ import { pnlEntries, type PnlSection } from "@/core/reports/pnl";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
 import { requireMembership } from "@/lib/session";
+import { BackLink, PageHeader } from "@/components/ui";
 
 const SECTIONS: Record<PnlSection, string> = { income: "Income", expenses: "Expenses", notOnPnl: "Held, not income or expense" };
 const KINDS = { payment: "Payment", refund: "Refund", fee: "Fee", expense: "Expense" };
@@ -33,9 +34,8 @@ export default async function PnlDetail({ params, searchParams }: {
 
   return (
     <>
-      <p><Link href={`/b/${businessId}/reports/pnl?month=${q.month}`}>← Profit and loss, {monthLabel}</Link></p>
-      <h1>{entries[0]?.name ?? "No entries"}</h1>
-      <p className="hint">{SECTIONS[section]} · {monthLabel}</p>
+      <BackLink href={`/b/${businessId}/reports/pnl?month=${q.month}`}>Profit and loss, {monthLabel}</BackLink>
+      <PageHeader title={entries[0]?.name ?? "No entries"} description={`${SECTIONS[section]} · ${monthLabel}`} />
       <div className="card">
         <table>
           <thead><tr><th>Date</th><th>Entry</th><th>Type</th>{showFull && <th className="num">Full amount</th>}<th className="num">Amount</th></tr></thead>
@@ -43,7 +43,7 @@ export default async function PnlDetail({ params, searchParams }: {
             {entries.length === 0 && <tr><td colSpan={5} className="hint">Nothing in this line for {monthLabel}.</td></tr>}
             {entries.map((e, i) => (
               <tr key={i}>
-                <td>{day(e.date)}</td>
+                <td className="nowrap">{day(e.date)}</td>
                 <td>{e.source.type === "expense" ? <Link href={`/b/${businessId}/expenses/${e.source.id}`}>{e.description}</Link>
                   : e.source.type === "payment" ? <Link href={`/b/${businessId}/payments/${e.source.id}`}>{e.description}</Link> : e.description}</td>
                 <td>{KINDS[e.source.type]}</td>

@@ -60,7 +60,7 @@ const adapter: Adapter = {
 export const { handlers, auth, signIn, signOut } = NextAuth({
   adapter,
   session: { strategy: "jwt", maxAge: 30 * 24 * 3600 },
-  providers: [Resend({ from: process.env.AUTH_EMAIL_FROM ?? "Hands Off <signin@example.com>" })],
+  providers: [Resend({ from: process.env.AUTH_EMAIL_FROM ?? "Balance <signin@example.com>" })],
   pages: { signIn: "/signin", verifyRequest: "/signin?sent=1" },
   callbacks: {
     jwt({ token, user }) {

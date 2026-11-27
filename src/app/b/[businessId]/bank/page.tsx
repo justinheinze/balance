@@ -7,6 +7,8 @@ import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
 import { requireMembership } from "@/lib/session";
 import { confirmMatch, removeMatch } from "./actions";
+import { Check } from "lucide-react";
+import { MonthNav, PageHeader } from "@/components/ui";
 
 export default async function Bank({ params, searchParams }: { params: Promise<{ businessId: string }>; searchParams: Promise<{ month?: string; show?: string }> }) {
   const { businessId } = await params;
@@ -30,17 +32,16 @@ export default async function Bank({ params, searchParams }: { params: Promise<{
 
   return (
     <>
-      <h1>Bank and card lines</h1>
+      <PageHeader
+        title="Bank and card lines"
+        description="Lines from imported statements. Matching a line to its deposit or expense shows what has been accounted for. Suggestions are the same amount within a few days; nothing is matched until you confirm it."
+      />
+      <MonthNav
+        prevHref={href(d.minus({ months: 1 }).toFormat("yyyy-MM"))} prevLabel={d.minus({ months: 1 }).toFormat("LLLL")}
+        current={d.toFormat("LLLL yyyy")}
+        nextHref={href(d.plus({ months: 1 }).toFormat("yyyy-MM"))} nextLabel={d.plus({ months: 1 }).toFormat("LLLL")}
+      />
       <p className="hint">
-        Lines from imported statements. Matching a line to its deposit or expense shows what has been accounted for.
-        Suggestions are the same amount within a few days; nothing is matched until you confirm it.
-      </p>
-      <p>
-        <Link href={href(d.minus({ months: 1 }).toFormat("yyyy-MM"))}>← {d.minus({ months: 1 }).toFormat("LLLL")}</Link>{" · "}
-        <strong>{d.toFormat("LLLL yyyy")}</strong>{" · "}
-        <Link href={href(d.plus({ months: 1 }).toFormat("yyyy-MM"))}>{d.plus({ months: 1 }).toFormat("LLLL")} →</Link>
-      </p>
-      <p>
         {unmatched === 0 ? (lines.length > 0 ? "Every line this month is matched." : "") : `${unmatched} of ${lines.length} lines are not matched yet.`}{" "}
         {lines.length > 0 && (unmatchedOnly ? <Link href={href(month, false)}>Show all</Link> : unmatched > 0 && <Link href={href(month, true)}>Show only unmatched</Link>)}
       </p>
@@ -55,7 +56,7 @@ export default async function Bank({ params, searchParams }: { params: Promise<{
             )}
             {shown.map((l) => (
               <tr key={l.id}>
-                <td>{DateTime.fromISO(l.postedOn).toFormat("LLL d")}</td>
+                <td className="nowrap">{DateTime.fromISO(l.postedOn).toFormat("LLL d")}</td>
                 <td>
                   {l.description}
                   <div className="hint">
@@ -72,8 +73,8 @@ export default async function Bank({ params, searchParams }: { params: Promise<{
                     <form action={removeMatch.bind(null, businessId, l.id)}><button className="link" type="submit">Undo match</button></form>
                   )}
                   {canMatch && !l.match && l.suggestions.map((s) => (
-                    <form key={s.id} action={confirmMatch.bind(null, businessId, l.id, s.type, s.id)}>
-                      <button className="link" type="submit">Match to {s.label}</button>
+                    <form key={s.id} action={confirmMatch.bind(null, businessId, l.id, s.type, s.id)} className="inline-action">
+                      <button className="small" type="submit"><Check size={16} aria-hidden />Match to {s.label}</button>
                     </form>
                   ))}
                 </td>

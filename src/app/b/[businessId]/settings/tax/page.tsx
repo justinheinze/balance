@@ -4,6 +4,7 @@ import { ASK, preparerQuestions, TAX_QUESTIONS } from "@/core/onboarding";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
 import { requireMembership } from "@/lib/session";
+import { PageHeader } from "@/components/ui";
 
 async function load(actor: { userId: string; businessId: string }) {
   return ledger.tx(actor, async (db) => {
@@ -55,8 +56,8 @@ export default async function TaxSettings({ params, searchParams }: { params: Pr
 
   return (
     <>
-      {(await searchParams).welcome && <p className="notice">You're set up. Below is everything to confirm with your tax preparer. You can print this page for them.</p>}
-      <h1>Tax settings</h1>
+      {(await searchParams).welcome && <p className="notice ok">You're set up. Below is everything to confirm with your tax preparer. You can print this page for them.</p>}
+      <PageHeader title="Tax settings" />
       <section className="card">
         <h2>Questions for your tax preparer</h2>
         <ol>
@@ -68,24 +69,29 @@ export default async function TaxSettings({ params, searchParams }: { params: Pr
       </section>
 
       <form action={save} className="no-print">
+        <section className="card">
+        <h2>Your answers</h2>
         {TAX_QUESTIONS.map((q) => {
           const current = t.ask_preparer.includes(q.key) ? ASK : values[q.key];
           return (
             <fieldset key={q.key} disabled={!editable}>
               <legend>{q.question}</legend>
               <p className="hint">{q.help}</p>
-              {[...q.choices, { value: ASK, label: "Ask my preparer" }].map((c) => (
-                <label className="choice" key={c.value}>
-                  <input type="radio" name={q.key} value={c.value} defaultChecked={current === c.value} /> {c.label}
-                </label>
-              ))}
-              <label className="choice">
+              <div className="options">
+                {[...q.choices, { value: ASK, label: "Ask my preparer" }].map((c) => (
+                  <label className="choice" key={c.value}>
+                    <input type="radio" name={q.key} value={c.value} defaultChecked={current === c.value} /> {c.label}
+                  </label>
+                ))}
+              </div>
+              <label className="choice confirm">
                 <input type="checkbox" name={`confirmed.${q.key}`} defaultChecked={Boolean(t.confirmed_by_preparer[q.key])} /> My preparer confirmed this
               </label>
             </fieldset>
           );
         })}
-        {editable ? <button className="primary" type="submit">Save tax settings</button> : <p className="hint">Only an owner can change these.</p>}
+        </section>
+        {editable ? <div className="submit-bar"><button className="primary" type="submit">Save tax settings</button></div> : <p className="hint">Only an owner can change these.</p>}
       </form>
     </>
   );
