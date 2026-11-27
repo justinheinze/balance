@@ -18,7 +18,7 @@ export class BankActionError extends Error {}
 /** A stable UUID (RFC 9562 version 8 layout) from a name, so one bank line always maps to one entry. */
 export function entryIdFor(name: string): string {
   const h = createHash("sha256").update(name).digest("hex");
-  const variant = ((parseInt(h[16], 16) & 0x3) | 0x8).toString(16);
+  const variant = ((parseInt(h[16]!, 16) & 0x3) | 0x8).toString(16);
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-8${h.slice(13, 16)}-${variant}${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }
 
@@ -101,7 +101,7 @@ export async function paymentFromBankLine(db: pg.ClientBase, deps: Deps, actor: 
 async function ingestEntry(db: pg.ClientBase, deps: Deps, actor: Actor, body: unknown, type: "expense" | "payment", entryId: string) {
   const events = await deps.entry.adapter.handleWebhook!({ headers: {}, body, authenticatedUserId: actor.userId }, deps.entry.connection);
   const result = await deps.ledger.ingestIn(db as pg.PoolClient, actor, deps.entry.adapter, deps.entry.connection, events);
-  if (result.failed.length) throw new BankActionError(result.failed[0].error);
+  if (result.failed.length) throw new BankActionError(result.failed[0]!.error);
   const rec = result.records.find((r) => r.type === type && r.externalId === entryId);
   if (rec) return rec.id;
   // Already created on an earlier tap: find it.

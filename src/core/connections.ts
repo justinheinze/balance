@@ -96,7 +96,7 @@ export async function startConnect(
   const result = await adapter.connect(business, options);
   if (!result.redirectUrl) throw new ConnectionError(`${adapter.displayName} didn't return a sign-in link.`);
   if (result.pending !== undefined) {
-    const ref = await storeSecret(db, keys[0], business.businessId, connectionId, { pending: result.pending });
+    const ref = await storeSecret(db, keys[0]!, business.businessId, connectionId, { pending: result.pending });
     await db.query("UPDATE connections SET credentials_ref = $2 WHERE id = $1", [connectionId, ref]);
   }
   return { connectionId, redirectUrl: result.redirectUrl };
@@ -128,7 +128,7 @@ export async function finishConnect(
   const pending = ((await readSecret(db, keys, business.businessId, connectionId)) as { pending?: unknown } | undefined)?.pending;
   const done = await adapter.finishConnect!(params, pending, business);
   const accountMap = await createAccounts(db, business, done.accounts ?? []);
-  const ref = await storeSecret(db, keys[0], business.businessId, connectionId, done.credentials);
+  const ref = await storeSecret(db, keys[0]!, business.businessId, connectionId, done.credentials);
   try {
     await db.query(
       `UPDATE connections SET status = 'active', credentials_ref = $2, external_account_ref = $3,
@@ -211,7 +211,7 @@ export async function syncConnection(deps: SyncDeps, actor: Actor, connectionId:
       );
       return { ok: false, needsReauth, error };
     }
-    if (result.credentials !== undefined) await storeSecret(db, deps.keys[0], actor.businessId, connectionId, result.credentials);
+    if (result.credentials !== undefined) await storeSecret(db, deps.keys[0]!, actor.businessId, connectionId, result.credentials);
     const ingest = await deps.ledger.ingestIn(db as pg.PoolClient, actor, adapter, connection, result.events);
     await db.query(
       "UPDATE connections SET sync_cursor = $2, last_synced_at = now(), last_sync_error = NULL WHERE id = $1",

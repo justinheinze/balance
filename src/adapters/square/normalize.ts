@@ -216,11 +216,12 @@ function shareOfOrder(lines: Line[], b: PaymentBundle): Line[] | null {
   if (base === 0 || (isLive(me.status) && paid !== base)) return null;
   let remaining = lines.map((l) => l.amountMinor);
   for (let i = 0; i < set.length; i++) {
+    const cur = set[i]!;
     const last = i === set.length - 1;
     const remainingTotal = remaining.reduce((s, v) => s + v, 0);
-    const part = last && isLive(me.status) ? remaining : remainingTotal === 0 ? remaining.map(() => 0) : allocate(remaining, set[i].amount);
-    if (set[i].id === me.id) return lines.map((l, j) => ({ ...l, amountMinor: part[j] }));
-    remaining = remaining.map((v, j) => v - part[j]);
+    const part = last && isLive(me.status) ? remaining : remainingTotal === 0 ? remaining.map(() => 0) : allocate(remaining, cur.amount);
+    if (cur.id === me.id) return lines.map((l, j) => ({ ...l, amountMinor: part[j]! }));
+    remaining = remaining.map((v, j) => v - part[j]!);
   }
   return null;
 }
@@ -283,7 +284,7 @@ export function normalizePayment(b: PaymentBundle, ctx: BusinessContext & { conn
     const full = amount === gross;
     const parts = full ? lines.map((l) => l.amountMinor) : allocate(lines.map((l) => l.amountMinor), amount);
     const refundLines = lines
-      .map((l, i) => ({ key: l.key, paymentLineKey: l.key, amountMinor: parts[i] }))
+      .map((l, i) => ({ key: l.key, paymentLineKey: l.key, amountMinor: parts[i]! }))
       .filter((l) => l.amountMinor !== 0);
     const refund: RefundDraft = {
       type: "refund",

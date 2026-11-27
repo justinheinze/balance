@@ -156,13 +156,13 @@ export function createSquareAdapter(deps: SquareDeps): Adapter {
       const sortedPayments = [...touched].map((id) => payments.get(id)!).sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
       for (const p of sortedPayments) {
         const o = p.order_id ? orders.get(p.order_id) : undefined;
-        const { tenderPaymentIds, ...order } = o ?? { tenderPaymentIds: [] as string[] };
+        const { tenderPaymentIds, ...order }: SqOrder & { tenderPaymentIds: string[] } = o ?? { id: "", tenderPaymentIds: [] };
         const orderPayments = (tenderPaymentIds.length ? tenderPaymentIds : [p.id]).map((id) => {
           const op = payments.get(id)!;
           return { id: op.id, created_at: op.created_at, status: op.status, amount: op.amount_money.amount };
         });
         const usedItems = Object.fromEntries(
-          (order.line_items ?? []).map((l) => l.catalog_object_id).filter((v): v is string => !!v && !!items[v]).sort().map((v) => [v, items[v]]),
+          (order.line_items ?? []).map((l) => l.catalog_object_id).filter((v): v is string => !!v && !!items[v]).sort().map((v) => [v, items[v]!]),
         );
         const bundle: PaymentBundle = {
           kind: "payment", payment: p, order: o ? (order as SqOrder) : null, orderPayments,

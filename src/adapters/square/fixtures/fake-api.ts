@@ -16,7 +16,7 @@ export function fakeSquareApi(opts: { unauthorized?: boolean; extraRefunds?: unk
     const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
     const method = (init?.method ?? "GET").toUpperCase();
     const body = init?.body ? JSON.parse(String(init.body)) : undefined;
-    const headers = Object.fromEntries(new Headers(init?.headers).entries());
+    const headers = (() => { const h: Record<string, string> = {}; new Headers(init?.headers as HeadersInit | undefined).forEach((v, k) => { h[k] = v; }); return h; })();
     calls.push({ method, path: url.pathname, query: url.searchParams, body, headers });
     const json = (status: number, data: unknown) =>
       new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json" } });
