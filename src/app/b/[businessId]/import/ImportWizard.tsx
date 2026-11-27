@@ -347,7 +347,7 @@ export function ImportWizard({ businessId, formats, accounts, currency, tenders,
               <thead><tr><th>Line</th><th>Date</th><th>Read as</th><th className="num">Amount</th></tr></thead>
               <tbody>
                 {preview.samples.map((s) => (
-                  <tr key={s.line}><td>{s.line}</td><td>{s.date}</td><td>{s.description}</td><td className="num">{money(s.amountMinor)}</td></tr>
+                  <tr key={s.line}><td>{s.line}</td><td className="nowrap">{s.date}</td><td>{s.description}</td><td className="num">{money(s.amountMinor)}</td></tr>
                 ))}
               </tbody>
             </table>

@@ -5,6 +5,7 @@ import { can } from "@/core/roles";
 import { formOptions } from "@/lib/queries";
 import { requireMembership } from "@/lib/session";
 import { ExpenseForm } from "./ExpenseForm";
+import { PageHeader } from "@/components/ui";
 
 export default async function NewExpense({ params }: { params: Promise<{ businessId: string }> }) {
   const { businessId } = await params;
@@ -13,7 +14,7 @@ export default async function NewExpense({ params }: { params: Promise<{ busines
   const options = await formOptions(m.actor);
   return (
     <>
-      <h1>New expense</h1>
+      <PageHeader title="New expense" />
       <ExpenseForm businessId={businessId} options={options} entryId={randomUUID()}
         today={DateTime.now().setZone(options.timeZone).toISODate()!} />
     </>

@@ -3,6 +3,8 @@ import { formatMoney } from "@/core/money";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
 import { requireMembership } from "@/lib/session";
+import { Plus } from "lucide-react";
+import { PageHeader } from "@/components/ui";
 
 export default async function Today({ params }: { params: Promise<{ businessId: string }> }) {
   const { businessId } = await params;
@@ -24,10 +26,12 @@ export default async function Today({ params }: { params: Promise<{ businessId: 
   const currency = rows[0]?.currency ?? "USD";
   return (
     <>
-      <h1>Today</h1>
-      {can(m.role, "recordPayment") && (
-        <p><Link href={`/b/${businessId}/payments/new`}>Record a payment</Link></p>
-      )}
+      <PageHeader
+        title="Today"
+        actions={can(m.role, "recordPayment") && (
+          <Link className="button primary" href={`/b/${businessId}/payments/new`}><Plus size={18} aria-hidden />Record a payment</Link>
+        )}
+      />
       <div className="card">
         <table>
           <thead><tr><th>Time</th><th>Client</th><th className="num">Amount</th></tr></thead>
@@ -35,7 +39,7 @@ export default async function Today({ params }: { params: Promise<{ businessId: 
             {rows.length === 0 && <tr><td colSpan={3} className="hint">No payments recorded today.</td></tr>}
             {rows.map((r) => (
               <tr key={r.id}>
-                <td>{new Date(r.occurred_at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: r.tz })}</td>
+                <td className="nowrap">{new Date(r.occurred_at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: r.tz })}</td>
                 <td>{r.display_name ?? "Walk-in"}</td>
                 <td className="num">{formatMoney(Number(r.gross_minor), r.currency)}</td>
               </tr>

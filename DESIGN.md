@@ -1,0 +1,86 @@
+# Balance design system: "Spa towel stripe"
+
+The look every screen shares. New screens (Phase 2 and later) use these tokens and
+classes as they are; add to this file before adding a new pattern.
+
+All styles live in `src/app/globals.css`. Shared React pieces live in
+`src/components/ui.tsx`. Icons come from `lucide-react`, 18 to 24 px, never emoji.
+
+## The idea
+
+A spa's linen closet: crisp white towels with a woven band. The ground is cool
+linen, the shell (desktop side rail, phone header) is deep eucalyptus, and the
+woven band appears as a **two-line stripe on every total** (a CSS `double` border).
+That stripe is the one signature; everything else is a plain, familiar working
+tool. Do not add more decoration.
+
+## Tokens
+
+| Token | Light | Dark | Use |
+| --- | --- | --- | --- |
+| `--ground` | `#f4f6f4` | `#0e1513` | Page background |
+| `--surface` | `#ffffff` | `#151d1b` | Panels, inputs |
+| `--surface-sunk` | `#eef2f0` | `#1a2421` | Table headers, hover, disabled |
+| `--ink` | `#16201d` | `#e6eeeb` | Text |
+| `--ink-muted` | `#51605a` | `#a3b2ac` | Secondary text, hints (6.3:1) |
+| `--ink-faint` | `#6b7a74` | `#85958f` | Placeholders only |
+| `--line` / `--line-strong` | `#dde4e1` / `#b9c6c1` | `#2a3632` / `#3d4c47` | Dividers / input borders |
+| `--shell` | `#1d4a42` | `#10231f` | Side rail, phone header |
+| `--accent` | `#1d6253` | `#7fcdb6` | Primary buttons, links, selection, current tab |
+| `--accent-soft` | `#e3f0eb` | `#17302a` | Selected option, success notice, "ok" badge |
+| `--stripe` | `#1d4a42` | `#7fcdb6` | The total stripe |
+| `--danger`, `--danger-soft` | | | Errors, remove actions |
+| `--warn-ink`, `--warn-soft` | | | Needs attention: unconfirmed, missing |
+
+Color strategy is restrained: neutrals plus eucalyptus. The accent is for
+actions, selection and state, never decoration. Red and amber appear only where
+they mean something.
+
+**Type.** One family, Atkinson Hyperlegible Next (self-hosted, OFL), with
+tabular numerals on every amount. Scale (1.2): 13, 15, 16, 19, 23, 28 px as
+`--text-xs` through `--text-2xl`. Inputs stay at 16 px so phones don't zoom.
+
+**Space.** `--space-1` to `--space-7`: 4, 8, 12, 16, 24, 32, 48. Panels pad 24
+(16 on phones). Touch targets are at least 48 px tall.
+
+**Shape.** `--radius-sm` 8 px for controls, `--radius` 12 px for panels, pills
+for badges and the month switcher. Shadows are soft and offset, never colored.
+
+**Motion.** 150 to 200 ms, `--ease` (exponential ease out), only for state:
+hover, focus, the "More" sheet opening. Reduced motion turns it off.
+
+## Layout
+
+- `src/app/b/[businessId]/layout.tsx` + `AppNav.tsx` build the shell. Desktop
+  (960 px and up): eucalyptus side rail with three groups, Front desk, Books,
+  Settings. Phone and tablet: eucalyptus header with the business name, and a
+  bottom tab bar with Today, Payment, Expense, P&L and More (a sheet with the rest).
+  Add a new screen by adding one item to `groups` in the layout, behind the same
+  `can(role, …)` check as its page.
+- Content column: 720 px for standalone pages, 880 px inside the app.
+
+## Components
+
+| Pattern | How |
+| --- | --- |
+| Page title | `<PageHeader title description actions />`. Actions go on the right; the main one is `className="button primary"`. |
+| Detail page | `<BackLink href>Expenses</BackLink>` above the `PageHeader`. |
+| Month switch | `<MonthNav prevHref prevLabel current nextHref nextLabel />` |
+| Panel | `<section className="card">` with an `h2` first. Never nest panels. |
+| Table | Inside a panel it bleeds to the panel edges. `th`/`td` with `className="num"` for amounts, `nowrap` for dates. |
+| Total | `<div className="total">` in forms, `<tr className="sum">` in tables (`sum net` for the bottom line). This draws the stripe. |
+| Buttons | default (secondary), `primary`, `danger`, `link`, `small`. Icon first, then a verb. One primary per screen area. |
+| Form field | `label` + input/select; `p.hint` under it for help. |
+| Question with options | `fieldset` + `legend` + `div.options` of `label.choice`; add `inline` for short answers like Yes/No/Not sure. |
+| Repeating lines | `div.entry-line` > `div.row` (field, amount, remove button with `className="remove"` and an `X` icon), then `div.sub` for secondary fields. `div.add-row` for the add buttons. |
+| Form submit | `div.submit-bar` with the primary button; it goes full width on phones. |
+| Messages | `p.notice` (needs attention), `p.notice.ok` (done), `p.error` with `role="alert"`. |
+| Status | `span.badge`, `badge ok`, `badge warn`. Short words: "Matched", "Missing", "Off by $2.00". |
+
+## Don'ts
+
+- No new colors, fonts or shadows outside the tokens.
+- No cards inside cards, no colored side bars on boxes, no gradients, no emoji icons.
+- No eyebrow labels above headings.
+- No modals for ordinary tasks; keep work inline.
+- No real client, account or business data in screenshots.

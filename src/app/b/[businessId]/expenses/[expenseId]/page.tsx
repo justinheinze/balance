@@ -7,6 +7,7 @@ import { RECEIPT_ACCEPT } from "@/lib/receipts";
 import { requireMembership } from "@/lib/session";
 import { removeReceipt } from "./actions";
 import { AttachReceipt } from "./AttachReceipt";
+import { BackLink, PageHeader } from "@/components/ui";
 import { listCategories } from "@/core/categories";
 import { CategoryPicker, VoidForm } from "../../_components/Fixes";
 
@@ -49,11 +50,11 @@ export default async function Expense({ params }: { params: Promise<{ businessId
 
   return (
     <>
-      <p><Link href={`/b/${businessId}/expenses`}>← Expenses</Link></p>
-      <h1>{expense.vendor ?? "Expense"} · {money(expense.amount_minor)}</h1>
-      <p className="hint">
-        {expense.day}{expense.account && ` · paid from ${expense.account}`}{expense.memo && ` · ${expense.memo}`}
-      </p>
+      <BackLink href={`/b/${businessId}/expenses`}>Expenses</BackLink>
+      <PageHeader
+        title={`${expense.vendor ?? "Expense"} · ${money(expense.amount_minor)}`}
+        description={<>{expense.day}{expense.account && ` · paid from ${expense.account}`}{expense.memo && ` · ${expense.memo}`}</>}
+      />
       <section className="card">
         <h2>Categories</h2>
         {lines.map((l) => (

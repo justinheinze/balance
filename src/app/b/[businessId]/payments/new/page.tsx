@@ -4,6 +4,7 @@ import { can } from "@/core/roles";
 import { formOptions } from "@/lib/queries";
 import { requireMembership } from "@/lib/session";
 import { PaymentForm } from "./PaymentForm";
+import { PageHeader } from "@/components/ui";
 
 export default async function NewPayment({ params }: { params: Promise<{ businessId: string }> }) {
   const { businessId } = await params;
@@ -13,7 +14,7 @@ export default async function NewPayment({ params }: { params: Promise<{ busines
   const nowLocal = DateTime.now().setZone(options.timeZone).toFormat("yyyy-MM-dd'T'HH:mm");
   return (
     <>
-      <h1>New payment</h1>
+      <PageHeader title="New payment" />
       <PaymentForm businessId={businessId} options={options} nowLocal={nowLocal} />
     </>
   );

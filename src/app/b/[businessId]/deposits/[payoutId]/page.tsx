@@ -7,6 +7,7 @@ import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
 import { requireMembership } from "@/lib/session";
 import { confirmMatch, removeMatch } from "../../bank/actions";
+import { BackLink, PageHeader } from "@/components/ui";
 
 const KINDS = { payment: "Payment", fee: "Fee", refund: "Refund" };
 
@@ -28,11 +29,11 @@ export default async function Deposit({ params }: { params: Promise<{ businessId
 
   return (
     <>
-      <p><Link href={`/b/${businessId}/deposits`}>← Deposits</Link></p>
-      <h1>Deposit of {money(d.netMinor)}</h1>
-      <p className="hint">
-        Arrived {DateTime.fromISO(d.arrivalOn).toFormat("LLLL d, yyyy")} · {d.reference}{d.account && ` · to ${d.account}`}
-      </p>
+      <BackLink href={`/b/${businessId}/deposits`}>Deposits</BackLink>
+      <PageHeader
+        title={`Deposit of ${money(d.netMinor)}`}
+        description={<>Arrived {DateTime.fromISO(d.arrivalOn).toFormat("LLLL d, yyyy")} · {d.reference}{d.account && ` · to ${d.account}`}</>}
+      />
 
       <section className="card">
         <h2>Does it add up?</h2>
@@ -40,7 +41,7 @@ export default async function Deposit({ params }: { params: Promise<{ businessId
         {d.linkedCount === 0 ? (
           <p className="notice">No payments are linked to this deposit yet. Import the payments export that covers it, with its deposit ID column chosen.</p>
         ) : diff === 0 ? (
-          <p className="notice" role="status">Yes. The payments, fees and refunds linked to this deposit come to exactly {money(d.netMinor)}.</p>
+          <p className="notice ok" role="status">Yes. The payments, fees and refunds linked to this deposit come to exactly {money(d.netMinor)}.</p>
         ) : (
           <p className="error" role="alert">
             Off by {money(Math.abs(diff))}. The linked items come to {money(d.linkedNetMinor)}, and the processor reported {money(d.netMinor)}.

@@ -6,6 +6,7 @@ import { listDeposits } from "@/core/reconcile";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
 import { requireMembership } from "@/lib/session";
+import { PageHeader } from "@/components/ui";
 
 export default async function Deposits({ params }: { params: Promise<{ businessId: string }> }) {
   const { businessId } = await params;
@@ -18,11 +19,10 @@ export default async function Deposits({ params }: { params: Promise<{ businessI
   const money = (v: number) => formatMoney(v, currency);
   return (
     <>
-      <h1>Deposits</h1>
-      <p className="hint">
-        Each deposit from a card processor, checked two ways: do the payments, fees and refunds it covers add up to the
-        amount deposited, and has it been found on a bank statement?
-      </p>
+      <PageHeader
+        title="Deposits"
+        description="Each deposit from a card processor, checked two ways: do the payments, fees and refunds it covers add up to the amount deposited, and has it been found on a bank statement?"
+      />
       <div className="card">
         <table>
           <thead><tr><th>Arrived</th><th>Adds up?</th><th>At the bank?</th><th className="num">Deposited</th></tr></thead>
@@ -34,9 +34,9 @@ export default async function Deposits({ params }: { params: Promise<{ businessI
               const diff = d.linkedNetMinor - d.netMinor;
               return (
                 <tr key={d.id}>
-                  <td><Link href={`/b/${businessId}/deposits/${d.id}`}>{DateTime.fromISO(d.arrivalOn).toFormat("LLL d, yyyy")}</Link><div className="hint">{d.reference}</div></td>
-                  <td>{d.linkedCount === 0 ? <span className="hint">No payments linked</span> : diff === 0 ? "Yes" : <strong>Off by {money(Math.abs(diff))}</strong>}</td>
-                  <td>{d.bankTransactionId ? "Matched" : <span className="hint">Not yet</span>}</td>
+                  <td className="nowrap"><Link href={`/b/${businessId}/deposits/${d.id}`}>{DateTime.fromISO(d.arrivalOn).toFormat("LLL d, yyyy")}</Link><div className="hint">{d.reference}</div></td>
+                  <td>{d.linkedCount === 0 ? <span className="badge">No payments linked</span> : diff === 0 ? <span className="badge ok">Yes</span> : <span className="badge warn">Off by {money(Math.abs(diff))}</span>}</td>
+                  <td>{d.bankTransactionId ? <span className="badge ok">Matched</span> : <span className="badge">Not yet</span>}</td>
                   <td className="num">{money(d.netMinor)}</td>
                 </tr>
               );

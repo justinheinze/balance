@@ -4,6 +4,8 @@ import { formatMoney } from "@/core/money";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
 import { requireMembership } from "@/lib/session";
+import { Plus } from "lucide-react";
+import { PageHeader } from "@/components/ui";
 
 export default async function Expenses({ params, searchParams }: { params: Promise<{ businessId: string }>; searchParams: Promise<{ missing?: string; voided?: string }> }) {
   const { businessId } = await params;
@@ -26,12 +28,14 @@ export default async function Expenses({ params, searchParams }: { params: Promi
   );
   return (
     <>
-      <h1>Expenses</h1>
-      {q.voided && <p className="notice" role="status">Expense voided. It no longer counts in any report.</p>}
-      <p>
-        {can(m.role, "recordExpense") && <><Link href={`/b/${businessId}/expenses/new`}>Record an expense</Link>{" · "}</>}
-        {missingOnly ? <Link href="?">Show all</Link> : <Link href="?missing=1">Show only those missing a receipt</Link>}
-      </p>
+      <PageHeader
+        title="Expenses"
+        actions={<>
+          {missingOnly ? <Link className="button" href="?">Show all</Link> : <Link className="button" href="?missing=1">Missing a receipt</Link>}
+          {can(m.role, "recordExpense") && <Link className="button primary" href={`/b/${businessId}/expenses/new`}><Plus size={18} aria-hidden />Record an expense</Link>}
+        </>}
+      />
+      {q.voided && <p className="notice ok" role="status">Expense voided. It no longer counts in any report.</p>}
       <div className="card">
         <table>
           <thead><tr><th>Date</th><th>Vendor</th><th>Receipt</th><th className="num">Amount</th></tr></thead>
@@ -39,9 +43,9 @@ export default async function Expenses({ params, searchParams }: { params: Promi
             {rows.length === 0 && <tr><td colSpan={4} className="hint">{missingOnly ? "Every expense has a receipt." : "No expenses yet."}</td></tr>}
             {rows.map((r) => (
               <tr key={r.id}>
-                <td><Link href={`/b/${businessId}/expenses/${r.id}`}>{r.day}</Link></td>
-                <td>{r.vendor ?? "No vendor"}{r.memo && <span className="hint"> · {r.memo}</span>}</td>
-                <td>{r.receipts > 0 ? (r.receipts === 1 ? "Attached" : `${r.receipts} attached`) : <span className="hint">Missing</span>}</td>
+                <td className="nowrap"><Link href={`/b/${businessId}/expenses/${r.id}`}>{r.day}</Link></td>
+                <td>{r.vendor ?? "No vendor"}{r.memo && <div className="hint">{r.memo}</div>}</td>
+                <td>{r.receipts > 0 ? <span className="badge ok">{r.receipts === 1 ? "Attached" : `${r.receipts} attached`}</span> : <span className="badge warn">Missing</span>}</td>
                 <td className="num">{formatMoney(Number(r.amount_minor), r.currency)}</td>
               </tr>
             ))}

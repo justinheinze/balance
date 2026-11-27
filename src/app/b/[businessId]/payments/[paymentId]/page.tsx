@@ -10,6 +10,7 @@ import { ledger } from "@/lib/db";
 import { requireMembership } from "@/lib/session";
 import { CategoryPicker, VoidForm } from "../../_components/Fixes";
 import { RefundForm } from "./RefundForm";
+import { BackLink, PageHeader } from "@/components/ui";
 
 const KINDS: Record<string, string> = {
   service: "Service", product: "Product", tip: "Tip", sales_tax: "Sales tax", discount: "Discount",
@@ -35,20 +36,19 @@ export default async function Payment({ params }: { params: Promise<{ businessId
 
   return (
     <>
-      <p><Link href={`/b/${businessId}/payments?month=${p.date.slice(0, 7)}`}>← Payments</Link></p>
-      <h1>{p.client ?? "Walk-in"} · {money(p.grossMinor)}</h1>
-      <p className="hint">
-        {DateTime.fromISO(p.date).toFormat("LLLL d, yyyy")} at {p.time} · {p.enteredHere ? "entered here" : "imported"}
-        {p.inDeposit && " · part of a deposit"}
-      </p>
+      <BackLink href={`/b/${businessId}/payments?month=${p.date.slice(0, 7)}`}>Payments</BackLink>
+      <PageHeader
+        title={`${p.client ?? "Walk-in"} · ${money(p.grossMinor)}`}
+        description={<>{DateTime.fromISO(p.date).toFormat("LLLL d, yyyy")} at {p.time} · {p.enteredHere ? "entered here" : "imported"}{p.inDeposit && " · part of a deposit"}</>}
+      />
       {p.voided && <p className="error" role="status">Voided{p.voided.reason && `: ${p.voided.reason}`}. This payment is not counted in any report.</p>}
 
       <section className="card">
         <h2>What it was for</h2>
         {p.lines.map((l) => (
-          <div key={l.id} style={{ padding: "10px 0", borderBottom: "1px solid var(--line)" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
-              <strong>{KINDS[l.kind] ?? l.kind}</strong><span>{money(l.amountMinor)}</span>
+          <div key={l.id} className="item">
+            <div className="item-head">
+              <strong>{KINDS[l.kind] ?? l.kind}</strong><span className="num">{money(l.amountMinor)}</span>
             </div>
             {l.refundedMinor > 0 && <div className="hint">{money(l.refundedMinor)} refunded</div>}
             {canFix
