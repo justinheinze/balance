@@ -1,0 +1,135 @@
+import Link from "next/link";
+import { revalidatePath } from "next/cache";
+import { formatMoney, minorDigits, parseAmount } from "@/core/money";
+import { payoutReconciliation, setReportedCardTotal, type PayoutSourceRow } from "@/core/reports/payouts";
+import { can } from "@/core/roles";
+import { ledger } from "@/lib/db";
+import { reportPage, type ReportSearch } from "@/lib/reports";
+import { requireMembership } from "@/lib/session";
+import { BackLink, PageHeader, PeriodNav } from "@/components/ui";
+
+// Card payments, refunds and fees against the deposits that arrived, per
+// source. For a calendar year, also against the gross the source reported.
+export default async function Payouts({ params, searchParams }: {
+  params: Promise<{ businessId: string }>;
+  searchParams: Promise<ReportSearch & { saved?: string; error?: string }>;
+}) {
+  const { businessId } = await params;
+  const q = await searchParams;
+  const { m, ctx, period, range } = await reportPage(businessId, q);
+  const r = await ledger.tx(m.actor, (db) => payoutReconciliation(db, businessId, range));
+  const money = (v: number) => formatMoney(v, r.currency);
+  const less = (v: number) => (v === 0 ? money(0) : money(-v));
+  const editable = can(m.role, "enterReportedTotals");
+  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  const year = r.calendarYear;
+  const yearQuery = `period=${Number(period.from.slice(0, 4))}`;
+
+  async function saveReported(form: FormData) {
+    "use server";
+    const mm = await requireMembership(businessId);
+    if (!can(mm.role, "enterReportedTotals")) return;
+    const y = Number(form.get("year"));
+    const conn = String(form.get("connectionId") ?? "");
+    let gross: number;
+    try {
+      gross = parseAmount(String(form.get("gross") ?? ""), ctx.currency);
+    } catch {
+      return;
+    }
+    await ledger.tx(mm.actor, (db) => setReportedCardTotal(db, businessId, { calendarYear: y, connectionId: conn || null, grossMinor: gross }));
+    revalidatePath(`/b/${businessId}/reports/payouts`);
+  }
+
+  const source = (s: PayoutSourceRow) => (
+    <section className="card" key={s.connectionId ?? "by-hand"}>
+      <h2>{s.name}</h2>
+      <table>
+        <tbody>
+          <tr><td>Card payments <span className="hint">{plural(s.cardPaymentCount, "payment", "payments")}</span></td><td className="num">{money(s.cardPaymentsMinor)}</td></tr>
+          <tr><td>Less card refunds</td><td className="num">{less(s.cardRefundsMinor)}</td></tr>
+          <tr><td>Less processing fees</td><td className="num">{less(s.feesMinor)}</td></tr>
+          <tr className="sum"><td>Expected in deposits</td><td className="num">{money(s.expectedNetMinor)}</td></tr>
+          {s.tracksDeposits && <><tr>
+            <td>
+              Deposits that arrived <span className="hint">{plural(s.depositCount, "deposit", "deposits")}, {s.depositsAtBankCount} found at the bank</span>
+            </td>
+            <td className="num">{money(s.depositsMinor)}</td>
+          </tr>
+          <tr className="sum net">
+            <td>Difference {s.differenceMinor === 0 ? <span className="badge ok">Ties out</span> : <span className="badge warn">Off by {money(Math.abs(s.differenceMinor))}</span>}</td>
+            <td className="num">{money(s.differenceMinor)}</td>
+          </tr></>}
+        </tbody>
+      </table>
+      {!s.tracksDeposits && (
+        <p className="hint">These were entered by hand, so there are no deposit records to compare. Their deposits show up as money in on your bank lines.</p>
+      )}
+      {year !== null && s.reported && (
+        <>
+          <h3>Compared with the {year} 1099-K</h3>
+          <table>
+            <tbody>
+              <tr><td>Card payments in the books for {year}</td><td className="num">{money(s.cardPaymentsMinor)}</td></tr>
+              <tr><td>Gross reported on the form</td><td className="num">{s.reported.grossMinor === null ? <span className="badge">Not entered</span> : money(s.reported.grossMinor)}</td></tr>
+              {s.reported.differenceMinor !== null && (
+                <tr className="sum">
+                  <td>Difference {s.reported.differenceMinor === 0 ? <span className="badge ok">Matches</span> : <span className="badge warn">Off by {money(Math.abs(s.reported.differenceMinor))}</span>}</td>
+                  <td className="num">{money(s.reported.differenceMinor)}</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+          {editable && (
+            <form action={saveReported} className="reported-form no-print">
+              <input type="hidden" name="year" value={year} />
+              <input type="hidden" name="connectionId" value={s.connectionId ?? ""} />
+              <label htmlFor={`gross-${s.connectionId ?? "hand"}`}>Gross amount on the {year} form</label>
+              <div className="field-row">
+                <input id={`gross-${s.connectionId ?? "hand"}`} name="gross" className="num short" inputMode="decimal" required placeholder="0.00"
+                  defaultValue={s.reported.grossMinor === null ? "" : (s.reported.grossMinor / 10 ** minorDigits(r.currency)).toFixed(minorDigits(r.currency))} />
+                <button type="submit">{s.reported.grossMinor === null ? "Save" : "Update"}</button>
+              </div>
+            </form>
+          )}
+        </>
+      )}
+    </section>
+  );
+
+  return (
+    <>
+      <BackLink href={`/b/${businessId}/reports`}>Reports</BackLink>
+      <PageHeader
+        title="Payout reconciliation"
+        description="For each source: card payments, less refunds and fees, against the deposits that arrived. Deposits lag payments by a few days, so a small difference at the edge of a period is normal."
+      />
+      <h2 className="print-only">{period.label}</h2>
+      <PeriodNav period={period} ctx={ctx} />
+      {year === null && (
+        <p className="hint no-print">
+          To compare with the 1099-K, <Link href={`?${yearQuery}`}>view a calendar year</Link>.
+          {ctx.fiscalYearStartMonth !== 1 && " The form covers January to December, so use Custom dates for a fiscal year that starts in another month."}
+        </p>
+      )}
+      {r.sources.length === 0 ? (
+        <section className="card"><p className="empty">No card payments or deposits in {period.label}.</p></section>
+      ) : (
+        r.sources.map(source)
+      )}
+      {r.sources.filter((x) => x.tracksDeposits).length > 1 && (
+        <section className="card">
+          <h2>All sources</h2>
+          <table>
+            <tbody>
+              <tr><td>Expected in deposits</td><td className="num">{money(r.totals.expectedNetMinor)}</td></tr>
+              <tr><td>Deposits that arrived</td><td className="num">{money(r.totals.depositsMinor)}</td></tr>
+              <tr className="sum net"><td>Difference</td><td className="num">{money(r.totals.differenceMinor)}</td></tr>
+            </tbody>
+          </table>
+        </section>
+      )}
+      <p className="hint no-print"><Link href={`/b/${businessId}/deposits`}>See each deposit</Link> to find which one is off.</p>
+    </>
+  );
+}

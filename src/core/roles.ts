@@ -14,6 +14,7 @@ const ABILITIES = {
   manageConnections: ["owner"],
   syncConnections: ["owner", "bookkeeper"],
   reviewInbox: ["owner", "bookkeeper"],
+  enterReportedTotals: ["owner", "bookkeeper"],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Ability = keyof typeof ABILITIES;

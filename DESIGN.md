@@ -54,7 +54,7 @@ hover, focus, the "More" sheet opening. Reduced motion turns it off.
 - `src/app/b/[businessId]/layout.tsx` + `AppNav.tsx` build the shell. Desktop
   (960 px and up): eucalyptus side rail with three groups, Front desk, Books,
   Settings. Phone and tablet: eucalyptus header with the business name, and a
-  bottom tab bar with Today, Payment, Expense, P&L and More (a sheet with the rest).
+  bottom tab bar with Today, Payment, Expense, Reports and More (a sheet with the rest).
   Add a new screen by adding one item to `groups` in the layout, behind the same
   `can(role, …)` check as its page.
 - Content column: 720 px for standalone pages, 880 px inside the app.
@@ -66,6 +66,9 @@ hover, focus, the "More" sheet opening. Reduced motion turns it off.
 | Page title | `<PageHeader title description actions />`. Actions go on the right; the main one is `className="button primary"`. |
 | Detail page | `<BackLink href>Expenses</BackLink>` above the `PageHeader`. |
 | Month switch | `<MonthNav prevHref prevLabel current nextHref nextLabel />` |
+| Report period | `<PeriodNav period ctx keep? />` on every report: a segmented Month / Quarter / Year / Custom switch, then the previous / current / next pills. Custom shows two date fields and Show. Read the period with `reportPage()` from `src/lib/reports.ts`. |
+| List of destinations | `<LinkList items />` inside a panel: each row is a title, one line on what it answers, an optional badge, and a chevron; the whole row is the link. Used by the Reports hub. |
+| Report page | `BackLink` to Reports, `PageHeader`, a `print-only` h2 with the period, `PeriodNav`, a `p.notice` for anything unconfirmed with the preparer, then one panel per section with `tr.sum` totals. |
 | Panel | `<section className="card">` with an `h2` first. Never nest panels. |
 | Table | Inside a panel it bleeds to the panel edges. `th`/`td` with `className="num"` for amounts, `nowrap` for dates. |
 | Total | `<div className="total">` in forms, `<tr className="sum">` in tables (`sum net` for the bottom line). This draws the stripe. |

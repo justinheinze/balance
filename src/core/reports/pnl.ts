@@ -5,8 +5,9 @@
 // owner set during onboarding. The report never decides a tax question; it
 // shows which settings are still unconfirmed with the preparer.
 //
-// Phase 1 reports on a cash basis: payments in the month they were received,
-// refunds in the month they were given, expenses on their date.
+// Reports on a cash basis: payments in the period they were received,
+// refunds in the period they were given, expenses on their date. Any period
+// works (see period.ts); monthlyPnl is the one-month shorthand.
 
 import type pg from "pg";
 
@@ -18,8 +19,16 @@ export interface PnlRow {
   fullAmountMinor?: number;
 }
 
+export interface DateRange {
+  /** First day, YYYY-MM-DD. */
+  from: string;
+  /** Day after the last day, YYYY-MM-DD. */
+  to: string;
+}
+
 export interface PnlReport {
-  month: string; // YYYY-MM
+  from: string;
+  to: string;
   currency: string;
   basis: "cash";
   income: PnlRow[];
@@ -70,17 +79,25 @@ const LINE_LABELS: Record<string, string> = {
   gift_card_sale: "Gift card sale", package_sale: "Package sale",
 };
 
-interface Loaded {
+export interface Loaded {
   s: Settings;
-  cats: Map<string, { name: string; type: string; on_pnl: boolean; sort_order: number }>;
+  cats: Map<string, { name: string; type: string; on_pnl: boolean; sort_order: number; tax_line_code: string | null; tax_line_label: string | null; tax_line_is_placeholder: boolean }>;
   entries: PnlEntry[];
 }
 
-// Every entry of the month, already placed in its section and row. The report
-// and the drill-down both read from this, so they cannot disagree.
-async function load(db: pg.ClientBase, businessId: string, month: string): Promise<Loaded> {
+function monthRange(month: string): DateRange {
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new Error("month must be YYYY-MM");
-  const start = `${month}-01`;
+  const [y, m] = month.split("-").map(Number) as [number, number];
+  const next = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, "0")}-01`;
+  return { from: `${month}-01`, to: next };
+}
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+// Every entry of the period, already placed in its section and row. The report
+// and the drill-down both read from this, so they cannot disagree.
+async function load(db: pg.ClientBase, businessId: string, range: DateRange): Promise<Loaded> {
+  if (!ISO_DATE.test(range.from) || !ISO_DATE.test(range.to) || range.to <= range.from) throw new Error("range must be YYYY-MM-DD with to after from");
 
   const s: Settings = (
     await db.query(
@@ -91,11 +108,11 @@ async function load(db: pg.ClientBase, businessId: string, month: string): Promi
   ).rows[0];
   if (!s) throw new Error("Business not found");
 
-  // Lines received in the month (local time), plus refunds given in the month
+  // Lines received in the period (local time), plus refunds given in the period
   // as negative amounts against the original line's category.
   const lines = await db.query(
     `WITH period AS (
-       SELECT ($2::date AT TIME ZONE $3) AS from_ts, (($2::date + interval '1 month') AT TIME ZONE $3) AS to_ts
+       SELECT ($2::date AT TIME ZONE $3) AS from_ts, ($4::date AT TIME ZONE $3) AS to_ts
      )
      SELECT 'payment' AS source_type, l.payment_id AS source_id, l.kind, l.category_id, l.amount_minor::bigint AS amount,
             to_char(l.occurred_at AT TIME ZONE $3, 'YYYY-MM-DD') AS date, pa.display_name AS party, l.occurred_at AS at
@@ -115,16 +132,16 @@ async function load(db: pg.ClientBase, businessId: string, month: string): Promi
       WHERE r.business_id = $1 AND rl.voided_at IS NULL
         AND r.occurred_at >= period.from_ts AND r.occurred_at < period.to_ts
       ORDER BY at`,
-    [businessId, start, s.time_zone],
+    [businessId, range.from, s.time_zone, range.to],
   );
 
   const fees = await db.query(
     `SELECT f.id, f.category_id, f.amount_minor::bigint AS amount, to_char(f.occurred_at AT TIME ZONE $3, 'YYYY-MM-DD') AS date
        FROM effective_fees f
       WHERE f.business_id = $1
-        AND f.occurred_at >= ($2::date AT TIME ZONE $3) AND f.occurred_at < (($2::date + interval '1 month') AT TIME ZONE $3)
+        AND f.occurred_at >= ($2::date AT TIME ZONE $3) AND f.occurred_at < ($4::date AT TIME ZONE $3)
       ORDER BY f.occurred_at`,
-    [businessId, start, s.time_zone],
+    [businessId, range.from, s.time_zone, range.to],
   );
 
   // Business share rounds to the nearest cent per line.
@@ -135,13 +152,16 @@ async function load(db: pg.ClientBase, businessId: string, month: string): Promi
        FROM effective_expense_lines e
        JOIN expenses x ON x.id = e.expense_id
        LEFT JOIN parties pa ON pa.id = x.vendor_party_id
-      WHERE e.business_id = $1 AND e.incurred_on >= $2::date AND e.incurred_on < ($2::date + interval '1 month')
+      WHERE e.business_id = $1 AND e.incurred_on >= $2::date AND e.incurred_on < $3::date
       ORDER BY e.incurred_on, x.created_at`,
-    [businessId, start],
+    [businessId, range.from, range.to],
   );
 
   const cats: Loaded["cats"] = new Map(
-    (await db.query("SELECT id, name, type, on_pnl, sort_order FROM categories WHERE business_id = $1", [businessId])).rows.map(
+    (await db.query(
+      "SELECT id, name, type, on_pnl, sort_order, tax_line_code, tax_line_label, tax_line_is_placeholder FROM categories WHERE business_id = $1",
+      [businessId],
+    )).rows.map(
       (c) => [c.id, c],
     ),
   );
@@ -189,14 +209,25 @@ async function load(db: pg.ClientBase, businessId: string, month: string): Promi
   return { s, cats, entries };
 }
 
-/** The entries behind one report row. Must run inside a transaction with the user's RLS context set. */
-export async function pnlEntries(db: pg.ClientBase, businessId: string, month: string, section: PnlSection, key: string): Promise<PnlEntry[]> {
-  return (await load(db, businessId, month)).entries.filter((e) => e.section === section && e.key === key);
+/** The entries behind one report row, for a month (YYYY-MM) or a date range. Must run inside a transaction with the user's RLS context set. */
+export async function pnlEntries(db: pg.ClientBase, businessId: string, period: string | DateRange, section: PnlSection, key: string): Promise<PnlEntry[]> {
+  const range = typeof period === "string" ? monthRange(period) : period;
+  return (await load(db, businessId, range)).entries.filter((e) => e.section === section && e.key === key);
 }
 
-/** Must run inside a transaction with the user's RLS context set. */
+/** Every entry of the period, placed in its section and row. For reports built on the P&L (tax lines, estimates). */
+export async function pnlLedger(db: pg.ClientBase, businessId: string, range: DateRange) {
+  return load(db, businessId, range);
+}
+
+/** One month. Must run inside a transaction with the user's RLS context set. */
 export async function monthlyPnl(db: pg.ClientBase, businessId: string, month: string): Promise<PnlReport> {
-  const { s, cats, entries } = await load(db, businessId, month);
+  return pnlReport(db, businessId, monthRange(month));
+}
+
+/** Any period. Must run inside a transaction with the user's RLS context set. */
+export async function pnlReport(db: pg.ClientBase, businessId: string, range: DateRange): Promise<PnlReport> {
+  const { s, cats, entries } = await load(db, businessId, range);
   const income = new Bucket();
   const expense = new Bucket();
   const memo = new Bucket();
@@ -216,7 +247,8 @@ export async function monthlyPnl(db: pg.ClientBase, businessId: string, month: s
     .filter((k) => s.ask_preparer.includes(k) || !s.confirmed_by_preparer[k]);
 
   return {
-    month,
+    from: range.from,
+    to: range.to,
     currency: s.currency,
     basis: "cash",
     income: incomeRows,

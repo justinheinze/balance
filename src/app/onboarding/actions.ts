@@ -1,6 +1,6 @@
 "use server";
 import { redirect } from "next/navigation";
-import { OnboardingInput, percentToBps, resolveTaxAnswers, TAX_QUESTIONS } from "@/core/onboarding";
+import { amountToMinor, OnboardingInput, percentToBps, resolveTaxAnswers, TAX_QUESTIONS } from "@/core/onboarding";
 import { pool } from "@/lib/db";
 import { requireUserId } from "@/lib/session";
 import { parseSourcesForm } from "@/lib/sources";
@@ -17,6 +17,7 @@ export async function createBusiness(_prev: OnboardingState, form: FormData): Pr
     timeZone: form.get("timeZone"),
     answers: Object.fromEntries(TAX_QUESTIONS.map((q) => [q.key, form.get(`answer.${q.key}`)])),
     salesTaxRatePercent: form.get("salesTaxRatePercent") || undefined,
+    receiptThreshold: form.get("receiptThreshold") || undefined,
     profile: Object.fromEntries(
       ["sells_retail", "collects_sales_tax", "sells_gift_cards", "sells_packages", "accepts_hsa_fsa", "practitioner_arrangement"].map(
         (k) => [k, form.get(`profile.${k}`)],
@@ -45,14 +46,17 @@ export async function createBusiness(_prev: OnboardingState, form: FormData): Pr
       `UPDATE business_tax_settings SET
          accounting_basis = $2, tips_in_gross_receipts = $3, revenue_presentation = $4,
          sales_tax_in_gross_receipts = $5, apply_business_use_pct = $6, sales_tax_prefill_rate_bps = $7,
-         ask_preparer = $8, updated_by = $9, updated_at = now()
+         ask_preparer = $8, updated_by = $9, missing_receipt_threshold_minor = $10, updated_at = now()
        WHERE business_id = $1`,
       [
         businessId, values.accounting_basis, values.tips_in_gross_receipts === "true", values.revenue_presentation,
         values.sales_tax_in_gross_receipts === "true", values.apply_business_use_pct === "true",
         p.collects_sales_tax === false ? null : percentToBps(input.salesTaxRatePercent),
-        [...askPreparer, ...(p.collects_sales_tax !== false ? ["sales_tax_taxable_items"] : []), "category_tax_lines"],
-        userId,
+        [
+          ...askPreparer, ...(p.collects_sales_tax !== false ? ["sales_tax_taxable_items"] : []), "category_tax_lines",
+          ...(input.receiptThreshold ? [] : ["receipt_threshold"]),
+        ],
+        userId, amountToMinor(input.receiptThreshold),
       ],
     );
     await db.query(

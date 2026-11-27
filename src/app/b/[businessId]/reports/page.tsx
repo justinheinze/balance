@@ -1,0 +1,48 @@
+import { notFound } from "next/navigation";
+import { can } from "@/core/roles";
+import { ledger } from "@/lib/db";
+import { requireMembership } from "@/lib/session";
+import { planFor, PROFILE_SOURCE_COLUMNS } from "@/lib/sources";
+import { LinkList, PageHeader } from "@/components/ui";
+
+// The reports hub: every report, grouped by when it's used. Each report has
+// its own period switcher (month, quarter, year or custom).
+export default async function Reports({ params }: { params: Promise<{ businessId: string }> }) {
+  const { businessId } = await params;
+  const m = await requireMembership(businessId);
+  if (!can(m.role, "viewReports")) notFound();
+  const { features } = await ledger.tx(m.actor, async (db) => {
+    const p = (await db.query(`SELECT ${PROFILE_SOURCE_COLUMNS} FROM business_profiles WHERE business_id = $1`, [businessId])).rows[0];
+    return planFor(p);
+  });
+  const base = `/b/${businessId}/reports`;
+
+  return (
+    <>
+      <PageHeader title="Reports" description="Every number links to the entries behind it. Pick a month, quarter, year or your own dates on each report." />
+      <section className="card">
+        <h2>Every month</h2>
+        <LinkList
+          items={[
+            { href: `${base}/pnl`, title: "Profit and loss", description: "Income and expenses by category." },
+            { href: `${base}/receipts`, title: "Missing receipts", description: "Expenses with no receipt attached." },
+            ...(features.deposits
+              ? [{ href: `${base}/payouts`, title: "Payout reconciliation", description: "Card payments, refunds and fees against the deposits that arrived." }]
+              : []),
+          ]}
+        />
+      </section>
+      <section className="card">
+        <h2>Tax time</h2>
+        <LinkList
+          items={[
+            { href: `${base}/tax-lines?period=${new Date().getFullYear() - 1}`, title: "Tax category summary", description: "Totals grouped by the tax form line each category maps to." },
+            ...(features.deposits
+              ? [{ href: `${base}/payouts?period=${new Date().getFullYear() - 1}`, title: "Card totals for the 1099-K", description: "Each year's card payments, to compare with the form your card processor sends." }]
+              : []),
+          ]}
+        />
+      </section>
+    </>
+  );
+}

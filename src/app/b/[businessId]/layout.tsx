@@ -33,7 +33,7 @@ export default async function BusinessLayout({ children, params }: { children: R
         ...(can(r, "viewReports") && features.deposits ? [{ key: "deposits", href: `${base}/deposits`, label: "Deposits" }] : []),
         ...(can(r, "viewReports") && features.bank ? [{ key: "bank", href: `${base}/bank`, label: "Bank" }] : []),
         ...(can(r, "importCsv") ? [{ key: "import", href: `${base}/import`, label: "Import" }] : []),
-        ...(can(r, "viewReports") ? [{ key: "pnl", href: `${base}/reports/pnl`, label: "Profit & loss", short: "P&L" }] : []),
+        ...(can(r, "viewReports") ? [{ key: "reports", href: `${base}/reports`, label: "Reports" }] : []),
         ...(can(r, "exportData") ? [{ key: "export", href: `${base}/export`, label: "Export" }] : []),
       ],
     },
@@ -55,7 +55,7 @@ export default async function BusinessLayout({ children, params }: { children: R
         business={m.name}
         role={ROLE_LABELS[m.role]}
         groups={groups}
-        tabs={["today", "payment", "expense", "pnl"]}
+        tabs={["today", "payment", "expense", "reports"]}
         signOut={async () => { "use server"; await signOut({ redirectTo: "/signin" }); }}
       />
       <div className="app-main"><main>{children}</main></div>
