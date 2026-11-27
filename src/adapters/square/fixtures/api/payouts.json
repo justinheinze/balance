@@ -1,0 +1,42 @@
+{
+  "payouts": [
+    {
+      "id": "po_1",
+      "status": "PAID",
+      "location_id": "LFAKELOC0001",
+      "created_at": "2026-11-03T23:00:00.000Z",
+      "updated_at": "2026-11-03T23:00:00.000Z",
+      "amount_money": {
+        "amount": 35754,
+        "currency": "USD"
+      },
+      "destination": {
+        "type": "BANK_ACCOUNT",
+        "id": "bact:FAKEBANKACCOUNT"
+      },
+      "version": 2,
+      "type": "BATCH",
+      "arrival_date": "2026-11-04",
+      "end_to_end_id": "L2FAKE1"
+    },
+    {
+      "id": "po_2",
+      "status": "PAID",
+      "location_id": "LFAKELOC0001",
+      "created_at": "2026-11-05T23:00:00.000Z",
+      "updated_at": "2026-11-05T23:00:00.000Z",
+      "amount_money": {
+        "amount": 5347,
+        "currency": "USD"
+      },
+      "destination": {
+        "type": "BANK_ACCOUNT",
+        "id": "bact:FAKEBANKACCOUNT"
+      },
+      "version": 2,
+      "type": "BATCH",
+      "arrival_date": "2026-11-06",
+      "end_to_end_id": "L2FAKE2"
+    }
+  ]
+}

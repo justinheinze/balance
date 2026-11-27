@@ -1,0 +1,47 @@
+{
+  "payout_entries": [
+    {
+      "id": "poe_5",
+      "payout_id": "po_2",
+      "effective_at": "2026-11-03T23:00:00.000Z",
+      "type": "CHARGE",
+      "gross_amount_money": {
+        "amount": 10000,
+        "currency": "USD"
+      },
+      "fee_amount_money": {
+        "amount": 270,
+        "currency": "USD"
+      },
+      "net_amount_money": {
+        "amount": 9730,
+        "currency": "USD"
+      },
+      "type_charge_details": {
+        "payment_id": "pay_E1"
+      }
+    },
+    {
+      "id": "poe_6",
+      "payout_id": "po_2",
+      "effective_at": "2026-11-03T23:00:00.000Z",
+      "type": "REFUND",
+      "gross_amount_money": {
+        "amount": -4500,
+        "currency": "USD"
+      },
+      "fee_amount_money": {
+        "amount": -117,
+        "currency": "USD"
+      },
+      "net_amount_money": {
+        "amount": -4383,
+        "currency": "USD"
+      },
+      "type_refund_details": {
+        "payment_id": "pay_C1",
+        "refund_id": "ref_C1"
+      }
+    }
+  ]
+}
