@@ -221,7 +221,8 @@ export function ImportWizard({ businessId, formats, accounts, currency, tenders,
         </p>
         <Problems items={outcome.problems} />
         {outcome.problems.length > 0 && <p className="hint">Fix those rows in the file and upload it again. Rows already added are skipped.</p>}
-        <p><a href={`/b/${businessId}/import`}>Import another file</a>{" · "}<a href={`/b/${businessId}/reports/pnl`}>Profit and loss</a></p>
+        <p><a href={`/b/${businessId}/import`}>Import another file</a>{" · "}<a href={`/b/${businessId}/deposits`}>Deposits</a>{" · "}
+          <a href={`/b/${businessId}/bank`}>Bank and card lines</a>{" · "}<a href={`/b/${businessId}/reports/pnl`}>Profit and loss</a></p>
       </section>
     );
   }
