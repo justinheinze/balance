@@ -7,15 +7,21 @@ import { requireMembership } from "@/lib/session";
 import { ExpenseForm } from "./ExpenseForm";
 import { PageHeader } from "@/components/ui";
 
-export default async function NewExpense({ params }: { params: Promise<{ businessId: string }> }) {
+export default async function NewExpense({ params, searchParams }: {
+  params: Promise<{ businessId: string }>;
+  searchParams: Promise<{ category?: string; memo?: string; for?: string }>;
+}) {
   const { businessId } = await params;
+  const q = await searchParams;
   const m = await requireMembership(businessId);
   if (!can(m.role, "recordExpense")) notFound();
   const options = await formOptions(m.actor);
   return (
     <>
-      <PageHeader title="New expense" />
+      <PageHeader title={q.for === "sales-tax" ? "Sales tax payment" : "New expense"}
+        description={q.for === "sales-tax" ? "What you paid the state for the sales tax you collected. It reduces what's owed on the sales tax report." : undefined} />
       <ExpenseForm businessId={businessId} options={options} entryId={randomUUID()}
+        prefill={{ categoryId: q.category, memo: q.memo?.slice(0, 140) }}
         today={DateTime.now().setZone(options.timeZone).toISODate()!} />
     </>
   );

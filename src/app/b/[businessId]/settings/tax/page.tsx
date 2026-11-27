@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { amountToMinor, ASK, preparerQuestions, TAX_QUESTIONS } from "@/core/onboarding";
+import { amountToMinor, ASK, preparerQuestions, SALES_TAX_FILING, TAX_QUESTIONS, TAXABLE_DEFAULTS } from "@/core/onboarding";
+import { addSalesTaxRate, formatRate, listSalesTaxRates, setSalesTaxRateArchived, updateSalesTaxRate } from "@/core/sales-tax";
+import { redirect } from "next/navigation";
 import { formatMoney, minorDigits } from "@/core/money";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
@@ -14,21 +16,24 @@ async function load(actor: { userId: string; businessId: string }) {
       [actor.businessId],
     )).rows[0];
     const p = (await db.query("SELECT * FROM business_profiles WHERE business_id = $1", [actor.businessId])).rows[0];
-    return { t, p };
+    const rates = await listSalesTaxRates(db, actor.businessId, { includeArchived: true });
+    return { t, p, rates };
   });
 }
 
-export default async function TaxSettings({ params, searchParams }: { params: Promise<{ businessId: string }>; searchParams: Promise<{ welcome?: string }> }) {
+export default async function TaxSettings({ params, searchParams }: { params: Promise<{ businessId: string }>; searchParams: Promise<{ welcome?: string; rateError?: string; rateSaved?: string }> }) {
   const { businessId } = await params;
   const m = await requireMembership(businessId);
   if (!can(m.role, "viewReports")) notFound();
-  const { t, p } = await load(m.actor);
+  const { t, p, rates } = await load(m.actor);
+  const sp = await searchParams;
+  const salesTax = p.collects_sales_tax !== false;
   const values: Record<string, string> = Object.fromEntries(TAX_QUESTIONS.map((q) => [q.key, String(q.key === "entity_type" ? t.entity_type : t[q.key])]));
   const threshold = t.missing_receipt_threshold_minor === null ? null : Number(t.missing_receipt_threshold_minor);
   const thresholdLabel = threshold === null ? null : formatMoney(threshold, t.currency);
   const questions = preparerQuestions({
     askPreparer: t.ask_preparer, values, confirmed: t.confirmed_by_preparer, profile: p,
-    receiptThreshold: { minor: threshold, label: thresholdLabel },
+    receiptThreshold: { minor: threshold, label: thresholdLabel }, salesTaxFiling: t.sales_tax_filing_frequency,
   });
   const editable = can(m.role, "editTaxSettings");
 
@@ -47,8 +52,20 @@ export default async function TaxSettings({ params, searchParams }: { params: Pr
     await ledger.tx(mm.actor, async (db) => {
       // Keep the open questions that aren't edited on this form (taxable items, tax lines).
       const prev: string[] = (await db.query("SELECT ask_preparer FROM business_tax_settings WHERE business_id = $1", [businessId])).rows[0].ask_preparer;
-      const keep = prev.filter((k) => !TAX_QUESTIONS.some((q) => q.key === k) && k !== "receipt_threshold");
+      const salesTaxShown = form.get("salesTaxShown") === "1";
+      const keep = prev.filter((k) => !TAX_QUESTIONS.some((q) => q.key === k) && k !== "receipt_threshold" && !(salesTaxShown && k === "sales_tax_filing_frequency"));
       if (thresholdMinor === null) keep.push("receipt_threshold");
+      if (salesTaxShown) {
+        const filing = String(form.get("salesTaxFiling") ?? ASK);
+        const taxableDefault = String(form.get("taxableDefault") ?? "none");
+        if (filing === ASK) keep.push("sales_tax_filing_frequency");
+        await db.query(
+          `UPDATE business_tax_settings SET sales_tax_filing_frequency = $2::sales_tax_filing,
+             sales_tax_taxable_default = $3::sales_tax_taxable_default WHERE business_id = $1`,
+          [businessId, SALES_TAX_FILING.some((c) => c.value === filing) ? filing : null,
+            TAXABLE_DEFAULTS.some((c) => c.value === taxableDefault) ? taxableDefault : null],
+        );
+      }
       await db.query(
         `UPDATE business_tax_settings SET accounting_basis = $2, tips_in_gross_receipts = $3, revenue_presentation = $4,
            sales_tax_in_gross_receipts = $5, apply_business_use_pct = $6,
@@ -64,9 +81,34 @@ export default async function TaxSettings({ params, searchParams }: { params: Pr
     revalidatePath(`/b/${businessId}`, "layout");
   }
 
+  async function rateAction(form: FormData) {
+    "use server";
+    const mm = await requireMembership(businessId);
+    if (!can(mm.role, "editTaxSettings")) return;
+    const op = String(form.get("op"));
+    const id = String(form.get("id") ?? "");
+    const v = { name: String(form.get("name") ?? ""), percent: String(form.get("percent") ?? "") };
+    let error: string | null = null;
+    try {
+      await ledger.tx(mm.actor, async (db) => {
+        if (op === "add") await addSalesTaxRate(db, businessId, v);
+        else if (op === "update") await updateSalesTaxRate(db, businessId, id, v);
+        else if (op === "retire" || op === "restore") await setSalesTaxRateArchived(db, businessId, id, op === "retire");
+      });
+    } catch (e) {
+      error = e instanceof Error ? e.message : "Couldn't save the rate";
+    }
+    revalidatePath(`/b/${businessId}`, "layout");
+    redirect(`/b/${businessId}/settings/tax?${error ? `rateError=${encodeURIComponent(error)}` : "rateSaved=1"}#sales-tax`);
+  }
+
+  const active = rates.filter((r) => !r.archived);
+  const retired = rates.filter((r) => r.archived);
+  const pctInput = (milli: number) => String(Number((milli / 1000).toFixed(3)));
+
   return (
     <>
-      {(await searchParams).welcome && <p className="notice ok">You're set up. Below is everything to confirm with your tax preparer. You can print this page for them.</p>}
+      {sp.welcome && <p className="notice ok">You're set up. Below is everything to confirm with your tax preparer. You can print this page for them.</p>}
       <PageHeader title="Tax settings" />
       <section className="card">
         <h2>Questions for your tax preparer</h2>
@@ -100,6 +142,34 @@ export default async function TaxSettings({ params, searchParams }: { params: Pr
             </fieldset>
           );
         })}
+        {salesTax && (
+          <>
+            <input type="hidden" name="salesTaxShown" value="1" />
+            <fieldset disabled={!editable} id="sales-tax-filing">
+              <legend>How often do you file sales tax?</legend>
+              <p className="hint">The sales tax report opens on your last filing period.</p>
+              <div className="options">
+                {[...SALES_TAX_FILING, { value: ASK, label: "Ask my preparer" }].map((c) => (
+                  <label className="choice" key={c.value}>
+                    <input type="radio" name="salesTaxFiling" value={c.value}
+                      defaultChecked={(t.sales_tax_filing_frequency ?? ASK) === c.value} /> {c.label}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <fieldset disabled={!editable}>
+              <legend>What&apos;s usually taxable?</legend>
+              <p className="hint">Ticks &quot;Taxable&quot; on new payment lines. You can change it on any line.</p>
+              <div className="options">
+                {TAXABLE_DEFAULTS.map((c) => (
+                  <label className="choice" key={c.value}>
+                    <input type="radio" name="taxableDefault" value={c.value} defaultChecked={(t.sales_tax_taxable_default ?? "none") === c.value} /> {c.label}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          </>
+        )}
         <fieldset disabled={!editable}>
           <legend>Flag expenses without a receipt above</legend>
           <p className="hint">Leave blank to ask your preparer. Until it's set, every expense without a receipt shows on the Missing receipts report.</p>
@@ -109,6 +179,73 @@ export default async function TaxSettings({ params, searchParams }: { params: Pr
         </section>
         {editable ? <div className="submit-bar"><button className="primary" type="submit">Save tax settings</button></div> : <p className="hint">Only an owner can change these.</p>}
       </form>
+
+      {salesTax && (
+        <section className="card no-print" id="sales-tax">
+          <h2>Sales tax rates</h2>
+          <p className="hint">
+            Name each rate you collect, such as State or City and county. The payment form offers these and fills in the tax.
+            Which rate applies to what is for you and your preparer to decide.
+          </p>
+          {sp.rateError && <p className="error" role="alert">{sp.rateError}</p>}
+          {sp.rateSaved && <p className="notice ok" role="status">Saved.</p>}
+          {active.length === 0 && <p className="empty">No rates yet.</p>}
+          {active.map((r) => (
+            <form action={rateAction} className="rate-row" key={r.id}>
+              <input type="hidden" name="id" value={r.id} />
+              <div>
+                <label htmlFor={`rn-${r.id}`}>Name</label>
+                <input id={`rn-${r.id}`} name="name" defaultValue={r.name} maxLength={60} required disabled={!editable} />
+              </div>
+              <div>
+                <label htmlFor={`rp-${r.id}`}>Rate (%)</label>
+                <input id={`rp-${r.id}`} name="percent" className="num" inputMode="decimal" defaultValue={pctInput(r.milliPct)} required
+                  readOnly={r.usedCount > 0} disabled={!editable} aria-describedby={r.usedCount > 0 ? `ru-${r.id}` : undefined} />
+              </div>
+              {editable && (
+                <div className="rate-actions">
+                  <button type="submit" name="op" value="update">Save</button>
+                  <button type="submit" name="op" value="retire">Retire</button>
+                </div>
+              )}
+              {r.usedCount > 0 && <p className="hint" id={`ru-${r.id}`}>On {r.usedCount} recorded {r.usedCount === 1 ? "line" : "lines"}, so the rate stays fixed. To change it, add the new rate and retire this one.</p>}
+            </form>
+          ))}
+          {editable && (
+            <form action={rateAction} className="rate-row add">
+              <input type="hidden" name="op" value="add" />
+              <div>
+                <label htmlFor="new-rate-name">New rate name</label>
+                <input id="new-rate-name" name="name" maxLength={60} placeholder="State" required />
+              </div>
+              <div>
+                <label htmlFor="new-rate-pct">Rate (%)</label>
+                <input id="new-rate-pct" name="percent" className="num" inputMode="decimal" placeholder="8.25" required />
+              </div>
+              <div className="rate-actions"><button type="submit">Add rate</button></div>
+            </form>
+          )}
+          {retired.length > 0 && (
+            <>
+              <h3>Retired</h3>
+              <ul className="plain">
+                {retired.map((r) => (
+                  <li key={r.id}>
+                    {r.name} {formatRate(r.milliPct)}
+                    {editable && (
+                      <form action={rateAction} className="inline">
+                        <input type="hidden" name="op" value="restore" />
+                        <input type="hidden" name="id" value={r.id} />
+                        <button type="submit" className="link">Bring back</button>
+                      </form>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </section>
+      )}
     </>
   );
 }

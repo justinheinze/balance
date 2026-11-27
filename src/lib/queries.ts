@@ -14,7 +14,10 @@ export interface FormOptions {
     sells_retail: boolean | null; collects_sales_tax: boolean | null; sells_gift_cards: boolean | null;
     sells_packages: boolean | null; onboarding_completed_at: Date | null;
   };
-  salesTaxRateBps: number | null;
+  /** The business's named sales tax rates, active ones only, in display order. */
+  salesTaxRates: { id: string; name: string; milliPct: number }[];
+  /** Which line kinds the payment form ticks "Taxable" on by default. */
+  taxableDefault: "products" | "services" | "both" | "none" | null;
 }
 
 /** Everything the entry forms need, read as the user (RLS applies). */
@@ -34,7 +37,11 @@ export function formOptions(actor: Actor): Promise<FormOptions> {
       [actor.businessId],
     );
     const profile = (await db.query("SELECT * FROM business_profiles WHERE business_id = $1", [actor.businessId])).rows[0] ?? {};
-    const tax = (await db.query("SELECT sales_tax_prefill_rate_bps FROM business_tax_settings WHERE business_id = $1", [actor.businessId])).rows[0];
+    const tax = (await db.query("SELECT sales_tax_taxable_default FROM business_tax_settings WHERE business_id = $1", [actor.businessId])).rows[0];
+    const rates = await db.query(
+      "SELECT id, name, rate_milli_pct FROM sales_tax_rates WHERE business_id = $1 AND archived_at IS NULL ORDER BY sort_order, rate_milli_pct, name",
+      [actor.businessId],
+    );
     const byType = (t: string) => parties.rows.filter((p) => p.type === t).map((p) => ({ id: p.id, name: p.display_name }));
     return {
       currency: b.currency,
@@ -45,7 +52,8 @@ export function formOptions(actor: Actor): Promise<FormOptions> {
       practitioners: byType("practitioner"),
       accounts: accounts.rows.map((a) => ({ id: a.id, label: a.last_four ? `${a.nickname} ••${a.last_four}` : a.nickname })),
       profile,
-      salesTaxRateBps: tax?.sales_tax_prefill_rate_bps ?? null,
+      salesTaxRates: rates.rows.map((r) => ({ id: r.id, name: r.name, milliPct: Number(r.rate_milli_pct) })),
+      taxableDefault: tax?.sales_tax_taxable_default ?? null,
     };
   });
 }

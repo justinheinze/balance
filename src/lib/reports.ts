@@ -1,9 +1,12 @@
 import "server-only";
+import type pg from "pg";
 import { notFound } from "next/navigation";
 import { parsePeriod, periodContext, type Period, type PeriodContext, type PeriodKind } from "@/core/reports/period";
 import { can } from "@/core/roles";
 import { ledger } from "./db";
 import { requireMembership } from "./session";
+
+type Kind = Exclude<PeriodKind, "custom">;
 
 export type ReportSearch = { period?: string; from?: string; to?: string; month?: string };
 
@@ -12,10 +15,18 @@ export type ReportSearch = { period?: string; from?: string; to?: string; month?
  * reports), the business's period settings and the period in the URL.
  * `?month=YYYY-MM` from older links still works.
  */
-export async function reportPage(businessId: string, q: ReportSearch, fallback: Exclude<PeriodKind, "custom"> = "month") {
+export async function reportPage(
+  businessId: string,
+  q: ReportSearch,
+  /** The period kind to open on without one in the URL, or a query that reads it from the business's settings. */
+  fallback: Kind | ((db: pg.ClientBase) => Promise<Kind>) = "month",
+) {
   const m = await requireMembership(businessId);
   if (!can(m.role, "viewReports")) notFound();
-  const ctx: PeriodContext & { currency: string } = await ledger.tx(m.actor, (db) => periodContext(db, businessId));
-  const period: Period = parsePeriod({ ...q, period: q.period ?? q.month }, ctx, fallback);
+  const { ctx, kind } = await ledger.tx(m.actor, async (db) => ({
+    ctx: (await periodContext(db, businessId)) as PeriodContext & { currency: string },
+    kind: typeof fallback === "function" ? await fallback(db) : fallback,
+  }));
+  const period: Period = parsePeriod({ ...q, period: q.period ?? q.month }, ctx, kind);
   return { m, ctx, period, range: { from: period.from, to: period.to } };
 }

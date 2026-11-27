@@ -4,6 +4,7 @@ import { DateTime } from "luxon";
 import { notFound } from "next/navigation";
 import { listCategories } from "@/core/categories";
 import { formatMoney } from "@/core/money";
+import { formatRate } from "@/core/sales-tax";
 import { paymentDetail } from "@/core/payments";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
@@ -51,6 +52,12 @@ export default async function Payment({ params }: { params: Promise<{ businessId
               <strong>{KINDS[l.kind] ?? l.kind}</strong><span className="num">{money(l.amountMinor)}</span>
             </div>
             {l.refundedMinor > 0 && <div className="hint">{money(l.refundedMinor)} refunded</div>}
+            {(l.taxable !== null || l.salesTaxRate) && (
+              <div className="hint">
+                {l.kind === "sales_tax" ? "Collected" : l.taxable ? "Taxable" : "Not taxable"}
+                {l.salesTaxRate && ` at ${l.salesTaxRate.name} (${formatRate(l.salesTaxRate.milliPct)})`}
+              </div>
+            )}
             {canFix
               ? <CategoryPicker businessId={businessId} table="payment_lines" recordId={l.id} current={l.categoryId} categories={categories}
                   label={`Category for ${KINDS[l.kind] ?? l.kind}`} />

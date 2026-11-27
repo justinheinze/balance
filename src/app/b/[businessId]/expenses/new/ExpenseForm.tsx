@@ -4,11 +4,16 @@ import type { FormOptions } from "@/lib/queries";
 import { recordExpense, type ExpenseState } from "./actions";
 import { Plus } from "lucide-react";
 
-export function ExpenseForm({ businessId, options, today, entryId }: { businessId: string; options: FormOptions; today: string; entryId: string }) {
+export function ExpenseForm({ businessId, options, today, entryId, prefill }: {
+  businessId: string; options: FormOptions; today: string; entryId: string;
+  /** From a link such as the sales tax report's "Record a payment to the state". */
+  prefill?: { categoryId?: string; memo?: string };
+}) {
   const [state, action, pending] = useActionState(recordExpense.bind(null, businessId), { entryId } as ExpenseState);
   const [lineCount, setLineCount] = useState(1);
   const [vendorId, setVendorId] = useState("");
   const expenseCategories = options.categories.filter((c) => c.type === "expense" || c.type === "asset" || c.type === "equity" || c.type === "liability");
+  const prefilled = Boolean(prefill?.categoryId && expenseCategories.some((c) => c.id === prefill.categoryId));
 
   return (
     // Keyed by entryId so a successful save resets the form for the next one.
@@ -29,7 +34,7 @@ export function ExpenseForm({ businessId, options, today, entryId }: { businessI
           {options.accounts.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
         </select>
         <label htmlFor="memo">Note (optional)</label>
-        <input id="memo" name="memo" maxLength={140} placeholder="e.g. March rent" />
+        <input id="memo" name="memo" maxLength={140} placeholder="e.g. March rent" defaultValue={prefill?.memo} />
       </section>
 
       <section className="card">
@@ -39,7 +44,7 @@ export function ExpenseForm({ businessId, options, today, entryId }: { businessI
           <div className="row wide" key={i}>
             <div>
               <label htmlFor={`cat-${i}`}>Category</label>
-              <select id={`cat-${i}`} name={`line.${i}.categoryId`} defaultValue="">
+              <select id={`cat-${i}`} name={`line.${i}.categoryId`} defaultValue={i === 0 && prefilled ? prefill!.categoryId : ""}>
                 <option value="">Decide later</option>
                 {expenseCategories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>

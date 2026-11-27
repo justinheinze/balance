@@ -12,7 +12,7 @@ export interface PaymentSubmission {
   occurredLocal: string; // "2026-11-26T19:10", in the business's time zone
   clientId?: string;
   newClientName?: string;
-  lines: { kind: string; amountMinor: number; practitionerId?: string; categoryId?: string }[];
+  lines: { kind: string; amountMinor: number; practitionerId?: string; categoryId?: string; taxable?: boolean; salesTaxRateId?: string }[];
   tenders: { tender: string; amountMinor: number; cardLastFour?: string }[];
 }
 
@@ -22,7 +22,11 @@ export async function recordPayment(businessId: string, s: PaymentSubmission): P
   const m = await requireMembership(businessId);
   if (!can(m.role, "recordPayment")) return { ok: false, error: "Your role can't record payments." };
   try {
-    const tz = await ledger.tx(m.actor, async (db) => (await db.query("SELECT time_zone FROM businesses WHERE id = $1", [businessId])).rows[0].time_zone);
+    const { tz, rateIds } = await ledger.tx(m.actor, async (db) => ({
+      tz: (await db.query("SELECT time_zone FROM businesses WHERE id = $1", [businessId])).rows[0].time_zone as string,
+      rateIds: new Set((await db.query("SELECT id FROM sales_tax_rates WHERE business_id = $1 AND archived_at IS NULL", [businessId])).rows.map((r) => r.id as string)),
+    }));
+    if (s.lines.some((l) => l.salesTaxRateId && !rateIds.has(l.salesTaxRateId))) return { ok: false, error: "That sales tax rate was removed. Reload and pick another." };
     const when = DateTime.fromISO(s.occurredLocal, { zone: tz });
     if (!when.isValid) return { ok: false, error: "Pick a date and time." };
     const body = {
@@ -36,6 +40,8 @@ export async function recordPayment(businessId: string, s: PaymentSubmission): P
         amountMinor: l.amountMinor,
         ...(l.practitionerId ? { practitionerRef: `db:${l.practitionerId}` } : {}),
         ...(l.categoryId ? { categoryId: l.categoryId } : {}),
+        ...(typeof l.taxable === "boolean" ? { taxable: l.taxable } : {}),
+        ...(l.salesTaxRateId ? { salesTaxRateId: l.salesTaxRateId } : {}),
       })),
       tenders: s.tenders.map((t) => ({ tender: t.tender, amountMinor: t.amountMinor, ...(t.cardLastFour ? { cardLastFour: t.cardLastFour } : {}) })),
     };
@@ -53,6 +59,7 @@ export async function recordPayment(businessId: string, s: PaymentSubmission): P
 function friendly(e: AdapterInputError): string {
   const text = JSON.stringify(e.details ?? "");
   if (text.includes("tenders total")) return "The payment methods don't add up to the total.";
+  if (text.includes("sales tax rate")) return "A sales tax rate can only go on a taxable line or a sales tax line.";
   if (text.includes("discount")) return "Discounts are entered as a reduction; other lines can't be negative.";
   return e.message;
 }

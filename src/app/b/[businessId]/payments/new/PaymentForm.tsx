@@ -2,10 +2,11 @@
 import { useMemo, useState, useTransition } from "react";
 import { formatMoney, parseAmount } from "@/core/money";
 import type { FormOptions } from "@/lib/queries";
+import { formatRate, taxAt } from "@/core/sales-tax";
 import { Plus, X } from "lucide-react";
 import { recordPayment } from "./actions";
 
-type Line = { kind: string; amount: string; practitionerId: string; categoryId: string; taxable: boolean };
+type Line = { kind: string; amount: string; practitionerId: string; categoryId: string; taxable: boolean; rateId: string };
 type TenderRow = { tender: string; amount: string; cardLastFour: string };
 
 const KIND_LABELS: Record<string, string> = {
@@ -15,6 +16,8 @@ const KIND_LABELS: Record<string, string> = {
 const TENDER_LABELS: Record<string, string> = {
   card: "Card", cash: "Cash", check: "Check", transfer: "Transfer", gift_card: "Gift card", other: "Other",
 };
+
+const TAXABLE_KINDS = ["service", "product", "discount"];
 
 function toMinor(v: string, currency: string): number | null {
   if (!v.trim()) return 0;
@@ -31,13 +34,21 @@ export function PaymentForm({ businessId, options, nowLocal }: { businessId: str
       !(k === "gift_card_sale" && profile.sells_gift_cards === false) &&
       !(k === "package_sale" && profile.sells_packages === false),
   );
+  // Sales tax: the taxable box shows unless onboarding said no sales tax.
+  const showTax = profile.collects_sales_tax !== false;
+  const rates = options.salesTaxRates;
+  const oneRate = rates.length === 1 ? rates[0]! : null;
+  const defaultTaxable = (kind: string) =>
+    (kind === "product" && (options.taxableDefault === "products" || options.taxableDefault === "both")) ||
+    (kind === "service" && (options.taxableDefault === "services" || options.taxableDefault === "both"));
+  const newLine = (kind: string): Line => ({ kind, amount: "", practitionerId: "", categoryId: "", taxable: defaultTaxable(kind), rateId: rates[0]?.id ?? "" });
   const tenders = Object.keys(TENDER_LABELS).filter((t) => !(t === "gift_card" && profile.sells_gift_cards === false));
 
   const [entryId, setEntryId] = useState(() => crypto.randomUUID()); // one per form; a double-tap saves once
   const [occurredLocal, setOccurredLocal] = useState(nowLocal);
   const [clientId, setClientId] = useState("");
   const [newClientName, setNewClientName] = useState("");
-  const [lines, setLines] = useState<Line[]>([{ kind: "service", amount: "", practitionerId: "", categoryId: "", taxable: false }]);
+  const [lines, setLines] = useState<Line[]>(() => [newLine("service")]);
   const [tenderRows, setTenderRows] = useState<TenderRow[]>([{ tender: "card", amount: "", cardLastFour: "" }]);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, startTransition] = useTransition();
@@ -50,23 +61,35 @@ export function PaymentForm({ businessId, options, nowLocal }: { businessId: str
   const singleTender = tenderRows.length === 1;
   const tenderMinor = singleTender ? [total ?? 0] : tenderRows.map((t) => toMinor(t.amount, currency));
   const tenderTotal = tenderMinor.every((v) => v !== null) ? (tenderMinor as number[]).reduce((s, v) => s + v, 0) : null;
-  const taxableBase = useMemo(
-    () => lines.reduce((s, l, i) => s + (l.taxable && (l.kind === "service" || l.kind === "product") ? lineMinor[i] ?? 0 : 0), 0),
-    [lines, lineMinor],
-  );
+  // Taxable amount per rate (discounts marked taxable reduce it).
+  const taxableByRate = useMemo(() => {
+    const m = new Map<string, number>();
+    lines.forEach((l, i) => {
+      if (!l.taxable || !TAXABLE_KINDS.includes(l.kind) || !l.rateId) return;
+      m.set(l.rateId, (m.get(l.rateId) ?? 0) + (lineMinor[i] ?? 0));
+    });
+    return m;
+  }, [lines, lineMinor]);
+  const taxableBase = [...taxableByRate.values()].reduce((s, v) => s + v, 0);
 
   const setLine = (i: number, patch: Partial<Line>) => setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)));
+  const setKind = (i: number, kind: string) =>
+    setLine(i, { kind, ...(kind !== lines[i]!.kind && TAXABLE_KINDS.includes(kind) ? { taxable: defaultTaxable(kind) } : {}) });
   const setTender = (i: number, patch: Partial<TenderRow>) => setTenderRows((ts) => ts.map((t, j) => (j === i ? { ...t, ...patch } : t)));
 
+  /** One sales tax line per rate used, at taxable amount × rate. Rounds half up to the cent; the lines stay editable. */
   function addSalesTax() {
-    if (!options.salesTaxRateBps) return;
-    // Rounds half up to the cent; the line stays editable.
-    const tax = Math.round((taxableBase * options.salesTaxRateBps) / 10000);
-    const amount = (tax / 100).toFixed(2);
     setLines((ls) => {
-      const i = ls.findIndex((l) => l.kind === "sales_tax");
-      if (i >= 0) return ls.map((l, j) => (j === i ? { ...l, amount } : l));
-      return [...ls, { kind: "sales_tax", amount, practitionerId: "", categoryId: "", taxable: false }];
+      let out = [...ls];
+      for (const [rateId, base] of taxableByRate) {
+        const rate = rates.find((r) => r.id === rateId);
+        if (!rate || base <= 0) continue;
+        const amount = (taxAt(base, rate.milliPct) / 100).toFixed(2);
+        const i = out.findIndex((l) => l.kind === "sales_tax" && (l.rateId === rateId || (!l.rateId && rates.length === 1)));
+        if (i >= 0) out = out.map((l, j) => (j === i ? { ...l, amount, rateId } : l));
+        else out.push({ ...newLine("sales_tax"), amount, rateId, taxable: false });
+      }
+      return out;
     });
   }
 
@@ -82,14 +105,21 @@ export function PaymentForm({ businessId, options, nowLocal }: { businessId: str
         clientId: clientId || undefined,
         newClientName: clientId ? undefined : newClientName,
         lines: lines
-          .map((l, i) => ({ kind: l.kind, amountMinor: lineMinor[i]!, practitionerId: l.practitionerId || undefined, categoryId: l.categoryId || undefined }))
+          .map((l, i) => {
+            const taxable = showTax && TAXABLE_KINDS.includes(l.kind) ? l.taxable : undefined;
+            const rated = (l.kind === "sales_tax" || taxable === true) && l.rateId ? l.rateId : undefined;
+            return {
+              kind: l.kind, amountMinor: lineMinor[i]!, practitionerId: l.practitionerId || undefined, categoryId: l.categoryId || undefined,
+              taxable, salesTaxRateId: rated,
+            };
+          })
           .filter((l) => l.amountMinor !== 0),
         tenders: tenderRows.map((t, i) => ({ tender: t.tender, amountMinor: tenderMinor[i]!, cardLastFour: t.cardLastFour || undefined })),
       });
       if (res.ok) {
         setMessage({ ok: true, text: `Saved ${formatMoney(total, currency)}.` });
         setEntryId(crypto.randomUUID());
-        setLines([{ kind: "service", amount: "", practitionerId: "", categoryId: "", taxable: false }]);
+        setLines([newLine("service")]);
         setTenderRows([{ tender: "card", amount: "", cardLastFour: "" }]);
         setClientId("");
         setNewClientName("");
@@ -127,7 +157,7 @@ export function PaymentForm({ businessId, options, nowLocal }: { businessId: str
             <div className="row">
               <div>
                 <label htmlFor={`kind-${i}`}>Type</label>
-                <select id={`kind-${i}`} value={l.kind} onChange={(e) => setLine(i, { kind: e.target.value })}>
+                <select id={`kind-${i}`} value={l.kind} onChange={(e) => setKind(i, e.target.value)}>
                   {kinds.map((k) => <option key={k} value={k}>{KIND_LABELS[k]}</option>)}
                 </select>
               </div>
@@ -149,17 +179,22 @@ export function PaymentForm({ businessId, options, nowLocal }: { businessId: str
                   {options.practitioners.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                 </select>
               )}
-              {options.salesTaxRateBps !== null && (l.kind === "service" || l.kind === "product") && (
-                <label className="choice"><input type="checkbox" checked={l.taxable} onChange={(e) => setLine(i, { taxable: e.target.checked })} /> Taxable</label>
+              {showTax && TAXABLE_KINDS.includes(l.kind) && (
+                <label className="choice"><input type="checkbox" checked={l.taxable} onChange={(e) => setLine(i, { taxable: e.target.checked })} /> {l.kind === "discount" ? "Reduces taxable sales" : "Taxable"}</label>
+              )}
+              {rates.length > 1 && ((showTax && TAXABLE_KINDS.includes(l.kind) && l.taxable) || l.kind === "sales_tax") && (
+                <select aria-label={l.kind === "sales_tax" ? "Collected at rate" : "Taxed at rate"} value={l.rateId} onChange={(e) => setLine(i, { rateId: e.target.value })}>
+                  {rates.map((r) => <option key={r.id} value={r.id}>{r.name} ({formatRate(r.milliPct)})</option>)}
+                </select>
               )}
             </div>
           </div>
         ))}
         <div className="add-row">
-          <button type="button" onClick={() => setLines((ls) => [...ls, { kind: "tip", amount: "", practitionerId: "", categoryId: "", taxable: false }])}><Plus size={18} aria-hidden />Add line</button>
-          {options.salesTaxRateBps !== null && kinds.includes("sales_tax") && (
-            <button type="button" onClick={addSalesTax} disabled={taxableBase === 0}>
-              <Plus size={18} aria-hidden />Sales tax at {(options.salesTaxRateBps / 100).toFixed(2)}%
+          <button type="button" onClick={() => setLines((ls) => [...ls, newLine("tip")])}><Plus size={18} aria-hidden />Add line</button>
+          {rates.length > 0 && kinds.includes("sales_tax") && (
+            <button type="button" onClick={addSalesTax} disabled={taxableBase <= 0}>
+              <Plus size={18} aria-hidden />{oneRate ? `Sales tax at ${formatRate(oneRate.milliPct)}` : "Add sales tax"}
             </button>
           )}
         </div>

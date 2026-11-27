@@ -11,9 +11,9 @@ export default async function Reports({ params }: { params: Promise<{ businessId
   const { businessId } = await params;
   const m = await requireMembership(businessId);
   if (!can(m.role, "viewReports")) notFound();
-  const { features } = await ledger.tx(m.actor, async (db) => {
-    const p = (await db.query(`SELECT ${PROFILE_SOURCE_COLUMNS} FROM business_profiles WHERE business_id = $1`, [businessId])).rows[0];
-    return planFor(p);
+  const { features, salesTax } = await ledger.tx(m.actor, async (db) => {
+    const p = (await db.query(`SELECT ${PROFILE_SOURCE_COLUMNS}, collects_sales_tax FROM business_profiles WHERE business_id = $1`, [businessId])).rows[0];
+    return { ...planFor(p), salesTax: p?.collects_sales_tax !== false };
   });
   const base = `/b/${businessId}/reports`;
 
@@ -36,6 +36,9 @@ export default async function Reports({ params }: { params: Promise<{ businessId
         <h2>Tax time</h2>
         <LinkList
           items={[
+            ...(salesTax
+              ? [{ href: `${base}/sales-tax`, title: "Sales tax", description: "Taxable sales by rate, tax collected and paid, and what's owed, for each filing period." }]
+              : []),
             { href: `${base}/tax-lines?period=${new Date().getFullYear() - 1}`, title: "Tax category summary", description: "Totals grouped by the tax form line each category maps to." },
             ...(features.deposits
               ? [{ href: `${base}/payouts?period=${new Date().getFullYear() - 1}`, title: "Card totals for the 1099-K", description: "Each year's card payments, to compare with the form your card processor sends." }]

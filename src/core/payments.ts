@@ -21,7 +21,9 @@ export interface PaymentDetail extends PaymentSummary {
   enteredHere: boolean;
   inDeposit: boolean;
   voided: { reason: string | null } | null;
-  lines: { id: string; key: string; kind: string; amountMinor: number; refundedMinor: number; categoryId: string | null; category: string | null }[];
+  lines: { id: string; key: string; kind: string; amountMinor: number; refundedMinor: number; categoryId: string | null; category: string | null;
+    /** Null = not recorded. */
+    taxable: boolean | null; salesTaxRate: { name: string; milliPct: number } | null }[];
   tenders: { tender: string; amountMinor: number; cardLastFour: string | null }[];
   refunds: { id: string; date: string; tender: string; amountMinor: number }[];
 }
@@ -60,10 +62,12 @@ export async function paymentDetail(db: pg.ClientBase, businessId: string, payme
   if (!p) return null;
   const lines = await db.query(
     `SELECT l.id, l.line_key, l.kind, l.amount_minor::bigint AS amount, c.id AS category_id, c.name AS category,
+            l.taxable, str.name AS rate_name, str.rate_milli_pct,
             coalesce((SELECT sum(rl.amount_minor) FROM refund_lines rl JOIN refunds r ON r.id = rl.refund_id
                        WHERE rl.payment_line_id = l.id AND rl.voided_at IS NULL AND r.voided_at IS NULL), 0)::bigint AS refunded
        FROM payment_lines l
        LEFT JOIN categories c ON c.id = coalesce((app.override_value('payment_lines', l.id, 'category_id') #>> '{}')::uuid, l.category_id)
+       LEFT JOIN sales_tax_rates str ON str.id = l.sales_tax_rate_id
       WHERE l.payment_id = $1 AND l.voided_at IS NULL
       ORDER BY length(l.line_key), l.line_key`,
     [paymentId],
@@ -83,7 +87,8 @@ export async function paymentDetail(db: pg.ClientBase, businessId: string, payme
     voided: p.voided_at ? { reason: p.void_reason } : null,
     lines: lines.rows.map((l) => ({
       id: l.id, key: l.line_key, kind: l.kind, amountMinor: Number(l.amount), refundedMinor: Number(l.refunded),
-      categoryId: l.category_id, category: l.category,
+      categoryId: l.category_id, category: l.category, taxable: l.taxable,
+      salesTaxRate: l.rate_name ? { name: l.rate_name, milliPct: Number(l.rate_milli_pct) } : null,
     })),
     tenders: tenders.rows.map((t) => ({ tender: t.tender, amountMinor: Number(t.amount), cardLastFour: t.card_last_four })),
     refunds: refunds.rows.map((r) => ({ id: r.id, date: r.date, tender: r.tender, amountMinor: Number(r.amount) })),
