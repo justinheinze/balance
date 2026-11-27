@@ -10,7 +10,7 @@
 import { z } from "zod";
 import type { Adapter, Connection, InboundRequest, RawEvent, RawEventInput } from "@/core/adapter";
 import { AdapterInputError } from "@/core/adapter";
-import { CanonicalRecord, LineKind, Tender, minor, positiveMinor } from "@/core/canonical";
+import { CanonicalRecord, LineKind, PackageDetails, Tender, minor, positiveMinor } from "@/core/canonical";
 import { maskDigits } from "@/core/mask";
 
 const SOURCE = "manual";
@@ -34,6 +34,10 @@ const PaymentEntry = z.strictObject({
         categoryId: z.uuid().optional(),
         taxable: z.boolean().optional(),
         salesTaxRateId: z.uuid().optional(),
+        // Gift card sale: a new card by its short reference, or one already on file.
+        giftCard: z.strictObject({ reference: z.string().trim().min(1).max(30) }).optional(),
+        giftCardRef: dbRef.optional(),
+        package: PackageDetails.optional(),
       }),
     )
     .min(1)
@@ -45,6 +49,7 @@ const PaymentEntry = z.strictObject({
         amountMinor: positiveMinor,
         cardBrand: z.string().regex(/^[a-z_]{2,20}$/).optional(),
         cardLastFour: z.string().regex(/^\d{4}$/).optional(),
+        giftCardRef: dbRef.optional(),
       }),
     )
     .min(1)
@@ -103,6 +108,14 @@ function toRecords(entry: ManualEntry): CanonicalRecord[] {
         });
       }
       const grossMinor = entry.lines.reduce((s, l) => s + l.amountMinor, 0);
+      // A gift card sold here is a record of its own, so later payments can name it.
+      const cardRefs = entry.lines.map((l, i) => {
+        if (l.giftCardRef) return l.giftCardRef;
+        if (!l.giftCard) return undefined;
+        const ref = `${entry.entryId}:gift_card:${lineKey(i)}`;
+        records.push({ type: "gift_card", externalId: ref, reference: l.giftCard.reference, partyRef });
+        return ref;
+      });
       records.push({
         type: "payment",
         externalId: entry.entryId,
@@ -114,6 +127,7 @@ function toRecords(entry: ManualEntry): CanonicalRecord[] {
           key: lineKey(i), kind: l.kind, amountMinor: l.amountMinor, quantity: 1,
           practitionerRef: l.practitionerRef, categoryId: l.categoryId,
           taxable: l.taxable, salesTaxRateId: l.salesTaxRateId,
+          giftCardRef: cardRefs[i], package: l.package,
         })),
         tenders: entry.tenders.map((t, i) => ({ key: lineKey(i), ...t })),
       });
@@ -163,7 +177,7 @@ function toRecords(entry: ManualEntry): CanonicalRecord[] {
 export const manualAdapter: Adapter = {
   key: "manual",
   displayName: "Manual entry",
-  capabilities: ["payments", "refunds", "expenses"],
+  capabilities: ["payments", "refunds", "expenses", "gift_cards"],
 
   async connect() {
     return {}; // built in; nothing to authorize

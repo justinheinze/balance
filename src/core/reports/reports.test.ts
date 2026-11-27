@@ -89,7 +89,8 @@ describe.skipIf(!hasDb)("reports over the ledger", () => {
     expect(tax.totals).toEqual(pnl.totals);
     const gross = tax.income.find((l) => l.code === "sched_c:1")!;
     expect(gross).toMatchObject({ label: "Schedule C line 1: Gross receipts", placeholder: true });
-    expect(tax.income.map((l) => l.code)).toEqual(["sched_c:1", "sched_c:2"]);
+    // The cash-basis gift card row has no category, so no tax line until the preparer assigns one.
+    expect(tax.income.map((l) => l.code)).toEqual(["sched_c:1", "sched_c:2", null]);
     expect(gross.categories.map((c) => c.name)).toEqual(["Massage services", "Retail product sales"]);
     expect(tax.income[1]!.categories.map((c) => c.name)).toEqual(["Discounts given"]);
     // The two uncategorized expenses have no line yet.

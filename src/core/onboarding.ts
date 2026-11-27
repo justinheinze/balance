@@ -107,6 +107,11 @@ export const TAXABLE_DEFAULTS: Choice[] = [
   { value: "both", label: "Both" },
   { value: "none", label: "Neither, I'll tick each line" },
 ];
+/** How gift card balances are kept. Not a tax question: it decides whether the payment form asks which card. */
+export const GIFT_CARD_TRACKING: Choice[] = [
+  { value: "total", label: "One total for all cards" },
+  { value: "per_card", label: "Each card by its code" },
+];
 
 const yesNoUnknown = z.enum(["yes", "no", "unsure"]).transform((v) => (v === "unsure" ? null : v === "yes"));
 
@@ -123,6 +128,7 @@ export const OnboardingInput = z.object({
     .optional(),
   salesTaxFiling: z.enum([ASK, "monthly", "quarterly", "yearly"]).default(ASK),
   taxableDefault: z.enum(["products", "services", "both", "none"]).default("none"),
+  giftCardTracking: z.enum(["total", "per_card"]).default("total"),
   /** Blank = ask my preparer; until then every expense without a receipt is listed. */
   receiptThreshold: z
     .string()
@@ -205,8 +211,14 @@ export function preparerQuestions(opts: {
         currentSetting: opts.salesTaxFiling ? SALES_TAX_FILING.find((c) => c.value === opts.salesTaxFiling)?.label : "Not set: the sales tax report opens on the month",
       });
   }
+  if (p.sells_packages !== false)
+    out.push({ topic: "package_revenue", question: "Are packages and memberships income when sold, or as each session is used?" });
   if (p.sells_gift_cards !== false || p.sells_packages !== false)
-    out.push({ topic: "gift_cards_packages", question: "How should unredeemed gift cards and packages be reported?" });
+    out.push({
+      topic: "unused_balances",
+      question: "When can unused gift card and package balances be counted as income, and do any have to be reported to the state as unclaimed property?",
+      currentSetting: "Balance never writes these off on its own. Record an expired balance from Gift cards or Packages when you decide to.",
+    });
   if (p.practitioner_arrangement === null || ["contractors", "room_renters", "mixed"].includes(p.practitioner_arrangement))
     out.push({ topic: "practitioners", question: "Are practitioners correctly classified, and which need a 1099-NEC?" });
   if (p.accepts_hsa_fsa !== false)

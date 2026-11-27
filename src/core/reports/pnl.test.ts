@@ -26,10 +26,12 @@ describe.skipIf(!hasDb)("monthly P&L", () => {
     expect(row(r.income, "Massage services")).toBe(20000);
     expect(row(r.income, "Discounts given")).toBe(-1000);
     expect(row(r.income, "Retail product sales")).toBe(0); // sold 24.00, refunded 24.00
-    expect(r.totals.incomeMinor).toBe(19000);
+    // Cash basis (the default): the 50.00 paid with a gift card was counted when the card was sold.
+    expect(row(r.income, "Less: paid with gift cards (counted when sold)")).toBe(-5000);
+    expect(r.totals.incomeMinor).toBe(14000);
     // Uncategorized: linen 84.00 + phone 80.00 at 60% business use = 84.00 + 48.00
     expect(r.expenses).toEqual([{ categoryId: null, name: "Uncategorized", amountMinor: 13200, fullAmountMinor: 16400 }]);
-    expect(r.totals.netMinor).toBe(5800);
+    expect(r.totals.netMinor).toBe(800);
     // Tips and sales tax are held, not income, until the owner says otherwise.
     expect(row(r.notOnPnl, "Tips owed to practitioners")).toBe(4000);
     expect(row(r.notOnPnl, "Sales tax collected")).toBe(0);
@@ -45,9 +47,18 @@ describe.skipIf(!hasDb)("monthly P&L", () => {
     );
     const r = await ledger.tx(actor, (db) => monthlyPnl(db, biz.businessId, "2026-11"));
     expect(row(r.income, "Tips (reported as income)")).toBe(4000);
-    expect(r.totals.incomeMinor).toBe(23000);
+    expect(r.totals.incomeMinor).toBe(18000);
     expect(r.totals.expensesMinor).toBe(16400);
     expect(r.unconfirmedSettings).not.toContain("tips_in_gross_receipts");
+  });
+
+  it("on accrual, a service paid with a gift card counts when it's done", async () => {
+    const { biz, actor, ledger } = await seeded();
+    await owner().query("UPDATE business_tax_settings SET accounting_basis = 'accrual' WHERE business_id = $1", [biz.businessId]);
+    const r = await ledger.tx(actor, (db) => monthlyPnl(db, biz.businessId, "2026-11"));
+    expect(r.basis).toBe("accrual");
+    expect(row(r.income, "Less: paid with gift cards (counted when sold)")).toBeUndefined();
+    expect(r.totals.incomeMinor).toBe(19000);
   });
 
   it("an empty month is all zeros, and other months' entries stay out", async () => {

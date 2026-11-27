@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { amountToMinor, ASK, preparerQuestions, SALES_TAX_FILING, TAX_QUESTIONS, TAXABLE_DEFAULTS } from "@/core/onboarding";
+import { amountToMinor, ASK, GIFT_CARD_TRACKING, preparerQuestions, SALES_TAX_FILING, TAX_QUESTIONS, TAXABLE_DEFAULTS } from "@/core/onboarding";
 import { addSalesTaxRate, formatRate, listSalesTaxRates, setSalesTaxRateArchived, updateSalesTaxRate } from "@/core/sales-tax";
 import { redirect } from "next/navigation";
 import { formatMoney, minorDigits } from "@/core/money";
@@ -66,6 +66,9 @@ export default async function TaxSettings({ params, searchParams }: { params: Pr
             TAXABLE_DEFAULTS.some((c) => c.value === taxableDefault) ? taxableDefault : null],
         );
       }
+      const tracking = String(form.get("giftCardTracking") ?? "");
+      if (GIFT_CARD_TRACKING.some((c) => c.value === tracking))
+        await db.query("UPDATE business_tax_settings SET gift_card_tracking = $2::gift_card_tracking WHERE business_id = $1", [businessId, tracking]);
       await db.query(
         `UPDATE business_tax_settings SET accounting_basis = $2, tips_in_gross_receipts = $3, revenue_presentation = $4,
            sales_tax_in_gross_receipts = $5, apply_business_use_pct = $6,
@@ -169,6 +172,19 @@ export default async function TaxSettings({ params, searchParams }: { params: Pr
               </div>
             </fieldset>
           </>
+        )}
+        {p.sells_gift_cards !== false && (
+          <fieldset disabled={!editable}>
+            <legend>How do you keep gift card balances?</legend>
+            <p className="hint">By code, the payment form asks which card was sold or used, and the Gift cards page shows each card&apos;s balance.</p>
+            <div className="options">
+              {GIFT_CARD_TRACKING.map((c) => (
+                <label className="choice" key={c.value}>
+                  <input type="radio" name="giftCardTracking" value={c.value} defaultChecked={t.gift_card_tracking === c.value} /> {c.label}
+                </label>
+              ))}
+            </div>
+          </fieldset>
         )}
         <fieldset disabled={!editable}>
           <legend>Flag expenses without a receipt above</legend>

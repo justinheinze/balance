@@ -15,6 +15,10 @@ const ABILITIES = {
   syncConnections: ["owner", "bookkeeper"],
   reviewInbox: ["owner", "bookkeeper"],
   enterReportedTotals: ["owner", "bookkeeper"],
+  /** Mark a session used from a client's package, at the front desk. */
+  useSessions: ["owner", "bookkeeper", "staff"],
+  /** Undo a session, correct a gift card or package balance, or record one as expired. */
+  adjustBalances: ["owner", "bookkeeper"],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Ability = keyof typeof ABILITIES;

@@ -18,6 +18,9 @@ export interface FormOptions {
   salesTaxRates: { id: string; name: string; milliPct: number }[];
   /** Which line kinds the payment form ticks "Taxable" on by default. */
   taxableDefault: "products" | "services" | "both" | "none" | null;
+  /** "per_card": the form asks which card was sold or spent. */
+  giftCardTracking: "total" | "per_card";
+  giftCards: { id: string; reference: string }[];
 }
 
 /** Everything the entry forms need, read as the user (RLS applies). */
@@ -37,7 +40,11 @@ export function formOptions(actor: Actor): Promise<FormOptions> {
       [actor.businessId],
     );
     const profile = (await db.query("SELECT * FROM business_profiles WHERE business_id = $1", [actor.businessId])).rows[0] ?? {};
-    const tax = (await db.query("SELECT sales_tax_taxable_default FROM business_tax_settings WHERE business_id = $1", [actor.businessId])).rows[0];
+    const tax = (await db.query("SELECT sales_tax_taxable_default, gift_card_tracking FROM business_tax_settings WHERE business_id = $1", [actor.businessId])).rows[0];
+    const tracking = tax?.gift_card_tracking ?? "total";
+    const cards = tracking === "per_card"
+      ? (await db.query("SELECT id, reference FROM gift_cards WHERE business_id = $1 AND voided_at IS NULL ORDER BY lower(reference) LIMIT 1000", [actor.businessId])).rows
+      : [];
     const rates = await db.query(
       "SELECT id, name, rate_milli_pct FROM sales_tax_rates WHERE business_id = $1 AND archived_at IS NULL ORDER BY sort_order, rate_milli_pct, name",
       [actor.businessId],
@@ -54,6 +61,8 @@ export function formOptions(actor: Actor): Promise<FormOptions> {
       profile,
       salesTaxRates: rates.rows.map((r) => ({ id: r.id, name: r.name, milliPct: Number(r.rate_milli_pct) })),
       taxableDefault: tax?.sales_tax_taxable_default ?? null,
+      giftCardTracking: tracking,
+      giftCards: cards.map((c) => ({ id: c.id, reference: c.reference })),
     };
   });
 }

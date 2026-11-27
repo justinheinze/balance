@@ -39,6 +39,7 @@ export default async function Reports({ params }: { params: Promise<{ businessId
             ...(salesTax
               ? [{ href: `${base}/sales-tax`, title: "Sales tax", description: "Taxable sales by rate, tax collected and paid, and what's owed, for each filing period." }]
               : []),
+            { href: `${base}/balances?asOf=${new Date().getFullYear() - 1}-12-31`, title: "Balances owed", description: "Unspent gift cards, unused packages and other money held for someone else, as of a date." },
             { href: `${base}/tax-lines?period=${new Date().getFullYear() - 1}`, title: "Tax category summary", description: "Totals grouped by the tax form line each category maps to." },
             ...(features.deposits
               ? [{ href: `${base}/payouts?period=${new Date().getFullYear() - 1}`, title: "Card totals for the 1099-K", description: "Each year's card payments, to compare with the form your card processor sends." }]
