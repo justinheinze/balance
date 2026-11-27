@@ -50,6 +50,13 @@
       "when": 1795740891401,
       "tag": "0006_category_seed",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795741508947,
+      "tag": "0007_ingest_and_profile",
+      "breakpoints": true
     }
   ]
 }

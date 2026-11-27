@@ -1,0 +1,189 @@
+[
+  {
+    "externalId": "0b6f2a8e-5c1d-4f7a-9e3b-1a2c3d4e5f01",
+    "records": [
+      {
+        "type": "party",
+        "externalId": "0b6f2a8e-5c1d-4f7a-9e3b-1a2c3d4e5f01:client",
+        "partyType": "client",
+        "displayName": "Pat Example",
+        "email": "pat@example.test",
+        "is1099Contractor": false
+      },
+      {
+        "type": "payment",
+        "externalId": "0b6f2a8e-5c1d-4f7a-9e3b-1a2c3d4e5f01",
+        "occurredAt": "2026-11-03T21:30:00.000Z",
+        "partyRef": "0b6f2a8e-5c1d-4f7a-9e3b-1a2c3d4e5f01:client",
+        "status": "completed",
+        "grossMinor": 15098,
+        "lines": [
+          {
+            "key": "1",
+            "kind": "service",
+            "amountMinor": 11000,
+            "quantity": 1
+          },
+          {
+            "key": "2",
+            "kind": "discount",
+            "amountMinor": -1000,
+            "quantity": 1
+          },
+          {
+            "key": "3",
+            "kind": "tip",
+            "amountMinor": 2500,
+            "quantity": 1
+          },
+          {
+            "key": "4",
+            "kind": "product",
+            "amountMinor": 2400,
+            "quantity": 1
+          },
+          {
+            "key": "5",
+            "kind": "sales_tax",
+            "amountMinor": 198,
+            "quantity": 1
+          }
+        ],
+        "tenders": [
+          {
+            "key": "1",
+            "tender": "gift_card",
+            "amountMinor": 5000
+          },
+          {
+            "key": "2",
+            "tender": "card",
+            "amountMinor": 10098,
+            "cardBrand": "visa",
+            "cardLastFour": "4242"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "externalId": "0b6f2a8e-5c1d-4f7a-9e3b-1a2c3d4e5f02",
+    "records": [
+      {
+        "type": "party",
+        "externalId": "0b6f2a8e-5c1d-4f7a-9e3b-1a2c3d4e5f02:client",
+        "partyType": "client",
+        "displayName": "Robin Sample",
+        "is1099Contractor": false
+      },
+      {
+        "type": "payment",
+        "externalId": "0b6f2a8e-5c1d-4f7a-9e3b-1a2c3d4e5f02",
+        "occurredAt": "2026-11-04T16:00:00.000Z",
+        "partyRef": "0b6f2a8e-5c1d-4f7a-9e3b-1a2c3d4e5f02:client",
+        "status": "completed",
+        "grossMinor": 10500,
+        "lines": [
+          {
+            "key": "1",
+            "kind": "service",
+            "amountMinor": 9000,
+            "quantity": 1
+          },
+          {
+            "key": "2",
+            "kind": "tip",
+            "amountMinor": 1500,
+            "quantity": 1
+          }
+        ],
+        "tenders": [
+          {
+            "key": "1",
+            "tender": "cash",
+            "amountMinor": 10500
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "externalId": "0b6f2a8e-5c1d-4f7a-9e3b-1a2c3d4e5f03",
+    "records": [
+      {
+        "type": "refund",
+        "externalId": "0b6f2a8e-5c1d-4f7a-9e3b-1a2c3d4e5f03",
+        "paymentRef": "0b6f2a8e-5c1d-4f7a-9e3b-1a2c3d4e5f01",
+        "occurredAt": "2026-11-05T15:15:00.000Z",
+        "amountMinor": 2598,
+        "tender": "card",
+        "lines": [
+          {
+            "key": "1",
+            "paymentLineKey": "4",
+            "amountMinor": 2400
+          },
+          {
+            "key": "2",
+            "paymentLineKey": "5",
+            "amountMinor": 198
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "externalId": "0b6f2a8e-5c1d-4f7a-9e3b-1a2c3d4e5f04",
+    "records": [
+      {
+        "type": "party",
+        "externalId": "0b6f2a8e-5c1d-4f7a-9e3b-1a2c3d4e5f04:vendor",
+        "partyType": "vendor",
+        "displayName": "Fresh Linen Co (fake)",
+        "is1099Contractor": false
+      },
+      {
+        "type": "expense",
+        "externalId": "0b6f2a8e-5c1d-4f7a-9e3b-1a2c3d4e5f04",
+        "incurredOn": "2026-11-02",
+        "vendorRef": "0b6f2a8e-5c1d-4f7a-9e3b-1a2c3d4e5f04:vendor",
+        "amountMinor": 8400,
+        "memo": "Weekly linen service",
+        "lines": [
+          {
+            "key": "1",
+            "amountMinor": 8400,
+            "businessUseBps": 10000
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "externalId": "0b6f2a8e-5c1d-4f7a-9e3b-1a2c3d4e5f05",
+    "records": [
+      {
+        "type": "party",
+        "externalId": "0b6f2a8e-5c1d-4f7a-9e3b-1a2c3d4e5f05:vendor",
+        "partyType": "vendor",
+        "displayName": "Example Mobile (fake)",
+        "is1099Contractor": false
+      },
+      {
+        "type": "expense",
+        "externalId": "0b6f2a8e-5c1d-4f7a-9e3b-1a2c3d4e5f05",
+        "incurredOn": "2026-11-10",
+        "vendorRef": "0b6f2a8e-5c1d-4f7a-9e3b-1a2c3d4e5f05:vendor",
+        "amountMinor": 8000,
+        "memo": "Phone bill, acct ••••4567",
+        "lines": [
+          {
+            "key": "1",
+            "amountMinor": 8000,
+            "businessUseBps": 6000
+          }
+        ]
+      }
+    ]
+  }
+]

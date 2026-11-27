@@ -1,0 +1,186 @@
+// Canonical record drafts: what every adapter's normalize() returns, and what
+// the ledger store writes. Defined once with zod and shared by adapters, the
+// API and forms. Nothing here names a platform.
+//
+// References between records use the *external id* of the other record from
+// the same source (e.g. a refund's paymentRef is the payment's externalId).
+// The store resolves them to database ids.
+
+import { z } from "zod";
+
+export const minor = z.number().int().refine(Number.isSafeInteger, "amount out of range");
+export const positiveMinor = minor.refine((v) => v > 0, "must be greater than zero");
+const externalId = z.string().min(1).max(255);
+const key = z.string().min(1).max(64);
+const isoDate = z.iso.date(); // calendar date, YYYY-MM-DD
+const isoInstant = z.iso.datetime({ offset: true }); // UTC instant
+const uuid = z.uuid();
+
+export const TENDERS = ["card", "cash", "check", "transfer", "gift_card", "other"] as const;
+export const Tender = z.enum(TENDERS);
+export type Tender = z.infer<typeof Tender>;
+
+// gift_card_redemption and package_redemption exist in the database enum but
+// are reserved: redemption is expressed by a gift_card tender (Phase 1) and a
+// separate redemption record (Phase 3). The schema rejects them here.
+export const LINE_KINDS = [
+  "service", "product", "tip", "sales_tax", "discount", "gift_card_sale", "package_sale",
+] as const;
+export const LineKind = z.enum(LINE_KINDS);
+export type LineKind = z.infer<typeof LineKind>;
+
+export const PartyDraft = z.object({
+  type: z.literal("party"),
+  externalId,
+  partyType: z.enum(["client", "vendor", "practitioner"]),
+  displayName: z.string().trim().min(1).max(120),
+  email: z.email().optional(),
+  phone: z.string().regex(/^[0-9+(). -]{7,20}$/).optional(),
+  is1099Contractor: z.boolean().default(false),
+});
+
+export const PaymentLineDraft = z
+  .object({
+    key,
+    kind: LineKind,
+    amountMinor: minor,
+    quantity: z.number().int().positive().default(1),
+    practitionerRef: externalId.optional(),
+    categoryId: uuid.optional(), // omitted = the business's default for this kind
+  })
+  .refine((l) => (l.kind === "discount") === (l.amountMinor < 0), {
+    message: "discount lines are negative; all other lines are zero or positive",
+  });
+
+export const TenderDraft = z.object({
+  key,
+  tender: Tender,
+  amountMinor: positiveMinor,
+  cardBrand: z.string().regex(/^[a-z_]{2,20}$/).optional(),
+  cardLastFour: z.string().regex(/^\d{4}$/).optional(),
+});
+
+export const PaymentDraft = z
+  .object({
+    type: z.literal("payment"),
+    externalId,
+    occurredAt: isoInstant,
+    partyRef: externalId.optional(),
+    status: z.enum(["pending", "completed", "failed"]).default("completed"),
+    grossMinor: minor.refine((v) => v >= 0),
+    lines: z.array(PaymentLineDraft).min(1),
+    tenders: z.array(TenderDraft).min(1),
+    // Set when the source says which payout settled this payment.
+    payoutRef: externalId.optional(),
+  })
+  .superRefine((p, ctx) => {
+    const lines = p.lines.reduce((s, l) => s + l.amountMinor, 0);
+    const tenders = p.tenders.reduce((s, t) => s + t.amountMinor, 0);
+    if (lines !== p.grossMinor) ctx.addIssue({ code: "custom", message: `lines total ${lines}, gross is ${p.grossMinor}` });
+    if (tenders !== p.grossMinor) ctx.addIssue({ code: "custom", message: `tenders total ${tenders}, gross is ${p.grossMinor}` });
+    uniqueKeys(p.lines, "line", ctx);
+    uniqueKeys(p.tenders, "tender", ctx);
+  });
+
+export const RefundDraft = z
+  .object({
+    type: z.literal("refund"),
+    externalId,
+    paymentRef: externalId,
+    occurredAt: isoInstant,
+    amountMinor: positiveMinor,
+    tender: Tender,
+    // Each reversed line names the original payment line by its key.
+    lines: z.array(z.object({ key, paymentLineKey: key, amountMinor: minor.refine((v) => v !== 0) })).min(1),
+  })
+  .superRefine((r, ctx) => {
+    const total = r.lines.reduce((s, l) => s + l.amountMinor, 0);
+    if (total !== r.amountMinor) ctx.addIssue({ code: "custom", message: `refund lines total ${total}, refund is ${r.amountMinor}` });
+    uniqueKeys(r.lines, "refund line", ctx);
+  });
+
+export const FeeDraft = z.object({
+  type: z.literal("fee"),
+  externalId,
+  occurredAt: isoInstant,
+  paymentRef: externalId.optional(),
+  payoutRef: externalId.optional(),
+  amountMinor: positiveMinor,
+  categoryId: uuid.optional(),
+});
+
+export const PayoutDraft = z
+  .object({
+    type: z.literal("payout"),
+    externalId,
+    arrivalOn: isoDate,
+    status: z.enum(["pending", "in_transit", "paid", "failed"]).default("paid"),
+    grossMinor: minor,
+    feesMinor: minor.refine((v) => v >= 0),
+    refundsMinor: minor.refine((v) => v >= 0),
+    netMinor: minor,
+    destinationAccountId: uuid.optional(),
+  })
+  .refine((p) => p.netMinor === p.grossMinor - p.feesMinor - p.refundsMinor, {
+    message: "net must equal gross minus fees minus refunds",
+  });
+
+export const ExpenseDraft = z
+  .object({
+    type: z.literal("expense"),
+    externalId,
+    incurredOn: isoDate,
+    vendorRef: externalId.optional(),
+    paymentAccountId: uuid.optional(),
+    amountMinor: positiveMinor,
+    memo: z.string().max(140).optional(),
+    lines: z
+      .array(
+        z.object({
+          key,
+          categoryId: uuid.optional(),
+          amountMinor: positiveMinor,
+          businessUseBps: z.number().int().min(0).max(10000).default(10000),
+        }),
+      )
+      .min(1),
+  })
+  .superRefine((e, ctx) => {
+    const total = e.lines.reduce((s, l) => s + l.amountMinor, 0);
+    if (total !== e.amountMinor) ctx.addIssue({ code: "custom", message: `expense lines total ${total}, expense is ${e.amountMinor}` });
+    uniqueKeys(e.lines, "expense line", ctx);
+  });
+
+export const BankTransactionDraft = z.object({
+  type: z.literal("bank_transaction"),
+  externalId,
+  accountId: uuid,
+  postedOn: isoDate,
+  amountMinor: minor.refine((v) => v !== 0), // + money in, - money out
+  description: z
+    .string()
+    .min(1)
+    .max(500)
+    .refine((d) => !/\d{8,}/.test(d), "description contains an unmasked account-like number"),
+});
+
+export const CanonicalRecord = z.union([
+  PartyDraft, PaymentDraft, RefundDraft, FeeDraft, PayoutDraft, ExpenseDraft, BankTransactionDraft,
+]);
+export type CanonicalRecord = z.infer<typeof CanonicalRecord>;
+export type PartyDraft = z.infer<typeof PartyDraft>;
+export type PaymentDraft = z.infer<typeof PaymentDraft>;
+export type RefundDraft = z.infer<typeof RefundDraft>;
+export type FeeDraft = z.infer<typeof FeeDraft>;
+export type PayoutDraft = z.infer<typeof PayoutDraft>;
+export type ExpenseDraft = z.infer<typeof ExpenseDraft>;
+export type BankTransactionDraft = z.infer<typeof BankTransactionDraft>;
+export type CanonicalType = CanonicalRecord["type"];
+
+function uniqueKeys(items: { key: string }[], what: string, ctx: z.RefinementCtx) {
+  const seen = new Set<string>();
+  for (const { key } of items) {
+    if (seen.has(key)) ctx.addIssue({ code: "custom", message: `duplicate ${what} key ${key}` });
+    seen.add(key);
+  }
+}
