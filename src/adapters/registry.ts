@@ -1,0 +1,20 @@
+// The one place the app learns which adapters exist. Everything outside
+// src/adapters/ looks adapters up by key and talks to the Adapter interface.
+import type { Adapter } from "@/core/adapter";
+import { csvAdapter } from "./csv";
+import { manualAdapter } from "./manual";
+
+const ADAPTERS: Record<string, Adapter> = {
+  [manualAdapter.key]: manualAdapter,
+  [csvAdapter.key]: csvAdapter,
+};
+
+export function getAdapter(key: string): Adapter {
+  const a = ADAPTERS[key];
+  if (!a) throw new Error(`No adapter registered for "${key}"`);
+  return a;
+}
+
+export function listAdapters(): Adapter[] {
+  return Object.values(ADAPTERS);
+}

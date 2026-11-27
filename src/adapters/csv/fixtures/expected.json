@@ -1,0 +1,230 @@
+[
+  {
+    "externalId": "TX-1001",
+    "records": [
+      {
+        "type": "party",
+        "externalId": "client:pat example",
+        "partyType": "client",
+        "displayName": "Pat Example",
+        "is1099Contractor": false
+      },
+      {
+        "type": "payment",
+        "externalId": "TX-1001",
+        "occurredAt": "2026-11-03T21:30:00.000Z",
+        "partyRef": "client:pat example",
+        "status": "completed",
+        "grossMinor": 15098,
+        "lines": [
+          {
+            "key": "service",
+            "kind": "service",
+            "amountMinor": 11000,
+            "quantity": 1
+          },
+          {
+            "key": "product",
+            "kind": "product",
+            "amountMinor": 2400,
+            "quantity": 1
+          },
+          {
+            "key": "tip",
+            "kind": "tip",
+            "amountMinor": 2500,
+            "quantity": 1
+          },
+          {
+            "key": "sales_tax",
+            "kind": "sales_tax",
+            "amountMinor": 198,
+            "quantity": 1
+          },
+          {
+            "key": "discount",
+            "kind": "discount",
+            "amountMinor": -1000,
+            "quantity": 1
+          }
+        ],
+        "tenders": [
+          {
+            "key": "1",
+            "tender": "card",
+            "amountMinor": 15098,
+            "cardLastFour": "4242"
+          }
+        ],
+        "payoutRef": "PO-77"
+      },
+      {
+        "type": "fee",
+        "externalId": "TX-1001:fee",
+        "occurredAt": "2026-11-03T21:30:00.000Z",
+        "paymentRef": "TX-1001",
+        "payoutRef": "PO-77",
+        "amountMinor": 468
+      }
+    ]
+  },
+  {
+    "externalId": "TX-1002",
+    "records": [
+      {
+        "type": "party",
+        "externalId": "client:robin sample",
+        "partyType": "client",
+        "displayName": "Robin Sample",
+        "is1099Contractor": false
+      },
+      {
+        "type": "payment",
+        "externalId": "TX-1002",
+        "occurredAt": "2026-11-03T23:05:00.000Z",
+        "partyRef": "client:robin sample",
+        "status": "completed",
+        "grossMinor": 10500,
+        "lines": [
+          {
+            "key": "service",
+            "kind": "service",
+            "amountMinor": 9000,
+            "quantity": 1
+          },
+          {
+            "key": "tip",
+            "kind": "tip",
+            "amountMinor": 1500,
+            "quantity": 1
+          }
+        ],
+        "tenders": [
+          {
+            "key": "1",
+            "tender": "card",
+            "amountMinor": 10500,
+            "cardLastFour": "5454"
+          }
+        ],
+        "payoutRef": "PO-77"
+      },
+      {
+        "type": "fee",
+        "externalId": "TX-1002:fee",
+        "occurredAt": "2026-11-03T23:05:00.000Z",
+        "paymentRef": "TX-1002",
+        "payoutRef": "PO-77",
+        "amountMinor": 336
+      }
+    ]
+  },
+  {
+    "externalId": "TX-1003",
+    "records": [
+      {
+        "type": "party",
+        "externalId": "client:lee placeholder",
+        "partyType": "client",
+        "displayName": "Lee Placeholder",
+        "is1099Contractor": false
+      },
+      {
+        "type": "payment",
+        "externalId": "TX-1003",
+        "occurredAt": "2026-11-04T17:20:00.000Z",
+        "partyRef": "client:lee placeholder",
+        "status": "completed",
+        "grossMinor": 15000,
+        "lines": [
+          {
+            "key": "service",
+            "kind": "service",
+            "amountMinor": 13000,
+            "quantity": 1
+          },
+          {
+            "key": "tip",
+            "kind": "tip",
+            "amountMinor": 2000,
+            "quantity": 1
+          }
+        ],
+        "tenders": [
+          {
+            "key": "1",
+            "tender": "cash",
+            "amountMinor": 15000
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "externalId": "PO-77",
+    "records": [
+      {
+        "type": "payout",
+        "externalId": "PO-77",
+        "arrivalOn": "2026-11-05",
+        "status": "paid",
+        "grossMinor": 25598,
+        "feesMinor": 804,
+        "refundsMinor": 0,
+        "netMinor": 24794
+      }
+    ]
+  },
+  {
+    "externalId": "row:7772da341352f1518cb8493239e1c282:1",
+    "records": [
+      {
+        "type": "bank_transaction",
+        "externalId": "row:7772da341352f1518cb8493239e1c282:1",
+        "accountId": "00000000-0000-4000-8000-aaaa00000003",
+        "postedOn": "2026-11-05",
+        "amountMinor": 24794,
+        "description": "DEPOSIT PO-77 PROCESSOR PAYOUT"
+      }
+    ]
+  },
+  {
+    "externalId": "row:c65cd9d1bc3a6cd52ccc1b5b02cf6bfc:1",
+    "records": [
+      {
+        "type": "bank_transaction",
+        "externalId": "row:c65cd9d1bc3a6cd52ccc1b5b02cf6bfc:1",
+        "accountId": "00000000-0000-4000-8000-aaaa00000003",
+        "postedOn": "2026-11-06",
+        "amountMinor": -8400,
+        "description": "FRESH LINEN CO"
+      }
+    ]
+  },
+  {
+    "externalId": "row:c65cd9d1bc3a6cd52ccc1b5b02cf6bfc:2",
+    "records": [
+      {
+        "type": "bank_transaction",
+        "externalId": "row:c65cd9d1bc3a6cd52ccc1b5b02cf6bfc:2",
+        "accountId": "00000000-0000-4000-8000-aaaa00000003",
+        "postedOn": "2026-11-06",
+        "amountMinor": -8400,
+        "description": "FRESH LINEN CO"
+      }
+    ]
+  },
+  {
+    "externalId": "row:a4e9be4552118216c19eff9b999c65da:1",
+    "records": [
+      {
+        "type": "bank_transaction",
+        "externalId": "row:a4e9be4552118216c19eff9b999c65da:1",
+        "accountId": "00000000-0000-4000-8000-aaaa00000003",
+        "postedOn": "2026-11-07",
+        "amountMinor": -50000,
+        "description": "ONLINE TRANSFER TO CHK ••••6789"
+      }
+    ]
+  }
+]
