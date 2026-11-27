@@ -84,6 +84,24 @@ saved one (`src/core/receipt-reading.ts`):
   Picks under 0.5 are left for the person. Importing with every picked column
   kept accepts the guess.
 
+### Ask your books
+
+"Ask about your books" on the Reports page (`src/core/ask.ts`) answers a
+question from the business's own reports, for owners and bookkeepers when the
+helper is on:
+
+1. The question is redacted, so a client's name becomes their code.
+2. A small `extract` model picks up to three of the read-only report tools the
+   assistants use (profit and loss, entries, payments, missing receipts, sales
+   tax, tax lines, categories) and their period. It doesn't see any data.
+3. Balance runs them as the person asking, under row-level security.
+4. A large `extract` model answers from those rows only, quoting amounts as
+   they appear and never adding them up itself.
+5. Every amount in the answer must appear in the rows. If one doesn't, the
+   answer is held back and only the rows are shown. Questions that depend on a
+   tax rule are pointed to the tax preparer. Client codes are turned back into
+   names on Balance's side for the person asking.
+
 ## Connected assistants (MCP)
 
 Assistants can read a business's books over the Model Context Protocol at
