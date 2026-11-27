@@ -4,7 +4,8 @@ import { ledger } from "@/lib/db";
 import { homeFor, requireMembership } from "@/lib/session";
 import { planFor, PROFILE_SOURCE_COLUMNS } from "@/lib/sources";
 import { isDemoBusiness } from "@/core/demo";
-import { AppNav, type NavGroup } from "./AppNav";
+import { AppNav, type NavGroup, type NavItem } from "./AppNav";
+import { settingsSections } from "./settings/sections";
 import { startDemoOver } from "./_components/demo-actions";
 
 export default async function BusinessLayout({ children, params }: { children: React.ReactNode; params: Promise<{ businessId: string }> }) {
@@ -24,43 +25,41 @@ export default async function BusinessLayout({ children, params }: { children: R
       sample: await isDemoBusiness(db, businessId),
     };
   });
+  const settings = settingsSections(base, r);
+  // Quick actions sit above the menu as two buttons, not as menu entries.
+  const actions: NavItem[] = [
+    ...(can(r, "recordPayment") ? [{ key: "payment", href: `${base}/payments/new`, label: "Payment", short: "Payment" }] : []),
+    ...(can(r, "recordExpense") ? [{ key: "expense", href: `${base}/expenses/new`, label: "Expense", short: "Expense" }] : []),
+  ];
   const groups: NavGroup[] = [
     {
-      label: "Front desk",
+      // The daily loop: what happened, what needs a look, the records, the numbers.
       items: [
         ...(r === "accountant" ? [] : [{ key: "today", href: base, label: "Today" }]),
-        ...(can(r, "recordPayment") ? [{ key: "payment", href: `${base}/payments/new`, label: "New payment", short: "Payment" }] : []),
-        ...(can(r, "recordExpense") ? [{ key: "expense", href: `${base}/expenses/new`, label: "New expense", short: "Expense" }] : []),
-        ...(can(r, "recordPayment") && sells.packages ? [{ key: "packages", href: `${base}/packages`, label: "Packages" }] : []),
-        ...(can(r, "viewReports") && sells.giftCards ? [{ key: "giftcards", href: `${base}/gift-cards`, label: "Gift cards" }] : []),
-      ],
-    },
-    {
-      label: "Books",
-      items: [
         ...(can(r, "reviewInbox") ? [{ key: "inbox", href: `${base}/inbox`, label: "Inbox" }] : []),
         ...(can(r, "viewReports") ? [{ key: "payments", href: `${base}/payments`, label: "Payments" }] : []),
-        ...(can(r, "viewReports") && practitioners ? [{ key: "practitioners", href: `${base}/practitioners`, label: "Practitioners" }] : []),
         ...(can(r, "recordExpense") || can(r, "viewReports") ? [{ key: "expenses", href: `${base}/expenses`, label: "Expenses" }] : []),
-        ...(can(r, "viewReports") && features.deposits ? [{ key: "deposits", href: `${base}/deposits`, label: "Deposits" }] : []),
-        ...(can(r, "viewReports") && features.bank ? [{ key: "bank", href: `${base}/bank`, label: "Bank" }] : []),
-        ...(can(r, "importCsv") ? [{ key: "import", href: `${base}/import`, label: "Import" }] : []),
         ...(can(r, "viewReports") ? [{ key: "reports", href: `${base}/reports`, label: "Reports" }] : []),
-        ...(can(r, "exportData") ? [{ key: "export", href: `${base}/export`, label: "Export" }] : []),
       ],
     },
     {
-      label: "Settings",
+      // Only what onboarding turned on: balances owed to clients and staff, and money to match.
+      label: "Tracking",
       items: [
-        ...(can(r, "viewReports") ? [{ key: "sources", href: `${base}/settings/sources`, label: "Money sources" }] : []),
-        ...(can(r, "viewReports") ? [{ key: "tax", href: `${base}/settings/tax`, label: "Tax settings" }] : []),
-        ...(can(r, "viewReports") ? [{ key: "categories", href: `${base}/settings/categories`, label: "Categories" }] : []),
-        ...(can(r, "manageMembers") ? [{ key: "members", href: `${base}/settings/members`, label: "Members" }] : []),
-        ...(can(r, "viewAssistance") ? [{ key: "assistance", href: `${base}/settings/assistance`, label: "Assistance" }] : []),
-        ...(can(r, "connectAssistants") ? [{ key: "assistants", href: `${base}/settings/assistants`, label: "Connected assistants" }] : []),
+        ...(can(r, "viewReports") && practitioners ? [{ key: "practitioners", href: `${base}/practitioners`, label: "Practitioners" }] : []),
+        ...(can(r, "recordPayment") && sells.packages ? [{ key: "packages", href: `${base}/packages`, label: "Packages" }] : []),
+        ...(can(r, "viewReports") && sells.giftCards ? [{ key: "giftcards", href: `${base}/gift-cards`, label: "Gift cards" }] : []),
+        ...(can(r, "viewReports") && features.deposits ? [{ key: "deposits", href: `${base}/deposits`, label: "Deposits" }] : []),
+        ...(can(r, "viewReports") && features.bank ? [{ key: "bank", href: `${base}/bank`, label: "Bank" }] : []),
       ],
     },
   ].filter((g) => g.items.length > 0);
+  // Occasional tools, set smaller at the foot of the menu.
+  const utility: NavItem[] = [
+    ...(can(r, "importCsv") ? [{ key: "import", href: `${base}/import`, label: "Import" }] : []),
+    ...(can(r, "exportData") ? [{ key: "export", href: `${base}/export`, label: "Export" }] : []),
+    ...(settings.length ? [{ key: "settings", href: `${base}/settings`, label: "Settings" }] : []),
+  ];
 
   return (
     <div className="app">
@@ -68,8 +67,10 @@ export default async function BusinessLayout({ children, params }: { children: R
         base={base}
         business={m.name}
         role={ROLE_LABELS[m.role]}
+        actions={actions}
         groups={groups}
-        tabs={r === "accountant" ? ["reports", "payments", "export", "tax"] : ["today", "payment", "expense", "reports"]}
+        utility={utility}
+        tabs={r === "accountant" ? ["reports", "payments", "expenses", "export"] : ["today", "payment", "expense", "reports"]}
         others={m.businesses.filter((b) => b.businessId !== businessId).map((b) => ({ href: homeFor(b), name: b.name }))}
         signOut={async () => { "use server"; await signOut({ redirectTo: "/signin" }); }}
       />
