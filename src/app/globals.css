@@ -290,9 +290,13 @@ p.notice, p.error, p.step-intro, p.hint:not(td p) { max-width: 60ch; }
   border-bottom: 1px solid var(--line); margin-bottom: var(--space-5);
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
 .sample-banner strong { color: var(--ink); font-weight: var(--w-ui); }
-.sample-banner > p { margin: 0; flex: 1 1 260px; }
+.notice.sample-banner { font-size: var(--text-xs); padding-bottom: var(--space-2); flex-wrap: nowrap; }
+.sample-banner > p { flex: 1 1 auto; min-width: 0; }
+.sample-banner details[open] { flex-basis: auto; }
+.notice.sample-banner:has(details[open]) { flex-wrap: wrap; }
+.notice.sample-banner:has(details[open]) details { flex-basis: 100%; }
+.sample-banner > p { margin: 0; }
 .sample-banner details > summary { font-weight: var(--w-ui); color: var(--accent); min-height: 36px; }
-.sample-banner details[open] { flex-basis: 100%; }
 .sample-banner details > p { margin: var(--space-2) 0 0; }
 .review-list + fieldset.sample-data { border-top: 1px solid var(--line); margin-top: var(--space-4); }
 p.error, .error[role] { background: var(--danger-soft); }
@@ -682,8 +686,20 @@ main.consent fieldset { margin-bottom: var(--space-3); }
 .sample-data .hint.block { display: block; font-weight: 400; margin-top: 2px; }
 
 /* ---------- Today ---------- */
-.today-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-4); margin: 0 0 var(--space-5); }
-.today-head > div:first-child { flex: 1 1 280px; min-width: 0; }
+.today-head { margin: var(--space-2) 0 var(--space-6); }
+/* What's waiting: quiet rows that open a screen, not tinted boxes. */
+.today-next { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); margin: 0 0 var(--space-5); }
+.today-next a { display: flex; align-items: center; gap: var(--space-3); min-height: 64px; padding: var(--space-3) var(--space-5); color: var(--ink); text-decoration: none; }
+.today-next a + a { border-top: 1px solid var(--line); }
+.today-next a > span:first-child { flex: 1; min-width: 0; }
+.today-next strong { font-weight: var(--w-ui); }
+.today-next svg { color: var(--ink-faint); flex: none; }
+.today-next a:hover { background: var(--surface-sunk); }
+.today-next a:first-child { border-radius: var(--radius) var(--radius) 0 0; }
+.today-next a:last-child { border-radius: 0 0 var(--radius) var(--radius); }
+.today-next a:only-child { border-radius: var(--radius); }
+.today-empty { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-4); }
+@media (max-width: 520px) { .today-next a { padding: var(--space-3) var(--space-4); } .today-empty .button { width: 100%; } }
 .today-label { color: var(--ink-muted); font-size: var(--text-sm); margin: 0 0 var(--space-2); }
 .today-head .stat { margin: 0; }
 .today-sub { color: var(--ink-muted); font-size: var(--text-sm); margin: var(--space-3) 0 0; }
@@ -693,7 +709,6 @@ main.consent fieldset { margin-bottom: var(--space-3); }
 @media (max-width: 520px) {
   .today-list span.narrow-only { display: block; }
   .today-list thead { display: none; }
-  .today-head .actions { width: 100%; }
 }
 
 /* ---------- Bottom line (profit and loss) ---------- */
@@ -718,4 +733,12 @@ main.consent fieldset { margin-bottom: var(--space-3); }
   button.link { min-height: 0; padding: 4px 2px; }
   button.icon, .row > button { min-height: 40px; min-width: 40px; padding: 8px; }
   input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select { min-height: 40px; padding-top: 8px; padding-bottom: 8px; }
+}
+
+/* iOS draws date and time fields at their own minimum width and centers the
+   value, so they spill out of a phone-width panel. Keep them inside. */
+@supports (-webkit-touch-callout: none) {
+  input[type="date"], input[type="datetime-local"], input[type="time"], input[type="month"] {
+    -webkit-appearance: none; appearance: none; display: block; min-width: 0; max-width: 100%; text-align: left; }
+  input::-webkit-date-and-time-value { text-align: left; }
 }

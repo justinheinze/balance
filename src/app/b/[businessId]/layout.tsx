@@ -84,7 +84,7 @@ export default async function BusinessLayout({ children, params }: { children: R
         <main>
           {sample && (
             <div className="notice sample-banner" role="note">
-              <p><strong>Sample business.</strong> Every client, payment and bank line here is made up for a demo.</p>
+              <p><strong>Sample business</strong> with made-up data</p>
               {can(r, "manageMembers") && (
                 <details>
                   <summary>Start over</summary>

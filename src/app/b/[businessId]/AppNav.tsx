@@ -43,7 +43,8 @@ export function AppNav({ base, business, role, actions, groups, utility, tabs, s
   const sheetActions = actions.filter(notTab);
   const sheetGroups = groups.map((g) => ({ ...g, items: g.items.filter(notTab) })).filter((g) => g.items.length > 0);
   const sheetUtility = utility.filter(notTab);
-  const moreCurrent = [...sheetActions, ...sheetGroups.flatMap((g) => g.items), ...sheetUtility].some((i) => isCurrent(i.href));
+  // A tab that matches wins: /expenses/new is the Expense tab, not Expenses in More.
+  const moreCurrent = !tabItems.some((i) => isCurrent(i.href)) && [...sheetActions, ...sheetGroups.flatMap((g) => g.items), ...sheetUtility].some((i) => isCurrent(i.href));
 
   const link = (i: NavItem, className = "nav-link", size = 20) => {
     const Icon = ICONS[i.key];
