@@ -1,5 +1,4 @@
 import { requireUserId } from "@/lib/session";
-import { BrandMark, PageHeader } from "@/components/ui";
 import { sourceChoices } from "@/lib/sources";
 import { demoModeOn } from "@/lib/demo";
 import { OnboardingForm } from "./OnboardingForm";
@@ -10,12 +9,8 @@ export const maxDuration = 60;
 export default async function Onboarding() {
   await requireUserId();
   return (
-    <main>
-      <div className="brand standalone"><BrandMark />balance</div>
-      <PageHeader
-        title="Set up your business"
-        description={'A few short steps so the books match how your business works, about three minutes. Not sure about something? Pick "Not sure yet" or "Ask my preparer" and change it later in Settings.'}
-      />
+    <main className="onboarding">
+      <h1 className="visually-hidden">Set up your business</h1>
       <OnboardingForm defaultTimeZone="America/Chicago" sources={sourceChoices()} demoMode={demoModeOn()} />
     </main>
   );

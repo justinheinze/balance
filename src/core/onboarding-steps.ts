@@ -1,7 +1,11 @@
-// The order of the onboarding steps, which ones apply, and the plain-language
-// summary shown on the review step. The questions themselves, and what each
+// The order of the onboarding screens, which ones apply, and the plain-language
+// summary shown on the review screen. The questions themselves, and what each
 // answer saves, live in onboarding.ts and the onboarding action; this file only
-// decides how they are walked through. To add a step add an entry to ONBOARDING_STEPS and a matching panel in
+// decides how they are walked through.
+//
+// Each screen asks one thing, so it fits a phone without scrolling. Screens are
+// grouped into sections; the progress line and the review list go by section.
+// To add a question add an entry to ONBOARDING_STEPS and a matching panel in
 // OnboardingForm.tsx with data-step set to its id.
 
 import {
@@ -21,33 +25,34 @@ import { BANK_FEED_LABELS, CHANNEL_LABELS, NONE, OTHER, UNSURE, type BankFeedMod
 /** The form's current answers, read with FormData: field name to value (or values, for checkboxes). */
 export type Answers = Record<string, string | string[] | undefined>;
 
+export const ONBOARDING_SECTIONS = [
+  { id: "business", title: "Your business", short: "Business" },
+  { id: "offers", title: "What you offer", short: "Offers" },
+  { id: "sales_tax", title: "Sales tax", short: "Sales tax" },
+  { id: "team", title: "Who does the treatments", short: "Team" },
+  { id: "money", title: "How money comes in", short: "Money in" },
+  { id: "tax_setup", title: "Your tax setup", short: "Tax setup" },
+  { id: "tax_income", title: "How income is reported", short: "Income" },
+  { id: "records", title: "Receipts and estimated taxes", short: "Receipts, estimates" },
+  { id: "assistance", title: "AI helpers", short: "AI helpers" },
+] as const;
+export type SectionId = (typeof ONBOARDING_SECTIONS)[number]["id"];
+export interface OnboardingSection { id: SectionId; title: string; /** For the review list. */ short: string }
+
 export interface OnboardingStep {
   id: string;
+  /** The section the screen belongs to; null for the welcome, review and finish screens. */
+  section: SectionId | null;
+  /** The question, as the screen's heading. */
   title: string;
-  /** One line on why Balance asks. */
-  intro: string;
-  /** Leave out to always show the step. */
+  /** At most one short line under the question. */
+  hint?: string;
+  /** Leave out to always show the screen. */
   when?: (a: Answers) => boolean;
 }
 
-export const ONBOARDING_STEPS: OnboardingStep[] = [
-  { id: "business", title: "Your business", intro: "The name shows on reports. The time zone decides which day each payment belongs to." },
-  { id: "offers", title: "What you offer", intro: "This turns screens on or off, so you only see what your business uses." },
-  { id: "sales_tax", title: "Sales tax", intro: "balance keeps sales tax apart from income, so it's ready when you file." },
-  { id: "team", title: "Who does the treatments", intro: "This decides whether balance tracks practitioners, contractor payments, tips or room rent." },
-  { id: "money", title: "How money comes in", intro: "balance supports each of these. Your answers decide which ones it sets up for you." },
-  { id: "tax_setup", title: "Your tax setup", intro: "These are questions for you and your tax preparer. Not sure? \"Ask my preparer\" uses a safe default and adds the question to a list you can print for them." },
-  { id: "tax_income", title: "How income is reported", intro: "Also for your preparer. Each one changes how the profit and loss report adds up." },
-  { id: "records", title: "Receipts and estimated taxes", intro: "Leave any of these blank to ask your preparer. balance works without them." },
-  { id: "assistance", title: "AI helpers (optional)", intro: "balance works fully without AI. Leave these unchecked to skip it; you can turn any of them on later in Settings, AI, where you'd also add your own AI key." },
-  { id: "review", title: "Check your answers", intro: "Change anything here, or later in Settings." },
-];
-
-/** Tax questions shown on each step. sales_tax_in_gross_receipts only applies when the business may collect sales tax. */
-export const TAX_STEP_QUESTIONS: Record<"tax_setup" | "tax_income", TaxSettingKey[]> = {
-  tax_setup: ["entity_type", "accounting_basis", "apply_business_use_pct"],
-  tax_income: ["tips_in_gross_receipts", "revenue_presentation", "sales_tax_in_gross_receipts"],
-};
+/** The value of the "answer the tax questions now?" screen that leaves them all for the preparer. */
+export const TAX_LATER = "later";
 
 const one = (a: Answers, k: string): string | undefined => {
   const v = a[k];
@@ -60,6 +65,78 @@ const many = (a: Answers, k: string): string[] => {
 
 /** "no" only when the owner said no; "Not sure yet" keeps the follow-up questions. */
 export const saidNo = (a: Answers, profileKey: string) => one(a, `profile.${profileKey}`) === "no";
+/** The owner chose to leave every tax question with their preparer. */
+export const taxLater = (a: Answers) => one(a, "taxGate") === TAX_LATER;
+const taxNow = (a: Answers) => !taxLater(a);
+const mayCollect = (a: Answers) => !saidNo(a, "collects_sales_tax");
+const paysBy = (a: Answers, c: PaymentChannel) => many(a, "sources.paymentChannels").includes(c);
+
+const taxStep = (key: TaxSettingKey, section: SectionId, when?: (a: Answers) => boolean): OnboardingStep => {
+  const q = TAX_QUESTIONS.find((t) => t.key === key)!;
+  return { id: `tax.${key}`, section, title: q.question, hint: q.help, when: when ? (a) => taxNow(a) && when(a) : taxNow };
+};
+
+export const ONBOARDING_STEPS: OnboardingStep[] = [
+  { id: "welcome", section: null, title: "Let's set up your books",
+    hint: "A few short questions, one at a time, so balance fits how your business works. About three minutes. Anything you're not sure of can wait." },
+
+  { id: "name", section: "business", title: "What's the business called?", hint: "It shows on your reports." },
+  { id: "business_type", section: "business", title: "What kind of business is it?", hint: "This sets your starting categories and the words balance uses." },
+  { id: "work_locations", section: "business", title: "Where do you see clients?", hint: "Pick any that apply, or none if you're not sure yet." },
+
+  { id: "retail", section: "offers", title: "Do you sell retail products?" },
+  { id: "gift_cards", section: "offers", title: "Do you sell gift cards?" },
+  { id: "gift_card_tracking", section: "offers", title: "How should balance keep gift card balances?",
+    hint: "By code, the payment form asks which card was used. Use the code on the card, never the card number.",
+    when: (a) => !saidNo(a, "sells_gift_cards") },
+  { id: "packages", section: "offers", title: "Do you sell packages or memberships?" },
+  { id: "hsa_fsa", section: "offers", title: "Do clients ever pay with HSA or FSA cards?" },
+
+  { id: "collects_sales_tax", section: "sales_tax", title: "Do you collect sales tax on anything?", hint: "Many businesses charge it on retail products only." },
+  { id: "sales_tax_rate", section: "sales_tax", title: "What's your sales tax rate?",
+    hint: "It fills in the sales tax line on payments. Leave it blank if you don't know it yet.", when: mayCollect },
+  { id: "sales_tax_filing", section: "sales_tax", title: "How often do you file sales tax?", when: mayCollect },
+  { id: "sales_tax_taxable", section: "sales_tax", title: "What's usually taxable?",
+    hint: "New payment lines start ticked this way. You can change any line.", when: mayCollect },
+
+  { id: "team", section: "team", title: "Who does the treatments?" },
+
+  { id: "channels", section: "money", title: "How do clients pay you?", hint: "Pick any that apply." },
+  { id: "card_processor", section: "money", title: "Which card processor do you use?",
+    hint: "balance reads payments, fees and deposits from it. It never sees card numbers.", when: (a) => paysBy(a, "card_processor") },
+  { id: "booking_platform", section: "money", title: "Which booking software takes your payments?",
+    hint: "balance reads payments and deposits from it, not appointments or client notes.", when: (a) => paysBy(a, "booking_platform") },
+  { id: "bank_feed", section: "money", title: "How should bank statements come in?",
+    hint: "Bank lines show that deposits arrived and catch spending you haven't recorded." },
+  { id: "previous_software", section: "money", title: "Are you bringing records over from another program?",
+    hint: "balance can bring in past years, with the categories you already use." },
+
+  { id: "tax_gate", section: "tax_setup", title: "Next, a few questions for your tax preparer",
+    hint: "Answer the ones you know. Anything left for your preparer uses a safe default and goes on a list you can print for them." },
+  taxStep("entity_type", "tax_setup"),
+  taxStep("accounting_basis", "tax_setup"),
+  taxStep("apply_business_use_pct", "tax_setup"),
+  taxStep("tips_in_gross_receipts", "tax_income"),
+  taxStep("revenue_presentation", "tax_income"),
+  taxStep("sales_tax_in_gross_receipts", "tax_income", mayCollect),
+  { id: "receipt_threshold", section: "records", title: "Flag expenses without a receipt above what amount?",
+    hint: "Leave it blank to ask your preparer. Until then, every expense without a receipt is flagged.", when: taxNow },
+  { id: "set_aside", section: "records", title: "What share of profit should you set aside for taxes?",
+    hint: "The estimate worksheet multiplies profit by this. It isn't a tax calculation. Leave it blank to ask your preparer.", when: taxNow },
+  { id: "estimate_periods", section: "records", title: "Which periods do your estimated payments cover?", when: taxNow },
+
+  { id: "assistance", section: "assistance", title: "Would you like any AI helpers?",
+    hint: "Optional. balance works fully without AI. Each helper uses your own AI key, added later in Settings." },
+
+  { id: "review", section: null, title: "Check your answers" },
+  { id: "finish", section: null, title: "Ready when you are", hint: "You can change any of this later in Settings." },
+];
+
+/** Tax questions shown on each step. sales_tax_in_gross_receipts only applies when the business may collect sales tax. */
+export const TAX_STEP_QUESTIONS: Record<"tax_setup" | "tax_income", TaxSettingKey[]> = {
+  tax_setup: ["entity_type", "accounting_basis", "apply_business_use_pct"],
+  tax_income: ["tips_in_gross_receipts", "revenue_presentation", "sales_tax_in_gross_receipts"],
+};
 
 /** Whether a tax question applies to this business given its earlier answers. */
 export function taxQuestionApplies(a: Answers, key: TaxSettingKey): boolean {
@@ -70,19 +147,24 @@ export function taxQuestionApplies(a: Answers, key: TaxSettingKey): boolean {
 /** The words for the business type picked on the first step (wellness until one is picked). */
 export const termsFor = (a: Answers): BusinessTerms => businessTypeInfo(one(a, "businessType")).terms;
 
-/** Steps whose wording follows the business type. */
+/** Screens and sections whose wording follows the business type. */
 function worded(s: OnboardingStep, t: BusinessTerms): OnboardingStep {
-  if (s.id !== "team") return s;
-  return {
-    ...s,
-    title: t.teamQuestion.replace(/\?$/, ""),
-    intro: `This decides whether balance tracks ${t.people}, contractor payments, tips or ${t.space} rent.`,
-  };
+  if (s.id === "team") return { ...s, title: t.teamQuestion };
+  if (s.id === "retail") return { ...s, hint: `Like ${t.retailExamples}.` };
+  return s;
 }
 
 export function visibleSteps(a: Answers): OnboardingStep[] {
   const t = termsFor(a);
   return ONBOARDING_STEPS.filter((s) => !s.when || s.when(a)).map((s) => worded(s, t));
+}
+
+/** The sections that have at least one screen showing, in order, worded for the business type. */
+export function visibleSections(a: Answers): OnboardingSection[] {
+  const t = termsFor(a);
+  const shown = new Set(visibleSteps(a).map((s) => s.section));
+  return ONBOARDING_SECTIONS.filter((s) => shown.has(s.id))
+    .map((s) => (s.id === "team" ? { ...s, title: t.teamQuestion.replace(/\?$/, "") } : { ...s }));
 }
 
 /** The answers to "Who does the work?", worded for the business type. */
@@ -194,6 +276,7 @@ export function summarizeStep(stepId: string, a: Answers, names: SourceNames): S
     }
     case "tax_setup":
     case "tax_income":
+      if (taxLater(a)) return [{ label: "Tax questions", value: "All left for your preparer", open: true }];
       return TAX_STEP_QUESTIONS[stepId]
         .filter((k) => taxQuestionApplies(a, k))
         .map((k) => {
@@ -229,4 +312,48 @@ export function countForPreparer(a: Answers): number {
   if (!one(a, "setAsidePercent")) n++;
   if ((one(a, "estimatePeriods") ?? ASK) === ASK) n++;
   return n;
+}
+
+const SHORT_CHANNEL: Record<PaymentChannel, string> = {
+  card_processor: "Cards", booking_platform: "Booking software", cash: "Cash", check: "Checks", transfer: "Transfers and apps",
+};
+const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+const joinList = (xs: string[]) => xs.map((x, i) => (i ? lower(x) : x)).join(", ");
+
+/** One short line for a section on the review screen. The screens behind Change show every answer. */
+export function briefSection(id: SectionId, a: Answers, names: SourceNames): string {
+  const lines = summarizeStep(id, a, names);
+  switch (id) {
+    case "business":
+      return [one(a, "name"), BUSINESS_TYPE_INFO[one(a, "businessType") as keyof typeof BUSINESS_TYPE_INFO]?.label].filter(Boolean).join(" · ");
+    case "offers": {
+      const keys: [string, string][] = [["sells_retail", "Retail products"], ["sells_gift_cards", "Gift cards"], ["sells_packages", "Packages or memberships"], ["accepts_hsa_fsa", "HSA or FSA cards"]];
+      const yes = keys.filter(([k]) => one(a, `profile.${k}`) === "yes").map(([, l]) => l);
+      const unsure = keys.filter(([k]) => (one(a, `profile.${k}`) ?? "unsure") === "unsure").length;
+      return [yes.length ? joinList(yes) : unsure === keys.length ? "" : "None of these", unsure ? `${unsure} not sure yet` : ""].filter(Boolean).join(" · ");
+    }
+    case "sales_tax": {
+      const v = one(a, "profile.collects_sales_tax") ?? "unsure";
+      if (v === "no") return "Doesn't collect it";
+      const rate = one(a, "salesTaxRatePercent");
+      const filing = one(a, "salesTaxFiling") ?? ASK;
+      return [v === "yes" ? "Collects it" : "Not sure yet", rate ? `${rate}%` : "", filing === ASK ? "" : `files ${lower(label(SALES_TAX_FILING, filing) ?? filing)}`]
+        .filter(Boolean).join(" · ");
+    }
+    case "money": {
+      const channels = many(a, "sources.paymentChannels") as PaymentChannel[];
+      return channels.length ? joinList(channels.map((c) => SHORT_CHANNEL[c] ?? c)) : "Not sure yet";
+    }
+    case "tax_setup":
+    case "tax_income":
+    case "records": {
+      if (taxLater(a)) return "All left for your preparer";
+      const open = lines.filter((l) => l.open).length;
+      if (!open) return "All answered";
+      if (open === lines.length) return "All left for your preparer";
+      return `${open} of ${lines.length} for your preparer`;
+    }
+    default:
+      return lines.map((l) => l.value).join(" · ");
+  }
 }

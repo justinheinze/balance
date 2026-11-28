@@ -1,23 +1,27 @@
 "use client";
-// First-run onboarding as a step-by-step flow. Every step's fields stay in one
-// form, so the action receives exactly what the single-page form sent; steps
-// only decide what is on screen. Follow-up questions that don't apply are
-// disabled, so they are left out of the submission and the action's defaults
-// apply, as they did when the owner left them on "Not sure yet".
-import { useActionState, useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Check, Pencil } from "lucide-react";
+// First-run onboarding, one question per screen so each one fits a phone
+// without scrolling. Every screen's fields stay in one form, so the action
+// receives exactly what a single-page form would send; screens only decide
+// what is on view. Screens that don't apply are disabled, so their fields are
+// left out of the submission and the action's defaults apply, as they do when
+// the owner leaves them on "Not sure yet".
+import { createContext, useActionState, useContext, useEffect, useRef, useState } from "react";
+import { ArrowLeft, ArrowRight, Check, ChevronRight } from "lucide-react";
 import { ASK, ESTIMATE_PERIOD_CHOICES, GIFT_CARD_TRACKING, SALES_TAX_FILING, TAX_QUESTIONS, TAXABLE_DEFAULTS, type TaxSettingKey } from "@/core/onboarding";
 import {
-  countForPreparer, saidNo, summarizeStep, TAX_STEP_QUESTIONS, taxQuestionApplies, teamChoices, termsFor, visibleSteps, type Answers, type OnboardingStep,
+  briefSection, countForPreparer, ONBOARDING_STEPS, TAX_LATER, teamChoices, termsFor, visibleSections, visibleSteps, type Answers, type OnboardingStep, type SectionId,
 } from "@/core/onboarding-steps";
 import { BUSINESS_TYPE_INFO, BUSINESS_TYPES } from "@/core/business-types";
 import { WORK_LOCATION_LABELS, WORK_LOCATIONS } from "@/core/home-mileage";
 import { AI_FEATURE_KEYS, AI_FEATURES } from "@/core/assist";
-import { SourcesQuestions } from "@/components/SourcesQuestions";
+import { BANK_FEED_LABELS, BANK_FEED_MODES, CHANNEL_LABELS, NONE, OTHER, PAYMENT_CHANNELS, UNSURE, type SourceOption } from "@/core/sources";
+import { BrandMark } from "@/components/ui";
 import type { SourceChoices } from "@/lib/sources";
 import { createBusiness } from "./actions";
 
-const YES_NO = [
+type Choice = { value: string; label: string; disabled?: boolean };
+
+const YES_NO: Choice[] = [
   { value: "yes", label: "Yes" },
   { value: "no", label: "No" },
   { value: "unsure", label: "Not sure yet" },
@@ -37,7 +41,7 @@ function readAnswers(form: HTMLFormElement): Answers {
   return out;
 }
 
-/** Checks one step's fields; shows the browser's message on the first problem. */
+/** Checks one screen's fields; shows the browser's message on the first problem. */
 function stepIsValid(el: Element | null): boolean {
   if (!el) return true;
   for (const f of Array.from(el.querySelectorAll<HTMLInputElement>("input, select, textarea"))) {
@@ -49,54 +53,43 @@ function stepIsValid(el: Element | null): boolean {
   return true;
 }
 
-function YesNo({ name, legend, hint }: { name: string; legend: string; hint?: string }) {
+/** A list of tiles to pick from: radios by default, checkboxes with `many`. */
+function Options({ name, choices, checked, many = false, required = false }: {
+  name: string; choices: Choice[]; checked?: string; many?: boolean; required?: boolean;
+}) {
   return (
-    <fieldset>
-      <legend>{legend}</legend>
-      {hint && <p className="hint">{hint}</p>}
-      <div className="options inline">
-        {YES_NO.map((o) => (
-          <label className="choice" key={o.value}>
-            <input type="radio" name={`profile.${name}`} value={o.value} required defaultChecked={o.value === "unsure"} /> {o.label}
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  );
-}
-
-/** Follow-up questions that only apply after an earlier answer. Hidden ones are disabled, so they aren't sent. */
-function Reveal({ show, children }: { show: boolean; children: React.ReactNode }) {
-  return <fieldset className="reveal" hidden={!show} disabled={!show}>{children}</fieldset>;
-}
-
-function Step({ s, current, children }: { s: OnboardingStep; current: string; children: React.ReactNode }) {
-  return (
-    <section className="card wizard-step" data-step={s.id} hidden={s.id !== current} aria-labelledby={`step-${s.id}`}>
-      <h2 id={`step-${s.id}`} tabIndex={-1}>{s.title}</h2>
-      <p className="hint step-intro">{s.intro}</p>
-      {children}
-    </section>
-  );
-}
-
-function TaxQuestion({ k }: { k: TaxSettingKey }) {
-  const q = TAX_QUESTIONS.find((t) => t.key === k)!;
-  return (
-    <fieldset>
-      <legend>{q.question}</legend>
-      <p className="hint">{q.help}</p>
-      <div className="options">
-        {q.choices.map((c) => (
-          <label className="choice" key={c.value}>
-            <input type="radio" name={`answer.${q.key}`} value={c.value} required /> {c.label}
-          </label>
-        ))}
-        <label className="choice">
-          <input type="radio" name={`answer.${q.key}`} value={ASK} defaultChecked /> Ask my preparer
+    <div className="options">
+      {choices.map((c) => (
+        <label className="choice" key={c.value}>
+          <input type={many ? "checkbox" : "radio"} name={name} value={c.value} required={required && !many}
+            defaultChecked={c.value === checked} disabled={c.disabled} /> {c.label}
         </label>
-      </div>
-    </fieldset>
+      ))}
+    </div>
+  );
+}
+
+const sourceChoices = (options: SourceOption[], otherLabel: string): Choice[] => [
+  ...options.map((o) => ({ value: o.key, label: o.label })),
+  { value: OTHER, label: otherLabel },
+  { value: UNSURE, label: "Not sure yet" },
+];
+
+interface ScreenContext { steps: OnboardingStep[]; current: string; name: string }
+const ScreenCtx = createContext<ScreenContext>({ steps: [], current: "", name: "" });
+
+/** One screen: the question as its heading, an optional line under it, then the answers. Hidden screens that don't apply are disabled. */
+function Screen({ id, children }: { id: string; children?: React.ReactNode }) {
+  const { steps, current, name } = useContext(ScreenCtx);
+  const shown = steps.find((x) => x.id === id);
+  const s = shown ?? ONBOARDING_STEPS.find((x) => x.id === id)!;
+  const title = id === "finish" && name ? `Ready to set up ${name}` : s.title;
+  return (
+    <section className="wizard-step" data-step={id} hidden={id !== current} aria-labelledby={`q-${id}`}>
+      <h2 id={`q-${id}`} tabIndex={-1}>{title}</h2>
+      {s.hint && <p className="hint">{s.hint}</p>}
+      {children && <fieldset className="screen-fields" disabled={!shown} aria-labelledby={`q-${id}`}>{children}</fieldset>}
+    </section>
   );
 }
 
@@ -105,20 +98,23 @@ export function OnboardingForm({ defaultTimeZone, sources, demoMode = false }: {
   const formRef = useRef<HTMLFormElement>(null);
   const tzRef = useRef<HTMLInputElement>(null);
   const [answers, setAnswers] = useState<Answers>({});
-  const [stepId, setStepId] = useState("business");
+  const [stepId, setStepId] = useState("welcome");
   const [moved, setMoved] = useState(false);
-  /** Set after "Change" on the review step, so the main button goes straight back to it. */
-  const [backToReview, setBackToReview] = useState(false);
+  /** Set after "Change" on the review screen: the section being changed, so its last screen goes straight back. */
+  const [changing, setChanging] = useState<SectionId | null>(null);
 
   const steps = visibleSteps(answers);
   const index = Math.max(0, steps.findIndex((s) => s.id === stepId));
   const step = steps[index]!;
-  const last = index === steps.length - 1;
+  const next = steps[index + 1];
+  const last = !next;
+  const backToReview = !!changing && next?.section !== changing;
+  const sections = visibleSections(answers);
   const refresh = () => formRef.current && setAnswers(readAnswers(formRef.current));
   const stepEl = (id: string) => formRef.current?.querySelector(`[data-step="${id}"]`) ?? null;
 
   const go = (id: string, push = true) => {
-    if (id === "review") setBackToReview(false);
+    if (id === "review") setChanging(null);
     setStepId(id);
     setMoved(true);
     if (push) history.pushState({ onboardingStep: id }, "", `#${id}`);
@@ -130,22 +126,22 @@ export function OnboardingForm({ defaultTimeZone, sources, demoMode = false }: {
       const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
       if (tz && tzRef.current && tzRef.current.value === defaultTimeZone) tzRef.current.value = tz;
     } catch { /* keep the default */ }
-    history.replaceState({ onboardingStep: "business" }, "", location.pathname + location.search);
+    history.replaceState({ onboardingStep: "welcome" }, "", location.pathname + location.search);
     refresh();
-    // The browser's back and forward buttons move between steps.
-    const onPop = (e: PopStateEvent) => setStepId((e.state?.onboardingStep as string) ?? "business");
+    // The browser's back and forward buttons move between screens.
+    const onPop = (e: PopStateEvent) => setStepId((e.state?.onboardingStep as string) ?? "welcome");
     addEventListener("popstate", onPop);
     return () => removeEventListener("popstate", onPop);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // A new step starts at the top, with focus on its heading for screen readers.
+  // A new screen starts at the top, with focus on its question for screen readers.
   useEffect(() => {
     if (!moved) return;
     stepEl(step.id)?.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true });
-    scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    scrollTo({ top: 0, behavior: "auto" });
   }, [step.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // A problem found when saving opens the step that has the field.
+  // A problem found when saving opens the screen that has the field.
   useEffect(() => {
     if (!state.field) return;
     const el = formRef.current?.querySelector(`[name^="${state.field}"]`)?.closest("[data-step]");
@@ -156,7 +152,7 @@ export function OnboardingForm({ defaultTimeZone, sources, demoMode = false }: {
   const onSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     if (!last) {
       e.preventDefault();
-      if (stepIsValid(stepEl(step.id))) go(backToReview ? "review" : steps[index + 1]!.id);
+      if (stepIsValid(stepEl(step.id))) go(backToReview ? "review" : next.id);
       return;
     }
     const bad = steps.find((s) => !stepIsValid(stepEl(s.id)));
@@ -166,222 +162,168 @@ export function OnboardingForm({ defaultTimeZone, sources, demoMode = false }: {
     }
   };
 
-  const byId = (id: string) => steps.find((s) => s.id === id) ?? { id, title: "", intro: "" };
-  const collectsMaybe = !saidNo(answers, "collects_sales_tax");
-  const forPreparer = countForPreparer(answers);
   const terms = termsFor(answers);
+  const forPreparer = countForPreparer(answers);
+  const sectionIndex = step.section ? sections.findIndex((s) => s.id === step.section) : -1;
+  const progress = step.id === "welcome" ? 0 : step.section ? index / (steps.length - 1) : 1;
+  const name = typeof answers.name === "string" ? answers.name.trim() : "";
+
+  const taxScreen = (k: TaxSettingKey) => {
+    const q = TAX_QUESTIONS.find((t) => t.key === k)!;
+    return (
+      <Screen id={`tax.${k}`} key={k}>
+        <Options name={`answer.${k}`} checked={ASK} required choices={[...q.choices, { value: ASK, label: "Ask my preparer" }]} />
+      </Screen>
+    );
+  };
 
   return (
+    <ScreenCtx.Provider value={{ steps, current: step.id, name }}>
     <form ref={formRef} action={action} onSubmit={onSubmit} onChange={refresh} noValidate className="wizard">
-      <div className="wizard-progress">
-        <p><strong>Step {index + 1} of {steps.length}</strong><span aria-hidden="true"> · </span><span>{step.title}</span></p>
-        <ol aria-hidden="true">
-          {steps.map((s, i) => <li key={s.id} className={i < index ? "done" : i === index ? "current" : undefined} />)}
-        </ol>
+      <div className="wizard-top">
+        <div className="brand"><BrandMark />balance</div>
+        {sectionIndex >= 0 && (
+          <p><span>{sections[sectionIndex]!.title}</span><span aria-hidden="true"> · </span><span>{sectionIndex + 1} of {sections.length}</span></p>
+        )}
       </div>
+      <div className="wizard-bar" aria-hidden="true"><span style={{ width: `${Math.round(progress * 100)}%` }} /></div>
 
-      <Step current={step.id} s={byId("business")}>
-        <label htmlFor="name">Business name</label>
-        <input id="name" name="name" required maxLength={120} pattern=".*\S.*" autoComplete="organization" />
-        <label htmlFor="timeZone">Time zone</label>
-        <input id="timeZone" name="timeZone" ref={tzRef} defaultValue={defaultTimeZone} required list="time-zones" autoComplete="off" />
-        <datalist id="time-zones">{TIME_ZONES.map((z) => <option key={z} value={z} />)}</datalist>
-        <p className="hint">Filled in from this device. Pick another if the business is somewhere else.</p>
-        <fieldset>
-          <legend>What kind of business is it?</legend>
-          <p className="hint">Picks the starting categories and the words balance uses. You can rename any category later.</p>
-          <div className="options">
-            {BUSINESS_TYPES.map((t) => (
-              <label className="choice" key={t}>
-                <input type="radio" name="businessType" value={t} required />
-                <span>{BUSINESS_TYPE_INFO[t].label}<span className="hint block">{BUSINESS_TYPE_INFO[t].hint}</span></span>
-              </label>
-            ))}
+      <div className="wizard-screens">
+        <Screen id="welcome" />
+
+        <Screen id="name">
+          <label htmlFor="name">Business name</label>
+          <input id="name" name="name" required maxLength={120} pattern=".*\S.*" autoComplete="organization" />
+          <label htmlFor="timeZone">Time zone</label>
+          <input id="timeZone" name="timeZone" ref={tzRef} defaultValue={defaultTimeZone} required list="time-zones" autoComplete="off" />
+          <datalist id="time-zones">{TIME_ZONES.map((z) => <option key={z} value={z} />)}</datalist>
+        </Screen>
+
+        <Screen id="business_type">
+          <Options name="businessType" required choices={BUSINESS_TYPES.map((t) => ({ value: t, label: BUSINESS_TYPE_INFO[t].label }))} />
+        </Screen>
+
+        <Screen id="work_locations">
+          <Options name="workLocations" many choices={WORK_LOCATIONS.map((w) => ({ value: w, label: WORK_LOCATION_LABELS[w].label }))} />
+        </Screen>
+
+        <Screen id="retail"><Options name="profile.sells_retail" required checked="unsure" choices={YES_NO} /></Screen>
+        <Screen id="gift_cards"><Options name="profile.sells_gift_cards" required checked="unsure" choices={YES_NO} /></Screen>
+        <Screen id="gift_card_tracking"><Options name="giftCardTracking" checked="total" choices={GIFT_CARD_TRACKING} /></Screen>
+        <Screen id="packages"><Options name="profile.sells_packages" required checked="unsure" choices={YES_NO} /></Screen>
+        <Screen id="hsa_fsa"><Options name="profile.accepts_hsa_fsa" required checked="unsure" choices={YES_NO} /></Screen>
+
+        <Screen id="collects_sales_tax"><Options name="profile.collects_sales_tax" required checked="unsure" choices={YES_NO} /></Screen>
+        <Screen id="sales_tax_rate">
+          <div className="suffix-field">
+            <input id="rate" name="salesTaxRatePercent" aria-label="Sales tax rate (%)" className="num short" inputMode="decimal" placeholder="8.25"
+              pattern="\d{1,2}(\.\d{1,3})?" title="A rate like 8.25" />
+            <span aria-hidden="true">%</span>
           </div>
-        </fieldset>
-        <fieldset>
-          <legend>Where do you see clients?</legend>
-          <p className="hint">Pick all that apply, or leave them blank if you&apos;re not sure yet.</p>
-          <div className="options">
-            {WORK_LOCATIONS.map((w) => (
-              <label className="choice" key={w}>
-                <input type="checkbox" name="workLocations" value={w} />
-                <span>{WORK_LOCATION_LABELS[w].label}<span className="hint block">{WORK_LOCATION_LABELS[w].hint}</span></span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-      </Step>
+        </Screen>
+        <Screen id="sales_tax_filing">
+          <Options name="salesTaxFiling" checked={ASK} choices={[...SALES_TAX_FILING, { value: ASK, label: "Ask my preparer" }]} />
+        </Screen>
+        <Screen id="sales_tax_taxable"><Options name="taxableDefault" checked="none" choices={TAXABLE_DEFAULTS} /></Screen>
 
-      <Step current={step.id} s={byId("offers")}>
-        <YesNo name="sells_retail" legend={`Do you sell retail products (${terms.retailExamples})?`} />
-        <YesNo name="sells_gift_cards" legend="Do you sell gift cards?" />
-        <Reveal show={!saidNo(answers, "sells_gift_cards")}>
-          <fieldset>
-            <legend>How do you keep gift card balances?</legend>
-            <div className="options">
-              {GIFT_CARD_TRACKING.map((c) => (
-                <label className="choice" key={c.value}><input type="radio" name="giftCardTracking" value={c.value} defaultChecked={c.value === "total"} /> {c.label}</label>
-              ))}
-            </div>
-            <p className="hint">By code, the payment form asks which card was sold or used, and each card&apos;s balance shows. Use the code on the card, never the card number.</p>
+        <Screen id="team">
+          <Options name="profile.practitioner_arrangement" required checked="unsure" choices={teamChoices(terms).map(([value, label]) => ({ value, label }))} />
+        </Screen>
+
+        <Screen id="channels">
+          <Options name="sources.paymentChannels" many choices={PAYMENT_CHANNELS.map((c) => ({ value: c, label: CHANNEL_LABELS[c] }))} />
+        </Screen>
+        <Screen id="card_processor">
+          <Options name="sources.cardProcessor" checked={UNSURE} choices={sourceChoices(sources.cardProcessors, "Another one")} />
+        </Screen>
+        <Screen id="booking_platform">
+          <Options name="sources.bookingPlatform" checked={UNSURE} choices={sourceChoices(sources.bookingPlatforms, "It's not listed")} />
+          <fieldset className="reveal" hidden={answers["sources.bookingPlatform"] !== OTHER} disabled={answers["sources.bookingPlatform"] !== OTHER}>
+            <label htmlFor="bookingName">What is it called?</label>
+            <input id="bookingName" name="sources.bookingPlatformName" maxLength={60} />
           </fieldset>
-        </Reveal>
-        <YesNo name="sells_packages" legend="Do you sell packages or memberships?" />
-        <YesNo name="accepts_hsa_fsa" legend="Do clients pay with HSA or FSA cards?" />
-      </Step>
+        </Screen>
+        <Screen id="bank_feed">
+          <Options name="sources.bankFeedMode" checked={UNSURE} choices={[
+            ...BANK_FEED_MODES.map((m) => ({ value: m, label: BANK_FEED_LABELS[m], disabled: m === "automatic" && sources.bankFeeds.length === 0 })),
+            { value: UNSURE, label: "Not sure yet" },
+          ]} />
+        </Screen>
+        <Screen id="previous_software">
+          <Options name="sources.previousSoftware" checked={UNSURE} choices={[
+            ...sources.historyPrograms.map((p) => ({ value: p.key, label: `Yes, from ${p.label}` })),
+            { value: OTHER, label: "Yes, from another program or a spreadsheet" },
+            { value: NONE, label: "No, I'm starting fresh" },
+            { value: UNSURE, label: "Not sure yet" },
+          ]} />
+        </Screen>
 
-      <Step current={step.id} s={byId("sales_tax")}>
-        <YesNo name="collects_sales_tax" legend="Do you collect sales tax on anything?" hint="Many businesses charge it on retail products only. If you're not sure, the questions below can wait." />
-        <Reveal show={collectsMaybe}>
-          <fieldset>
-            <legend>What is your sales tax rate?</legend>
-            <div className="suffix-field">
-              <input id="rate" name="salesTaxRatePercent" aria-label="Sales tax rate (%)" className="num short" inputMode="decimal" placeholder="8.25"
-                pattern="\d{1,2}(\.\d{1,3})?" title="A rate like 8.25" />
-              <span aria-hidden="true">%</span>
-            </div>
-            <p className="hint">Only fills in the sales tax line on the payment form. Nothing is calculated without you. You can add more rates later.</p>
-          </fieldset>
-          <fieldset>
-            <legend>How often do you file sales tax?</legend>
-            <div className="options inline">
-              {SALES_TAX_FILING.map((c) => (
-                <label className="choice" key={c.value}><input type="radio" name="salesTaxFiling" value={c.value} /> {c.label}</label>
-              ))}
-              <label className="choice"><input type="radio" name="salesTaxFiling" value={ASK} defaultChecked /> Ask my preparer</label>
-            </div>
-          </fieldset>
-          <fieldset>
-            <legend>What&apos;s usually taxable?</legend>
-            <div className="options">
-              {TAXABLE_DEFAULTS.map((c) => (
-                <label className="choice" key={c.value}><input type="radio" name="taxableDefault" value={c.value} defaultChecked={c.value === "none"} /> {c.label}</label>
-              ))}
-            </div>
-            <p className="hint">Ticks &quot;Taxable&quot; on new payment lines. You can change it on any line.</p>
-          </fieldset>
-        </Reveal>
-      </Step>
+        <Screen id="tax_gate">
+          <Options name="taxGate" checked="now" choices={[{ value: "now", label: "Answer them now" }, { value: TAX_LATER, label: "Leave them all for my preparer" }]} />
+        </Screen>
+        {(["entity_type", "accounting_basis", "apply_business_use_pct", "tips_in_gross_receipts", "revenue_presentation", "sales_tax_in_gross_receipts"] as const).map(taxScreen)}
 
-      <Step current={step.id} s={byId("team")}>
-        <fieldset>
-          <legend>{terms.teamQuestion}</legend>
-          <div className="options">
-            {teamChoices(terms).map(([v, l]) => (
-              <label className="choice" key={v}>
-                <input type="radio" name="profile.practitioner_arrangement" value={v} required defaultChecked={v === "unsure"} /> {l}
-              </label>
-            ))}
-          </div>
-        </fieldset>
-      </Step>
-
-      <Step current={step.id} s={byId("money")}>
-        <SourcesQuestions choices={sources} />
-      </Step>
-
-      {(["tax_setup", "tax_income"] as const).map((id) => (
-        <Step key={id} current={step.id} s={byId(id)}>
-          {TAX_STEP_QUESTIONS[id].map((k) =>
-            k === "sales_tax_in_gross_receipts"
-              ? <Reveal key={k} show={taxQuestionApplies(answers, k)}><TaxQuestion k={k} /></Reveal>
-              : <TaxQuestion key={k} k={k} />,
-          )}
-        </Step>
-      ))}
-
-      <Step current={step.id} s={byId("records")}>
-        <fieldset>
-          <legend>Flag expenses without a receipt above</legend>
-          <p className="hint">Which expenses need a receipt kept is a question for your preparer. Leave this blank to ask them; until then, every expense without a receipt is flagged.</p>
+        <Screen id="receipt_threshold">
           <div className="suffix-field prefix">
             <span aria-hidden="true">$</span>
             <input id="receiptThreshold" name="receiptThreshold" aria-label="Amount" className="num short" inputMode="decimal" placeholder="75.00"
               pattern="\d{1,7}(\.\d{1,2})?" title="An amount like 75 or 75.00" />
           </div>
-        </fieldset>
-        <fieldset>
-          <legend>Share of profit to set aside for taxes</legend>
-          <p className="hint">The estimate worksheet multiplies profit by this. It isn&apos;t a tax calculation. Leave blank to ask your preparer; until then the worksheet shows profit only.</p>
+        </Screen>
+        <Screen id="set_aside">
           <div className="suffix-field">
             <input id="setAsidePercent" name="setAsidePercent" aria-label="Set-aside rate (%)" className="num short" inputMode="decimal" placeholder="25"
               pattern="100|\d{1,2}(\.\d{1,2})?" title="A rate like 25 or 22.5" />
             <span aria-hidden="true">%</span>
           </div>
-        </fieldset>
-        <fieldset>
-          <legend>Which periods do your estimated payments cover?</legend>
-          <div className="options">
-            {ESTIMATE_PERIOD_CHOICES.map((c) => (
-              <label className="choice" key={c.value}>
-                <input type="radio" name="estimatePeriods" value={c.value} /> {c.label}
-              </label>
-            ))}
-            <label className="choice">
-              <input type="radio" name="estimatePeriods" value={ASK} defaultChecked /> Ask my preparer
-            </label>
-          </div>
-        </fieldset>
-      </Step>
+        </Screen>
+        <Screen id="estimate_periods">
+          <Options name="estimatePeriods" checked={ASK} choices={[...ESTIMATE_PERIOD_CHOICES, { value: ASK, label: "Ask my preparer" }]} />
+        </Screen>
 
-      <Step current={step.id} s={byId("assistance")}>
-        <fieldset>
-          <legend>Which helpers would you like, if any?</legend>
-          <p className="hint">Nothing a helper suggests reaches your books until a person accepts it. Client names and account numbers are removed before anything is sent, and the cost is billed to your own key.</p>
+        <Screen id="assistance">
           <div className="options">
             {AI_FEATURE_KEYS.map((f) => (
-              <label className="choice" key={f}>
-                <input type="checkbox" name={`ai.${f}`} /> {AI_FEATURES[f].label}
-                <span className="hint block">{AI_FEATURES[f].help}</span>
-              </label>
+              <label className="choice" key={f}><input type="checkbox" name={`ai.${f}`} /> {AI_FEATURES[f].label}</label>
             ))}
           </div>
-        </fieldset>
-      </Step>
+        </Screen>
 
-      <Step current={step.id} s={byId("review")}>
-        {forPreparer > 0 && (
-          <p className="notice">
-            {forPreparer === 1 ? "1 answer is" : `${forPreparer} answers are`} set to &quot;Ask my preparer&quot;. balance uses a safe
-            default until you change it, and lists each question in Tax settings so you can print them for your preparer.
-          </p>
-        )}
-        <div className="review-list">
-          {steps.filter((s) => s.id !== "review").map((s) => (
-            <div className="review-group" key={s.id}>
-              <div className="review-head">
-                <h3>{s.title}</h3>
-                <button type="button" className="small" onClick={() => { go(s.id); setBackToReview(true); }} aria-label={`Change ${s.title}`}>
-                  <Pencil size={16} aria-hidden="true" /> Change
+        <Screen id="review">
+          {/* Each row opens its section; the screens there show every answer. */}
+          <ul className="review-list">
+            {sections.map((s) => (
+              <li key={s.id}>
+                <button type="button" onClick={() => { go(steps.find((x) => x.section === s.id)!.id); setChanging(s.id); }}
+                  aria-label={`Change ${s.title}`}>
+                  <span className="review-text">
+                    <span className="review-title">{s.short}</span>
+                    <span className="review-brief">{briefSection(s.id, answers, sources) || "Not sure yet"}</span>
+                  </span>
+                  <ChevronRight size={18} aria-hidden="true" />
                 </button>
-              </div>
-              <dl>
-                {summarizeStep(s.id, answers, sources).map((l) => (
-                  <div key={l.label}><dt>{l.label}</dt><dd className={l.open ? "open" : undefined}>{l.value}</dd></div>
-                ))}
-              </dl>
-            </div>
-          ))}
-        </div>
-        {demoMode && (
-          <fieldset className="sample-data">
-            <legend>Sample data</legend>
+              </li>
+            ))}
+          </ul>
+        </Screen>
+
+        <Screen id="finish">
+          {forPreparer > 0 && (
+            <p className="finish-note">
+              {forPreparer === 1 ? "1 answer is" : `${forPreparer} answers are`} waiting for your preparer. balance uses a safe default
+              for each and lists them in Tax settings, ready to print.
+            </p>
+          )}
+          {demoMode && (
             <div className="options">
               <label className="choice">
                 <input type="checkbox" name="demo" defaultChecked />
-                <span>
-                  Fill this business with sample data
-                  <span className="hint block">
-                  Made-up clients, payments, deposits, expenses and bank lines from January to today, following your answers
-                  above, so every screen has something to show. You can delete it and start over from the banner at the top.
-                  </span>
-                </span>
+                <span>Fill it with sample data<span className="hint block">Made-up clients, payments and expenses from January to today, following your answers. You can remove it from the banner at the top.</span></span>
               </label>
             </div>
-          </fieldset>
-        )}
-      </Step>
+          )}
+        </Screen>
+      </div>
 
       {state.error && <p className="error" role="alert">{state.error}</p>}
       <div className="wizard-nav">
@@ -393,10 +335,13 @@ export function OnboardingForm({ defaultTimeZone, sources, demoMode = false }: {
         <button className="primary" type="submit" disabled={pending}>
           {last
             ? <><Check size={18} aria-hidden="true" /> {pending ? "Setting up…" : "Create the business"}</>
+            : step.id === "welcome" ? <>Begin <ArrowRight size={18} aria-hidden="true" /></>
             : backToReview ? <>Back to review <ArrowRight size={18} aria-hidden="true" /></>
+            : step.id === "review" ? <>Looks right <ArrowRight size={18} aria-hidden="true" /></>
             : <>Next <ArrowRight size={18} aria-hidden="true" /></>}
         </button>
       </div>
     </form>
+    </ScreenCtx.Provider>
   );
 }
