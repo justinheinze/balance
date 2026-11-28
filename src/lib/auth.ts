@@ -1,4 +1,5 @@
 import "server-only";
+import { randomBytes } from "node:crypto";
 import NextAuth from "next-auth";
 import Resend from "next-auth/providers/resend";
 import type { Adapter, AdapterUser, VerificationToken } from "next-auth/adapters";
@@ -16,6 +17,31 @@ import { allowedToSignIn } from "./signup";
 // with `docker compose logs app`). Anyone who can read the log can sign in.
 const linksInLogs = ["on", "true", "1", "yes"].includes((process.env.SIGNIN_LINK_IN_LOGS ?? "").trim().toLowerCase());
 const printLinkLocally = !process.env.AUTH_RESEND_KEY && (process.env.NODE_ENV !== "production" || linksInLogs);
+
+// Every sign-in email carries a link and the same token as a short code. An
+// app installed on an iPhone or Mac keeps its own sign-in, apart from Safari,
+// so a link tapped in Mail signs in Safari, not the app: there, the person
+// types the code instead (src/app/signin). 8 characters from 32 (no I, O, 0
+// or 1) is 40 bits; guesses are limited per address and per network.
+const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+export const SIGNIN_CODE_LENGTH = 8;
+const newCode = () => [...randomBytes(SIGNIN_CODE_LENGTH)].map((b) => CODE_ALPHABET[b % 32]).join("");
+/** What was typed, as the stored code: capitals, without spaces or dashes. */
+export const normalizeSigninCode = (typed: string) => typed.toUpperCase().replace(/[^A-Z0-9]/g, "");
+const showCode = (code: string) => `${code.slice(0, 4)}-${code.slice(4)}`;
+
+const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+function signinEmail(url: string, code: string) {
+  const text = `Sign in to balance:\n${url}\n\nUsing the balance app on your phone or computer? Type this code there instead:\n${showCode(code)}\n\nThe link and code work once and expire in 24 hours. If you didn't ask to sign in, you can ignore this email.\n`;
+  const html = `<div style="font-family:-apple-system,'Segoe UI',sans-serif;color:#1b2a38;max-width:480px;margin:0 auto;padding:24px">
+<p style="font-size:20px;margin:0 0 24px">balance</p>
+<p style="margin:0 0 24px"><a href="${escapeHtml(url)}" style="display:inline-block;background:#2b5f8e;color:#fff;text-decoration:none;padding:12px 20px;border-radius:999px">Sign in to balance</a></p>
+<p style="margin:0 0 8px;color:#56697c">Using the balance app on your phone or computer? Type this code there instead:</p>
+<p style="font-size:28px;letter-spacing:0.12em;margin:0 0 24px;font-family:ui-monospace,Menlo,monospace">${showCode(code)}</p>
+<p style="color:#56697c;font-size:14px;margin:0">The link and code work once and expire in 24 hours. If you didn't ask to sign in, you can ignore this email.</p>
+</div>`;
+  return { text, html };
+}
 
 const toUser = (r: { id: string; email: string; name: string | null; email_verified: Date | null }): AdapterUser => ({
   id: r.id, email: r.email, name: r.name, emailVerified: r.email_verified,
@@ -72,17 +98,28 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   providers: [
     Resend({
       from: process.env.AUTH_EMAIL_FROM ?? "balance <signin@example.com>",
+      generateVerificationToken: newCode,
       ...(printLinkLocally
         ? {
             apiKey: "local-dev-no-email",
-            async sendVerificationRequest({ identifier, url }: { identifier: string; url: string }) {
-              console.log(`\n[balance] Sign-in link for ${identifier} (no AUTH_RESEND_KEY, so it isn't emailed). Open it in your browser:\n${url}\n`);
+            async sendVerificationRequest({ identifier, url, token }: { identifier: string; url: string; token: string }) {
+              console.log(`\n[balance] Sign-in link for ${identifier} (no AUTH_RESEND_KEY, so it isn't emailed). Open it in your browser:\n${url}\nor type this code in the installed app: ${showCode(token)}\n`);
             },
           }
-        : {}),
+        : {
+            async sendVerificationRequest({ identifier, url, token, provider }: { identifier: string; url: string; token: string; provider: { apiKey?: string; from?: string } }) {
+              const res = await fetch("https://api.resend.com/emails", {
+                method: "POST",
+                headers: { Authorization: `Bearer ${provider.apiKey}`, "Content-Type": "application/json" },
+                body: JSON.stringify({ from: provider.from, to: identifier, subject: "Sign in to balance", ...signinEmail(url, token) }),
+              });
+              if (!res.ok) throw new Error("Resend error: " + JSON.stringify(await res.json().catch(() => res.status)));
+            },
+          }),
     }),
   ],
-  pages: { signIn: "/signin", verifyRequest: "/signin?sent=1" },
+  // A used, expired or mistyped link or code lands back on the sign-in page with ?error=Verification.
+  pages: { signIn: "/signin", verifyRequest: "/signin?sent=1", error: "/signin" },
   callbacks: {
     // Who may get a link is the host's choice (SIGNUP, src/core/signup.ts).
     // Anyone refused sees the same "check your email" page as everyone else,

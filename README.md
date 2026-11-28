@@ -475,6 +475,28 @@ lists tax-rule questions for the preparer. The two that record ask the person
 to confirm first and use `request_id`, and a test checks every tool a skill
 names exists.
 
+### Installing it as an app
+
+balance is a progressive web app. Open it in a browser, then:
+
+- **iPhone or iPad (Safari):** Share, then Add to Home Screen.
+- **Mac (Safari):** File, then Add to Dock. **Chrome or Edge:** the install
+  button at the end of the address bar.
+- **Android (Chrome):** the menu, then Install app.
+
+It then opens in its own window with the three-stones icon, a launch screen
+in light or dark, and shortcuts on a long press of the icon (Record a
+payment, Add an expense, Inbox). An installed app on an iPhone or Mac keeps
+its own sign-in apart from Safari, so every sign-in email also carries a
+short code to type in the app instead of tapping the link.
+
+The service worker (`public/sw.js`) keeps only the app's own code, styles,
+fonts and icons on the device, plus a static offline screen. It never keeps
+pages or anything from your books. Browsers only allow it on https or
+`localhost`, so a copy opened at a plain `http://` network address still
+works, just without installing. Icons and launch screens are drawn by
+`node scripts/make-app-icons.mjs` (needs Playwright installed globally).
+
 ### Demo mode
 
 For showing balance before anyone uses it for real. Set `DEMO_MODE=on` and
