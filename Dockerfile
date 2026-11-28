@@ -1,5 +1,5 @@
 # Balance as one container: `docker compose up` (see docker-compose.yml and
-# the README's "Run it with Docker"). The hosted Vercel setup doesn't use this.
+# docs/setup/run-on-your-computer.md). The hosted Vercel setup doesn't use this.
 FROM node:22-slim AS build
 WORKDIR /app
 RUN npm install -g pnpm@10.28.0

@@ -18,85 +18,69 @@ until someone connects one. All of it lives in one place: **Settings, AI**.
 > depends on a tax rule is left as a question for your tax preparer. Use it at
 > your own risk; see [LICENSE](LICENSE).
 
-- [Run it with Docker](#run-it-with-docker) (one command, no web hosting or accounts needed)
-- [Try it on your own machine](#try-it-on-your-own-machine) (for working on the code)
-- [Host your own copy](#host-your-own-copy) (Vercel, Neon, Vercel Blob, Resend)
+> **Not yet tried with real keys:** the Square (card payments) and Plaid
+> (bank feed) connections and the AI helpers are built and tested against
+> fake data only. Expect rough edges if you turn them on. Entering money
+> yourself and importing files don't depend on them.
+
+- [Get started](#get-started): step-by-step guides for people new to all of this
+- [Work on the code](#work-on-the-code)
 - [Settings reference](.env.example)
 - [How it works](#how-it-works)
 
-## Run it with Docker
+## Get started
 
-balance can run entirely on one computer, with no web hosting, email service or
-storage account. You need [Docker Desktop](https://docs.docker.com/get-docker/)
-(Windows, Mac or Linux) and a copy of this repository.
+There are two ways to run balance. Both are free to start, and both have a
+step-by-step guide written for someone who has never installed developer
+tools or put a website online. Each guide says exactly what to install, which
+accounts to make, where to click, and what you should see when a step worked.
 
-```sh
-git clone <this repository> balance && cd balance
-docker compose up -d
-```
-
-The first start takes a few minutes while it builds. It then makes its own
-secrets, sets up the database (migrations and the app's database role, as
-`pnpm db:setup` does) and starts balance at **http://localhost:3000**. Later
-starts take seconds and bring the database up to date after you pull a new
-version (`git pull && docker compose up -d --build`).
-
-**Signing in.** Enter your email address on the sign-in page. Nothing is
-emailed: the link is printed in the app's log instead. Show it with
-
-```sh
-docker compose logs app
-```
-
-and open the last "Sign-in link" in your browser. The first account is yours;
-add others under Settings, Members (they get their links the same way). To
-email links instead, put `AUTH_RESEND_KEY` and `AUTH_EMAIL_FROM` in a `.env`
-file next to `docker-compose.yml` (see [Resend](#3-set-up-sign-in-email-resend)).
-
-**Your data** lives in two Docker volumes that survive restarts and upgrades:
-`balance-db` (the books) and `balance-data` (receipts, year-end packages and
-the generated secrets). `docker compose down` stops balance and keeps both.
-Back them up like any important file; losing `balance-data` means re-entering
-connected-source logins and AI keys, and losing the receipts. Adding `-v` to
-`docker compose down` deletes both volumes for good.
-
-**Settings** go in a `.env` file next to `docker-compose.yml`, using the names
-in [.env.example](.env.example). The ones the Docker setup reads:
-
-| Setting | Default | What it does |
+| | **On your own computer** | **Online** |
 | --- | --- | --- |
-| `DEMO_MODE` | off | `on` offers a year of made-up sample books at the end of onboarding |
-| `SIGNUP` | invite | `open` lets anyone who can reach it create an account |
-| `BALANCE_PORT` | 3000 | the port on this computer |
-| `APP_URL` | http://localhost:3000 | the address you open it at, if not that |
-| `AUTH_RESEND_KEY`, `AUTH_EMAIL_FROM` | empty | email sign-in links instead of logging them |
-| `POSTGRES_PASSWORD` | balance | the database owner's password; set it before the first start |
+| Guide | [Run balance on your own computer](docs/setup/run-on-your-computer.md) | [Put balance online](docs/setup/host-it-online.md) |
+| Good for | Trying it out, or one person keeping their own books on one computer | A business where people use it from phones and other computers |
+| You install | Docker Desktop and Git | Git, Node.js and pnpm (for setup and updates only) |
+| Accounts you make | None | GitHub, Neon (database), Vercel (hosting and receipt storage), Resend (sign-in emails) |
+| Optional | | A domain name you own, so sign-in emails can go to anyone |
+| Time the first time | About an hour, mostly downloads | One to two hours |
+| Sign-in links | Shown in balance's log, not emailed | Emailed, with a short code |
+| Opens from | That computer only, while it's on | Anywhere, on any device, and installs as an app |
+| Square and Plaid feeds | Once a day or on "Sync now" | Within minutes |
+| Backups | Up to you (the guide shows how) | Your database provider keeps a recent history |
 
-**What works offline:** everything you enter yourself. Payments and expenses,
-receipts (stored on disk and read on your own machine), importing CSV
-files and Microsoft Money, Quicken or OFX history, reports, sales tax,
-practitioners, packages, gift cards, the year-end package, and demo mode.
+**Limits of running it on your own computer**, in short: balance only runs
+while that computer is on and Docker Desktop is open; other devices can't
+install it or reach it away from home; nothing is emailed; Square and Plaid
+feeds update daily (11:00 UTC, if it's running then) or when you press Sync
+now, because they can't reach a home computer to send updates; AI assistants
+on the web, such as Claude or ChatGPT, can't connect to it; and year-end
+share links only open on that computer. Everything you enter yourself works
+without the internet. The [guide](docs/setup/run-on-your-computer.md#what-you-give-up-by-running-it-at-home)
+explains each.
 
-**What needs the internet or more setup:**
+**Online**, after creating the database and a sign-in email key, the button
+below copies balance into your GitHub account, creates the receipt storage,
+asks for your settings and puts it online. Follow
+[the guide](docs/setup/host-it-online.md) for what to paste where; the button
+alone isn't enough, because the database has to be set up from your computer
+first.
 
-- **AI helpers** call the provider you add a key for under Settings, AI. They
-  stay off until you do, and balance works fully without them.
-- **Square and Plaid feeds** need the provider's keys (see
-  [Optional extras](#optional-extras)) and an internet connection. Their
-  webhooks can't reach a computer at home, so new activity arrives with the
-  daily sync (the `cron` container runs it at 11:00 UTC) or when you press
-  Sync now under Settings, Sources, rather than within minutes.
-- **Connected assistants (MCP)** and **share links** for the year-end package
-  only work for people who can reach this computer's address.
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fjustinheinze%2Fbalance&project-name=balance&repository-name=balance&env=DATABASE_URL%2CAUTH_SECRET%2CCONNECTION_SECRETS_KEY%2CCRON_SECRET%2CVAPID_PUBLIC_KEY%2CVAPID_PRIVATE_KEY%2CAUTH_RESEND_KEY%2CAUTH_EMAIL_FROM&envDescription=Your%20app%20database%20connection%20%28from%20Neon%29%2C%20the%20secrets%20pnpm%20env%3Ainit%20wrote%20into%20.env.local%2C%20and%20your%20Resend%20key%20and%20sender.&envLink=https%3A%2F%2Fgithub.com%2Fjustinheinze%2Fbalance%2Fblob%2Fmain%2Fdocs%2Fsetup%2Fhost-it-online.md%23step-7-deploy-with-the-button&stores=%5B%7B%22type%22%3A%22blob%22%2C%22access%22%3A%22private%22%7D%5D)
 
-Running it for other people on your network or the internet is possible, but
-then put it behind HTTPS, set `APP_URL` to that address, add a Resend key so
-links aren't in the log, and change `POSTGRES_PASSWORD`. For a shared copy,
-[hosting it](#host-your-own-copy) is simpler.
+After signing in, [Your first steps in balance](docs/setup/first-steps.md)
+covers setting up your business, sample data, bringing in your history from
+**Microsoft Money**, Quicken, QuickBooks or bank downloads, and installing it
+as an app. Each guide also explains how to get newer versions later.
 
-## Try it on your own machine
+Who can sign up: every copy is **invite-only** unless you set `SIGNUP=open`.
+The first account on a new copy is let in and becomes its owner, and owners
+add others under Settings, Members. See
+[Who can sign up](docs/setup/host-it-online.md#who-can-sign-up).
 
-For working on the code itself.
+## Work on the code
+
+For developers changing balance itself. Everyone else, see
+[Get started](#get-started).
 
 
 You need [Node.js](https://nodejs.org) 22, [pnpm](https://pnpm.io/installation)
@@ -125,160 +109,6 @@ owner role that can create roles, then set `DATABASE_URL_OWNER` to it and
 `DATABASE_URL` to `postgres://ledger_app_login:<any password>@<same host>/<same db>`
 in `.env.local` before running `pnpm db:setup`. A free
 [Neon](https://neon.tech) database works too.
-
-## Host your own copy
-
-The recommended stack, which is what balance was built and tested on. Each has
-a free tier that's enough for trying it out. You'll create your own account on
-each; nothing is shared with anyone else's copy.
-
-| Piece | Recommended | What it does |
-| --- | --- | --- |
-| App hosting | [Vercel](https://vercel.com) | Runs the Next.js app and the daily sync job |
-| Database | [Neon](https://neon.tech) | Postgres 16 or newer |
-| File storage | Vercel Blob | Private storage for receipt photos and PDFs |
-| Email | [Resend](https://resend.com) | Sends sign-in links |
-
-Other hosts work if they run Next.js and Postgres; the code talks to them only
-through standard connection strings and environment variables.
-
-### 1. Get the code into your own GitHub
-
-Fork this repository, or push a clone of it to a new repository of your own.
-Vercel deploys from your copy.
-
-### 2. Create the database (Neon)
-
-1. Sign up at [neon.tech](https://neon.tech) and create a project (Postgres 16
-   or newer, in the region closest to you; for Vercel's default region pick
-   AWS US East).
-2. On the project dashboard, choose **Connect** and copy the connection string.
-   That's your owner connection: `DATABASE_URL_OWNER`.
-3. Make the app's connection, `DATABASE_URL`: take the **pooled** connection
-   string and replace the user name and password with `ledger_app_login` and a
-   new password of your choosing. Letters and numbers only keeps it simple;
-   `openssl rand -hex 16` makes a good one. For example:
-   `postgres://ledger_app_login:Choose4LongPassword@ep-xxx-pooler.us-east-1.aws.neon.tech/neondb?sslmode=require`
-4. On your machine, with the code cloned and `pnpm install` done:
-
-   ```sh
-   pnpm env:init               # creates .env.local and fills in generated secrets
-   ```
-
-   Paste both connection strings into `.env.local`, then:
-
-   ```sh
-   pnpm db:setup
-   ```
-
-   This creates every table and security rule, creates `ledger_app_login` with
-   your password, and checks it can't bypass row-level security. It's safe to
-   run again, and you run it again after pulling new code that adds migrations.
-
-Don't create `ledger_app_login` in the Neon console: roles made there join an
-admin group, and the app's role must not be able to skip the row-level
-security that keeps each business's books separate. `pnpm db:setup` checks for
-this and stops if the role has any way around it.
-
-### 3. Set up sign-in email (Resend)
-
-1. Sign up at [resend.com](https://resend.com), add a domain you own under
-   **Domains**, and add the DNS records it shows until the domain is verified.
-2. Create an API key under **API Keys** (sending access is enough).
-3. Pick a sender on that domain, such as `balance <signin@yourdomain.com>`.
-
-No domain? Use Resend's test sender, `balance <onboarding@resend.dev>`. It can
-only email the address you signed up to Resend with, which is fine if you're
-the only one signing in.
-
-### 4. Deploy (Vercel)
-
-1. Sign up at [vercel.com](https://vercel.com) and **Add New, Project**, then
-   import your GitHub copy. The defaults (Next.js, pnpm) are right.
-2. Before the first deploy, open **Environment Variables** and add these, using
-   the values from your `.env.local` for the generated ones:
-
-   | Name | Value |
-   | --- | --- |
-   | `DATABASE_URL` | the `ledger_app_login` connection string from step 2 |
-   | `AUTH_SECRET` | from `.env.local` |
-   | `CONNECTION_SECRETS_KEY` | from `.env.local` |
-   | `CRON_SECRET` | from `.env.local` |
-   | `AUTH_RESEND_KEY` | your Resend API key |
-   | `AUTH_EMAIL_FROM` | your sender, e.g. `balance <signin@yourdomain.com>` |
-   | `DEMO_MODE` | `on` if you want the sample data offer; leave it out for real use |
-   | `SIGNUP` | `open` to let anyone create an account; leave it out to keep it invite-only (see [Who can sign up](#who-can-sign-up)) |
-
-   Don't add `DATABASE_URL_OWNER` to Vercel. The deployed app should never hold
-   the owner role.
-3. Deploy. When it's done, open the **Storage** tab, create a **Blob** store
-   with **private** access, and connect it to the project. That sets
-   `BLOB_READ_WRITE_TOKEN`. Redeploy so the app picks it up.
-4. Open your site, sign in with your email, and go through onboarding. The
-   first account on a new copy is always let in, so do this before you share
-   the address.
-
-Optional: add your own domain under **Settings, Domains**, and set `APP_URL`
-to it if you'll connect a card processor or bank feed.
-
-### Who can sign up
-
-Signing in is by emailed link, and the same link creates a new account. Then
-the person goes through onboarding and sets up their own business. You choose
-who may do that with `SIGNUP`:
-
-- **Invite-only (the default, `SIGNUP` left out):** the first account on your
-  copy, anyone an owner adds under **Settings, Members**, and the addresses in
-  `SIGNUP_ALLOWED_EMAILS` (addresses or whole domains such as
-  `@yoursalon.com`). Anyone else who asks for a link sees the usual "check your
-  email" page, but no email is sent.
-- **Open (`SIGNUP=open`):** anyone can sign up, which is what you want if
-  other businesses will use your copy. Share `https://<your site>/signup`.
-
-Either way, each address can ask for 5 links an hour and each network 30, so
-nobody can run up your Resend bill. People who already have an account can
-always set up another business from the business picker.
-
-### Preview deploys get their own database
-
-Vercel builds a preview for every pull request or branch, and by default it
-uses the same settings as production, including the database. Keep previews
-away from real books with a Neon branch:
-
-1. In Neon, open your project, **Branches, Create branch**, name it `preview`,
-   from your main branch. It starts as a copy of production.
-2. Make its app connection the same way as in step 2 above (the **pooled**
-   string for the `preview` branch, with `ledger_app_login`). On a branch the
-   role already exists with production's password; to give previews a
-   different one, run `ALTER ROLE ledger_app_login PASSWORD '...'` in that
-   branch's SQL editor.
-3. In Vercel, edit `DATABASE_URL` so it applies to **Production** only, then
-   add a second `DATABASE_URL` for **Preview** with the branch's string.
-4. When new code adds migrations, run `pnpm db:setup` for the `preview`
-   branch too (set `DATABASE_URL_OWNER` and `DATABASE_URL` in `.env.local` to
-   that branch's strings for the run). To start previews over from a fresh
-   copy of production, use **Reset from parent** on the branch in Neon.
-
-Previews still share the Blob store, so don't delete receipts from a preview.
-
-### Optional extras
-
-- **Card processor and bank feeds (Square, Plaid):** only needed if a business
-  connects them. Create developer apps with each, then set the variables in
-  the Optional section of [`.env.example`](.env.example). Their sandbox modes
-  work with fake data.
-- **AI (optional):** nothing to set up on the server, and balance works fully
-  without it. A business that wants the helpers adds its own AI provider key
-  in balance under **Settings, AI, Helpers and AI keys**; connecting an
-  assistant app needs no key at all.
-- **Daily sync:** `vercel.json` schedules `/api/cron/sync` once a day; Vercel
-  runs it automatically with `CRON_SECRET`.
-
-### Updating
-
-Pull the latest code into your copy, run `pnpm db:setup` with your
-`.env.local` (it applies only new migrations), then push so Vercel redeploys.
-Run the database step first, since new code can depend on new tables.
 
 ## How it works
 

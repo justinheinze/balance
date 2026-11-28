@@ -1,0 +1,129 @@
+# Your first steps in balance
+
+Once you've signed in for the first time, whether
+[on your own computer](run-on-your-computer.md) or
+[online](host-it-online.md), this is what comes next.
+
+## Set up your business
+
+balance starts with **Let's set up your books**: a few short questions, one
+at a time, taking about three minutes. They decide which screens and
+categories you see, so balance fits how your business works instead of
+showing everything:
+
+- what the business is called and what kind of business it is (a wellness
+  center, a salon, a home-based practice and so on), which picks the starting
+  categories and wording;
+- how clients pay (card processor, cash and checks, transfers), and whether
+  you want an automatic bank feed;
+- whether you sell products and collect sales tax;
+- how the business is set up for tax, which decides the questions balance
+  saves for your tax preparer;
+- **whether you're bringing records over from another program**, such as
+  Microsoft Money;
+- whether you want the optional AI helpers (they stay off unless you say yes
+  and add a key).
+
+"Not sure yet" is always an answer, and everything can be changed later under
+**Settings**. The last step shows your answers to review before you finish.
+
+**Sample data.** If demo mode is on, the last step offers **Fill it with sample
+data**. Leave it ticked to get about a year of made-up books to
+click through. A sample business shows a banner on every page, and its
+**Start over** button deletes it and everything in it so you can set up your
+real business. Real businesses are never affected. You can also have several
+businesses: the business name at the top switches between them.
+
+## Bring in your Microsoft Money history
+
+If you answered "Yes, from Microsoft Money" during setup, **Today** shows a
+**Bring in your history** reminder. You can also find it any time under
+**Import**, **Bring in your history**.
+
+**1. Get the files out of Money.** In Money, choose **File**, **Export**,
+**Loose QIF**. Export each account to its own file, and name each file after
+the account (for example `Business checking.qif`). Money can't export loan or
+investment accounts, and it has no other export that keeps categories.
+
+**2. Bring them into balance.** On the **Bring in your history** screen, add
+the files. balance reads them and lists every account and every category it
+found (such as "Bills:Telephone"), with how many transactions and the totals.
+
+**3. Match things up.** balance guesses a match from the names, and you
+confirm each one:
+
+- each account goes to a balance account, a new one, or is left out (for
+  example a personal account);
+- each category becomes one of your balance categories, a transfer between
+  your own accounts, an owner draw, "not business", or "leave in the inbox"
+  to decide line by line.
+
+**4. Bring it in.** Every transaction becomes a bank line, recorded as an
+expense or a client payment, or set aside with the reason. Anything unclear,
+such as a split that mixes business and personal, waits in the **Inbox** for
+you. Your choices are remembered, so the next file only asks about new
+categories, and bringing in the same file twice never adds anything twice.
+
+Opening balances, investments and addresses aren't brought in, and long
+numbers in payees and memos are hidden. Files can be up to 5 MB each.
+
+The same screen reads files from **Quicken** (File, Export, QIF File),
+**QuickBooks** (the Transaction Detail by Account report, saved as CSV), and
+**OFX or QFX** downloads from most banks and card issuers. Bank downloads
+have no categories, so those lines wait in the Inbox to be sorted. Any other
+CSV file comes in through **Import**, **Import a file**.
+
+## Day to day
+
+- **Payment** and **Expense** at the top record money in and out. Expenses can
+  have a receipt photo or PDF attached.
+- **Inbox** collects things that need a decision: bank lines to sort,
+  receipts to attach, imports to check.
+- **Reports** has profit and loss, sales tax and the rest; **Export** builds
+  the year-end package for your tax preparer.
+- **Settings, Members** adds people: a bookkeeper, front desk staff, or your
+  tax preparer with read-only access. They sign in with their own email.
+
+balance records and organizes numbers. Anything that depends on a tax rule
+is saved as a question for your tax preparer, not answered.
+
+## Install it as an app
+
+balance can live on your phone's home screen or in your computer's dock like
+any other app. Open it in a browser, then:
+
+- **iPhone or iPad (Safari):** Share, then **Add to Home Screen**.
+- **Android (Chrome):** the menu, then **Install app**.
+- **Mac (Safari):** File, then **Add to Dock**.
+- **Chrome or Edge on a computer:** the install button at the right end of
+  the address bar.
+
+On an installed app, the sign-in email's short code is easier than its link:
+type the code into the app. Once installed, balance can also save a payment
+or expense when you're offline and send it when you're back, and send
+notifications (Settings, Notifications).
+
+Phones and other computers can only install balance from a copy that's
+[online](host-it-online.md) (an `https://` address). A copy
+[on your own computer](run-on-your-computer.md) can be installed on that
+computer only.
+
+## Optional extras
+
+None of these is needed. balance works fully without them.
+
+- **AI helpers** read receipts, suggest categories and answer questions about
+  your books. Turn them on under **Settings, AI** and add your own key from an
+  AI provider; you pay the provider directly, with a monthly spending cap in
+  balance (default $10). Client names are replaced with codes before anything
+  is sent. **These haven't been tried with real keys yet.**
+- **Connected assistants** let an AI assistant read (or, if you allow it,
+  record into) your books, under **Settings, AI, Connected assistants**. They
+  need an online copy unless the assistant runs on the same computer.
+- **Square (card payments) and Plaid (bank feeds)** bring in activity
+  automatically. Each needs a free developer account with that company and
+  keys added to your copy's settings (`SQUARE_...` and `PLAID_...`, described
+  in [.env.example](../../.env.example)), then **Settings, Money sources** to
+  connect. Use their "sandbox" (test) mode first. **These haven't been tried
+  with real keys yet**, so expect rough edges, and importing files from your
+  bank is always available instead.

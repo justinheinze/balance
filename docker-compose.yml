@@ -15,6 +15,10 @@
 #
 # Settings go in a `.env` file next to this one (see .env.example); the ones
 # read here are listed under `environment`.
+# Always "balance", whatever the folder is called, so the data volumes keep
+# the same names (balance_balance-db, balance_balance-data).
+name: balance
+
 services:
   db:
     image: postgres:16
