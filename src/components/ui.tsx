@@ -109,7 +109,7 @@ export function Stat({ amount, currency }: { amount: number; currency: string })
 /** Three stacked stones: the books, balanced. */
 export function BrandMark() {
   return (
-    <svg className="brand-mark" viewBox="0 0 64 64" fill="currentColor" aria-hidden>
+    <svg className="brand-mark" viewBox="10.5 12.5 43 43.8" fill="currentColor" aria-hidden>
       <path fillRule="evenodd" d="M11.00 47.00a21.00 8.80 0 1 0 42.00 0a21.00 8.80 0 1 0 -42.00 0ZM14.20 46.02a18.20 6.28 0 1 0 36.40 0a18.20 6.28 0 1 0 -36.40 0ZM15.60 31.20a15.20 7.00 0 1 0 30.40 0a15.20 7.00 0 1 0 -30.40 0ZM18.60 30.29a12.60 4.66 0 1 0 25.20 0a12.60 4.66 0 1 0 -25.20 0ZM23.20 18.40a10.00 5.40 0 1 0 20.00 0a10.00 5.40 0 1 0 -20.00 0ZM25.90 17.59a7.70 3.33 0 1 0 15.40 0a7.70 3.33 0 1 0 -15.40 0Z" />
     </svg>
   );
