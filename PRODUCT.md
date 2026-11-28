@@ -43,4 +43,4 @@ No real customer data, testimonials or metrics. Do not invent any.
 4. Same vocabulary on every screen, so new screens feel already known.
 
 ## Accessibility & Inclusion
-WCAG 2.2 AA contrast, 48px touch targets, full keyboard use, visible focus, respects reduced motion and dark mode. Body text is 16px or larger in Geist at light weights; a screen reads at a glance through size and one big number, not bold type.
+WCAG 2.2 AA contrast, 48px touch targets, full keyboard use, visible focus, respects reduced motion and dark mode. Body text is 16px or larger in Avenir Next (Nunito Sans where it isn't installed) at light weights; a screen reads at a glance through size and one big number, not bold type.

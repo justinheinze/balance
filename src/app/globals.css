@@ -46,9 +46,9 @@
   --space-5: 24px; --space-6: 32px; --space-7: 48px;
   --shadow: none;
   --shadow-raised: 0 8px 24px rgb(18 27 36 / 0.14), 0 1px 3px rgb(18 27 36 / 0.08);
-  /* Type: Geist at light weights */
-  --font: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --w-body: 400; --w-ui: 450; --w-head: 480; --w-strong: 550;
+  /* Type: Avenir Next where the device has it (Apple), Nunito Sans (self-hosted, OFL) elsewhere */
+  --font: "Avenir Next", "Avenir", "Nunito Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --w-body: 400; --w-ui: 500; --w-head: 500; --w-strong: 600;
   --text-xs: 0.8125rem;  /* 13 */
   --text-sm: 0.875rem;   /* 14 */
   --text-md: 1rem;       /* 16 */
@@ -80,9 +80,9 @@
 }
 
 @font-face {
-  font-family: "Geist";
-  src: url("./fonts/Geist-latin.woff2") format("woff2");
-  font-weight: 100 900;
+  font-family: "Nunito Sans";
+  src: url("./fonts/NunitoSans-latin.woff2") format("woff2");
+  font-weight: 200 1000;
   font-display: swap;
 }
 

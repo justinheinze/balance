@@ -46,10 +46,12 @@ nothing in it should point at one kind of business.
 | `--warn-soft`, `--warn-ink` | `#f6efe2`, `#6f5220` | `#35291a`, `#ecd3a6` | Needs a look: notices, `badge warn`, `mark` |
 | `--danger`, `--danger-soft` | | | Errors, remove actions |
 
-**Type.** One family, Geist (self-hosted variable font, OFL) at light weights:
-`--w-body` 400 for text, `--w-ui` 450 for labels, buttons and links, `--w-head`
-480 for headings and big numbers, `--w-strong` 550 for the rare emphasis.
-Don't go above 550. Scale: 13, 14, 16, 20, 28, 36 px as `--text-xs` through
+**Type.** Avenir Next, which Apple devices already have installed. Avenir Next
+is a licensed font, so the repo doesn't ship it: other devices fall back to
+Nunito Sans (self-hosted variable font, OFL), the closest free match. Weights:
+`--w-body` 400 for text, `--w-ui` 500 (Avenir Next Medium) for labels, buttons
+and links, `--w-head` 500 for headings and big numbers, `--w-strong` 600
+(Demi Bold) for the rare emphasis. Don't go above 600. Scale: 13, 14, 16, 20, 28, 36 px as `--text-xs` through
 `--text-2xl`, plus `--text-stat` 56 px for a page's big number. Inputs stay at
 16 px so phones don't zoom. Amounts use tabular figures, right-aligned.
 
