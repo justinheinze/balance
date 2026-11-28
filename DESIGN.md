@@ -1,63 +1,74 @@
-# Balance design system: "Spa towel stripe"
+# Balance design system: "Day book"
 
-The look every screen shares. New screens (Phase 2 and later) use these tokens and
-classes as they are; add to this file before adding a new pattern.
+The look every screen shares. New screens use these tokens and classes as they
+are; add to this file before adding a new pattern.
 
 All styles live in `src/app/globals.css`. Shared React pieces live in
 `src/components/ui.tsx`. Icons come from `lucide-react`, 18 to 24 px, never emoji.
 
 ## The idea
 
-A spa's linen closet: crisp white towels with a woven band. The ground is cool
-linen, the shell (desktop side rail, phone header) is deep eucalyptus, and the
-woven band appears as a **two-line stripe on every total** (a CSS `double` border).
-That stripe is the one signature; everything else is a plain, familiar working
-tool. Do not add more decoration.
+An appointment book that does the math. Balance is used by one owner between
+clients, so it should feel like the book on the front desk, not like software:
+blue-black ink on cool paper, sheets with ruled lines, and a **yellow
+highlighter** that marks whatever still needs a look (unmatched, unconfirmed,
+waiting on the preparer, the page you're on). Totals take the bookkeeper's
+**double underline**. That's the whole vocabulary. There is no colored chrome:
+the side rail and phone header are the page itself, set off by a ruled line.
+
+It works for any appointment business (salons, wellness, fitness, nails), so
+nothing in it should point at one kind of business.
 
 ## Tokens
 
 | Token | Light | Dark | Use |
 | --- | --- | --- | --- |
-| `--ground` | `#f4f6f4` | `#0e1513` | Page background |
-| `--surface` | `#ffffff` | `#151d1b` | Panels, inputs |
-| `--surface-sunk` | `#eef2f0` | `#1a2421` | Table headers, hover, disabled |
-| `--ink` | `#16201d` | `#e6eeeb` | Text |
-| `--ink-muted` | `#51605a` | `#a3b2ac` | Secondary text, hints (6.3:1) |
-| `--ink-faint` | `#6b7a74` | `#85958f` | Placeholders only |
-| `--line` / `--line-strong` | `#dde4e1` / `#b9c6c1` | `#2a3632` / `#3d4c47` | Dividers / input borders |
-| `--shell` | `#1d4a42` | `#10231f` | Side rail, phone header |
-| `--accent` | `#1d6253` | `#7fcdb6` | Primary buttons, links, selection, current tab |
-| `--accent-soft` | `#e3f0eb` | `#17302a` | Selected option, success notice, "ok" badge |
-| `--stripe` | `#1d4a42` | `#7fcdb6` | The total stripe |
+| `--ground` | `#f4f6f9` | `#10142a` | The page, rail and header |
+| `--surface` | `#fdfdfe` | `#161b35` | Sheets (panels), inputs |
+| `--surface-sunk` | `#eceff5` | `#1d2343` | Hover, disabled, quiet blocks |
+| `--ink` | `#1c2763` | `#e4e8f8` | Text and headings |
+| `--ink-muted` | `#4f5986` | `#a9b0d2` | Secondary text, hints (6.6:1) |
+| `--ink-faint` | `#69729c` | `#8b93bb` | Placeholders only |
+| `--line` / `--line-strong` | `#dfe3ee` / `#c2c9db` | `#272e55` / `#3a4373` | Ruled lines / input borders, the rail's edge |
+| `--hi` | `#fff27a` | `#f3e45c` | The highlighter: current nav item, selected option, "needs a look" badges, `mark` |
+| `--hi-soft` | `#fff7b8` | `#3d3a1c` | Notices that need attention |
+| `--hi-ink` | `#1c2763` | `#1c2763` | Text on the highlighter (dark in both themes) |
+| `--accent` | `#1c2763` | `#cdd4ff` | Primary buttons and links: actions are written in ink |
+| `--accent-soft` | `#e6e9f5` | `#252c55` | Success notices, the sample-business banner |
+| `--stripe` | `#1c2763` | `#cdd4ff` | The double underline on totals |
+| `--margin` | `#d4473d` | `#e86a5f` | The red margin rule. Reserved for the "now" line on Today. |
 | `--danger`, `--danger-soft` | | | Errors, remove actions |
-| `--warn-ink`, `--warn-soft` | | | Needs attention: unconfirmed, missing |
 
-Color strategy is restrained: neutrals plus eucalyptus. The accent is for
-actions, selection and state, never decoration. Red and amber appear only where
-they mean something.
+Color strategy: ink and paper, plus one highlighter. Yellow always means "look
+at this" or "you are here", never decoration. The red margin rule is used once.
+Don't add a third accent.
 
-**Type.** One family, Atkinson Hyperlegible Next (self-hosted, OFL), with
-tabular numerals on every amount. Scale (1.2): 13, 15, 16, 19, 23, 28 px as
-`--text-xs` through `--text-2xl`. Inputs stay at 16 px so phones don't zoom.
+**Type.** One family, Schibsted Grotesk (self-hosted, OFL), 800 for headings,
+600 for labels and links, 400 for text. Scale (1.25): 13, 15, 16, 20, 25, 34 px
+as `--text-xs` through `--text-2xl`. Inputs stay at 16 px so phones don't zoom.
+Amounts use the face's proportional figures, right-aligned: its tabular set
+spaces out the colon and decimal point, which reads badly in times and money.
 
 **Space.** `--space-1` to `--space-7`: 4, 8, 12, 16, 24, 32, 48. Panels pad 24
 (16 on phones). Touch targets are at least 48 px tall.
 
-**Shape.** `--radius-sm` 8 px for controls, `--radius` 12 px for panels, pills
-for badges and the month switcher. Shadows are soft and offset, never colored.
+**Shape.** Buttons are pills (`--pill`), sheets and inputs have small corners
+(`--radius-sm` 6 px, `--radius` 10 px for the More sheet), badges and notices
+are nearly square like a sticky tab. No shadows on sheets; only the More sheet
+floats (`--shadow-raised`).
 
-**Motion.** 150 to 200 ms, `--ease` (exponential ease out), only for state:
-hover, focus, the "More" sheet opening. Reduced motion turns it off.
+**Motion.** 150 to 200 ms, `--ease`, only for state: hover, focus, the "More"
+sheet opening. Reduced motion turns it off.
 
 ## Layout
 
 - `src/app/b/[businessId]/layout.tsx` + `AppNav.tsx` build the shell. Desktop
-  (960 px and up): eucalyptus side rail with, top to bottom, two quiet
+  (960 px and up): a paper side rail ruled off from the content with, top to bottom, two quiet
   "+ Payment" / "+ Expense" buttons, the daily loop with no label (Today, Inbox,
   Payments, Expenses, Reports), a "Tracking" group holding only what onboarding
   turned on (Practitioners, Packages, Gift cards, Deposits, Bank), and a smaller
   foot under a hairline (Import, Export, Settings, Sign out). Phone and tablet:
-  eucalyptus header with the business name, and a bottom tab bar with Today,
+  a paper header with the business name, and a bottom tab bar with Today,
   Payment, Expense, Reports and More; the More sheet repeats the rail's groups in
   two columns so it fits without scrolling.
   Settings is one entry: `/settings` is a hub (`LinkList`) built from
@@ -85,13 +96,14 @@ hover, focus, the "More" sheet opening. Reduced motion turns it off.
 | Report page | `BackLink` to Reports, `PageHeader`, a `print-only` h2 with the period, `PeriodNav`, a `p.notice` for anything unconfirmed with the preparer, then one panel per section with `tr.sum` totals. |
 | Panel | `<section className="card">` with an `h2` first. Never nest panels. |
 | Table | Inside a panel it bleeds to the panel edges. `th`/`td` with `className="num"` for amounts, `nowrap` for dates. |
-| Total | `<div className="total">` in forms, `<tr className="sum">` in tables (`sum net` for the bottom line). This draws the stripe. |
+| Total | `<div className="total">` in forms, `<tr className="sum">` in tables (`sum net` for the bottom line). This draws a ruled line above and double-underlines the figure. |
 | Buttons | default (secondary), `primary`, `danger`, `link`, `small`. Icon first, then a verb. One primary per screen area. |
 | Form field | `label` + input/select; `p.hint` under it for help. |
 | Question with options | `fieldset` + `legend` + `div.options` of `label.choice`; add `inline` for short answers like Yes/No/Not sure. |
 | Repeating lines | `div.entry-line` > `div.row` (field, amount, remove button with `className="remove"` and an `X` icon), then `div.sub` for secondary fields. `div.add-row` for the add buttons. |
 | Form submit | `div.submit-bar` with the primary button; it goes full width on phones. |
-| Messages | `p.notice` (needs attention), `p.notice.ok` (done), `p.error` with `role="alert"`. |
+| Messages | `p.notice` (needs attention, on the soft highlighter), `p.notice.ok` (done), `p.error` with `role="alert"`. |
+| Highlight a few words | `<mark>` around the words that need a look, inside running text. Don't highlight whole paragraphs. |
 | Long hint | `span.hint.block` (or `.choice .hint.block`) puts a hint on its own line under a label or option. |
 | Setup steps | `ul.source-steps` of `li.source-step`: an icon, a title, one line on what happens, and the step's button on the right. Connected sources are `div.source-conn` cards with status, last sync and Sync / Disconnect. |
 | Review items | `ul.inbox-items` of `li.inbox-item`: date, description and amount on top, then the actions (one primary, the rest secondary), then a small "Set aside" form with a reason. Group items under an `h2` per kind with a count. |
@@ -112,7 +124,7 @@ hover, focus, the "More" sheet opening. Reduced motion turns it off.
 
 ## Don'ts
 
-- No new colors, fonts or shadows outside the tokens.
+- No new colors, fonts or shadows outside the tokens. Yellow only means "look at this" or "you are here".
 - No cards inside cards, no colored side bars on boxes, no gradients, no emoji icons.
 - No eyebrow labels above headings.
 - No modals for ordinary tasks; keep work inline.

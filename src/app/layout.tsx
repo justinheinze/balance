@@ -3,15 +3,15 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: { default: "Balance", template: "%s · Balance" },
-  description: "Tax-ready bookkeeping for a wellness center",
+  description: "Tax-ready bookkeeping for small service businesses",
 };
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#1d4a42" },
-    { media: "(prefers-color-scheme: dark)", color: "#10231f" },
+    { media: "(prefers-color-scheme: light)", color: "#f4f6f9" },
+    { media: "(prefers-color-scheme: dark)", color: "#10142a" },
   ],
 };
 

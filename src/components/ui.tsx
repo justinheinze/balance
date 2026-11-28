@@ -94,13 +94,13 @@ export function LinkList({ items }: { items: { href: string; title: string; desc
   );
 }
 
-/** The woven two-line mark, as a small logo. */
+/** An ink page with a highlighter stroke across it, as a small logo. */
 export function BrandMark() {
   return (
     <svg className="brand-mark" viewBox="0 0 26 26" aria-hidden>
-      <rect width="26" height="26" rx="7" fill="currentColor" />
-      <rect x="0" y="15" width="26" height="2" fill="var(--shell)" />
-      <rect x="0" y="19" width="26" height="2" fill="var(--shell)" />
+      <rect width="26" height="26" rx="6" fill="currentColor" />
+      <rect x="5" y="14" width="16" height="6" rx="1" fill="var(--hi)" />
+      <rect x="5" y="7" width="11" height="2" rx="1" fill="var(--ground)" />
     </svg>
   );
 }

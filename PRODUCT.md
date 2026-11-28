@@ -43,4 +43,4 @@ No real customer data, testimonials or metrics. Do not invent any.
 4. Same vocabulary on every screen, so new screens feel already known.
 
 ## Accessibility & Inclusion
-WCAG 2.2 AA contrast, 48px touch targets, full keyboard use, visible focus, respects reduced motion and dark mode. The typeface was chosen for legibility at a glance (Atkinson Hyperlegible Next).
+WCAG 2.2 AA contrast, 48px touch targets, full keyboard use, visible focus, respects reduced motion and dark mode. Body text is 16px or larger in Schibsted Grotesk, with heavy headings so a screen reads at a glance.
