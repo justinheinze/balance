@@ -1,5 +1,6 @@
 // Shared building blocks for the Balance visual system. See DESIGN.md.
 import Link from "next/link";
+import { formatMoney } from "@/core/money";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { adjacent, lastDay, periodOfKind, type Period, type PeriodContext } from "@/core/reports/period";
 
@@ -91,6 +92,17 @@ export function LinkList({ items }: { items: { href: string; title: string; desc
         </li>
       ))}
     </ul>
+  );
+}
+
+/** A page's one big number: large and light, with the cents stepped back. */
+export function Stat({ amount, currency }: { amount: number; currency: string }) {
+  const text = formatMoney(amount, currency);
+  const dot = text.lastIndexOf(".");
+  return (
+    <p className="stat num">
+      {dot < 0 ? text : <>{text.slice(0, dot)}<span className="cents">{text.slice(dot)}</span></>}
+    </p>
   );
 }
 

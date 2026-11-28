@@ -668,3 +668,18 @@ main.picker .link-list .hint { margin: 0; }
 main.consent form.card > button:not(.primary) { width: 100%; margin-top: var(--space-2); }
 main.consent fieldset { margin-bottom: var(--space-3); }
 .sample-data .hint.block { display: block; font-weight: 400; margin-top: 2px; }
+
+/* ---------- Today ---------- */
+.today-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-4); margin: 0 0 var(--space-5); }
+.today-head > div:first-child { flex: 1 1 280px; min-width: 0; }
+.today-label { color: var(--ink-muted); font-size: var(--text-sm); margin: 0 0 var(--space-2); }
+.today-head .stat { margin: 0; }
+.today-sub { color: var(--ink-muted); font-size: var(--text-sm); margin: var(--space-3) 0 0; }
+.card > h2 + table { margin-top: calc(var(--space-2) * -1); }
+.today-list td.time, .today-list td.hint-cell { color: var(--ink-muted); }
+.today-list span.narrow-only { display: none; }
+@media (max-width: 520px) {
+  .today-list span.narrow-only { display: block; }
+  .today-list thead { display: none; }
+  .today-head .actions { width: 100%; }
+}
