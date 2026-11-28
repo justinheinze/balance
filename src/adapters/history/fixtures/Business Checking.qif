@@ -1,0 +1,69 @@
+!Type:Bank
+D1/1/2024
+T1,000.00
+CX
+POpening Balance
+L[Business Checking]
+^
+D1/3/2024
+T-84.12
+CX
+PExample Phone Co (fake)
+MJanuary bill
+LBills:Telephone
+^
+D1/5/2024
+T-1,250.00
+N1001
+PSample Properties LLC (fake)
+LRent
+^
+D1/8/2024
+T450.00
+PClient deposit (fake)
+LBusiness Income:Massage Sessions
+^
+D1/9/2024
+T-162.40
+PSample Warehouse Club (fake)
+L--Split--
+SSupplies
+EOils and lotions
+$-120.40
+SGroceries
+$-42.00
+^
+D1/12/2024
+T-300.00
+PPayment to card
+L[Business Visa]
+^
+D1/15/2024
+T-500.00
+POwner pay
+L[Personal Checking]
+^
+D1/16/2024
+T-12.00
+PMonthly service charge
+LBank Charges:Service Fees
+^
+D1/16/2024
+T-12.00
+PMonthly service charge
+LBank Charges:Service Fees
+^
+D1/20/2024
+T-35.00
+PCorner Coffee (fake)
+LGroceries
+^
+D1/22/2024
+T-19.99
+PUnknown merchant 1234567890
+^
+D1/31/2024
+T-61.75
+PSample Power Co (fake)
+LBills:Electricity
+^

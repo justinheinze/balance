@@ -16,7 +16,7 @@ import {
 import { AI_FEATURE_KEYS, AI_FEATURES } from "./assist";
 import { BUSINESS_TYPE_INFO, businessTypeInfo, capitalize, type BusinessTerms } from "./business-types";
 import { WORK_LOCATION_LABELS, type WorkLocation } from "./home-mileage";
-import { BANK_FEED_LABELS, CHANNEL_LABELS, OTHER, UNSURE, type BankFeedMode, type PaymentChannel } from "./sources";
+import { BANK_FEED_LABELS, CHANNEL_LABELS, NONE, OTHER, UNSURE, type BankFeedMode, type PaymentChannel } from "./sources";
 
 /** The form's current answers, read with FormData: field name to value (or values, for checkboxes). */
 export type Answers = Record<string, string | string[] | undefined>;
@@ -107,6 +107,7 @@ const label = (choices: { value: string; label: string }[], v: string | undefine
 export interface SourceNames {
   cardProcessors: { key: string; label: string }[];
   bookingPlatforms: { key: string; label: string }[];
+  historyPrograms?: { key: string; label: string }[];
 }
 
 function yesNo(a: Answers, k: string, text: string): SummaryLine {
@@ -182,6 +183,13 @@ export function summarizeStep(stepId: string, a: Answers, names: SourceNames): S
       }
       const bank = one(a, "sources.bankFeedMode") ?? UNSURE;
       lines.push({ label: "Bank statements", value: bank === UNSURE ? "Not sure yet" : BANK_FEED_LABELS[bank as BankFeedMode] ?? bank, open: bank === UNSURE });
+      const prev = one(a, "sources.previousSoftware") ?? UNSURE;
+      lines.push({
+        label: "Records from another program",
+        value: prev === UNSURE ? "Not sure yet" : prev === NONE ? "No, starting fresh"
+          : prev === OTHER ? "Another program or a spreadsheet" : names.historyPrograms?.find((h) => h.key === prev)?.label ?? prev,
+        open: prev === UNSURE,
+      });
       return lines;
     }
     case "tax_setup":

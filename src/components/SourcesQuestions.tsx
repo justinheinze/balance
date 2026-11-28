@@ -1,7 +1,7 @@
 "use client";
 // "How money comes in" questions, shared by onboarding and the sources settings page.
 import { useState } from "react";
-import { BANK_FEED_LABELS, BANK_FEED_MODES, CHANNEL_LABELS, OTHER, PAYMENT_CHANNELS, UNSURE, type SourceOption } from "@/core/sources";
+import { BANK_FEED_LABELS, BANK_FEED_MODES, CHANNEL_LABELS, NONE, OTHER, PAYMENT_CHANNELS, UNSURE, type HistoryProgramOption, type SourceOption } from "@/core/sources";
 
 export interface SourcesDefaults {
   paymentChannels: string[];
@@ -9,6 +9,7 @@ export interface SourcesDefaults {
   bookingPlatform: string | null;
   bookingPlatformName: string | null;
   bankFeedMode: string | null;
+  previousSoftware?: string | null;
 }
 
 function Pick({ name, legend, help, options, current, otherLabel }: {
@@ -38,7 +39,7 @@ function Pick({ name, legend, help, options, current, otherLabel }: {
 }
 
 export function SourcesQuestions({ choices, defaults, disabled }: {
-  choices: { cardProcessors: SourceOption[]; bookingPlatforms: SourceOption[]; bankFeeds: SourceOption[] };
+  choices: { cardProcessors: SourceOption[]; bookingPlatforms: SourceOption[]; bankFeeds: SourceOption[]; historyPrograms?: HistoryProgramOption[] };
   defaults?: SourcesDefaults;
   disabled?: boolean;
 }) {
@@ -96,6 +97,27 @@ export function SourcesQuestions({ choices, defaults, disabled }: {
           ))}
           <label className="choice">
             <input type="radio" name="sources.bankFeedMode" value={UNSURE} defaultChecked={!defaults?.bankFeedMode} /> Not sure yet
+          </label>
+        </div>
+      </fieldset>
+
+      <fieldset disabled={disabled}>
+        <legend>Are you bringing records over from another program?</legend>
+        <p className="hint">Balance can bring in past years from personal finance and bookkeeping programs, with the categories you already gave them.</p>
+        <div className="options">
+          {(choices.historyPrograms ?? []).map((p) => (
+            <label className="choice" key={p.key}>
+              <input type="radio" name="sources.previousSoftware" value={p.key} defaultChecked={defaults?.previousSoftware === p.key} /> Yes, from {p.label}
+            </label>
+          ))}
+          <label className="choice">
+            <input type="radio" name="sources.previousSoftware" value={OTHER} defaultChecked={defaults?.previousSoftware === OTHER} /> Yes, from another program or a spreadsheet
+          </label>
+          <label className="choice">
+            <input type="radio" name="sources.previousSoftware" value={NONE} defaultChecked={defaults?.previousSoftware === NONE} /> No, I'm starting fresh
+          </label>
+          <label className="choice">
+            <input type="radio" name="sources.previousSoftware" value={UNSURE} defaultChecked={!defaults?.previousSoftware} /> Not sure yet
           </label>
         </div>
       </fieldset>

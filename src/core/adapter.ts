@@ -135,6 +135,26 @@ export interface SourceSetup {
   requiredEnv: readonly string[];
 }
 
+/** A program whose files an adapter can bring in, offered in onboarding. */
+export interface HistoryProgram {
+  key: string;
+  label: string;
+  /** Plain steps for getting the files out of that program. */
+  howToExport: string;
+}
+
+/**
+ * Declared by adapters that read records from older bookkeeping or personal
+ * finance programs. Their parseFile payloads are HistoryEntry objects (see
+ * history.ts), so the import screen can list accounts and categories without
+ * knowing the file format.
+ */
+export interface HistorySetup {
+  programs: readonly HistoryProgram[];
+  /** File extensions accepted, e.g. [".qif", ".ofx"]. */
+  fileTypes: readonly string[];
+}
+
 /** Thrown when the source says the stored authorization no longer works. */
 export class NeedsReauthError extends Error {}
 
@@ -145,6 +165,8 @@ export interface Adapter {
 
   /** Present on sources that are connected (not built in or file uploads). */
   setup?: SourceSetup;
+  /** Present on adapters that bring in history from another program's files. */
+  history?: HistorySetup;
 
   /** Starts authorization and returns what to store on the connection. */
   connect(business: BusinessContext, options?: ConnectOptions): Promise<ConnectResult>;
@@ -167,6 +189,8 @@ export interface Adapter {
   handleSourceWebhook?(request: InboundRequest): Promise<WebhookResult | null>;
   /** Turns an uploaded export into raw events. Optional. */
   parseFile?(file: UploadedFile, connection: Connection, business: BusinessContext): Promise<RawEventInput[]>;
+  /** Things in an uploaded file that parseFile leaves out, in plain words (e.g. "Investment accounts aren't brought in"). Optional. */
+  fileNotes?(file: UploadedFile): string[];
   /**
    * Pure and deterministic: the same raw event and context always return the
    * same records. Every record has externalId set.

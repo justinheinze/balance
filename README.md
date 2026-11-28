@@ -247,6 +247,44 @@ a platform.
 - See `.env.example` for the source keys each adapter needs. Fixtures and tests
   use fake sandbox-shaped data only.
 
+### Bringing in history from another program
+
+Onboarding asks "Are you bringing records over from another program?" Picking
+a program adds a "Bring in your history" step to Settings, Money sources and a
+reminder on Today; "No, I'm starting fresh" hides it. The screen is at
+Import, Bring in your history (`/b/<id>/import/history`).
+
+- **Microsoft Money** (including Money Plus Sunset): File, Export, Loose QIF,
+  one file per account, named after the account. Money has no transaction CSV
+  export, and it can't export loan or investment accounts.
+- **Quicken**: File, Export, QIF File, with All Accounts or one account.
+- **Banks and card issuers**: OFX or QFX statement downloads. These carry no
+  categories, so their lines wait in the inbox.
+- **QuickBooks** doesn't export QIF. Until a reader for its reports is added,
+  bring its bank and card lines in as CSV through Import a file.
+
+How it works (`src/adapters/history`, `src/core/history.ts`):
+
+1. Balance reads the files and lists every account and every category in them
+   (for example "Bills:Telephone"), with how many transactions and the totals.
+   It guesses a match from the names; the person confirms each one.
+2. Each account goes to an existing Balance account, a new one, or is left out
+   (personal accounts). Each category becomes a Balance category, "transfer
+   between my own accounts", "owner draw", "not business", or "leave in the
+   inbox". Transfers (`[Account]` in QIF) default to transfers.
+3. Every transaction comes in as a bank line, and then, from those choices, is
+   recorded as an expense or client payment matched to that line, or set aside
+   with the reason. Splits become multi-category expenses. A split that mixes
+   business and personal, or anything not clear-cut, stays in the inbox.
+4. Choices are saved, so the next file only asks about new categories. The
+   same file brought in twice adds nothing. Opening balances, investment
+   transactions and addresses are never brought in, and long numbers in payees
+   and memos are masked.
+
+Dates are read in whatever order the program wrote them (the order is worked
+out from the whole file, or picked on the screen), and amounts with either a
+decimal point or a decimal comma. Files are up to 5 MB each.
+
 ### Assistance
 
 Optional AI helpers, all off until the owner turns them on in onboarding or
