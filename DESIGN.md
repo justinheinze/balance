@@ -27,6 +27,117 @@ VoltAgent awesome-design-md collection), in balance's own navy "Harbor" palette:
 It works for any appointment business (salons, wellness, fitness, nails), so
 nothing in it should point at one kind of business.
 
+## Grounded in 10 real sites
+
+Before this pass we looked at 10 live sites that do what balance does or sit
+right next to it, captured on Nov 28, 2026 at 1440 px desktop and iPhone 14
+size, and measured their type, colors, buttons and spacing in the browser. The
+niche, as read here: money and bookkeeping tools for small businesses (1 to 5),
+calm consumer finance apps (6, 7), and booking and payment software for salons,
+spas and studios (8 to 10). Screenshots live in `docs/design-research/` (`contact-sheet.jpg` shows all ten). They
+are reference material only: nothing is copied, and the rules below are
+balance's own.
+
+| # | Site | What it is | Type | Colors | Buttons and space |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Mercury | Business banking | One family (Arcadia), display at weight 480, body 14/1.4 | Dark ground in three lifts (#171721, #1e1e2a, #272735), periwinkle action | Pills, translucent tinted secondary pills, a lot of air around a few words |
+| 2 | Found | Banking and bookkeeping for the self-employed | Serif display (Quincy, 400) over a plain sans (Fakt 16/24) | Near-black ink #151418, charcoal hero, sage-grey panels #eff2f0 | 48 px pills, text kept to about 370 px wide |
+| 3 | Kick | Accounting | Inter Tight 72 at 500, tracked -2%; product UI at 13 to 14 px | Navy ink #0f1826, two greys (#515d71, #9aa3b1), white on #f8f9fb | Small 28 px buttons, hairline rows, huge white space |
+| 4 | Wave | Small business accounting | Serif display (Stix Two, 400, tracked -1 px), sans body 16/24 | Deep navy ink #001b66 on warm paper #f9f4f1, one bright blue | Pills, product screenshot right of the headline |
+| 5 | Ramp | Spend and bookkeeping | One family, one weight (Lausanne 400) everywhere, h1 64/64 | Near-black on warm grey, secondary text is ink at 60% | 34 px buttons with 6 px corners, the lime accent used once |
+| 6 | Copilot Money | Personal finance app | Matter, 64 at 600 tracked -0.5 px | Navy ink #143352; secondary text is the same navy at 70% and 50% | Pills, soft pale-blue ground #f1f7fe, rounded cards |
+| 7 | Monarch | Personal finance app | Light serif display (Otto, 350, tracked -3%), body 18/1.4 at 350 | Warm ink #22201d on cream #fdf8ed, one orange | 36 px pills, cards on a tinted band |
+| 8 | GlossGenius | Salon and spa business software | Basel Classic 72 at 500, tracked -3%, line height 0.97 | Near-black #17150e and soft mint-white #f0f7f6, one lime | 48 px pills, full-width on phones, huge light stat numbers |
+| 9 | Boulevard | Salon and spa software | Wide display face at 600, DM Sans body 14/1.5 | Black, white and one gold #c8ab7c | 6 px corners, uppercase tracked button labels |
+| 10 | Fresha | Salon and spa booking | Roobert, 56 at 700; body 16/24 in grey #767676 | Near-black #141414 and white only | 48 px near-black pills, product calendar shown big |
+
+**What makes each one work**
+
+1. **Mercury.** Very few words on a screen, all set light and large, and the
+   product shown in its dark theme with money set big. Cents sit small and
+   raised after the dollars, so the eye reads the dollars first. Dark mode lifts
+   surfaces by shade, not by borders.
+2. **Found.** Two voices: a quiet serif for the one big line, a plain sans for
+   everything you act on. Paragraphs are short and narrow. The app screenshot is
+   almost all white with one dark pill.
+3. **Kick.** It looks calm because it holds back: one ink, two greys, hairlines,
+   and nothing tinted unless it is selected. Headings are tracked tight, so
+   large type looks precise rather than loud.
+4. **Wave.** Deep navy ink instead of black gives warmth and trust on a faintly
+   warm ground. One bright action color, used only on the button you should press.
+5. **Ramp.** One typeface at one weight. Rank comes only from size and from ink
+   strength (100% vs 60%), which keeps a busy product feeling orderly.
+6. **Copilot Money.** Secondary text is the main ink at lower strength, not a
+   different grey, so every screen reads as one color family.
+7. **Monarch.** Light weights and a warm ground make money feel unthreatening.
+   Larger body text (18 px) for reading, and one accent color only.
+8. **GlossGenius.** Speaks to salon owners in plain words ("Handled"), and shows
+   results as very large, light numbers with tiny labels. Phone buttons are full
+   width and stacked.
+9. **Boulevard.** Restraint in color (black, white, one gold) makes it feel
+   premium for spas; it shows real appointment pieces (times, a booked count)
+   instead of abstract graphics.
+10. **Fresha.** Near-black and white only, with the product carrying all the
+    color. Big centered headline, two pills, then the real calendar.
+
+**What all ten share**
+
+- **One family or two, few weights.** 7 of 10 set display type at 500 or
+  lighter, and 8 of 10 track large type tighter than normal (-0.5 px to -3%).
+- **One action color, used once per view.** Everything else is ink, white or a
+  tint of the ground.
+- **Secondary text is a weaker ink, not a new color.** One muted step for
+  secondary text, one faint step for hints.
+- **Short lines.** Running text is held to 360 to 560 px even on wide screens.
+- **Pills, 36 to 48 px tall.** 7 of 10 use full pills; phones stack them full
+  width.
+- **A faintly tinted ground**, not pure white (warm on Wave, Monarch and Ramp,
+  cool on Copilot and Kick), with white panels on it.
+- **Inside the product shots:** 13 to 15 px text, hairline row dividers, no
+  zebra stripes, amounts right-aligned, a tinted current item in the sidebar,
+  and big money set light.
+- **Large gaps between groups, small gaps inside them.** Sections sit 64 to
+  128 px apart on marketing pages; inside the product, 24 to 32 px.
+
+**What balance does not take**
+
+Hero photography, announcement bars, bright lime or orange accents, uppercase
+tracked buttons and gradients. These sell the product on a website; they would
+add noise to a tool someone opens every day. Three of the ten (Found, Wave,
+Monarch) set big headlines in a serif. That would change balance's voice rather
+than polish it, so it is noted here and not adopted.
+
+## Polish rules (from the research)
+
+These sharpen the Quiet bank look without changing it. Every page follows them.
+
+1. **Tighten large type.** Headings at 20 px and up are tracked -0.01em; the
+   big number is tracked -0.02em. Body text stays at normal tracking. (Kick,
+   Wave, Monarch, GlossGenius.)
+2. **Cents small and raised.** In the big number, the cents are 45% of the
+   dollars' size, raised to the top of the figures, in `--ink-soft`. Amounts in
+   tables keep full-size cents. (Mercury's app.)
+3. **Short lines.** Running text, notices, hints and step intros stop at 60ch
+   (about 560 px), even when the column is wider.
+4. **Calmer density on desktop.** From 960 px up, table and list text is 15 px
+   with 48 px rows and 13 px column labels in `--ink-muted` at `--w-ui`.
+   Phones keep 16 px. (Kick, Found, Mercury product shots.)
+5. **One tinted block above the first panel.** A screen shows at most one
+   tinted notice above its first panel. Anything else that needs saying goes
+   in a plain line of muted text: the sample-business line is a muted line with
+   a hairline under it, not a tinted box.
+6. **One muted step.** Secondary text is `--ink-muted` only; `--ink-faint` is
+   for placeholders. No other greys for text. (Copilot, Ramp.)
+7. **Buttons by size, not by weight.** From 960 px up, pills and fields are
+   40 px tall (36 px for `small`); phones keep 48 px, and a form's submit goes
+   full width. Labels stay at `--w-ui`. (Mercury, Monarch, Fresha.)
+8. **Space between groups, not inside them.** 32 px between blocks on a page,
+   48 px before a new group of panels, 8 to 12 px inside a group.
+9. **The action color once per view.** One solid pill per screen area. Links
+   inside running text are the only other use of `--accent` at full strength.
+10. **Dark mode lifts by shade.** Ground, surface and sunk steps do the work;
+    panel borders in dark mode are `--line` at most, never brighter. (Mercury.)
+
 ## Tokens
 
 | Token | Light | Dark | Use |
@@ -52,11 +163,15 @@ Nunito Sans (self-hosted variable font, OFL), the closest free match. Weights:
 `--w-body` 400 for text, `--w-ui` 500 (Avenir Next Medium) for labels, buttons
 and links, `--w-head` 500 for headings and big numbers, `--w-strong` 600
 (Demi Bold) for the rare emphasis. Don't go above 600. Scale: 13, 14, 16, 20, 28, 36 px as `--text-xs` through
-`--text-2xl`, plus `--text-stat` 56 px for a page's big number. Inputs stay at
-16 px so phones don't zoom. Amounts use tabular figures, right-aligned.
+`--text-2xl`, plus `--text-stat` 56 px for a page's big number. Headings 20 px and up are
+tracked -0.01em, the big number -0.02em. Running text stops at 60ch. Inputs
+stay at 16 px so phones don't zoom; from 960 px up, tables and lists drop to
+15 px. Amounts use tabular figures, right-aligned.
 
 **Space.** `--space-1` to `--space-7`: 4, 8, 12, 16, 24, 32, 48. Panels pad 24
-(16 on phones). Touch targets are at least 48 px tall.
+(16 on phones). 32 between blocks on a page, 48 before a new group, 8 to 12
+inside a group. Touch targets are at least 48 px tall on phones; desktop pills
+are 40 px (36 for `small`).
 
 **Shape.** Buttons are pills (`--pill`). Panels and notices have 12 px corners
 (`--radius`), inputs and nav items 8 px (`--radius-sm`). Badges are small pills.
@@ -109,7 +224,7 @@ sheet opening. Reduced motion turns it off.
 | Form submit | `div.submit-bar` with the primary button; it goes full width on phones. |
 | Messages | `p.notice` (needs attention, soft amber), `p.notice.ok` (done), `p.error` with `role="alert"`. |
 | Highlight a few words | `<mark>` around the words that need a look, inside running text (soft amber). Don't mark whole paragraphs. |
-| Big number | `<p className="stat">$625<span className="cents">.00</span></p>` for the one figure a page is about. Once per page. |
+| Big number | `<p className="stat">$625<span className="cents">.00</span></p>` for the one figure a page is about. Once per page. The cents are small, raised and soft (45% size, `--ink-soft`). |
 | Long hint | `span.hint.block` (or `.choice .hint.block`) puts a hint on its own line under a label or option. |
 | Setup steps | `ul.source-steps` of `li.source-step`: an icon, a title, one line on what happens, and the step's button on the right. Connected sources are `div.source-conn` cards with status, last sync and Sync / Disconnect. |
 | Review items | `ul.inbox-items` of `li.inbox-item`: date, description and amount on top, then the actions (one primary, the rest secondary), then a small "Set aside" form with a reason. Group items under an `h2` per kind with a count. |
@@ -134,5 +249,8 @@ sheet opening. Reduced motion turns it off.
 - No bold weights above `--w-strong`; no outlined or grey buttons (secondary actions are soft tinted pills).
 - No cards inside cards, no colored side bars on boxes, no gradients, no emoji icons.
 - No eyebrow labels above headings.
+- No more than one tinted notice above a screen's first panel.
+- No hero photos, announcement bars or extra accent colors (see "What balance
+  does not take").
 - No modals for ordinary tasks; keep work inline.
 - No real client, account or business data in screenshots.
