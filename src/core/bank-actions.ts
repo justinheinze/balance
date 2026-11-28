@@ -46,18 +46,24 @@ async function findVendor(db: pg.ClientBase, businessId: string, name: string): 
   return rows.find((r) => normalizeText(r.display_name) === want)?.id ?? null;
 }
 
-interface Deps {
+export interface BankActionDeps {
   ledger: Ledger;
   /** The entry adapter (manual entry) and its built-in connection. */
   entry: { adapter: Adapter; connection: Connection };
 }
 
 export async function expenseFromBankLine(
-  db: pg.ClientBase, deps: Deps, actor: Actor, bankTransactionId: string,
-  opts: { categoryId: string; vendorPartyId?: string | null; vendorName?: string },
+  db: pg.ClientBase, deps: BankActionDeps, actor: Actor, bankTransactionId: string,
+  opts: {
+    categoryId: string; vendorPartyId?: string | null; vendorName?: string;
+    /** Several categories (a split), adding up to the money out. Defaults to one line in categoryId. */
+    lines?: { categoryId: string; amountMinor: number }[];
+  },
 ): Promise<string> {
   const line = await openLine(db, actor.businessId, bankTransactionId);
   if (line.amountMinor >= 0) throw new BankActionError("Only money out can become an expense.");
+  const lines = opts.lines ?? [{ categoryId: opts.categoryId, amountMinor: -line.amountMinor }];
+  if (lines.reduce((s, l) => s + l.amountMinor, 0) !== -line.amountMinor) throw new BankActionError("The categories don't add up to the bank line.");
   const vendorName = (opts.vendorName ?? "").trim() || suggestVendorName(line.description);
   const vendorId = opts.vendorPartyId ?? (await findVendor(db, actor.businessId, vendorName));
   const entryId = entryIdFor(`bank-expense:${line.id}`);
@@ -67,7 +73,7 @@ export async function expenseFromBankLine(
     incurredOn: line.postedOn,
     ...(vendorId ? { vendorRef: `db:${vendorId}` } : { vendor: { name: vendorName } }),
     paymentAccountId: line.accountId,
-    lines: [{ categoryId: opts.categoryId, amountMinor: -line.amountMinor }],
+    lines,
   };
   const expenseId = await ingestEntry(db, deps, actor, body, "expense", entryId);
   const matched = await db.query(
@@ -79,16 +85,24 @@ export async function expenseFromBankLine(
   return expenseId;
 }
 
-export async function paymentFromBankLine(db: pg.ClientBase, deps: Deps, actor: Actor, bankTransactionId: string): Promise<string> {
+export async function paymentFromBankLine(
+  db: pg.ClientBase, deps: BankActionDeps, actor: Actor, bankTransactionId: string,
+  opts: { lines?: { categoryId: string; amountMinor: number }[] } = {},
+): Promise<string> {
   const line = await openLine(db, actor.businessId, bankTransactionId);
   if (line.amountMinor <= 0) throw new BankActionError("Only money in can be a client payment.");
+  if (opts.lines && opts.lines.reduce((s, l) => s + l.amountMinor, 0) !== line.amountMinor) {
+    throw new BankActionError("The categories don't add up to the bank line.");
+  }
   const entryId = entryIdFor(`bank-payment:${line.id}`);
   // Noon in UTC on the posting date keeps the payment on that calendar day in US time zones.
   const body = {
     entryType: "payment",
     entryId,
     occurredAt: `${line.postedOn}T17:00:00.000Z`,
-    lines: [{ kind: "service", amountMinor: line.amountMinor }],
+    lines: opts.lines
+      ? opts.lines.map((l) => ({ kind: "service", amountMinor: l.amountMinor, categoryId: l.categoryId }))
+      : [{ kind: "service", amountMinor: line.amountMinor }],
     tenders: [{ tender: "transfer", amountMinor: line.amountMinor }],
   };
   const paymentId = await ingestEntry(db, deps, actor, body, "payment", entryId);
@@ -100,7 +114,7 @@ export async function paymentFromBankLine(db: pg.ClientBase, deps: Deps, actor: 
   return paymentId;
 }
 
-async function ingestEntry(db: pg.ClientBase, deps: Deps, actor: Actor, body: unknown, type: "expense" | "payment", entryId: string) {
+async function ingestEntry(db: pg.ClientBase, deps: BankActionDeps, actor: Actor, body: unknown, type: "expense" | "payment", entryId: string) {
   const events = await deps.entry.adapter.handleWebhook!({ headers: {}, body, authenticatedUserId: actor.userId }, deps.entry.connection);
   const result = await deps.ledger.ingestIn(db as pg.PoolClient, actor, deps.entry.adapter, deps.entry.connection, events);
   if (result.failed.length) throw new BankActionError(result.failed[0]!.error);
@@ -137,7 +151,7 @@ export async function createRule(
  * Applies auto-apply rules to open money-out lines: each match becomes an
  * expense in the rule's category, matched to its bank line. Returns how many.
  */
-export async function applyAutoRules(db: pg.ClientBase, deps: Deps, actor: Actor): Promise<number> {
+export async function applyAutoRules(db: pg.ClientBase, deps: BankActionDeps, actor: Actor): Promise<number> {
   const rules = (await loadRules(db, actor.businessId)).filter((r) => r.autoApply);
   if (rules.length === 0) return 0;
   let n = 0;

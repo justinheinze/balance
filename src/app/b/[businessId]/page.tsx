@@ -32,13 +32,19 @@ export default async function Today({ params, searchParams }: {
     ).rows,
   );
   // Owners and bookkeepers see how much is waiting in the inbox.
-  const waiting = can(m.role, "reviewInbox")
+  const { waiting, history } = can(m.role, "reviewInbox")
     ? await ledger.tx(m.actor, async (db) => {
         const p = (await db.query(`SELECT ${PROFILE_SOURCE_COLUMNS} FROM business_profiles WHERE business_id = $1`, [businessId])).rows[0];
-        const { features } = planFor(p);
-        return (await loadInbox(db, businessId, { bank: features.bank, deposits: features.deposits })).items.length;
+        const { features, steps } = planFor(p);
+        const step = steps.find((s) => s.purpose === "history");
+        // Until the first history file comes in, remind the owner they said they're bringing records over.
+        const started = step && (await db.query("SELECT 1 FROM connections WHERE business_id = $1 AND adapter_key = 'history' LIMIT 1", [businessId])).rowCount;
+        return {
+          waiting: (await loadInbox(db, businessId, { bank: features.bank, deposits: features.deposits })).items.length,
+          history: can(m.role, "importCsv") && step && !started ? step.label : null,
+        };
       })
-    : 0;
+    : { waiting: 0, history: null };
   const total = rows.reduce((s, r) => s + Number(r.gross_minor), 0);
   const currency = rows[0]?.currency ?? "USD";
   return (
@@ -54,6 +60,11 @@ export default async function Today({ params, searchParams }: {
           Your sample business is ready, with made-up books from January to today that follow your answers. Try{" "}
           <Link href={`/b/${businessId}/inbox`}>the inbox</Link>, <Link href={`/b/${businessId}/reports`}>Reports</Link> and{" "}
           <Link href={`/b/${businessId}/payments`}>Payments</Link>.
+        </p>
+      )}
+      {history && (
+        <p className="notice">
+          {history} can come over whenever you're ready. <Link href={`/b/${businessId}/import/history`}>Bring in your history</Link>
         </p>
       )}
       {waiting > 0 && (

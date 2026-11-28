@@ -1,0 +1,223 @@
+[
+  {
+    "externalId": "qif:f2451c399c6d3d26c2f164952fbae734:1",
+    "records": [
+      {
+        "type": "bank_transaction",
+        "externalId": "qif:f2451c399c6d3d26c2f164952fbae734:1",
+        "accountId": "00000000-0000-4000-8000-aaaa00000001",
+        "postedOn": "2024-01-03",
+        "amountMinor": -8412,
+        "description": "Example Phone Co (fake) · January bill"
+      }
+    ]
+  },
+  {
+    "externalId": "qif:e145c606406561fff0742ad1f661d94f:1",
+    "records": [
+      {
+        "type": "bank_transaction",
+        "externalId": "qif:e145c606406561fff0742ad1f661d94f:1",
+        "accountId": "00000000-0000-4000-8000-aaaa00000001",
+        "postedOn": "2024-01-05",
+        "amountMinor": -125000,
+        "description": "Sample Properties LLC (fake)"
+      }
+    ]
+  },
+  {
+    "externalId": "qif:c2605e04e9e7320beb47d23b66e76a69:1",
+    "records": [
+      {
+        "type": "bank_transaction",
+        "externalId": "qif:c2605e04e9e7320beb47d23b66e76a69:1",
+        "accountId": "00000000-0000-4000-8000-aaaa00000001",
+        "postedOn": "2024-01-08",
+        "amountMinor": 45000,
+        "description": "Client deposit (fake)"
+      }
+    ]
+  },
+  {
+    "externalId": "qif:239947e1bfd25c1e192c8796c6129f7c:1",
+    "records": [
+      {
+        "type": "bank_transaction",
+        "externalId": "qif:239947e1bfd25c1e192c8796c6129f7c:1",
+        "accountId": "00000000-0000-4000-8000-aaaa00000001",
+        "postedOn": "2024-01-09",
+        "amountMinor": -16240,
+        "description": "Sample Warehouse Club (fake)"
+      }
+    ]
+  },
+  {
+    "externalId": "qif:4d75931257075f9a3986ec28453ca545:1",
+    "records": [
+      {
+        "type": "bank_transaction",
+        "externalId": "qif:4d75931257075f9a3986ec28453ca545:1",
+        "accountId": "00000000-0000-4000-8000-aaaa00000001",
+        "postedOn": "2024-01-12",
+        "amountMinor": -30000,
+        "description": "Payment to card"
+      }
+    ]
+  },
+  {
+    "externalId": "qif:a085af7784235b671cb39b71d2562c7f:1",
+    "records": [
+      {
+        "type": "bank_transaction",
+        "externalId": "qif:a085af7784235b671cb39b71d2562c7f:1",
+        "accountId": "00000000-0000-4000-8000-aaaa00000001",
+        "postedOn": "2024-01-15",
+        "amountMinor": -50000,
+        "description": "Owner pay"
+      }
+    ]
+  },
+  {
+    "externalId": "qif:1b6c5ac32f78bc43153cd593ead1fad8:1",
+    "records": [
+      {
+        "type": "bank_transaction",
+        "externalId": "qif:1b6c5ac32f78bc43153cd593ead1fad8:1",
+        "accountId": "00000000-0000-4000-8000-aaaa00000001",
+        "postedOn": "2024-01-16",
+        "amountMinor": -1200,
+        "description": "Monthly service charge"
+      }
+    ]
+  },
+  {
+    "externalId": "qif:1b6c5ac32f78bc43153cd593ead1fad8:2",
+    "records": [
+      {
+        "type": "bank_transaction",
+        "externalId": "qif:1b6c5ac32f78bc43153cd593ead1fad8:2",
+        "accountId": "00000000-0000-4000-8000-aaaa00000001",
+        "postedOn": "2024-01-16",
+        "amountMinor": -1200,
+        "description": "Monthly service charge"
+      }
+    ]
+  },
+  {
+    "externalId": "qif:e38edaa105b72c11486505f23ec2f63e:1",
+    "records": [
+      {
+        "type": "bank_transaction",
+        "externalId": "qif:e38edaa105b72c11486505f23ec2f63e:1",
+        "accountId": "00000000-0000-4000-8000-aaaa00000001",
+        "postedOn": "2024-01-20",
+        "amountMinor": -3500,
+        "description": "Corner Coffee (fake)"
+      }
+    ]
+  },
+  {
+    "externalId": "qif:3762bc362ead0f8915e8a6589764135c:1",
+    "records": [
+      {
+        "type": "bank_transaction",
+        "externalId": "qif:3762bc362ead0f8915e8a6589764135c:1",
+        "accountId": "00000000-0000-4000-8000-aaaa00000001",
+        "postedOn": "2024-01-22",
+        "amountMinor": -1999,
+        "description": "Unknown merchant ••••7890"
+      }
+    ]
+  },
+  {
+    "externalId": "qif:34cde57a491eb404a134335cd5b452c6:1",
+    "records": [
+      {
+        "type": "bank_transaction",
+        "externalId": "qif:34cde57a491eb404a134335cd5b452c6:1",
+        "accountId": "00000000-0000-4000-8000-aaaa00000001",
+        "postedOn": "2024-01-31",
+        "amountMinor": -6175,
+        "description": "Sample Power Co (fake)"
+      }
+    ]
+  },
+  {
+    "externalId": "qif:a0b9650301b3bdfbee9e83747b273fc5:1",
+    "records": [
+      {
+        "type": "bank_transaction",
+        "externalId": "qif:a0b9650301b3bdfbee9e83747b273fc5:1",
+        "accountId": "00000000-0000-4000-8000-aaaa00000002",
+        "postedOn": "2024-01-04",
+        "amountMinor": -4900,
+        "description": "Sample Booking Software (fake)"
+      }
+    ]
+  },
+  {
+    "externalId": "qif:efceec97566a9a6b13cf0cc52b6deddf:1",
+    "records": [
+      {
+        "type": "bank_transaction",
+        "externalId": "qif:efceec97566a9a6b13cf0cc52b6deddf:1",
+        "accountId": "00000000-0000-4000-8000-aaaa00000002",
+        "postedOn": "2024-01-12",
+        "amountMinor": 30000,
+        "description": "Payment received"
+      }
+    ]
+  },
+  {
+    "externalId": "qif:113aba8697485de749d1ba60f774efad:1",
+    "records": [
+      {
+        "type": "bank_transaction",
+        "externalId": "qif:113aba8697485de749d1ba60f774efad:1",
+        "accountId": "00000000-0000-4000-8000-aaaa00000002",
+        "postedOn": "2024-01-18",
+        "amountMinor": -3850,
+        "description": "Sample Gas Station (fake)"
+      }
+    ]
+  },
+  {
+    "externalId": "ofx:d851ac105a61cf7b0c7b44fb3fad03a5",
+    "records": [
+      {
+        "type": "bank_transaction",
+        "externalId": "ofx:d851ac105a61cf7b0c7b44fb3fad03a5",
+        "accountId": "00000000-0000-4000-8000-aaaa00000003",
+        "postedOn": "2025-02-03",
+        "amountMinor": -4210,
+        "description": "Sample Laundry Service · Towels"
+      }
+    ]
+  },
+  {
+    "externalId": "ofx:75cfe6c00302511c84094ff4084b38f0",
+    "records": [
+      {
+        "type": "bank_transaction",
+        "externalId": "ofx:75cfe6c00302511c84094ff4084b38f0",
+        "accountId": "00000000-0000-4000-8000-aaaa00000003",
+        "postedOn": "2025-02-05",
+        "amountMinor": 21000,
+        "description": "Example transfer from client"
+      }
+    ]
+  },
+  {
+    "externalId": "ofx:9db387bf94236bb6842949b59a8c4f5b",
+    "records": [
+      {
+        "type": "bank_transaction",
+        "externalId": "ofx:9db387bf94236bb6842949b59a8c4f5b",
+        "accountId": "00000000-0000-4000-8000-aaaa00000003",
+        "postedOn": "2025-02-10",
+        "amountMinor": -7500,
+        "description": "Check 2044"
+      }
+    ]
+  }
+]

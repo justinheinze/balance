@@ -6,7 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const ROOT = path.resolve(__dirname, "..");
-const PLATFORMS = /\b(square|squareup|stripe|plaid|vagaro|mindbody|janeapp|jane\.app|paypal|venmo|zelle|quickbooks|intuit|clover|toast|shopify|anthropic|claude|typesafe|jev|openai|gpt)\b/i;
+const PLATFORMS = /\b(square|squareup|stripe|plaid|vagaro|mindbody|janeapp|jane\.app|paypal|venmo|zelle|quickbooks|intuit|clover|toast|shopify|anthropic|claude|typesafe|jev|openai|gpt|quicken|microsoft money|msmoney)\b/i;
 const SCAN = ["src", "db", "tests", "app"];
 const SKIP_DIRS = new Set(["node_modules", ".next", "adapters", "meta"]);
 const EXTENSIONS = /\.(ts|tsx|js|mjs|sql|json)$/;

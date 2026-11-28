@@ -33,6 +33,19 @@ export const BANK_FEED_LABELS: Record<BankFeedMode, string> = {
 export const OTHER = "other";
 /** The value for "not sure yet": nothing is set up, and the question stays open. */
 export const UNSURE = "unsure";
+/** "No" to bringing records over from another program. */
+export const NONE = "none";
+
+/** A program a history adapter can bring records in from, as onboarding lists it. */
+export interface HistoryProgramOption {
+  key: string;
+  label: string;
+  howToExport: string;
+}
+
+export function historyPrograms(adapters: Adapter[]): HistoryProgramOption[] {
+  return adapters.flatMap((a) => (a.history?.programs ?? []).map((p) => ({ key: p.key, label: p.label, howToExport: p.howToExport })));
+}
 
 const adapterChoice = z.string().regex(/^[a-z][a-z0-9_-]*$/);
 
@@ -43,6 +56,8 @@ export const SourcesInput = z
     bookingPlatform: adapterChoice.optional(),
     bookingPlatformName: z.string().trim().max(60).optional(),
     bankFeedMode: z.enum([...BANK_FEED_MODES, UNSURE]),
+    // A program key from a history adapter, OTHER, NONE or UNSURE.
+    previousSoftware: z.string().regex(/^[a-z][a-z0-9_-]{0,39}$/).default(UNSURE),
   })
   .transform((v) => ({
     ...v,
@@ -61,6 +76,7 @@ export interface SourcesProfile {
   booking_platform_key: string | null;
   booking_platform_name: string | null;
   bank_feed_mode: BankFeedMode | null;
+  previous_software?: string | null;
 }
 
 export function toProfileColumns(input: SourcesInput) {
@@ -70,6 +86,7 @@ export function toProfileColumns(input: SourcesInput) {
     booking_platform_key: input.bookingPlatform && input.bookingPlatform !== UNSURE ? input.bookingPlatform : null,
     booking_platform_name: input.bookingPlatformName ?? null,
     bank_feed_mode: input.bankFeedMode === UNSURE ? null : input.bankFeedMode,
+    previous_software: input.previousSoftware === UNSURE ? null : input.previousSoftware,
   };
 }
 
@@ -96,7 +113,7 @@ export function sourceOptions(adapters: Adapter[], kind: SourceSetup["kind"], en
 /** One step the business should take to get its data in, derived from the answers. */
 export type PlannedSource =
   | { purpose: SourceSetup["kind"]; how: "connect"; adapterKey: string; label: string }
-  | { purpose: "card_processor" | "booking_platform" | "bank_feed"; how: "upload"; label: string; hint: string }
+  | { purpose: "card_processor" | "booking_platform" | "bank_feed" | "history"; how: "upload"; label: string; hint: string }
   | { purpose: "cash_and_checks" | "transfers"; how: "manual"; label: string; hint: string };
 
 export interface SourcePlan {
@@ -106,6 +123,7 @@ export interface SourcePlan {
     deposits: boolean; // processor payouts to reconcile
     bank: boolean; // bank and card lines
     connections: boolean; // anything to connect
+    history: boolean; // records to bring over from another program
   };
   /** Questions still open, to show as a gentle reminder. */
   unanswered: ("payment_channels" | "card_processor" | "booking_platform" | "bank_feed_mode")[];
@@ -152,6 +170,15 @@ export function planSources(p: SourcesProfile, adapters: Adapter[]): SourcePlan 
     steps.push({ purpose: "bank_feed", how: "upload", label: "Bank and card statements", hint: "Download statements as CSV and import them." });
   }
 
+  const previous = p.previous_software ?? null;
+  if (previous && previous !== NONE) {
+    const program = historyPrograms(adapters).find((h) => h.key === previous);
+    steps.push(program
+      ? { purpose: "history", how: "upload", label: `Your history from ${program.label}`, hint: program.howToExport }
+      : { purpose: "history", how: "upload", label: "Your history from another program",
+          hint: "Export QIF files from it if it can, or download OFX or QFX statement files from your bank. A spreadsheet can come in through Import a file as CSV." });
+  }
+
   const takesProcessorPayments =
     channels === null || channels.includes("card_processor") || channels.includes("booking_platform");
   return {
@@ -160,6 +187,7 @@ export function planSources(p: SourcesProfile, adapters: Adapter[]): SourcePlan 
       deposits: takesProcessorPayments,
       bank: bankMode !== "none",
       connections: steps.some((s) => s.how === "connect") || unanswered.length > 0,
+      history: previous !== NONE,
     },
     unanswered,
   };

@@ -1,0 +1,36 @@
+!Option:AutoSwitch
+!Account
+NOperating Account
+TBank
+^
+NBrokerage
+TInvst
+^
+!Clear:AutoSwitch
+!Account
+NOperating Account
+TBank
+^
+!Type:Bank
+D 2/ 3'25
+T-1.234,56
+PSample Landlord (fake)
+LRent/Studio
+^
+D14/ 2'25
+T2.000,00
+PSample Client Group (fake)
+LSales
+^
+!Account
+NBrokerage
+TInvst
+^
+!Type:Invst
+D2/14'25
+NBuy
+YSAMPLE FUND
+I10,00
+Q5
+T50,00
+^

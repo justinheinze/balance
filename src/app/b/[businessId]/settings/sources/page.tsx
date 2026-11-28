@@ -109,7 +109,9 @@ export default async function Sources({ params, searchParams }: {
         <div className="grow">
           <strong>{s.label}</strong>
           <p className="hint">{s.hint}</p>
-          {s.how === "upload" && <Link className="button small" href={`${base}/import`}>Import a file</Link>}
+          {s.how === "upload" && (s.purpose === "history"
+            ? <Link className="button small" href={`${base}/import/history`}>Bring in your history</Link>
+            : <Link className="button small" href={`${base}/import`}>Import a file</Link>)}
         </div>
       </li>
     );
@@ -164,6 +166,7 @@ export default async function Sources({ params, searchParams }: {
               bookingPlatform: profile?.booking_platform_key ?? null,
               bookingPlatformName: profile?.booking_platform_name ?? null,
               bankFeedMode: profile?.bank_feed_mode ?? null,
+              previousSoftware: profile?.previous_software ?? null,
             }}
           />
           {owner ? <div className="submit-bar"><button className="primary" type="submit">Save answers</button></div>

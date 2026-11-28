@@ -9,6 +9,8 @@ import { LinkList, PageHeader } from "@/components/ui";
 import { TARGETS, type Target } from "@/core/import-fields";
 import { whyUnavailable } from "@/core/assistance";
 import { aiDeps } from "@/lib/assistance";
+import { listAdapters } from "@/adapters/registry";
+import { NONE } from "@/core/sources";
 
 export default async function Import({ params, searchParams }: {
   params: Promise<{ businessId: string }>;
@@ -37,6 +39,16 @@ export default async function Import({ params, searchParams }: {
         title="Import a file"
         description="Upload a CSV export of payments, deposits or a bank or card statement. Tell us once which column is which, and that format is saved for next time. Importing the same file twice never creates duplicates."
       />
+      {listAdapters().some((a) => a.history) && (options.profile as { previous_software?: string | null }).previous_software !== NONE && (
+        <section className="card">
+          <h2>Coming from another program?</h2>
+          <LinkList items={[{
+            href: `/b/${businessId}/import/history`,
+            title: "Bring in your history",
+            description: "Past years from a personal finance or bookkeeping program (QIF), or bank statement files (OFX, QFX), with their categories.",
+          }]} />
+        </section>
+      )}
       <ImportWizard
         businessId={businessId}
         canGuess={canGuess}
