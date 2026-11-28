@@ -15,7 +15,7 @@ export default async function NewPayment({ params }: { params: Promise<{ busines
   return (
     <>
       <PageHeader title="New payment" />
-      <PaymentForm businessId={businessId} options={options} nowLocal={nowLocal} />
+      <PaymentForm businessId={businessId} userId={m.actor.userId} options={options} nowLocal={nowLocal} />
     </>
   );
 }

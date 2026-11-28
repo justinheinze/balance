@@ -494,7 +494,19 @@ The service worker (`public/sw.js`) keeps only the app's own code, styles,
 fonts and icons on the device, plus a static offline screen. It never keeps
 pages or anything from your books. Browsers only allow it on https or
 `localhost`, so a copy opened at a plain `http://` network address still
-works, just without installing. Icons and launch screens are drawn by
+works, just without installing.
+
+**Working offline.** If the connection drops while a payment or expense
+form is open, saving keeps the entry (and its receipt photo) on the device
+and says so. With no connection at all, the offline screen offers a quick
+payment (amount, what for, how paid) or a quick expense (vendor, category,
+amount, note, receipt). Entries send themselves when the app is opened or
+the connection comes back (`src/lib/offline-queue.ts`). They can't double:
+each carries the entry id its form made, and the ledger treats a repeat of
+that id as the same entry. They're never dropped quietly: one the server
+refuses stays with the reason until someone discards it. The only other
+thing kept for offline use is each business's name, currency and expense
+category names, forgotten on sign-out. Icons and launch screens are drawn by
 `node scripts/make-app-icons.mjs` (needs Playwright installed globally).
 
 ### Demo mode

@@ -5,7 +5,8 @@ import { formatMoney, parseAmount } from "@/core/money";
 import type { FormOptions } from "@/lib/queries";
 import { formatRate, taxAt } from "@/core/sales-tax";
 import { Plus, X } from "lucide-react";
-import { recordPayment } from "./actions";
+import { addEntry, isConnectionError } from "@/lib/offline-queue";
+import { recordPayment, type PaymentSubmission, type SubmitResult } from "./actions";
 
 type Line = {
   kind: string; amount: string; practitionerId: string; categoryId: string; taxable: boolean; rateId: string;
@@ -28,7 +29,7 @@ function toMinor(v: string, currency: string): number | null {
   try { return Math.abs(parseAmount(v, currency)); } catch { return null; }
 }
 
-export function PaymentForm({ businessId, options, nowLocal }: { businessId: string; options: FormOptions; nowLocal: string }) {
+export function PaymentForm({ businessId, userId, options, nowLocal }: { businessId: string; userId: string; options: FormOptions; nowLocal: string }) {
   const { currency, profile } = options;
   // Features follow onboarding answers; "not sure" (null) keeps them available.
   const rentsRooms = [null, undefined, "room_renters", "mixed"].includes(profile.practitioner_arrangement);
@@ -109,7 +110,7 @@ export function PaymentForm({ businessId, options, nowLocal }: { businessId: str
     const badSessions = lines.find((l) => l.kind === "package_sale" && l.packageName.trim() && !/^\d+$/.test(l.packageSessions));
     if (badSessions) return setMessage({ ok: false, text: "Enter how many sessions the package includes." });
     startTransition(async () => {
-      const res = await recordPayment(businessId, {
+      const submission: PaymentSubmission = {
         entryId,
         occurredLocal,
         clientId: clientId || undefined,
@@ -132,9 +133,21 @@ export function PaymentForm({ businessId, options, nowLocal }: { businessId: str
           tender: t.tender, amountMinor: tenderMinor[i]!, cardLastFour: t.cardLastFour || undefined,
           giftCardId: t.tender === "gift_card" && t.giftCardId ? t.giftCardId : undefined,
         })),
-      });
+      };
+      // No connection: keep it on this device; it sends itself when the connection is back.
+      let res: SubmitResult & { offline?: boolean };
+      try {
+        res = await recordPayment(businessId, submission);
+      } catch (e) {
+        if (!isConnectionError(e)) throw e;
+        await addEntry({ entryId, kind: "payment", businessId, userId, payload: submission,
+          summary: `${formatMoney(total, currency)} payment, ${occurredLocal.slice(5, 10).replace("-", "/")}` });
+        res = { ok: true, offline: true };
+      }
       if (res.ok) {
-        setMessage({ ok: true, text: `Saved ${formatMoney(total, currency)}.` });
+        setMessage({ ok: true, text: res.offline
+          ? `No connection, so the ${formatMoney(total, currency)} payment is saved on this device. It sends by itself when you're back online.`
+          : `Saved ${formatMoney(total, currency)}.` });
         setEntryId(crypto.randomUUID());
         setLines([newLine("service")]);
         setTenderRows([{ tender: "card", amount: "", cardLastFour: "" }]);

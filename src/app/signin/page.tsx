@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { SignedOut } from "@/components/offline/SignedOut";
 import { BrandMark } from "@/components/ui";
 import { signIn } from "@/lib/auth";
 import { PENDING_COOKIE, readPending, safeNext } from "@/lib/signin-code";
@@ -19,6 +20,7 @@ export default async function SignIn({ searchParams }: { searchParams: Promise<{
       <div className="brand standalone"><BrandMark />balance</div>
       <h1>{open && isNew ? "Create your account" : open ? "Sign in or create an account" : "Sign in"}</h1>
       <p className="hint">Bookkeeping for the front desk and the back office.</p>
+      <SignedOut />
       {showCode ? (
         <>
           {sent && (

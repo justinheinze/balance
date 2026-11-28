@@ -22,7 +22,7 @@ export default async function NewExpense({ params, searchParams }: {
       <PageHeader title={q.for === "sales-tax" ? "Sales tax payment" : q.for === "estimated-tax" ? "Estimated tax payment" : "New expense"}
         description={q.for === "sales-tax" ? "What you paid the state for the sales tax you collected. It reduces what's owed on the sales tax report."
           : q.for === "estimated-tax" ? "An estimated tax payment you made. It shows on the estimate worksheet and stays off the profit and loss." : undefined} />
-      <ExpenseForm businessId={businessId} options={options} entryId={randomUUID()} canRead={canRead}
+      <ExpenseForm businessId={businessId} userId={m.actor.userId} options={options} entryId={randomUUID()} canRead={canRead}
         prefill={{ categoryId: q.category, memo: q.memo?.slice(0, 140), vendorId: q.vendor }}
         today={DateTime.now().setZone(options.timeZone).toISODate()!} />
     </>
