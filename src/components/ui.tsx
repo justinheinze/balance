@@ -94,13 +94,13 @@ export function LinkList({ items }: { items: { href: string; title: string; desc
   );
 }
 
-/** An ink page with a highlighter stroke across it, as a small logo. */
+/** Two equal bars on a rounded tile: the books, balanced. */
 export function BrandMark() {
   return (
-    <svg className="brand-mark" viewBox="0 0 26 26" aria-hidden>
-      <rect width="26" height="26" rx="6" fill="currentColor" />
-      <rect x="5" y="14" width="16" height="6" rx="1" fill="var(--hi)" />
-      <rect x="5" y="7" width="11" height="2" rx="1" fill="var(--ground)" />
+    <svg className="brand-mark" viewBox="0 0 24 24" aria-hidden>
+      <rect width="24" height="24" rx="7" fill="currentColor" />
+      <rect x="6" y="8.5" width="12" height="2" rx="1" fill="var(--shell)" />
+      <rect x="6" y="13.5" width="12" height="2" rx="1" fill="var(--shell)" />
     </svg>
   );
 }
