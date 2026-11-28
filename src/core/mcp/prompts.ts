@@ -10,7 +10,7 @@ const records = (c: McpCtx) => c.scope === "read write" && can(c.role, "reviewIn
 const period = (a: Record<string, string>, fallback: string) => a.period?.trim() || fallback;
 
 const RULES =
-  "Quote totals from Balance's tools; don't add up numbers yourself. Anything that depends on a tax rule is a question for the business's tax preparer, so list it rather than answering it. " +
+  "Quote totals from balance's tools; don't add up numbers yourself. Anything that depends on a tax rule is a question for the business's tax preparer, so list it rather than answering it. " +
   "Clients appear as codes; never guess a client's name.";
 
 export const PROMPTS: Prompt<McpCtx>[] = [
@@ -21,7 +21,7 @@ export const PROMPTS: Prompt<McpCtx>[] = [
     arguments: [{ name: "period", description: 'The month, such as "2026-11". Leave empty for this month.' }],
     available: (c) => can(c.role, "viewReports"),
     text: (a) => [
-      `Help me close ${period(a, "this month")} in Balance.`,
+      `Help me close ${period(a, "this month")} in balance.`,
       "1. Call get_business so you know the business, its time zone and today's date.",
       "2. If get_review_inbox is available, summarize what is waiting, grouped by kind, with the largest amounts first.",
       `3. Call get_missing_receipts for ${period(a, "this month")} and list the expenses that still need a receipt.`,
@@ -36,9 +36,9 @@ export const PROMPTS: Prompt<McpCtx>[] = [
     description: "Go through spending in the review inbox, suggest a category for each line, and record the ones I confirm.",
     available: records,
     text: () => [
-      "Help me sort the bank lines waiting in Balance's review inbox.",
+      "Help me sort the bank lines waiting in balance's review inbox.",
       "1. Call list_categories and get_review_inbox. Look at the \"What was this spending?\" items.",
-      "2. For each, suggest an expense category and a vendor name. Use the suggested category when Balance has one.",
+      "2. For each, suggest an expense category and a vendor name. Use the suggested category when balance has one.",
       "3. Show me the suggestions as a short table and wait for me to confirm or correct them.",
       "4. For each line I confirm, call expense_from_bank_line. Tell me the change ids, and remind me I can undo any of them.",
       "Don't record anything I haven't confirmed. " + RULES,
@@ -53,7 +53,7 @@ export const PROMPTS: Prompt<McpCtx>[] = [
     text: (a) => [
       `Call get_missing_receipts for ${period(a, "this month")}.`,
       "Group the expenses by vendor, largest first, and draft a short, friendly note asking for the receipts.",
-      "Mention the threshold Balance uses, or that every expense is listed until the tax preparer sets one.",
+      "Mention the threshold balance uses, or that every expense is listed until the tax preparer sets one.",
       RULES,
     ].join("\n"),
   },
@@ -65,8 +65,8 @@ export const PROMPTS: Prompt<McpCtx>[] = [
     available: (c) => can(c.role, "viewReports"),
     text: (a) => [
       `Prepare a summary of ${a.year} for our tax preparer.`,
-      `1. Call get_tax_lines with period "${a.year}" and present income and expenses by tax line, with the totals Balance gives.`,
-      "2. If Balance says the mapping isn't confirmed, say so first and plainly.",
+      `1. Call get_tax_lines with period "${a.year}" and present income and expenses by tax line, with the totals balance gives.`,
+      "2. If balance says the mapping isn't confirmed, say so first and plainly.",
       `3. Call get_profit_and_loss with period "${a.year}" and list any notes or unconfirmed settings it returns as questions for the preparer.`,
       `4. Call get_sales_tax with period "${a.year}" if the business collects sales tax.`,
       "Write it so it can be emailed as is. " + RULES,

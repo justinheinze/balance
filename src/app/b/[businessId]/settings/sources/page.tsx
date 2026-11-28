@@ -130,7 +130,7 @@ export default async function Sources({ params, searchParams }: {
       {q.saved && <p className="notice ok" role="status">Saved. The list below follows your answers.</p>}
       {q.disconnected && <p className="notice ok" role="status">Disconnected. Its stored sign-in was deleted; everything already imported stays.</p>}
       {q.error && <p className="error" role="alert">{q.error}</p>}
-      <PageHeader title="Money sources" description="Where Balance gets payments, deposits and bank lines, based on how you said your business takes money." />
+      <PageHeader title="Money sources" description="Where balance gets payments, deposits and bank lines, based on how you said your business takes money." />
       {sample && (
         <p className="notice ok" role="status">
           In this sample business, card payments, deposits and bank lines came from made-up sources, so nothing below is connected.

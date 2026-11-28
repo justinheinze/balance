@@ -50,7 +50,7 @@ const run = async <T>(fn: () => Promise<T>) => {
     return await fn();
   } catch (e) {
     if (e instanceof CorrectionError || e instanceof BankActionError) throw new ToolError(e.message);
-    if (e instanceof AdapterInputError) throw new ToolError(`Balance couldn't save that: ${e.message}`);
+    if (e instanceof AdapterInputError) throw new ToolError(`balance couldn't save that: ${e.message}`);
     throw e;
   }
 };
@@ -134,7 +134,7 @@ export const WRITE_TOOLS: Tool<McpCtx>[] = [
     input: z.object({
       when: z.string().regex(/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/).describe("YYYY-MM-DD or YYYY-MM-DDTHH:MM, in the business's time zone."),
       client: z.string().regex(/^Client [0-9A-F]{4}$/).optional().describe("A client code from find_client."),
-      new_client_name: z.string().trim().min(1).max(120).optional().describe("A new client's name, when they aren't in Balance yet."),
+      new_client_name: z.string().trim().min(1).max(120).optional().describe("A new client's name, when they aren't in balance yet."),
       lines: z.array(z.object({
         kind: z.enum(["service", "product", "tip"]),
         amount: AMOUNT,
@@ -183,7 +183,7 @@ export const WRITE_TOOLS: Tool<McpCtx>[] = [
     input: z.object({
       bank_line_id: z.guid().describe("The item id from get_review_inbox."),
       category_id: z.guid(),
-      vendor_name: z.string().trim().min(1).max(120).optional().describe("Leave out to use Balance's guess from the description."),
+      vendor_name: z.string().trim().min(1).max(120).optional().describe("Leave out to use balance's guess from the description."),
     }),
     write: true,
     available: (c) => c.scope === "read write" && can(c.role, "reviewInbox"),

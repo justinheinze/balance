@@ -80,7 +80,7 @@ describe.skipIf(!hasDb)("receipt reading", () => {
     return { biz, ledger, me, deps, submit };
   }
 
-  it("picks the total, date and vendor from what Balance found, and sends only redacted text", async () => {
+  it("picks the total, date and vendor from what balance found, and sends only redacted text", async () => {
     const choose = chooser();
     const extract = extractor({});
     const { ledger, me, deps } = await setup([choose, extract]);

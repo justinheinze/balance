@@ -134,7 +134,7 @@ export async function askBooks(deps: AskDeps, actor: Actor, question: string): P
       if (!(e instanceof ToolError)) throw e;
     }
   }
-  if (sources.length === 0) return { kind: "no_data", message: "Balance couldn't find a report that answers that. Try naming a month, a category or a report." };
+  if (sources.length === 0) return { kind: "no_data", message: "balance couldn't find a report that answers that. Try naming a month, a category or a report." };
 
   // Step 4: answer from the rows only.
   const dataText = JSON.stringify(sources.map((s) => ({ report: s.tool, args: s.args, data: s.data }))).slice(0, MAX_DATA_CHARS);

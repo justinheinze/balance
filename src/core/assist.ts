@@ -119,7 +119,7 @@ export function checkChooseResult(req: ChooseRequest, res: ChooseResult): Choose
 
 /** The helpers a business can turn on, the profile column that holds each switch, and the capability each needs. */
 export const AI_FEATURES = {
-  receipts: { column: "ai_receipts", label: "Read receipts", needs: "choose", help: "Fill in an expense from a receipt photo. The photo is read on Balance's side and only its text is sent." },
+  receipts: { column: "ai_receipts", label: "Read receipts", needs: "choose", help: "Fill in an expense from a receipt photo. The photo is read on balance's side and only its text is sent." },
   categories: { column: "ai_categories", label: "Suggest categories", needs: "choose", help: "Suggest a category for bank lines no rule catches. You accept each one." },
   import_mapping: { column: "ai_import_mapping", label: "Guess import columns", needs: "choose", help: "Guess which column is which when you import a new kind of CSV. You check it before importing." },
   questions: { column: "ai_questions", label: "Answer questions about your books", needs: "extract", help: "Ask in plain words on the Reports page. Answers show the report rows behind them." },

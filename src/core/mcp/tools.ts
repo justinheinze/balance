@@ -177,7 +177,7 @@ export const READ_TOOLS: Tool<McpCtx>[] = [
   tool({
     name: "find_client",
     title: "Find a client's code",
-    description: "Looks up clients by name on Balance's side and returns their codes, never their names. Use the code with list_payments.",
+    description: "Looks up clients by name on balance's side and returns their codes, never their names. Use the code with list_payments.",
     input: z.object({ name: z.string().trim().min(2).max(120) }),
     available: reads,
     run: async (c, a) => {
@@ -258,11 +258,11 @@ export const READ_TOOLS: Tool<McpCtx>[] = [
 
 export const SERVER_INFO = {
   name: "balance",
-  title: "Balance",
+  title: "balance",
   version: "1.0.0",
   instructions:
-    "Balance is the bookkeeping ledger for one wellness business. These tools work on its books as the member who connected you. " +
+    "balance is the bookkeeping ledger for one wellness business. These tools work on its books as the member who connected you. " +
     "If you were allowed to record, confirm each entry with the person before saving it; every change you make is listed for them and can be undone. " +
-    "Totals come from Balance's own reports: quote them, don't add them up yourself. Tax rules are questions for the business's tax preparer. " +
+    "Totals come from balance's own reports: quote them, don't add them up yourself. Tax rules are questions for the business's tax preparer. " +
     "Clients appear only as codes; use find_client to look one up by name.",
 };

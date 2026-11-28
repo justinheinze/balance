@@ -23,7 +23,7 @@ function Pick({ name, legend, help, options, current, otherLabel }: {
         {options.map((o) => (
           <label className="choice" key={o.key}>
             <input type="radio" name={name} value={o.key} defaultChecked={current === o.key} />
-            <span>{o.label}<span className="hint block">{o.description}{!o.available && " Not switched on for Balance yet; you can still pick it."}</span></span>
+            <span>{o.label}<span className="hint block">{o.description}{!o.available && " Not switched on for balance yet; you can still pick it."}</span></span>
           </label>
         ))}
         <label className="choice">
@@ -53,7 +53,7 @@ export function SourcesQuestions({ choices, defaults, disabled }: {
     }}>
       <fieldset disabled={disabled}>
         <legend>How do clients pay you?</legend>
-        <p className="hint">Pick all that apply. This decides what Balance connects to and which screens you see.</p>
+        <p className="hint">Pick all that apply. This decides what balance connects to and which screens you see.</p>
         <div className="options">
           {PAYMENT_CHANNELS.map((c) => (
             <label className="choice" key={c}>
@@ -66,14 +66,14 @@ export function SourcesQuestions({ choices, defaults, disabled }: {
 
       {channels.includes("card_processor") && (
         <Pick name="sources.cardProcessor" legend="Which card processor do you use?" current={defaults?.cardProcessor ?? null}
-          help="Balance reads payments, refunds, fees and deposits from it. It never sees card numbers."
+          help="balance reads payments, refunds, fees and deposits from it. It never sees card numbers."
           options={choices.cardProcessors} otherLabel="Another one" />
       )}
 
       {channels.includes("booking_platform") && (
         <>
           <Pick name="sources.bookingPlatform" legend="Which booking software takes your payments?" current={booking}
-            help="Balance reads payments and deposits from it, not appointments or client notes."
+            help="balance reads payments and deposits from it, not appointments or client notes."
             options={choices.bookingPlatforms} otherLabel="It's not listed" />
           {booking === OTHER && (
             <>
@@ -87,7 +87,7 @@ export function SourcesQuestions({ choices, defaults, disabled }: {
 
       <fieldset disabled={disabled}>
         <legend>How should bank and card statements come in?</legend>
-        <p className="hint">Bank lines are how Balance checks that deposits arrived and finds spending you haven't recorded.</p>
+        <p className="hint">Bank lines are how balance checks that deposits arrived and finds spending you haven't recorded.</p>
         <div className="options">
           {BANK_FEED_MODES.map((m) => (
             <label className="choice" key={m}>
@@ -103,7 +103,7 @@ export function SourcesQuestions({ choices, defaults, disabled }: {
 
       <fieldset disabled={disabled}>
         <legend>Are you bringing records over from another program?</legend>
-        <p className="hint">Balance can bring in past years from personal finance and bookkeeping programs, with the categories you already gave them.</p>
+        <p className="hint">balance can bring in past years from personal finance and bookkeeping programs, with the categories you already gave them.</p>
         <div className="options">
           {(choices.historyPrograms ?? []).map((p) => (
             <label className="choice" key={p.key}>

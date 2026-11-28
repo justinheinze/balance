@@ -15,7 +15,7 @@ export default async function Home() {
   if (businesses.length === 1) redirect(homeFor(businesses[0]!));
   return (
     <main className="signin picker">
-      <div className="brand standalone"><BrandMark />Balance</div>
+      <div className="brand standalone"><BrandMark />balance</div>
       <h1>Your businesses</h1>
       <section className="card">
         <LinkList items={businesses.map((b) => ({ href: homeFor(b), title: b.name, description: ROLE_LABELS[b.role] }))} />

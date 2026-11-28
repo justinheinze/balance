@@ -8,7 +8,7 @@ import type { ReceiptPlan } from "./generate";
 export async function sampleReceiptPdf(plan: ReceiptPlan, currency: string): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
   pdf.setTitle(`Sample receipt, ${plan.vendor}`);
-  pdf.setProducer("Balance sample data");
+  pdf.setProducer("balance sample data");
   const page = pdf.addPage([288, 400]);
   const regular = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);

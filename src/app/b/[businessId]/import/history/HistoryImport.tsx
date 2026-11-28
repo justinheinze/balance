@@ -170,7 +170,7 @@ export function HistoryImport({ businessId, currency, accounts, categories, file
         <section className="card">
           <h2>Lines from earlier files</h2>
           <p className="hint">
-            {waiting} line{waiting === 1 ? " is" : "s are"} still open. Balance can go through {waiting === 1 ? "it" : "them"} again with
+            {waiting} line{waiting === 1 ? " is" : "s are"} still open. balance can go through {waiting === 1 ? "it" : "them"} again with
             your saved category choices; anything it can't record stays in the inbox.
           </p>
           <button type="button" disabled={busy} onClick={() => { setImported({ rows: 0, added: 0, alreadyImported: 0, problems: [] }); void record(); }}>
@@ -206,7 +206,7 @@ export function HistoryImport({ businessId, currency, accounts, categories, file
 
           <section className="card">
             <h2>Accounts</h2>
-            <p className="hint">Each account in the files goes to one Balance account. Leave out any that are personal.</p>
+            <p className="hint">Each account in the files goes to one balance account. Leave out any that are personal.</p>
             {summary.accounts.map((a) => {
               const p = picks[a.key] ?? { mode: "skip" };
               const value = p.mode === "use" ? p.id : p.mode;
@@ -246,7 +246,7 @@ export function HistoryImport({ businessId, currency, accounts, categories, file
           <section className="card">
             <h2>Categories</h2>
             <p className="hint">
-              Balance guessed a match for each category from its name. Check them: what you pick here is recorded straight into your
+              balance guessed a match for each category from its name. Check them: what you pick here is recorded straight into your
               books. A split that mixes business and personal, and anything you leave for later, waits in the inbox.
             </p>
             {counted && (

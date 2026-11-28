@@ -71,7 +71,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   session: { strategy: "jwt", maxAge: 30 * 24 * 3600 },
   providers: [
     Resend({
-      from: process.env.AUTH_EMAIL_FROM ?? "Balance <signin@example.com>",
+      from: process.env.AUTH_EMAIL_FROM ?? "balance <signin@example.com>",
       ...(printLinkLocally
         ? {
             apiKey: "local-dev-no-email",

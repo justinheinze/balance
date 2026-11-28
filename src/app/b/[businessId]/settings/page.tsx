@@ -11,7 +11,7 @@ export default async function Settings({ params }: { params: Promise<{ businessI
   if (sections.length === 0) notFound();
   return (
     <>
-      <PageHeader title="Settings" description="How Balance is set up for this business. Most of it comes from your onboarding answers." />
+      <PageHeader title="Settings" description="How balance is set up for this business. Most of it comes from your onboarding answers." />
       <section className="card">
         <LinkList items={sections} />
       </section>

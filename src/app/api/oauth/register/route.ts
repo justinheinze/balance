@@ -13,7 +13,7 @@ export async function POST(req: Request) {
     return err("invalid_client_metadata", "Send the client metadata as JSON.");
   }
   if (meta.token_endpoint_auth_method && meta.token_endpoint_auth_method !== "none")
-    return err("invalid_client_metadata", "Balance registers public clients only (token_endpoint_auth_method none, with PKCE).");
+    return err("invalid_client_metadata", "balance registers public clients only (token_endpoint_auth_method none, with PKCE).");
   try {
     const c = await registerClient(pool, meta);
     return Response.json({

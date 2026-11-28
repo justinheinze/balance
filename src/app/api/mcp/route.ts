@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 export const POST = (req: Request) => mcpPost(req);
 
-const notAllowed = () => new Response("Balance's MCP server takes POST requests only.", { status: 405, headers: { Allow: "POST", ...CORS } });
+const notAllowed = () => new Response("balance's MCP server takes POST requests only.", { status: 405, headers: { Allow: "POST", ...CORS } });
 export const GET = notAllowed;
 export const DELETE = notAllowed;
 export const OPTIONS = () => new Response(null, { status: 204, headers: CORS });

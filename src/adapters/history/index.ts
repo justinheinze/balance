@@ -74,7 +74,7 @@ function fromQif(file: UploadedFile, connection: Connection, business: BusinessC
   const decimal = detectDecimal(txs.flatMap((t) => [t.amount, ...t.splits.map((s) => s.amount)]));
   return txs.map((t) => {
     const postedOn = parseQifDate(t.date, order);
-    if (!postedOn) throw new AdapterInputError(`Transaction ${t.n} in ${file.name} has a date Balance can't read: "${t.date}"`);
+    if (!postedOn) throw new AdapterInputError(`Transaction ${t.n} in ${file.name} has a date balance can't read: "${t.date}"`);
     const name = short(t.account.name, 120) ?? "Imported account";
     return HistoryEntry.parse({
       account: { key: `qif:${name.toLowerCase()}`, name, type: t.account.type },
@@ -100,7 +100,7 @@ function fromQuickBooks(file: UploadedFile, connection: Connection, business: Bu
   const order = dateOrderOf(connection, txs.map((t) => t.date));
   return txs.map((t, i) => {
     const postedOn = parseQifDate(t.date, order);
-    if (!postedOn) throw new AdapterInputError(`Transaction ${i + 1} in ${file.name} has a date Balance can't read: "${t.date}"`);
+    if (!postedOn) throw new AdapterInputError(`Transaction ${i + 1} in ${file.name} has a date balance can't read: "${t.date}"`);
     const name = short(t.account.name, 120) ?? "Imported account";
     return HistoryEntry.parse({
       account: { key: `qb:${name.toLowerCase()}`, name, type: t.account.type },
@@ -119,7 +119,7 @@ function fromQuickBooks(file: UploadedFile, connection: Connection, business: Bu
 function readFile(file: UploadedFile, connection: Connection, business: BusinessContext): { entry: HistoryEntry; id?: string }[] {
   if (looksLikeOfx(file.text)) {
     return parseOfx(file.text).map((t) => {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(t.date)) throw new AdapterInputError(`A line in ${file.name} has a date Balance can't read: "${t.date}"`);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(t.date)) throw new AdapterInputError(`A line in ${file.name} has a date balance can't read: "${t.date}"`);
       return {
         id: t.fitId ? `ofx:${hash([t.account.key, t.fitId])}` : undefined,
         entry: HistoryEntry.parse({
@@ -137,7 +137,7 @@ function readFile(file: UploadedFile, connection: Connection, business: Business
   if (looksLikeQuickBooks(file.text)) return fromQuickBooks(file, connection, business).map((entry) => ({ entry }));
   if (!/^\s*!(type|account|option)/im.test(file.text)) {
     throw new AdapterInputError(
-      `${file.name} isn't a file Balance can read here. Use QIF from the program, OFX or QFX from your bank, or a QuickBooks Transaction Detail by Account report saved as CSV. Other spreadsheets go through Import a file.`,
+      `${file.name} isn't a file balance can read here. Use QIF from the program, OFX or QFX from your bank, or a QuickBooks Transaction Detail by Account report saved as CSV. Other spreadsheets go through Import a file.`,
     );
   }
   return fromQif(file, connection, business).map((entry) => ({ entry }));
@@ -184,7 +184,7 @@ export const historyAdapter: Adapter = {
     if (looksLikeOfx(file.text)) return ["Bank statement files have no categories, so these lines wait in the inbox to be sorted."];
     const { skipped } = parseQif(file.text, file.name);
     const notes: string[] = [];
-    if (skipped.investment) notes.push(`${skipped.investment} investment transaction${skipped.investment === 1 ? "" : "s"} left out. Balance doesn't track investments.`);
+    if (skipped.investment) notes.push(`${skipped.investment} investment transaction${skipped.investment === 1 ? "" : "s"} left out. balance doesn't track investments.`);
     if (skipped.openingBalances) notes.push(`${skipped.openingBalances === 1 ? "The opening balance was" : `${skipped.openingBalances} opening balances were`} left out, since no money moved.`);
     return notes;
   },
@@ -194,7 +194,7 @@ export const historyAdapter: Adapter = {
     if (e.amountMinor === 0) return [];
     const settings = ConnSettings.parse(ctx.connection.settings ?? {});
     const accountId = settings.accountMap[e.account.key];
-    if (!accountId) throw new AdapterInputError(`Choose a Balance account for ${e.account.name}`);
+    if (!accountId) throw new AdapterInputError(`Choose a balance account for ${e.account.name}`);
     return [{ type: "bank_transaction", externalId: raw.externalId, accountId, postedOn: e.postedOn, amountMinor: e.amountMinor, description: description(e) }];
   },
 

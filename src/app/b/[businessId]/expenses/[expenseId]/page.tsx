@@ -120,7 +120,7 @@ export default async function Expense({ params }: { params: Promise<{ businessId
               <li>Vendor: {check.vendor ?? "not found"}{check.matches.vendor === false && ` (the expense says ${expense.vendor ?? "no vendor"})`}{check.matches.vendor && " (matches)"}</li>
             </ul>
             {Object.values(check.matches).includes(false) && (
-              <p className="hint">If the expense is wrong, void it and enter it again with the receipt. Balance doesn't change it for you.</p>
+              <p className="hint">If the expense is wrong, void it and enter it again with the receipt. balance doesn't change it for you.</p>
             )}
             <div style={{ display: "flex", gap: 12 }}>
               <form action={decideReceiptCheck.bind(null, businessId, expenseId, check.suggestionId, "accepted")}><button type="submit">The receipt reading is right</button></form>

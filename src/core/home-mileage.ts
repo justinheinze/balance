@@ -13,8 +13,8 @@ export type WorkLocation = (typeof WORK_LOCATIONS)[number];
 export const WORK_LOCATION_LABELS: Record<WorkLocation, { label: string; hint: string }> = {
   own_space: { label: "A space the business owns or leases", hint: "A salon, studio, office or storefront." },
   rented_space: { label: "A chair, booth, suite or room I rent from someone else", hint: "Rent you pay goes in its own category." },
-  home: { label: "At my home", hint: "Balance keeps whole-home costs and your workspace size for your preparer." },
-  clients: { label: "At clients' homes or on location", hint: "Balance keeps a simple mileage log." },
+  home: { label: "At my home", hint: "balance keeps whole-home costs and your workspace size for your preparer." },
+  clients: { label: "At clients' homes or on location", hint: "balance keeps a simple mileage log." },
 };
 
 /** Parses the onboarding checkboxes. An empty answer is "not sure yet" (NULL). */

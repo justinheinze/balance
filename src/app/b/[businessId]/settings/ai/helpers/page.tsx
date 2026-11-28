@@ -52,14 +52,14 @@ export default async function AiHelpers({ params, searchParams }: {
               ))}
               <label className="choice">
                 <input type="checkbox" name="sendPhotos" defaultChecked={a.settings.sendPhotos} /> Send a receipt photo when its text can&apos;t be read
-                <span className="hint block">Off by default. When on, a receipt Balance can&apos;t read on its own is sent to the AI provider as a photo. Receipts are vendor bills, never client records.</span>
+                <span className="hint block">Off by default. When on, a receipt balance can&apos;t read on its own is sent to the AI provider as a photo. Receipts are vendor bills, never client records.</span>
               </label>
             </div>
             <label htmlFor="cap">Monthly budget ({currency})</label>
             <input id="cap" name="cap" inputMode="decimal" defaultValue={(a.settings.capMinor / 10 ** minorDigits(currency)).toFixed(minorDigits(currency))} required />
             <p className="hint">
               The helpers pause when this month&apos;s spending reaches it. Spent so far this month: {formatMoney(spentMinor, currency)}.
-              The cost is billed to your own keys, not by Balance.
+              The cost is billed to your own keys, not by balance.
             </p>
           </fieldset>
           {owner ? <div className="submit-bar"><button className="primary" type="submit">Save</button></div> : <p className="hint">Only the owner can change these.</p>}
@@ -69,7 +69,7 @@ export default async function AiHelpers({ params, searchParams }: {
       <section className="card">
         <h2>Your AI keys</h2>
         <p className="hint">
-          Balance uses your own keys, so you pay the provider directly. Keys are encrypted, never shown again after you save them, and
+          balance uses your own keys, so you pay the provider directly. Keys are encrypted, never shown again after you save them, and
           only names, amounts and categories with client names and account numbers removed are sent.
         </p>
         {adapters.map((ad) => {

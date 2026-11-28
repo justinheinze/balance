@@ -43,7 +43,7 @@ export default async function HomeAndMileage({ params, searchParams }: {
     <>
       <PageHeader
         title="Home and mileage"
-        description="Facts your preparer needs for a home workspace and business driving. Balance records them; your preparer decides what counts and how."
+        description="Facts your preparer needs for a home workspace and business driving. balance records them; your preparer decides what counts and how."
       />
       {q.error && <p className="error" role="alert">{q.error}</p>}
       {q.saved && <p className="notice ok" role="status">{q.saved}</p>}

@@ -46,7 +46,7 @@ describe("reading QIF and OFX files", () => {
 
   it("leaves out the opening balance and says so", async () => {
     const { entries: es } = await entries("Business Checking.qif");
-    expect(es.some((e) => e.payee === "Opening Balance")).toBe(false);
+    expect(es.some((e) => e.payee === "Opening balance")).toBe(false);
     expect(historyAdapter.fileNotes!(file("Business Checking.qif"))).toEqual(["The opening balance was left out, since no money moved."]);
   });
 
@@ -76,7 +76,7 @@ describe("reading QIF and OFX files", () => {
       ["Operating Account", "2025-03-02", -123456, "Rent"],
       ["Operating Account", "2025-02-14", 200000, "Sales"],
     ]);
-    expect(historyAdapter.fileNotes!(file("quicken-all-accounts.qif"))).toEqual(["1 investment transaction left out. Balance doesn't track investments."]);
+    expect(historyAdapter.fileNotes!(file("quicken-all-accounts.qif"))).toEqual(["1 investment transaction left out. balance doesn't track investments."]);
   });
 
   it("follows the date order the person picks", async () => {
@@ -117,7 +117,7 @@ describe("reading QIF and OFX files", () => {
   });
 
   it("refuses files that aren't QIF or OFX", async () => {
-    await expect(historyAdapter.parseFile!({ name: "notes.txt", text: "Date,Amount\n1/1/2025,5" }, scratch(), biz)).rejects.toThrow(/isn't a file Balance can read here/);
+    await expect(historyAdapter.parseFile!({ name: "notes.txt", text: "Date,Amount\n1/1/2025,5" }, scratch(), biz)).rejects.toThrow(/isn't a file balance can read here/);
   });
 });
 

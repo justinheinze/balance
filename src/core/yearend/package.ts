@@ -96,7 +96,7 @@ export async function planPackage(
     "           named by date, vendor, amount and a short id.",
     "",
     "Amounts in the CSV files are plain decimals in the business's currency (" + ctx.currency + ").",
-    "Balance records and organizes the numbers; it doesn't give tax advice. Anything marked",
+    "balance records and organizes the numbers; it doesn't give tax advice. Anything marked",
     "placeholder or unconfirmed is for the preparer to decide.",
     "",
   ].join("\r\n");

@@ -42,7 +42,7 @@ export default async function ImportHistory({ params }: { params: Promise<{ busi
         description="Move past years over from a personal finance or bookkeeping program, with the categories you already gave each transaction. Bringing in the same file twice never adds anything twice."
       />
       {previous === NONE && (
-        <p className="notice">You told Balance you're starting fresh, so this isn't in your setup steps. You can still use it, or change the answer in <Link href={`/b/${businessId}/settings/sources`}>Settings, Money sources</Link>.</p>
+        <p className="notice">You told balance you're starting fresh, so this isn't in your setup steps. You can still use it, or change the answer in <Link href={`/b/${businessId}/settings/sources`}>Settings, Money sources</Link>.</p>
       )}
       <section className="card">
         <h2>Get the files out</h2>

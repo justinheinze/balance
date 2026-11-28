@@ -20,7 +20,7 @@ export interface Skill {
 
 const RULES = `## Rules that always apply
 
-- Use the Balance connector's tools for every number. Quote the totals they return; don't add, subtract or estimate amounts yourself.
+- Use the balance connector's tools for every number. Quote the totals they return; don't add, subtract or estimate amounts yourself.
 - Anything that depends on a tax rule (what's deductible, what's owed, which form) is a question for the business's tax preparer. List it; don't answer it.
 - Clients appear as codes such as "Client 4F2A". Never guess a name. If the person names a client, call \`find_client\` to get the code.
 - Call \`get_business\` first so you know the business, its currency, time zone and today's date.`;
@@ -29,15 +29,15 @@ const RECORD_RULES = `## Before recording anything
 
 - Show the person exactly what you'll record and wait for them to confirm. Never record what they haven't confirmed.
 - Give every recording call a \`request_id\` that's unique to that entry, so a retry never records it twice.
-- After recording, give the change ids and say that each one can be undone with \`undo_change\`, or from Settings, AI, Connected assistants in Balance.`;
+- After recording, give the change ids and say that each one can be undone with \`undo_change\`, or from Settings, AI, Connected assistants in balance.`;
 
 export const SKILLS: Skill[] = [
   {
     name: "balance-month-end-close",
-    description: "Close a month in Balance: what's left in the review inbox, missing receipts, and the month's profit and loss, ending in a checklist.",
+    description: "Close a month in balance: what's left in the review inbox, missing receipts, and the month's profit and loss, ending in a checklist.",
     body: `# Month-end close
 
-Use when the person wants to close, wrap up or review a month in Balance.
+Use when the person wants to close, wrap up or review a month in balance.
 
 1. Ask which month if they didn't say. "Last month" means the month before today in the business's time zone.
 2. Call \`get_review_inbox\` if it's available. Summarize what's waiting by kind, largest amounts first. Don't act on anything.
@@ -49,16 +49,16 @@ ${RULES}`,
   },
   {
     name: "balance-sort-bank-lines",
-    description: "Sort spending waiting in Balance's review inbox: suggest a category and vendor for each bank line, then record the ones the person confirms.",
+    description: "Sort spending waiting in balance's review inbox: suggest a category and vendor for each bank line, then record the ones the person confirms.",
     records: true,
     body: `# Sort bank lines
 
-Use when the person wants to categorize or clear spending in Balance's inbox. Needs a connection that can record.
+Use when the person wants to categorize or clear spending in balance's inbox. Needs a connection that can record.
 
 1. Call \`list_categories\` and \`get_review_inbox\`. Work on the "What was this spending?" items.
-2. For each line, suggest an expense category and a vendor name. Use \`suggestedCategoryId\` when Balance has one; it comes from the business's rules or its category helper.
+2. For each line, suggest an expense category and a vendor name. Use \`suggestedCategoryId\` when balance has one; it comes from the business's rules or its category helper.
 3. Show the suggestions as a short table (date, description, amount, category, vendor) and wait.
-4. For each line the person confirms, call \`expense_from_bank_line\`. For lines they say aren't expenses, leave them for the person to set aside in Balance.
+4. For each line the person confirms, call \`expense_from_bank_line\`. For lines they say aren't expenses, leave them for the person to set aside in balance.
 
 ${RECORD_RULES}
 
@@ -66,35 +66,35 @@ ${RULES}`,
   },
   {
     name: "balance-receipt-chase",
-    description: "Find expenses in Balance that still need a receipt and draft a short note asking whoever paid for them.",
+    description: "Find expenses in balance that still need a receipt and draft a short note asking whoever paid for them.",
     body: `# Chase missing receipts
 
 Use when the person wants to find or follow up on missing receipts.
 
 1. Call \`get_missing_receipts\` for the period they name, or this month.
-2. Group the expenses by vendor, largest first. Say what threshold Balance used, or that every expense is listed until the tax preparer sets one.
+2. Group the expenses by vendor, largest first. Say what threshold balance used, or that every expense is listed until the tax preparer sets one.
 3. Draft a short, friendly note asking for the receipts, listing date, vendor and amount for each. Don't send it; give it to the person.
 
 ${RULES}`,
   },
   {
     name: "balance-preparer-packet",
-    description: "Prepare a year's summary from Balance for the tax preparer: totals by tax line, plus the settings and notes still waiting on them.",
+    description: "Prepare a year's summary from balance for the tax preparer: totals by tax line, plus the settings and notes still waiting on them.",
     body: `# Summary for the tax preparer
 
 Use when the person wants to send their year to their accountant or tax preparer.
 
 1. Ask which year if they didn't say.
-2. Call \`get_tax_lines\` for the year. Present income and expenses by tax line with the totals Balance gives. If Balance says the mapping isn't confirmed, say that first and plainly.
+2. Call \`get_tax_lines\` for the year. Present income and expenses by tax line with the totals balance gives. If balance says the mapping isn't confirmed, say that first and plainly.
 3. Call \`get_profit_and_loss\` for the year and list any notes or unconfirmed settings it returns as questions for the preparer.
 4. If the business collects sales tax, call \`get_sales_tax\` for the year and include its totals.
-5. Write it so it can be emailed as is. Mention that Balance's year-end package (Export) has the full reports and receipts.
+5. Write it so it can be emailed as is. Mention that balance's year-end package (Export) has the full reports and receipts.
 
 ${RULES}`,
   },
   {
     name: "balance-sales-tax-check",
-    description: "Check a sales tax period in Balance before filing: taxable sales and tax collected by rate, with anything that needs a second look.",
+    description: "Check a sales tax period in balance before filing: taxable sales and tax collected by rate, with anything that needs a second look.",
     body: `# Sales tax check
 
 Use when the person is about to file sales tax or asks what they collected.
@@ -108,11 +108,11 @@ ${RULES}`,
   },
   {
     name: "balance-record-from-notes",
-    description: "Turn a list of sales or expenses the person pastes or dictates into entries in Balance, after they confirm each one.",
+    description: "Turn a list of sales or expenses the person pastes or dictates into entries in balance, after they confirm each one.",
     records: true,
     body: `# Record from notes
 
-Use when the person gives you a list of payments taken or expenses paid (from notes, a message or a photo) to add to Balance. Needs a connection that can record.
+Use when the person gives you a list of payments taken or expenses paid (from notes, a message or a photo) to add to balance. Needs a connection that can record.
 
 1. Call \`list_categories\`. For each item, work out whether it's a client payment (\`record_payment\`) or an expense (\`record_expense\`), its date, amount, how it was paid, and the category.
 2. For a client payment, call \`find_client\` with the name the person gave to get the code. If there's no match, ask whether to add a new client.
@@ -129,15 +129,15 @@ export function skillMarkdown(s: Skill): string {
   return `---\nname: ${s.name}\ndescription: ${s.description}\n---\n\n${s.body}\n`;
 }
 
-const README = `# Balance skills
+const README = `# balance skills
 
-Ready-made tasks for an AI assistant connected to Balance. Each folder holds one skill (a SKILL.md file).
+Ready-made tasks for an AI assistant connected to balance. Each folder holds one skill (a SKILL.md file).
 
-1. Connect the assistant first: Balance, Settings, AI, Connected assistants, then add the connector address in your assistant app.
+1. Connect the assistant first: balance, Settings, AI, Connected assistants, then add the connector address in your assistant app.
 2. Add these skills to your assistant. Most apps that support skills accept this zip, or each folder, as an upload.
 
 Skills marked "Needs a connection that can record" only work when you allowed recording when connecting.
-Everything an assistant records is listed in Balance under Settings, AI, Connected assistants, where you can undo it.
+Everything an assistant records is listed in balance under Settings, AI, Connected assistants, where you can undo it.
 `;
 
 /** The skills pack as a zip: one folder per skill, plus a README. */

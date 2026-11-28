@@ -14,7 +14,7 @@ Inferred from the repository and the original project brief.
 - **The tax preparer** reads printed or exported reports; they do not work in the app.
 
 ## Product Purpose
-Balance is a tax-ready bookkeeping ledger for a massage and wellness center. Every dollar that comes in or goes out is recorded once, in a platform-agnostic form, so the books, deposits and bank statements agree and the preparer gets clean numbers. Success: the front desk records a split-tender payment in under a minute, and the owner can tell at a glance what is unmatched or unconfirmed.
+balance is a tax-ready bookkeeping ledger for a massage and wellness center. Every dollar that comes in or goes out is recorded once, in a platform-agnostic form, so the books, deposits and bank statements agree and the preparer gets clean numbers. Success: the front desk records a split-tender payment in under a minute, and the owner can tell at a glance what is unmatched or unconfirmed.
 
 ## Positioning
 Built around how a wellness center actually takes money (services, tips owed to practitioners, retail, gift cards, packages, split tenders) and around questions the business has not yet settled with its preparer, which stay visible as "Ask my preparer" instead of being silently decided.
@@ -30,7 +30,7 @@ A busy front desk between clients, a back-office laptop at month end, and a prin
 - Screenshots and examples use fake data only.
 
 ## Brand Commitments
-- Product name: **Balance**.
+- Product name: **balance**, always lowercase, even at the start of a sentence or in a title.
 - No logo or brand colors supplied; the visual world is recorded in DESIGN.md.
 
 ## Evidence on Hand

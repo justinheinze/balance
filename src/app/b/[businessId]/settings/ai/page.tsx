@@ -29,7 +29,7 @@ export default async function AiSettings({ params }: { params: Promise<{ busines
     <>
       <PageHeader
         title="AI"
-        description="Optional. Every part of Balance works without AI: you can record, import, sort and report on your books with all of this left off."
+        description="Optional. Every part of balance works without AI: you can record, import, sort and report on your books with all of this left off."
       />
       <section className="card">
         <LinkList items={[
@@ -42,7 +42,7 @@ export default async function AiSettings({ params }: { params: Promise<{ busines
           ...(assistants ? [{
             href: `${base}/assistants`,
             title: "Connected assistants",
-            description: "Let an AI assistant app read or record in your books, see what it changed and undo it, and download the skills pack. Needs no key in Balance.",
+            description: "Let an AI assistant app read or record in your books, see what it changed and undo it, and download the skills pack. Needs no key in balance.",
             status: connected === 0 ? <span className="badge">None</span> : <span className="badge ok">{connected} connected</span>,
           }] : []),
         ]} />

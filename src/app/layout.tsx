@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "Balance", template: "%s · Balance" },
+  title: { default: "balance", template: "%s · balance" },
   description: "Tax-ready bookkeeping for small service businesses",
 };
 export const viewport: Viewport = {

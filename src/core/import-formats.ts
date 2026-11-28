@@ -32,7 +32,7 @@ export function reimportRisk(prev: ParsedMapping, next: ParsedMapping): string |
     return "You changed the Transaction ID column. Files you already imported with this format would come in again as new rows.";
   }
   if (!idOf(next) && !sameSet(structuredColumns(prev), structuredColumns(next))) {
-    return "This format has no Transaction ID column, so Balance recognizes rows it already has by their dates and amounts. You changed which columns those are, so files you already imported would come in again as new rows.";
+    return "This format has no Transaction ID column, so balance recognizes rows it already has by their dates and amounts. You changed which columns those are, so files you already imported would come in again as new rows.";
   }
   return null;
 }
