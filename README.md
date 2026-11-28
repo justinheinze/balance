@@ -9,6 +9,11 @@ off to match.
 Built with Next.js and TypeScript on Postgres, with row-level security keeping
 each business's books separate.
 
+**AI is optional.** Every feature works without it, and there's nothing to set
+up on the server. The AI helpers stay off until an owner turns one on and adds
+their own provider key, and nobody can reach the books through an assistant
+until someone connects one. All of it lives in one place: **Settings, AI**.
+
 > **Not tax advice.** Balance records and organizes numbers. Anything that
 > depends on a tax rule is left as a question for your tax preparer. Use it at
 > your own risk; see [LICENSE](LICENSE).
@@ -188,8 +193,10 @@ Previews still share the Blob store, so don't delete receipts from a preview.
   connects them. Create developer apps with each, then set the variables in
   the Optional section of [`.env.example`](.env.example). Their sandbox modes
   work with fake data.
-- **AI helpers:** nothing to set up on the server. Each business adds its own
-  AI provider key in Balance under **Settings, Assistance**.
+- **AI (optional):** nothing to set up on the server, and Balance works fully
+  without it. A business that wants the helpers adds its own AI provider key
+  in Balance under **Settings, AI, Helpers and AI keys**; connecting an
+  assistant app needs no key at all.
 - **Daily sync:** `vercel.json` schedules `/api/cron/sync` once a day; Vercel
   runs it automatically with `CRON_SECRET`.
 
@@ -243,7 +250,8 @@ a platform.
 ### Assistance
 
 Optional AI helpers, all off until the owner turns them on in onboarding or
-Settings, Assistance. Each business brings its own key for each provider; keys
+Settings, AI. With a helper off, or with no key that can do its job, its
+button doesn't appear and the rest of the screen works as usual. Each business brings its own key for each provider; keys
 are checked, encrypted with `CONNECTION_SECRETS_KEY` bound to the business and
 provider, shown only by their last four characters, and decrypted in memory for
 one call. Only the owner adds or removes keys; bookkeepers can use them.
@@ -320,7 +328,7 @@ staff can't connect one. Client names come back only as codes such as
 - A connection reads, or reads and records (owners and bookkeepers only, chosen
   on the consent screen or when making a token). Recording tools add expenses
   and payments, turn bank lines into expenses and change categories. Each change
-  is listed in `assistant_changes` and in Settings, Connected assistants, where
+  is listed in `assistant_changes` and in Settings, AI, Connected assistants, where
   a person can undo it (payments and expenses are voided, categories put back).
   There are no tools for tax settings, mappings, members or connections.
 - Ready-made prompts (month-end review, sorting bank lines, chasing receipts, a
@@ -341,7 +349,7 @@ staff can't connect one. Client names come back only as codes such as
 
 #### Skills pack
 
-Settings, Connected assistants has a "Download the skills pack" zip
+Settings, AI, Connected assistants has a "Download the skills pack" zip
 (`src/core/skills.ts`): one folder per skill with a SKILL.md, for assistant
 apps that load skills. They cover closing a month, sorting bank lines,
 chasing receipts, the preparer summary, a sales tax check and recording from

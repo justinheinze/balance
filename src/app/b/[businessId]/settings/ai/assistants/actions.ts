@@ -8,7 +8,7 @@ import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
 import { requireMembership } from "@/lib/session";
 
-const page = (businessId: string) => `/b/${businessId}/settings/assistants`;
+const page = (businessId: string) => `/b/${businessId}/settings/ai/assistants`;
 
 export interface TokenState { token?: string; name?: string; error?: string }
 

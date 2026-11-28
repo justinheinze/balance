@@ -29,7 +29,7 @@ const RECORD_RULES = `## Before recording anything
 
 - Show the person exactly what you'll record and wait for them to confirm. Never record what they haven't confirmed.
 - Give every recording call a \`request_id\` that's unique to that entry, so a retry never records it twice.
-- After recording, give the change ids and say that each one can be undone with \`undo_change\`, or from Settings, Connected assistants in Balance.`;
+- After recording, give the change ids and say that each one can be undone with \`undo_change\`, or from Settings, AI, Connected assistants in Balance.`;
 
 export const SKILLS: Skill[] = [
   {
@@ -133,11 +133,11 @@ const README = `# Balance skills
 
 Ready-made tasks for an AI assistant connected to Balance. Each folder holds one skill (a SKILL.md file).
 
-1. Connect the assistant first: Balance, Settings, Connected assistants, then add the connector address in your assistant app.
+1. Connect the assistant first: Balance, Settings, AI, Connected assistants, then add the connector address in your assistant app.
 2. Add these skills to your assistant. Most apps that support skills accept this zip, or each folder, as an upload.
 
 Skills marked "Needs a connection that can record" only work when you allowed recording when connecting.
-Everything an assistant records is listed in Balance under Settings, Connected assistants, where you can undo it.
+Everything an assistant records is listed in Balance under Settings, AI, Connected assistants, where you can undo it.
 `;
 
 /** The skills pack as a zip: one folder per skill, plus a README. */

@@ -12,7 +12,6 @@ export function settingsSections(base: string, role: Role): SettingsSection[] {
       { key: "categories", href: `${s}/categories`, title: "Categories", description: "Income and expense categories, and the tax line each one goes to." },
     ] : []),
     ...(can(role, "manageMembers") ? [{ key: "members", href: `${s}/members`, title: "Members", description: "Who can sign in to this business and what each person can do." }] : []),
-    ...(can(role, "viewAssistance") ? [{ key: "assistance", href: `${s}/assistance`, title: "Assistance", description: "Helpers that read receipts and suggest categories. Nothing lands until a person accepts it." }] : []),
-    ...(can(role, "connectAssistants") ? [{ key: "assistants", href: `${s}/assistants`, title: "Connected assistants", description: "Let an AI assistant work on your books through a connection you control." }] : []),
+    ...(can(role, "viewAssistance") || can(role, "connectAssistants") ? [{ key: "ai", href: `${s}/ai`, title: "AI (optional)", description: "Helpers, your own AI keys, and connecting an AI assistant. All of it is off unless you turn it on." }] : []),
   ];
 }

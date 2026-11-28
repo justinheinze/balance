@@ -9,7 +9,7 @@ import { aiDeps } from "@/lib/assistance";
 import { ledger } from "@/lib/db";
 import { requireMembership } from "@/lib/session";
 
-const page = (businessId: string) => `/b/${businessId}/settings/assistance`;
+const page = (businessId: string) => `/b/${businessId}/settings/ai/helpers`;
 const done = (businessId: string, q: { saved?: string; error?: string }): never =>
   redirect(`${page(businessId)}?${new URLSearchParams(q as Record<string, string>)}`);
 

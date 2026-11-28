@@ -8,7 +8,7 @@ import { requireMembership } from "@/lib/session";
 import { PageHeader } from "@/components/ui";
 import { removeKeyAction, saveKeyAction, saveSettingsAction } from "./actions";
 
-export default async function AssistanceSettings({ params, searchParams }: {
+export default async function AiHelpers({ params, searchParams }: {
   params: Promise<{ businessId: string }>;
   searchParams: Promise<{ saved?: string; error?: string }>;
 }) {
@@ -28,15 +28,15 @@ export default async function AssistanceSettings({ params, searchParams }: {
   return (
     <>
       <PageHeader
-        title="Assistance"
-        description="Helpers that fill in forms and suggest choices. Nothing reaches your books until a person accepts it, and totals always come from your records, never from the AI."
+        title="Helpers and AI keys"
+        description="Optional helpers that fill in forms and suggest choices. They're all off until you turn one on and add a key. Nothing reaches your books until a person accepts it, and totals always come from your records, never from the AI."
       />
       {q.error && <p className="error" role="alert">{q.error}</p>}
       {q.saved && <p className="notice ok" role="status">{q.saved}</p>}
 
       <section className="card">
         <h2>Helpers</h2>
-        <p className="hint">The helpers arrive over the next few updates. What you turn on here applies as each one lands.</p>
+        <p className="hint">Each helper adds one button where it helps, such as &ldquo;Fill in from the receipt&rdquo; on a new expense. With a helper off, or with no key, its button doesn&apos;t show and everything else works as usual.</p>
         <form action={saveSettingsAction.bind(null, businessId)}>
           <fieldset disabled={!owner}>
             <legend className="visually-hidden">Which helpers are on</legend>

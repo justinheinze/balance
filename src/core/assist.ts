@@ -98,7 +98,7 @@ export class AiError extends Error {
 }
 
 export const AI_ERROR_MESSAGES: Record<AiErrorCode, string> = {
-  bad_key: "The key was refused. Check it in Settings, Assistance.",
+  bad_key: "The key was refused. Check it in Settings, AI.",
   rate_limited: "The provider is busy. Try again in a minute.",
   unavailable: "The provider didn't answer. Try again later.",
   refused: "The provider declined this one.",

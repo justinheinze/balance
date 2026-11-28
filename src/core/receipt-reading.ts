@@ -138,7 +138,7 @@ export async function readReceipt(deps: ReceiptDeps, actor: Actor, file: Receipt
     throw new AssistanceError(
       ctx.sendPhotos || !(PHOTO_TYPES as readonly string[]).includes(file.contentType)
         ? "Balance couldn't read any text on this receipt. Try a sharper, well lit photo."
-        : "Balance couldn't read any text on this photo. Try a sharper, well lit photo, or let the owner allow sending photos in Settings, Assistance.",
+        : "Balance couldn't read any text on this photo. Try a sharper, well lit photo, or let the owner allow sending photos in Settings, AI.",
     );
   }
 
