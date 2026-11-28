@@ -1,13 +1,12 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { loadInbox } from "@/core/inbox";
-import { formatMoney } from "@/core/money";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
 import { requireMembership } from "@/lib/session";
 import { planFor, PROFILE_SOURCE_COLUMNS } from "@/lib/sources";
 import { ChevronRight, Plus } from "lucide-react";
-import { Stat } from "@/components/ui";
+import { Initials, Money, Stat } from "@/components/ui";
 import { DateTime } from "luxon";
 
 export default async function Today({ params, searchParams }: {
@@ -63,7 +62,6 @@ export default async function Today({ params, searchParams }: {
     : { waiting: 0, history: null };
   const total = rows.reduce((s, r) => s + Number(r.gross_minor), 0);
   const currency = rows[0]?.currency ?? "USD";
-  const money = (n: number) => formatMoney(n, currency);
   const time = (r: (typeof rows)[number]) => DateTime.fromJSDate(new Date(r.occurred_at)).setZone(now.zone).toFormat("h:mm a");
   const detail = (r: (typeof rows)[number]) => {
     const what: string[] = (r.what ?? []).map((w: string) => KIND_WORDS[w] ?? w);
@@ -71,9 +69,7 @@ export default async function Today({ params, searchParams }: {
     const text = parts.filter(Boolean).join(", ");
     return text.charAt(0).toUpperCase() + text.slice(1);
   };
-  const count = rows.length === 0 ? "No payments yet" : rows.length === 1 ? "1 payment" : `${rows.length} payments`;
-  // One plain fact for context, not a sum to work out: what last week's same day had by this time.
-  const compare = lastWeek > 0 ? `Last ${now.toFormat("cccc")} by this time: ${money(lastWeek)}` : null;
+  // Context as two small figures beside the big one, after Mercury's balance header.
   const base = `/b/${businessId}`;
   return (
     <>
@@ -82,7 +78,10 @@ export default async function Today({ params, searchParams }: {
       <header className="today-head">
         <p className="today-label">Taken today, {now.toFormat("cccc LLL d")}</p>
         <Stat amount={total} currency={currency} />
-        <p className="today-sub">{count}{compare && <><span aria-hidden> · </span>{compare}</>}</p>
+        <dl className="mini-stats">
+          <div><dt>Payments</dt><dd>{rows.length}</dd></div>
+          {lastWeek > 0 && <div><dt>Last {now.toFormat("cccc")} by now</dt><dd><Money amount={lastWeek} currency={currency} /></dd></div>}
+        </dl>
       </header>
       {justFilled && (
         <p className="notice ok" role="status">
@@ -124,11 +123,16 @@ export default async function Today({ params, searchParams }: {
                 <tr key={r.id}>
                   <td className="nowrap time wide-only">{time(r)}</td>
                   <td>
-                    <Link href={`${base}/payments/${r.id}`}>{r.display_name ?? "Walk-in"}</Link>
-                    <span className="hint block narrow-only">{time(r)} · {detail(r)}</span>
+                    <div className="who">
+                      <Initials name={r.display_name} />
+                      <div>
+                        <Link href={`${base}/payments/${r.id}`}>{r.display_name ?? "Walk-in"}</Link>
+                        <span className="hint block narrow-only">{time(r)} · {detail(r)}</span>
+                      </div>
+                    </div>
                   </td>
                   <td className="wide-only hint-cell">{detail(r)}</td>
-                  <td className="num">{money(Number(r.gross_minor))}</td>
+                  <td className="num"><Money amount={Number(r.gross_minor)} currency={currency} /></td>
                 </tr>
               ))}
             </tbody>

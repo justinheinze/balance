@@ -6,7 +6,7 @@ import { listPayments } from "@/core/payments";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
 import { requireMembership } from "@/lib/session";
-import { MonthNav, PageHeader } from "@/components/ui";
+import { MonthNav, PageHeader, Initials, Money } from "@/components/ui";
 
 export default async function Payments({ params, searchParams }: { params: Promise<{ businessId: string }>; searchParams: Promise<{ month?: string; voided?: string }> }) {
   const { businessId } = await params;
@@ -38,14 +38,14 @@ export default async function Payments({ params, searchParams }: { params: Promi
             {payments.map((p) => (
               <tr key={p.id}>
                 <td className="nowrap"><Link href={`/b/${businessId}/payments/${p.id}`}>{DateTime.fromISO(p.date).toFormat("LLL d")}</Link><div className="hint">{p.time}</div></td>
-                <td>{p.client ?? "Walk-in"}</td>
+                <td><div className="who"><Initials name={p.client} /><span>{p.client ?? "Walk-in"}</span></div></td>
                 <td className="num">
-                  {money(p.grossMinor)}
+                  <Money amount={p.grossMinor} currency={currency} />
                   {p.refundedMinor > 0 && <div className="hint">{money(p.refundedMinor)} refunded</div>}
                 </td>
               </tr>
             ))}
-            {payments.length > 0 && <tr className="sum"><td colSpan={2}>Total after refunds</td><td className="num">{money(total)}</td></tr>}
+            {payments.length > 0 && <tr className="sum"><td colSpan={2}>Total after refunds</td><td className="num"><Money amount={total} currency={currency} /></td></tr>}
           </tbody>
         </table>
       </div>

@@ -1,11 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { formatMoney } from "@/core/money";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
 import { requireMembership } from "@/lib/session";
 import { Plus } from "lucide-react";
-import { PageHeader } from "@/components/ui";
+import { PageHeader, Money } from "@/components/ui";
 
 export default async function Expenses({ params, searchParams }: { params: Promise<{ businessId: string }>; searchParams: Promise<{ missing?: string; voided?: string }> }) {
   const { businessId } = await params;
@@ -46,7 +45,7 @@ export default async function Expenses({ params, searchParams }: { params: Promi
                 <td className="nowrap"><Link href={`/b/${businessId}/expenses/${r.id}`}>{r.day}</Link></td>
                 <td>{r.vendor ?? "No vendor"}{r.memo && <div className="hint">{r.memo}</div>}</td>
                 <td>{r.receipts > 0 ? <span className="badge ok">{r.receipts === 1 ? "Attached" : `${r.receipts} attached`}</span> : <span className="badge warn">Missing</span>}</td>
-                <td className="num">{formatMoney(Number(r.amount_minor), r.currency)}</td>
+                <td className="num"><Money amount={Number(r.amount_minor)} currency={r.currency} /></td>
               </tr>
             ))}
           </tbody>
