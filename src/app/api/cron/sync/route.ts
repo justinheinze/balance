@@ -1,10 +1,12 @@
 // Daily sync of every active connection, as the member who connected each
-// one, then any year-end package left unbuilt, as the member who asked.
+// one, then any year-end package left unbuilt, as the member who asked, then
+// Inbox notifications for members who turned them on.
 // Vercel Cron calls this with CRON_SECRET as a bearer token.
 import { NextResponse, type NextRequest } from "next/server";
 import { syncConnection } from "@/core/connections";
 import { pool } from "@/lib/db";
 import { feedDeps } from "@/lib/feeds";
+import { notifyInboxes } from "@/lib/push";
 import { runPackageBuild } from "@/lib/yearend";
 
 export const maxDuration = 300;
@@ -35,5 +37,7 @@ export async function GET(req: NextRequest) {
     const r = await runPackageBuild({ userId: p.requested_by, businessId: p.business_id }, p.package_id);
     packages[r] = (packages[r] ?? 0) + 1;
   }
-  return NextResponse.json({ connections: rows.length, ok, failed, packages });
+  // Then a notification for each member who asked, when their Inbox has something new.
+  const notifications = await notifyInboxes().catch(() => ({ checked: 0, notified: 0 }));
+  return NextResponse.json({ connections: rows.length, ok, failed, packages, notifications });
 }

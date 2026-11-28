@@ -506,7 +506,19 @@ each carries the entry id its form made, and the ledger treats a repeat of
 that id as the same entry. They're never dropped quietly: one the server
 refuses stays with the reason until someone discards it. The only other
 thing kept for offline use is each business's name, currency and expense
-category names, forgotten on sign-out. Icons and launch screens are drawn by
+category names, forgotten on sign-out.
+
+**Notifications.** Under Settings, Notifications, each member can turn on
+notifications for a device and choose what to hear about: new things in the
+Inbox (checked after the daily sync, only when something is new) and a
+year-end package finishing. They go through Web Push, the browser's own
+free push service, signed with this copy's VAPID keys (`VAPID_PUBLIC_KEY`,
+`VAPID_PRIVATE_KEY`; `pnpm env:init` and the Docker setup make them, or run
+`node scripts/vapid-keys.mjs`). Without the keys, notifications are simply
+off. They say what kind of thing is waiting, never amounts, clients or
+vendors. On an iPhone or iPad they work once balance is on the Home Screen.
+
+Icons and launch screens are drawn by
 `node scripts/make-app-icons.mjs` (needs Playwright installed globally).
 
 ### Demo mode

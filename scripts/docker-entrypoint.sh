@@ -3,7 +3,8 @@
 #
 # 1. Makes the secrets on first start and keeps them in /data/secrets.env, so
 #    they survive restarts and upgrades: AUTH_SECRET, CONNECTION_SECRETS_KEY,
-#    CRON_SECRET and the app role's database password. Anything already set
+#    CRON_SECRET, the notification (VAPID) keys and the app role's database
+#    password. Anything already set
 #    in the environment wins.
 # 2. Builds DATABASE_URL / DATABASE_URL_OWNER from the POSTGRES_* settings
 #    when they aren't given outright.
@@ -27,11 +28,17 @@ if [ ! -f "$SECRETS" ]; then
     echo "GENERATED_APP_DB_PASSWORD=$(rand 18 hex)"
   } > "$SECRETS"
 fi
+# Copies made before notifications existed: add their keys once.
+if ! grep -q '^GENERATED_VAPID_PRIVATE_KEY=' "$SECRETS"; then
+  node scripts/vapid-keys.mjs GENERATED_ >> "$SECRETS"
+fi
 . "$SECRETS"
 
 export AUTH_SECRET="${AUTH_SECRET:-$GENERATED_AUTH_SECRET}"
 export CONNECTION_SECRETS_KEY="${CONNECTION_SECRETS_KEY:-$GENERATED_CONNECTION_SECRETS_KEY}"
 export CRON_SECRET="${CRON_SECRET:-$GENERATED_CRON_SECRET}"
+export VAPID_PUBLIC_KEY="${VAPID_PUBLIC_KEY:-$GENERATED_VAPID_PUBLIC_KEY}"
+export VAPID_PRIVATE_KEY="${VAPID_PRIVATE_KEY:-$GENERATED_VAPID_PRIVATE_KEY}"
 
 PGHOST="${POSTGRES_HOST:-db}"
 PGPORT="${POSTGRES_PORT:-5432}"
