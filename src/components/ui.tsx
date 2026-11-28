@@ -97,13 +97,25 @@ export function LinkList({ items }: { items: { href: string; title: string; desc
 
 /** A page's one big number: large and light, with the cents stepped back. */
 export function Stat({ amount, currency }: { amount: number; currency: string }) {
-  const text = formatMoney(amount, currency);
+  return <p className="stat num"><MoneyParts text={formatMoney(amount, currency)} /></p>;
+}
+
+/** An amount with its cents small and raised, after Mercury: the dollars read first. */
+export function Money({ amount, currency }: { amount: number; currency: string }) {
+  return <span className="money num"><MoneyParts text={formatMoney(amount, currency)} /></span>;
+}
+
+function MoneyParts({ text }: { text: string }) {
   const dot = text.lastIndexOf(".");
-  return (
-    <p className="stat num">
-      {dot < 0 ? text : <>{text.slice(0, dot)}<span className="cents">{text.slice(dot)}</span></>}
-    </p>
-  );
+  return dot < 0 ? <>{text}</> : <>{text.slice(0, dot)}<span className="cents">{text.slice(dot)}</span></>;
+}
+
+/** A soft round mark with someone's initials, so a list reads by who, not by column. */
+export function Initials({ name }: { name: string | null }) {
+  const words = (name ?? "").trim().split(/\s+/).filter(Boolean);
+  const first = words[0] ?? "", last = words.length > 1 ? words[words.length - 1] ?? "" : "";
+  const letters = (first.charAt(0) + last.charAt(0)).toUpperCase();
+  return <span className="initials" aria-hidden>{letters || "·"}</span>;
 }
 
 /** Three stacked stones: the books, balanced. */

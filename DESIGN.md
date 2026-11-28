@@ -138,6 +138,22 @@ These sharpen the Quiet bank look without changing it. Every page follows them.
 10. **Dark mode lifts by shade.** Ground, surface and sunk steps do the work;
     panel borders in dark mode are `--line` at most, never brighter. (Mercury.)
 
+## Mercury details
+
+Justin named Mercury as the closest of the ten (Nov 28, 2026), so these come
+straight from its app and apply everywhere they fit:
+
+- **Cents raised in every amount**, not only the big number: `<Money amount currency />`
+  renders `.money` with the cents at 68% size, raised, in the same ink.
+- **Context as small figures, not sentences.** Beside a page's big number,
+  `dl.mini-stats` holds one or two label-over-figure pairs (Today: Payments,
+  last week's same day by now).
+- **Rows about people start with a mark.** `<Initials name />` draws a 32 px
+  outlined circle with initials before the name (`div.who`), as Mercury does
+  for accounts.
+- Hairline dividers, no zebra stripes, amounts right-aligned, lots of air
+  between the header and the first panel.
+
 ## Tokens
 
 | Token | Light | Dark | Use |

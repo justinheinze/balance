@@ -768,3 +768,19 @@ main.consent fieldset { margin-bottom: var(--space-3); }
     -webkit-appearance: none; appearance: none; display: block; min-width: 0; max-width: 100%; text-align: left; }
   input::-webkit-date-and-time-value { text-align: left; }
 }
+
+/* ---------- Mercury details (DESIGN.md "Mercury details") ---------- */
+/* Amounts in lists: cents small and raised, same ink, so the dollars read first. */
+.money .cents { font-size: 0.68em; position: relative; top: -0.42em; margin-left: 0.04em; }
+/* Context figures beside a page's big number: a quiet label over a mid-size figure. */
+.mini-stats { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-7); margin: var(--space-5) 0 0; }
+.mini-stats div { display: flex; flex-direction: column; gap: 2px; }
+.mini-stats dt { font-size: var(--text-xs); color: var(--ink-muted); font-weight: var(--w-ui); }
+.mini-stats dd { margin: 0; font-size: var(--text-lg); font-weight: var(--w-head); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+/* Who a row is about: a soft round mark with initials, then the name. */
+.who { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+.who > div, .who > span:last-child { min-width: 0; }
+.initials { flex: none; display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%;
+  border: 1px solid var(--line-strong); color: var(--ink-muted); font-size: 0.75rem; font-weight: var(--w-ui); letter-spacing: 0.02em; }
+@media (max-width: 520px) { .today-list .who { align-items: flex-start; } .today-list .initials { margin-top: 2px; } }
+@media (min-width: 521px) { table:has(.who) td { vertical-align: middle; } }
