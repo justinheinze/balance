@@ -2,9 +2,9 @@
 
 This guide takes you from nothing to your own copy of balance on the
 internet, at a web address you can open from any phone or computer, with
-sign-in links sent by email. **You make two accounts and press one button.**
-There's nothing to install, nothing to copy and paste, and no settings to
-fill in.
+sign-in links sent by email. **You make three free accounts, press one
+button, and paste one key.** There's nothing to install and no other settings
+to fill in.
 
 The button sets up everything balance runs on, each in your own name:
 
@@ -13,7 +13,7 @@ The button sets up everything balance runs on, each in your own name:
 | [GitHub](https://github.com) | Keeps your copy of balance's code | Free |
 | [Vercel](https://vercel.com) | Runs balance on the web, sets up and updates the database, runs the daily sync, and stores receipt photos | Free plan to try it (see the note below) |
 | [Neon](https://neon.tech), added through Vercel | The database where your books are kept | Free plan |
-| [Resend](https://resend.com), added through Vercel | Sends the sign-in emails | Free plan |
+| [Resend](https://resend.com) | Sends the sign-in emails (no domain needed to start) | Free plan |
 
 Your copy and your books are yours alone; nothing is shared with anyone
 else's copy. Plan on 15 to 30 minutes.
@@ -30,8 +30,9 @@ Check each service's pricing page for current limits.
 
 - [What you need](#what-you-need)
 - [Step 1: Make a GitHub account](#step-1-make-a-github-account)
-- [Step 2: Press the button](#step-2-press-the-button)
-- [Step 3: Sign in](#step-3-sign-in)
+- [Step 2: Make a Resend account and copy its key](#step-2-make-a-resend-account-and-copy-its-key)
+- [Step 3: Press the button](#step-3-press-the-button)
+- [Step 4: Sign in](#step-4-sign-in)
 - [Who can sign up](#who-can-sign-up)
 - [Send sign-in emails to other people](#send-sign-in-emails-to-other-people)
 - [Get a newer version](#get-a-newer-version)
@@ -44,7 +45,7 @@ Check each service's pricing page for current limits.
 | | |
 | --- | --- |
 | **A computer or tablet with a web browser** | Any recent Chrome, Edge, Safari or Firefox. Nothing gets installed, and your computer doesn't need to stay on afterwards. |
-| **An email address** | For your accounts, and for signing in to balance. Use the same one throughout: at first, balance can only email the address on your Vercel account. |
+| **An email address** | For your accounts, and for signing in to balance. Use the same one throughout: at first, balance can only email the address on your Resend account. |
 | **A domain name (optional, later)** | To email sign-in links to other people, such as staff, you'll need a domain you own, such as `yoursalon.com`. See [Send sign-in emails to other people](#send-sign-in-emails-to-other-people). |
 
 ## Step 1: Make a GitHub account
@@ -53,9 +54,24 @@ The button copies balance into your own GitHub account, and Vercel runs it
 from there. Go to [github.com/signup](https://github.com/signup) and make an
 account (free). If you already have one, sign in.
 
-## Step 2: Press the button
+## Step 2: Make a Resend account and copy its key
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fjustinheinze%2Fbalance&project-name=balance&repository-name=balance&stores=%5B%7B%22type%22%3A%22integration%22%2C%22integrationSlug%22%3A%22neon%22%2C%22productSlug%22%3A%22neon%22%2C%22protocol%22%3A%22storage%22%7D%2C%7B%22type%22%3A%22integration%22%2C%22integrationSlug%22%3A%22resend%22%2C%22productSlug%22%3A%22resend-email%22%2C%22protocol%22%3A%22messaging%22%7D%2C%7B%22type%22%3A%22blob%22%2C%22access%22%3A%22private%22%7D%5D)
+Resend sends balance's sign-in emails. You don't need a domain for this.
+
+1. Go to [resend.com/signup](https://resend.com/signup) and sign up with
+   **the email address you'll sign in to balance with**. Resend's free plan
+   is fine. If it asks you to add a domain, skip it.
+2. Open [resend.com/api-keys](https://resend.com/api-keys), click **Create
+   API Key**, name it `balance`, keep **Full access**, and click **Add**.
+3. Copy the key (it starts with `re_`). Resend shows it only once, so keep
+   the tab open until Step 3 is done. If you lose it, delete it and make a
+   new one.
+
+**It worked when** you have a key starting with `re_` copied.
+
+## Step 3: Press the button
+
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fjustinheinze%2Fbalance&project-name=balance&repository-name=balance&env=RESEND_API_KEY&envDescription=Your%20Resend%20API%20key%2C%20for%20sign-in%20emails.%20The%20free%20plan%20with%20no%20domain%20is%20fine.&envLink=https%3A%2F%2Fresend.com%2Fapi-keys&stores=%5B%7B%22type%22%3A%22integration%22%2C%22integrationSlug%22%3A%22neon%22%2C%22productSlug%22%3A%22neon%22%2C%22protocol%22%3A%22storage%22%7D%2C%7B%22type%22%3A%22blob%22%2C%22access%22%3A%22private%22%7D%5D)
 
 Then follow Vercel's screens:
 
@@ -66,14 +82,13 @@ Then follow Vercel's screens:
    `balance` in your GitHub account. Keep the name. Ticking **Create private
    Git repository** is a good idea. Click **Create**. If GitHub asks to let
    Vercel see your repositories, allow it.
-3. **Add the three services** Vercel lists, one at a time, accepting the
+3. **Add the two services** Vercel lists, one at a time, accepting the
    suggested names and the free plans:
    - **Neon** (the database): pick the region closest to you (for North
      America, **US East**), and accept Neon's terms.
-   - **Resend** (email): accept Resend's terms. If it asks for a domain and
-     you don't have one, leave it out if it lets you; you can add one later.
    - **Blob** (receipt photos): it's already set to private. Create it.
-4. Click **Deploy** and wait 3 to 6 minutes. While it builds, it also sets up
+4. **Paste your Resend key** into the box named `RESEND_API_KEY`.
+5. Click **Deploy** and wait 3 to 6 minutes. While it builds, it also sets up
    your database: the build log shows "Setting up the database" and then
    "Database ready."
 
@@ -85,10 +100,10 @@ If it stops before building with "One or more integration resources failed to
 provision", one of the services was still being set up. Wait a minute or two,
 refresh the page, and click **Redeploy**.
 
-## Step 3: Sign in
+## Step 4: Sign in
 
 1. Open your site's address. You'll see balance's sign-in page.
-2. Type **the email address on your Vercel account** and click **Email me a
+2. Type **the email address on your Resend account** and click **Email me a
    sign-in link**.
 3. Open the email "Sign in to balance" and click the link, or type its short
    code on the sign-in page. Check your spam folder if it isn't there within a
@@ -121,12 +136,11 @@ nobody can run up your email bill.
 ## Send sign-in emails to other people
 
 At first, emails come from Resend's test sender, which only delivers to your
-own address (the one on your Vercel and Resend accounts). That's enough to
+own address (the one on your Resend account). That's enough to
 use balance yourself. To add staff or a bookkeeper, who'll each sign in with
 their own email, give balance a sender on a domain you own:
 
-1. In Vercel, open your project, **Storage**, then **Resend**, and open it in
-   Resend (the button that takes you to Resend's dashboard).
+1. Sign in to [resend.com](https://resend.com).
 2. In Resend, **Domains**, **Add Domain**, and type your domain. Resend lists
    a few DNS records. Add each one where you bought the domain (GoDaddy,
    Namecheap, Squarespace, Cloudflare and so on, usually under "DNS" or
@@ -231,7 +245,7 @@ limited login from it.
   tab in Vercel for the actual error.
 - **No sign-in email arrives:** check spam. Until you
   [add a domain](#send-sign-in-emails-to-other-people), emails only reach the
-  address on your Resend account (your Vercel account's email). Resend's
+  address on your Resend account. Resend's
   **Emails** page shows whether one was sent. If you're not the first account
   and signup is invite-only, nothing is sent until an owner adds you.
 - **Receipts won't attach:** the Blob store isn't connected. In Vercel, open
@@ -243,7 +257,7 @@ limited login from it.
 
 ## Setting it up by hand instead
 
-If you'd rather create Neon and Resend yourself, or use another database
+If you'd rather create Neon yourself, or use another database
 host: set `DATABASE_URL_OWNER` to the database owner's connection string,
 plus `AUTH_RESEND_KEY` and `AUTH_EMAIL_FROM`, and balance works out the rest
 the same way. Setting `CRON_SECRET` to a long random value closes the daily

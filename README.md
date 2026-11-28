@@ -39,8 +39,8 @@ accounts to make, where to click, and what you should see when a step worked.
 | --- | --- | --- |
 | Guide | [Run balance on your own computer](docs/setup/run-on-your-computer.md) | [Put balance online](docs/setup/host-it-online.md) |
 | Good for | Trying it out, or one person keeping their own books on one computer | A business where people use it from phones and other computers |
-| You install | Docker Desktop and Git | Nothing. No settings to type either |
-| Accounts you make | None | GitHub and Vercel; the button adds Neon (database) and Resend (email) for you |
+| You install | Docker Desktop and Git | Nothing. You paste one key, from Resend |
+| Accounts you make | None | GitHub, Vercel and Resend (email, free, no domain needed); the button adds Neon (database) for you |
 | Optional | | A domain name you own, so sign-in emails can go to staff too |
 | Time the first time | About an hour, mostly downloads | 15 to 30 minutes |
 | Sign-in links | Shown in balance's log, not emailed | Emailed, with a short code |
@@ -59,14 +59,15 @@ share links only open on that computer. Everything you enter yourself works
 without the internet. The [guide](docs/setup/run-on-your-computer.md#what-you-give-up-by-running-it-at-home)
 explains each.
 
-**Online**, you make a GitHub account and press the button below. It makes
-your Vercel account, copies balance into your GitHub account, and adds the
-database (Neon), email (Resend) and receipt storage for you. Each deploy sets
-up the database itself, and balance works out its own secret keys, so there's
-nothing to install or paste. [The guide](docs/setup/host-it-online.md) walks
+**Online**, you make a GitHub account and a free Resend account (for
+sign-in emails; no domain needed), then press the button below. It makes your
+Vercel account, copies balance into your GitHub account, and adds the
+database (Neon) and receipt storage for you. The only thing you paste is your
+Resend key. Each deploy sets up the database itself, and balance works out
+its own secret keys. [The guide](docs/setup/host-it-online.md) walks
 through each screen.
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fjustinheinze%2Fbalance&project-name=balance&repository-name=balance&stores=%5B%7B%22type%22%3A%22integration%22%2C%22integrationSlug%22%3A%22neon%22%2C%22productSlug%22%3A%22neon%22%2C%22protocol%22%3A%22storage%22%7D%2C%7B%22type%22%3A%22integration%22%2C%22integrationSlug%22%3A%22resend%22%2C%22productSlug%22%3A%22resend-email%22%2C%22protocol%22%3A%22messaging%22%7D%2C%7B%22type%22%3A%22blob%22%2C%22access%22%3A%22private%22%7D%5D)
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fjustinheinze%2Fbalance&project-name=balance&repository-name=balance&env=RESEND_API_KEY&envDescription=Your%20Resend%20API%20key%2C%20for%20sign-in%20emails.%20The%20free%20plan%20with%20no%20domain%20is%20fine.&envLink=https%3A%2F%2Fresend.com%2Fapi-keys&stores=%5B%7B%22type%22%3A%22integration%22%2C%22integrationSlug%22%3A%22neon%22%2C%22productSlug%22%3A%22neon%22%2C%22protocol%22%3A%22storage%22%7D%2C%7B%22type%22%3A%22blob%22%2C%22access%22%3A%22private%22%7D%5D)
 
 After signing in, [Your first steps in balance](docs/setup/first-steps.md)
 covers setting up your business, sample data, bringing in your history from
