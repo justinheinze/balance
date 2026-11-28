@@ -6,6 +6,7 @@ import type { PackageOptions } from "@/core/yearend/reports";
 import { ledger } from "./db";
 import { fileResponse, files } from "./files";
 import { planFor, PROFILE_SOURCE_COLUMNS } from "./sources";
+import { notifyPackageReady } from "./push";
 
 const noStorage = () => new Error("No file storage is set up (BLOB_READ_WRITE_TOKEN or FILE_STORAGE_DIR).");
 
@@ -39,7 +40,9 @@ export async function packageOptions(actor: Actor): Promise<PackageOptions> {
 /** Builds a package as the member who asked for it. Never throws: failures are recorded on the package. */
 export async function runPackageBuild(actor: Actor, packageId: string) {
   try {
-    return await buildPackage(ledger, actor, packageId, blobStorage, await packageOptions(actor));
+    const r = await buildPackage(ledger, actor, packageId, blobStorage, await packageOptions(actor));
+    if (r === "ready") await notifyPackageReady(actor);
+    return r;
   } catch {
     return "failed" as const;
   }

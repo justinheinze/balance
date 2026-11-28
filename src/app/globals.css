@@ -784,3 +784,9 @@ main.consent fieldset { margin-bottom: var(--space-3); }
   border: 1px solid var(--line-strong); color: var(--ink-muted); font-size: 0.75rem; font-weight: var(--w-ui); letter-spacing: 0.02em; }
 @media (max-width: 520px) { .today-list .who { align-items: flex-start; } .today-list .initials { margin-top: 2px; } }
 @media (min-width: 521px) { table:has(.who) td { vertical-align: middle; } }
+
+/* ---------- Offline: entries saved on this device ---------- */
+.offline-queue .error p { margin: 0; }
+.offline-queue .error .actions { margin-top: var(--space-2); }
+.offline-actions { margin-bottom: var(--space-4); }
+.offline-actions > button { flex: 1 1 100%; }

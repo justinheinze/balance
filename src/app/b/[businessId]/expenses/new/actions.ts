@@ -45,8 +45,16 @@ export async function recordExpense(businessId: string, prev: ExpenseState, form
     const problem = file && receiptProblem(file);
     if (problem) return { ...prev, error: problem };
 
-    const vendorId = String(form.get("vendorId") ?? "");
+    let vendorId = String(form.get("vendorId") ?? "");
     const newVendor = String(form.get("newVendor") ?? "").trim();
+    // A typed name that matches a vendor already on file is that vendor, not a new one
+    // (the offline screen and receipt reading both type names).
+    if (!vendorId && newVendor) {
+      vendorId = await ledger.tx(m.actor, async (db) => (await db.query(
+        "SELECT id FROM parties WHERE business_id = $1 AND type = 'vendor' AND voided_at IS NULL AND lower(display_name) = lower($2) ORDER BY created_at LIMIT 1",
+        [businessId, newVendor],
+      )).rows[0]?.id ?? "");
+    }
     const accountId = String(form.get("accountId") ?? "");
     const memo = String(form.get("memo") ?? "").trim();
     const body = {

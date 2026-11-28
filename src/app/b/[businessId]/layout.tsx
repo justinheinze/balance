@@ -6,6 +6,7 @@ import { ledger } from "@/lib/db";
 import { homeFor, requireMembership } from "@/lib/session";
 import { planFor, PROFILE_SOURCE_COLUMNS } from "@/lib/sources";
 import { isDemoBusiness } from "@/core/demo";
+import { OfflineSync } from "@/components/offline/OfflineSync";
 import { AppNav, type NavGroup, type NavItem } from "./AppNav";
 import { settingsSections } from "./settings/sections";
 import { startDemoOver } from "./_components/demo-actions";
@@ -16,7 +17,7 @@ export default async function BusinessLayout({ children, params }: { children: R
   const base = `/b/${businessId}`;
   const r = m.role;
   // Deposits and Bank only show when the onboarding answers call for them.
-  const { features, sells, practitioners, sample, terms, homeOrRoad } = await ledger.tx(m.actor, async (db) => {
+  const { features, sells, practitioners, sample, terms, homeOrRoad, currency } = await ledger.tx(m.actor, async (db) => {
     const p = (await db.query(`SELECT ${PROFILE_SOURCE_COLUMNS}, sells_packages, sells_gift_cards, practitioner_arrangement, work_locations FROM business_profiles WHERE business_id = $1`, [businessId])).rows[0];
     // Packages and gift cards show unless onboarding said the business doesn't sell them.
     return {
@@ -28,6 +29,7 @@ export default async function BusinessLayout({ children, params }: { children: R
       terms: await loadTerms(db, businessId),
       // Home and mileage shows for a business that works from home or travels to clients.
       homeOrRoad: worksFromHome(p?.work_locations) || logsMileage(p?.work_locations),
+      currency: (await db.query("SELECT currency FROM businesses WHERE id = $1", [businessId])).rows[0]?.currency as string,
     };
   });
   const settings = settingsSections(base, r);
@@ -82,6 +84,8 @@ export default async function BusinessLayout({ children, params }: { children: R
       />
       <div className="app-main">
         <main>
+          <OfflineSync business={{ businessId, userId: m.actor.userId, name: m.name, currency,
+            canPayment: can(r, "recordPayment"), canExpense: can(r, "recordExpense") }} />
           {sample && (
             <div className="notice sample-banner" role="note">
               <p><strong>Sample business</strong> with made-up data</p>

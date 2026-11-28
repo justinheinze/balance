@@ -162,6 +162,13 @@
       "when": 1796956098103,
       "tag": "0022_previous_software",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797042498103,
+      "tag": "0023_notifications",
+      "breakpoints": true
     }
   ]
 }

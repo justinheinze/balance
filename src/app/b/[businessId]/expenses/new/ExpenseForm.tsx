@@ -1,24 +1,47 @@
 "use client";
 import { headingTerms } from "@/core/business-types";
-import { useActionState, useRef, useState, useTransition } from "react";
+import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import type { FormOptions } from "@/lib/queries";
 import { fillFromReceipt, recordExpense, type ExpenseState, type ReceiptFill } from "./actions";
+import { formatMoney, parseAmount } from "@/core/money";
+import { addEntry, formFields, isConnectionError, saveCategories } from "@/lib/offline-queue";
 import { Plus, ScanText } from "lucide-react";
 
-export function ExpenseForm({ businessId, options, today, entryId, prefill, canRead = false }: {
-  businessId: string; options: FormOptions; today: string; entryId: string;
+export function ExpenseForm({ businessId, userId, options, today, entryId, prefill, canRead = false }: {
+  businessId: string; userId: string; options: FormOptions; today: string; entryId: string;
   /** Show "Fill in from the receipt": the receipt helper is on and has a key. */
   canRead?: boolean;
   /** From a link such as the sales tax report's "Record a payment to the state". */
   prefill?: { categoryId?: string; memo?: string; vendorId?: string };
 }) {
-  const [state, action, pending] = useActionState(recordExpense.bind(null, businessId), { entryId } as ExpenseState);
+  const [state, action, pending] = useActionState(async (prev: ExpenseState, form: FormData): Promise<ExpenseState> => {
+    try {
+      return await recordExpense(businessId, prev, form);
+    } catch (e) {
+      // No connection: keep it (and its receipt) on this device; it sends itself when the connection is back.
+      if (!isConnectionError(e)) throw e;
+      let total = 0;
+      for (let i = 0; i < Number(form.get("lineCount") ?? 1); i++) {
+        try { total += Math.abs(parseAmount(String(form.get(`line.${i}.amount`) ?? "").trim() || "0", options.currency)); } catch {}
+      }
+      const date = String(form.get("incurredOn") ?? "");
+      await addEntry({ entryId: prev.entryId, kind: "expense", businessId, userId, payload: formFields(form),
+        summary: `${formatMoney(total, options.currency)} expense, ${date.slice(5).replace("-", "/")}` });
+      return { entryId: crypto.randomUUID(), ok: true,
+        message: `No connection, so the ${formatMoney(total, options.currency)} expense is saved on this device${form.get("receipt") instanceof File && (form.get("receipt") as File).size ? " with its receipt" : ""}. It sends by itself when you're back online.` };
+    }
+  }, { entryId } as ExpenseState);
   const [lineCount, setLineCount] = useState(1);
   const payees = [...options.vendors, ...options.practitioners];
   const [vendorId, setVendorId] = useState(prefill?.vendorId && payees.some((v) => v.id === prefill.vendorId) ? prefill.vendorId : "");
   const expenseCategories = options.categories.filter((c) => c.type === "expense" || c.type === "asset" || c.type === "equity" || c.type === "liability");
   const prefilled = Boolean(prefill?.categoryId && expenseCategories.some((c) => c.id === prefill.categoryId));
   const formRef = useRef<HTMLFormElement>(null);
+  // The offline screen's quick expense offers these categories.
+  useEffect(() => {
+    saveCategories(businessId, expenseCategories.map((c) => ({ id: c.id, name: c.name }))).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [businessId]);
   const [newVendor, setNewVendor] = useState("");
   const [hasFile, setHasFile] = useState(false);
   const [fill, setFill] = useState<ReceiptFill | null>(null);
