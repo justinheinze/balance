@@ -86,6 +86,14 @@
   font-display: swap;
 }
 
+/* The wordmark only: rounded letters that echo the oval stones (OFL, see fonts/OFL-Quicksand.txt). */
+@font-face {
+  font-family: "Quicksand";
+  src: url("./fonts/Quicksand-latin.woff2") format("woff2");
+  font-weight: 300 700;
+  font-display: swap;
+}
+
 /* ---------- Base ---------- */
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; scrollbar-color: var(--line-strong) transparent; }
@@ -385,7 +393,7 @@ td a:hover { text-decoration: underline; }
 .rail { display: none; }
 /* Lockup: the mark scales with the wordmark (sized in em) and the word
    sits centred on the stones, so the two read as one logo. */
-.brand { display: flex; align-items: center; gap: 0.3em; font-weight: var(--w-head); font-size: var(--text-lg); letter-spacing: 0.01em; line-height: 1; }
+.brand { display: flex; align-items: center; gap: 0.3em; font-family: "Quicksand", var(--font); font-weight: 500; font-size: var(--text-lg); letter-spacing: 0.01em; line-height: 1; }
 .brand-mark { display: block; height: 1.25em; width: auto; flex: none; color: var(--accent); }
 
 .nav-group { margin: 0 0 var(--space-4); }

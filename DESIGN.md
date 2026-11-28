@@ -184,6 +184,11 @@ tracked -0.01em, the big number -0.02em. Running text stops at 60ch. Inputs
 stay at 16 px so phones don't zoom; from 960 px up, tables and lists drop to
 15 px. Amounts use tabular figures, right-aligned.
 
+**Logo.** `<BrandMark />` (three outlined stones) followed by the word
+"balance", always lowercase, inside `.brand`. The word is set in Quicksand 500
+(self-hosted, OFL) and only there; the mark is 1.25em tall and the word is
+centred on it. Size the lockup with `font-size` on `.brand`, never the mark.
+
 **Space.** `--space-1` to `--space-7`: 4, 8, 12, 16, 24, 32, 48. Panels pad 24
 (16 on phones). 32 between blocks on a page, 48 before a new group, 8 to 12
 inside a group. Touch targets are at least 48 px tall on phones; desktop pills
