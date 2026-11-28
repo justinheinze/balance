@@ -39,14 +39,15 @@ accounts to make, where to click, and what you should see when a step worked.
 | --- | --- | --- |
 | Guide | [Run balance on your own computer](docs/setup/run-on-your-computer.md) | [Put balance online](docs/setup/host-it-online.md) |
 | Good for | Trying it out, or one person keeping their own books on one computer | A business where people use it from phones and other computers |
-| You install | Docker Desktop and Git | Git, Node.js and pnpm (for setup and updates only) |
-| Accounts you make | None | GitHub, Neon (database), Vercel (hosting and receipt storage), Resend (sign-in emails) |
-| Optional | | A domain name you own, so sign-in emails can go to anyone |
-| Time the first time | About an hour, mostly downloads | One to two hours |
+| You install | Docker Desktop and Git | Nothing. No settings to type either |
+| Accounts you make | None | GitHub and Vercel; the button adds Neon (database) and Resend (email) for you |
+| Optional | | A domain name you own, so sign-in emails can go to staff too |
+| Time the first time | About an hour, mostly downloads | 15 to 30 minutes |
 | Sign-in links | Shown in balance's log, not emailed | Emailed, with a short code |
 | Opens from | That computer only, while it's on | Anywhere, on any device, and installs as an app |
 | Square and Plaid feeds | Once a day or on "Sync now" | Within minutes |
 | Backups | Up to you (the guide shows how) | Your database provider keeps a recent history |
+| Updates | Two commands | A button on GitHub; the database updates itself on deploy |
 
 **Limits of running it on your own computer**, in short: balance only runs
 while that computer is on and Docker Desktop is open; other devices can't
@@ -58,14 +59,14 @@ share links only open on that computer. Everything you enter yourself works
 without the internet. The [guide](docs/setup/run-on-your-computer.md#what-you-give-up-by-running-it-at-home)
 explains each.
 
-**Online**, after creating the database and a sign-in email key, the button
-below copies balance into your GitHub account, creates the receipt storage,
-asks for your settings and puts it online. Follow
-[the guide](docs/setup/host-it-online.md) for what to paste where; the button
-alone isn't enough, because the database has to be set up from your computer
-first.
+**Online**, you make a GitHub account and press the button below. It makes
+your Vercel account, copies balance into your GitHub account, and adds the
+database (Neon), email (Resend) and receipt storage for you. Each deploy sets
+up the database itself, and balance works out its own secret keys, so there's
+nothing to install or paste. [The guide](docs/setup/host-it-online.md) walks
+through each screen.
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fjustinheinze%2Fbalance&project-name=balance&repository-name=balance&env=DATABASE_URL%2CAUTH_SECRET%2CCONNECTION_SECRETS_KEY%2CCRON_SECRET%2CVAPID_PUBLIC_KEY%2CVAPID_PRIVATE_KEY%2CAUTH_RESEND_KEY%2CAUTH_EMAIL_FROM&envDescription=Your%20app%20database%20connection%20%28from%20Neon%29%2C%20the%20secrets%20pnpm%20env%3Ainit%20wrote%20into%20.env.local%2C%20and%20your%20Resend%20key%20and%20sender.&envLink=https%3A%2F%2Fgithub.com%2Fjustinheinze%2Fbalance%2Fblob%2Fmain%2Fdocs%2Fsetup%2Fhost-it-online.md%23step-7-deploy-with-the-button&stores=%5B%7B%22type%22%3A%22blob%22%2C%22access%22%3A%22private%22%7D%5D)
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fjustinheinze%2Fbalance&project-name=balance&repository-name=balance&stores=%5B%7B%22type%22%3A%22integration%22%2C%22integrationSlug%22%3A%22neon%22%2C%22productSlug%22%3A%22neon%22%2C%22protocol%22%3A%22storage%22%7D%2C%7B%22type%22%3A%22integration%22%2C%22integrationSlug%22%3A%22resend%22%2C%22productSlug%22%3A%22resend-email%22%2C%22protocol%22%3A%22messaging%22%7D%2C%7B%22type%22%3A%22blob%22%2C%22access%22%3A%22private%22%7D%5D)
 
 After signing in, [Your first steps in balance](docs/setup/first-steps.md)
 covers setting up your business, sample data, bringing in your history from
@@ -118,7 +119,7 @@ in `.env.local` before running `pnpm db:setup`. A free
 | `src/core` | Canonical types, adapter interface, ledger pipeline, reports. Knows no platform. |
 | `src/adapters` | One module per source (manual entry, CSV import, a card processor, a bank feed, AI providers, OCR). The only code that may name a platform. |
 | `src/app` | The Next.js app: sign-in, onboarding, payment and expense entry, review inbox, money sources, reports, settings. |
-| `scripts/` | `env:init` and `db:setup`. |
+| `scripts/` | `env:init`, `db:setup`, the Vercel build (`vercel-build.mjs`, which runs `db:setup` on production deploys) and settings derived from the owner connection (`derived-env.mjs`). |
 | `docs/` | Default categories and questions for the tax preparer. |
 
 ### Money sources
@@ -343,7 +344,8 @@ notifications for a device and choose what to hear about: new things in the
 Inbox (checked after the daily sync, only when something is new) and a
 year-end package finishing. They go through Web Push, the browser's own
 free push service, signed with this copy's VAPID keys (`VAPID_PUBLIC_KEY`,
-`VAPID_PRIVATE_KEY`; `pnpm env:init` and the Docker setup make them, or run
+`VAPID_PRIVATE_KEY`; `pnpm env:init` and the Docker setup make them, a copy
+with only `DATABASE_URL_OWNER` works them out from it, or run
 `node scripts/vapid-keys.mjs`). Without the keys, notifications are simply
 off. They say what kind of thing is waiting, never amounts, clients or
 vendors. On an iPhone or iPad they work once balance is on the Home Screen.

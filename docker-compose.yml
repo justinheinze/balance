@@ -52,7 +52,7 @@ services:
       # AUTH_RESEND_KEY and AUTH_EMAIL_FROM to email them instead.
       SIGNIN_LINK_IN_LOGS: "on"
       AUTH_RESEND_KEY: ${AUTH_RESEND_KEY:-}
-      AUTH_EMAIL_FROM: ${AUTH_EMAIL_FROM:-Balance <signin@example.com>}
+      AUTH_EMAIL_FROM: ${AUTH_EMAIL_FROM:-balance <onboarding@resend.dev>}
       # The first account on this copy is yours; "open" lets anyone sign up.
       SIGNUP: ${SIGNUP:-}
       SIGNUP_ALLOWED_EMAILS: ${SIGNUP_ALLOWED_EMAILS:-}
