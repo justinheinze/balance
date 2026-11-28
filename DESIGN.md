@@ -34,9 +34,9 @@ right next to it, captured on Nov 28, 2026 at 1440 px desktop and iPhone 14
 size, and measured their type, colors, buttons and spacing in the browser. The
 niche, as read here: money and bookkeeping tools for small businesses (1 to 5),
 calm consumer finance apps (6, 7), and booking and payment software for salons,
-spas and studios (8 to 10). Screenshots live in `docs/design-research/` (`contact-sheet.jpg` shows all ten). They
-are reference material only: nothing is copied, and the rules below are
-balance's own.
+spas and studios (8 to 10). The notes below are reference material only
+(the screenshots were not kept in the repository, since they show other
+companies' sites): nothing is copied, and the rules below are balance's own.
 
 | # | Site | What it is | Type | Colors | Buttons and space |
 | --- | --- | --- | --- | --- | --- |
