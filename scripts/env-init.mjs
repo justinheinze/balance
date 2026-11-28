@@ -3,7 +3,7 @@
 // CONNECTION_SECRETS_KEY and CRON_SECRET.
 //
 // `pnpm env:init --local` also points the app at the Postgres started by
-// `docker compose up -d` and turns demo mode on, for trying Balance on your
+// `docker compose up -d db`, keeps receipts in .data/files and turns demo mode on, for trying Balance on your
 // own machine, with sign-up open to any address. It never overwrites a value you've already set.
 import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -22,6 +22,7 @@ if (local) {
   fill.DATABASE_URL_OWNER = "postgres://balance:balance@localhost:5432/balance";
   fill.DATABASE_URL = `postgres://ledger_app_login:${pw}@localhost:5432/balance`;
   fill.DEMO_MODE = "on";
+  fill.FILE_STORAGE_DIR = ".data/files"; // receipts on this disk instead of a blob store
   fill.SIGNUP = "open"; // any address works on your own machine
 }
 

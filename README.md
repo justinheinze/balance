@@ -18,12 +18,86 @@ until someone connects one. All of it lives in one place: **Settings, AI**.
 > depends on a tax rule is left as a question for your tax preparer. Use it at
 > your own risk; see [LICENSE](LICENSE).
 
-- [Try it on your own machine](#try-it-on-your-own-machine) (about 5 minutes, no accounts needed)
+- [Run it with Docker](#run-it-with-docker) (one command, no web hosting or accounts needed)
+- [Try it on your own machine](#try-it-on-your-own-machine) (for working on the code)
 - [Host your own copy](#host-your-own-copy) (Vercel, Neon, Vercel Blob, Resend)
 - [Settings reference](.env.example)
 - [How it works](#how-it-works)
 
+## Run it with Docker
+
+Balance can run entirely on one computer, with no web hosting, email service or
+storage account. You need [Docker Desktop](https://docs.docker.com/get-docker/)
+(Windows, Mac or Linux) and a copy of this repository.
+
+```sh
+git clone <this repository> balance && cd balance
+docker compose up -d
+```
+
+The first start takes a few minutes while it builds. It then makes its own
+secrets, sets up the database (migrations and the app's database role, as
+`pnpm db:setup` does) and starts Balance at **http://localhost:3000**. Later
+starts take seconds and bring the database up to date after you pull a new
+version (`git pull && docker compose up -d --build`).
+
+**Signing in.** Enter your email address on the sign-in page. Nothing is
+emailed: the link is printed in the app's log instead. Show it with
+
+```sh
+docker compose logs app
+```
+
+and open the last "Sign-in link" in your browser. The first account is yours;
+add others under Settings, Members (they get their links the same way). To
+email links instead, put `AUTH_RESEND_KEY` and `AUTH_EMAIL_FROM` in a `.env`
+file next to `docker-compose.yml` (see [Resend](#3-set-up-sign-in-email-resend)).
+
+**Your data** lives in two Docker volumes that survive restarts and upgrades:
+`balance-db` (the books) and `balance-data` (receipts, year-end packages and
+the generated secrets). `docker compose down` stops Balance and keeps both.
+Back them up like any important file; losing `balance-data` means re-entering
+connected-source logins and AI keys, and losing the receipts. Adding `-v` to
+`docker compose down` deletes both volumes for good.
+
+**Settings** go in a `.env` file next to `docker-compose.yml`, using the names
+in [.env.example](.env.example). The ones the Docker setup reads:
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `DEMO_MODE` | off | `on` offers a year of made-up sample books at the end of onboarding |
+| `SIGNUP` | invite | `open` lets anyone who can reach it create an account |
+| `BALANCE_PORT` | 3000 | the port on this computer |
+| `APP_URL` | http://localhost:3000 | the address you open it at, if not that |
+| `AUTH_RESEND_KEY`, `AUTH_EMAIL_FROM` | empty | email sign-in links instead of logging them |
+| `POSTGRES_PASSWORD` | balance | the database owner's password; set it before the first start |
+
+**What works offline:** everything you enter yourself. Payments and expenses,
+receipts (stored on disk and read on your own machine), importing CSV
+files and Microsoft Money, Quicken or OFX history, reports, sales tax,
+practitioners, packages, gift cards, the year-end package, and demo mode.
+
+**What needs the internet or more setup:**
+
+- **AI helpers** call the provider you add a key for under Settings, AI. They
+  stay off until you do, and Balance works fully without them.
+- **Square and Plaid feeds** need the provider's keys (see
+  [Optional extras](#optional-extras)) and an internet connection. Their
+  webhooks can't reach a computer at home, so new activity arrives with the
+  daily sync (the `cron` container runs it at 11:00 UTC) or when you press
+  Sync now under Settings, Sources, rather than within minutes.
+- **Connected assistants (MCP)** and **share links** for the year-end package
+  only work for people who can reach this computer's address.
+
+Running it for other people on your network or the internet is possible, but
+then put it behind HTTPS, set `APP_URL` to that address, add a Resend key so
+links aren't in the log, and change `POSTGRES_PASSWORD`. For a shared copy,
+[hosting it](#host-your-own-copy) is simpler.
+
 ## Try it on your own machine
+
+For working on the code itself.
+
 
 You need [Node.js](https://nodejs.org) 22, [pnpm](https://pnpm.io/installation)
 10, and [Docker](https://docs.docker.com/get-docker/) for a local Postgres (or
@@ -32,7 +106,7 @@ any Postgres 16+ you already have; see the note below).
 ```sh
 git clone <this repository> balance && cd balance
 pnpm install
-docker compose up -d        # Postgres on localhost:5432
+docker compose up -d db     # Postgres on localhost:5432
 pnpm env:init --local       # writes .env.local with generated secrets and demo mode on
 pnpm db:setup               # tables, security rules and the app's database role
 pnpm dev
@@ -43,8 +117,8 @@ sent locally: the sign-in link is printed in the terminal running `pnpm dev`.
 Open it, go through onboarding, and leave "Fill this business with sample data"
 checked on the last step to get about a year of made-up books to click through.
 
-Receipt uploads need a Blob token (see below); everything else works locally
-without one.
+Receipts and year-end packages are saved in `.data/files` in the repository
+folder (`FILE_STORAGE_DIR`), so nothing else is needed locally.
 
 **Using your own Postgres instead of Docker:** create an empty database and an
 owner role that can create roles, then set `DATABASE_URL_OWNER` to it and

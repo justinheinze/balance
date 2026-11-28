@@ -1,14 +1,76 @@
-# Local Postgres for trying Balance on your own machine: `docker compose up -d`.
-# Matches `pnpm env:init --local`. Data stays in the balance-db volume;
-# `docker compose down -v` wipes it.
+# Balance on your own machine, no web hosting needed:
+#
+#   docker compose up -d        then open http://localhost:3000
+#
+# First start builds the app, makes its secrets and sets up the database.
+# Sign-in links are printed in the app's log (`docker compose logs app`)
+# unless you add a Resend key. Everything lives in two volumes:
+#   balance-db    the Postgres database
+#   balance-data  generated secrets and uploaded receipts / year-end packages
+# `docker compose down` stops it and keeps your data. Adding `-v` to that
+# command deletes both volumes, and with them all your books.
+#
+# Only the database, for `pnpm dev` (matches `pnpm env:init --local`):
+#   docker compose up -d db
+#
+# Settings go in a `.env` file next to this one (see .env.example); the ones
+# read here are listed under `environment`.
 services:
   db:
     image: postgres:16
+    restart: unless-stopped
     environment:
       POSTGRES_USER: balance
-      POSTGRES_PASSWORD: balance
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-balance}
       POSTGRES_DB: balance
-    ports: ["5432:5432"]
+    # Reachable from this computer only, for `pnpm dev`.
+    ports: ["127.0.0.1:5432:5432"]
     volumes: ["balance-db:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U balance -d balance"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  app:
+    build: .
+    image: balance:local
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    ports: ["${BALANCE_PORT:-3000}:3000"]
+    volumes: ["balance-data:/data"]
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-balance}
+      APP_URL: ${APP_URL:-http://localhost:3000}
+      AUTH_TRUST_HOST: "true"
+      # No email service needed: sign-in links go to the log. Set
+      # AUTH_RESEND_KEY and AUTH_EMAIL_FROM to email them instead.
+      SIGNIN_LINK_IN_LOGS: "on"
+      AUTH_RESEND_KEY: ${AUTH_RESEND_KEY:-}
+      AUTH_EMAIL_FROM: ${AUTH_EMAIL_FROM:-Balance <signin@example.com>}
+      # The first account on this copy is yours; "open" lets anyone sign up.
+      SIGNUP: ${SIGNUP:-}
+      SIGNUP_ALLOWED_EMAILS: ${SIGNUP_ALLOWED_EMAILS:-}
+      DEMO_MODE: ${DEMO_MODE:-off}
+      # Optional feeds. They need internet access and the provider's sign-off
+      # on your APP_URL; leave empty to enter money by hand or by file.
+      SQUARE_APPLICATION_ID: ${SQUARE_APPLICATION_ID:-}
+      SQUARE_APPLICATION_SECRET: ${SQUARE_APPLICATION_SECRET:-}
+      SQUARE_ENVIRONMENT: ${SQUARE_ENVIRONMENT:-sandbox}
+      SQUARE_WEBHOOK_SIGNATURE_KEY: ${SQUARE_WEBHOOK_SIGNATURE_KEY:-}
+      PLAID_CLIENT_ID: ${PLAID_CLIENT_ID:-}
+      PLAID_SECRET: ${PLAID_SECRET:-}
+      PLAID_ENV: ${PLAID_ENV:-sandbox}
+
+  # Stand-in for Vercel Cron: runs the daily feed sync. Idle without feeds.
+  cron:
+    image: balance:local
+    restart: unless-stopped
+    depends_on: [app]
+    volumes: ["balance-data:/data:ro"]
+    entrypoint: ["node", "scripts/docker-cron.mjs"]
+
 volumes:
   balance-db:
+  balance-data:

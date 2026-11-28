@@ -1,8 +1,8 @@
 import "server-only";
 import { createHash, randomUUID } from "node:crypto";
-import { put } from "@vercel/blob";
 import type { Actor } from "@/core/ledger";
 import { ledger } from "./db";
+import { files } from "./files";
 
 export const RECEIPT_TYPES: Record<string, string> = {
   "image/jpeg": "jpg", "image/png": "png", "image/heic": "heic", "image/webp": "webp", "application/pdf": "pdf",
@@ -23,8 +23,8 @@ export function receiptProblem(file: File): string | null {
 }
 
 /**
- * Uploads the file to the private blob store and links it to the expense.
- * Returns false when the upload itself failed (the expense is untouched).
+ * Uploads the file to private file storage and links it to the expense.
+ * Returns false when there is no storage or the upload failed (the expense is untouched).
  * The insert runs as the user, so RLS decides whether they may attach it.
  */
 export async function attachReceipt(actor: Actor, expenseId: string, file: File): Promise<boolean> {
@@ -35,8 +35,9 @@ export async function attachReceipt(actor: Actor, expenseId: string, file: File)
     (await db.query("SELECT 1 FROM expenses WHERE id = $1 AND business_id = $2 AND voided_at IS NULL", [expenseId, actor.businessId])).rowCount,
   );
   if (!found) throw new Error("Expense not found");
+  if (!files) return false;
   try {
-    await put(pathname, bytes, { access: "private", contentType: file.type, addRandomSuffix: false });
+    await files.put(pathname, bytes, { contentType: file.type });
   } catch {
     return false;
   }
