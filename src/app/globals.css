@@ -98,6 +98,8 @@ body {
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
 
 h1, h2, h3 { line-height: 1.2; text-wrap: balance; letter-spacing: 0.005em; font-weight: var(--w-head); }
+/* Large type is tracked a touch tighter so it reads precise, not loud. */
+h1, h2 { letter-spacing: -0.01em; }
 h1 { font-size: var(--text-xl); margin: 0 0 var(--space-2); }
 h2 { font-size: var(--text-lg); margin: 0 0 var(--space-3); }
 h3 { font-size: var(--text-md); margin: var(--space-4) 0 var(--space-2); }
@@ -115,12 +117,14 @@ main { max-width: 720px; margin: 0 auto; padding: var(--space-5) var(--space-4) 
 /* ---------- Text helpers ---------- */
 .hint { color: var(--ink-muted); font-size: var(--text-sm); margin: var(--space-1) 0 var(--space-2); }
 td .hint, li .hint, span.hint { margin: 0; }
-.lede { color: var(--ink-muted); max-width: 62ch; margin-bottom: var(--space-5); }
+.lede { color: var(--ink-muted); max-width: 60ch; margin-bottom: var(--space-5); }
 .nowrap { white-space: nowrap; }
 .num { font-variant-numeric: tabular-nums; }
 /* The big number of a page: light, large, with the cents stepped back. */
-.stat { font-size: var(--text-stat); font-weight: var(--w-head); line-height: 1; letter-spacing: 0.005em; font-variant-numeric: tabular-nums; }
-.stat .cents { color: var(--ink-soft); }
+.stat { font-size: var(--text-stat); font-weight: var(--w-head); line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+/* Cents small and raised to the top of the figures, so the dollars read first. */
+.stat .cents { color: var(--ink-soft); font-size: 0.45em; vertical-align: top; line-height: 1; position: relative; top: 0.14em;
+  margin-left: 0.06em; letter-spacing: 0; }
 @media (max-width: 520px) { .stat { font-size: 3rem; } }
 
 /* ---------- Page header ---------- */
@@ -128,7 +132,7 @@ td .hint, li .hint, span.hint { margin: 0; }
   gap: var(--space-3) var(--space-4); margin: 0 0 var(--space-5); }
 .page-head > div:first-child { flex: 1 1 280px; min-width: 0; }
 .page-head h1 { margin: 0; }
-.page-head .hint { margin: var(--space-2) 0 0; max-width: 62ch; }
+.page-head .hint { margin: var(--space-2) 0 0; max-width: 60ch; }
 .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
 
 .back { display: inline-flex; align-items: center; gap: 2px; margin: 0 0 var(--space-3) -4px; font-weight: var(--w-ui);
@@ -273,16 +277,26 @@ tr.sum.net td { font-size: var(--text-lg); }
 
 /* ---------- Messages ---------- */
 .notice, .error[role], p.error { border-radius: var(--radius); padding: 12px 14px; margin: 0 0 var(--space-4); font-size: var(--text-sm); }
+/* Short lines: running text and notices stop at 60ch. */
+p.notice, p.error, p.step-intro, p.hint:not(td p) { max-width: 60ch; }
 .notice { background: var(--warn-soft); color: var(--warn-ink); }
 .notice a { color: inherit; font-weight: var(--w-strong); }
 .notice.ok, .notice[role="status"] { background: var(--accent-soft); color: var(--ink); }
 .error { color: var(--danger); }
 
 /* Sample business (demo mode): a calm banner with Start over */
-.notice.sample-banner { background: var(--accent-soft); color: var(--ink); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
-.sample-banner > p { margin: 0; flex: 1 1 260px; }
+/* A plain line, not a tinted block: one tinted notice above the first panel at most. */
+.notice.sample-banner { background: none; color: var(--ink-muted); padding: 0 0 var(--space-3); border-radius: 0;
+  border-bottom: 1px solid var(--line); margin-bottom: var(--space-5);
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
+.sample-banner strong { color: var(--ink); font-weight: var(--w-ui); }
+.notice.sample-banner { font-size: var(--text-xs); padding-bottom: var(--space-2); flex-wrap: nowrap; }
+.sample-banner > p { flex: 1 1 auto; min-width: 0; }
+.sample-banner details[open] { flex-basis: auto; }
+.notice.sample-banner:has(details[open]) { flex-wrap: wrap; }
+.notice.sample-banner:has(details[open]) details { flex-basis: 100%; }
+.sample-banner > p { margin: 0; }
 .sample-banner details > summary { font-weight: var(--w-ui); color: var(--accent); min-height: 36px; }
-.sample-banner details[open] { flex-basis: 100%; }
 .sample-banner details > p { margin: var(--space-2) 0 0; }
 p.error, .error[role] { background: var(--danger-soft); }
 td.error, span.error { background: none; padding: 0; }
@@ -698,8 +712,20 @@ main.consent form.card > button:not(.primary) { width: 100%; margin-top: var(--s
 main.consent fieldset { margin-bottom: var(--space-3); }
 
 /* ---------- Today ---------- */
-.today-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-4); margin: 0 0 var(--space-5); }
-.today-head > div:first-child { flex: 1 1 280px; min-width: 0; }
+.today-head { margin: var(--space-2) 0 var(--space-6); }
+/* What's waiting: quiet rows that open a screen, not tinted boxes. */
+.today-next { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); margin: 0 0 var(--space-5); }
+.today-next a { display: flex; align-items: center; gap: var(--space-3); min-height: 64px; padding: var(--space-3) var(--space-5); color: var(--ink); text-decoration: none; }
+.today-next a + a { border-top: 1px solid var(--line); }
+.today-next a > span:first-child { flex: 1; min-width: 0; }
+.today-next strong { font-weight: var(--w-ui); }
+.today-next svg { color: var(--ink-faint); flex: none; }
+.today-next a:hover { background: var(--surface-sunk); }
+.today-next a:first-child { border-radius: var(--radius) var(--radius) 0 0; }
+.today-next a:last-child { border-radius: 0 0 var(--radius) var(--radius); }
+.today-next a:only-child { border-radius: var(--radius); }
+.today-empty { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-4); }
+@media (max-width: 520px) { .today-next a { padding: var(--space-3) var(--space-4); } .today-empty .button { width: 100%; } }
 .today-label { color: var(--ink-muted); font-size: var(--text-sm); margin: 0 0 var(--space-2); }
 .today-head .stat { margin: 0; }
 .today-sub { color: var(--ink-muted); font-size: var(--text-sm); margin: var(--space-3) 0 0; }
@@ -709,7 +735,6 @@ main.consent fieldset { margin-bottom: var(--space-3); }
 @media (max-width: 520px) {
   .today-list span.narrow-only { display: block; }
   .today-list thead { display: none; }
-  .today-head .actions { width: 100%; }
 }
 
 /* ---------- Bottom line (profit and loss) ---------- */
@@ -721,3 +746,25 @@ main.consent fieldset { margin-bottom: var(--space-3); }
 .tiles > div { background: var(--surface-sunk); border-radius: var(--radius); padding: var(--space-3) var(--space-4); display: flex; flex-direction: column; gap: 4px; }
 .tiles span { font-size: var(--text-xs); color: var(--ink-muted); }
 .tiles strong { font-size: var(--text-lg); font-weight: var(--w-head); }
+
+/* ---------- Desktop density (research rule 4 and 7) ----------
+   From 960 px up: 15 px tables and lists on 48 px rows, 40 px pills and fields.
+   Phones keep 16 px text and 48 px targets. */
+@media (min-width: 960px) {
+  td { font-size: 0.9375rem; padding-top: 12px; padding-bottom: 12px; }
+  .link-list li { font-size: 0.9375rem; }
+  .rail .nav-link:not(.small) { font-size: 0.9375rem; }
+  button, .button { min-height: 40px; padding: 8px 18px; }
+  button.small, .button.small { min-height: 36px; padding: 6px 12px; }
+  button.link { min-height: 0; padding: 4px 2px; }
+  button.icon, .row > button { min-height: 40px; min-width: 40px; padding: 8px; }
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select { min-height: 40px; padding-top: 8px; padding-bottom: 8px; }
+}
+
+/* iOS draws date and time fields at their own minimum width and centers the
+   value, so they spill out of a phone-width panel. Keep them inside. */
+@supports (-webkit-touch-callout: none) {
+  input[type="date"], input[type="datetime-local"], input[type="time"], input[type="month"] {
+    -webkit-appearance: none; appearance: none; display: block; min-width: 0; max-width: 100%; text-align: left; }
+  input::-webkit-date-and-time-value { text-align: left; }
+}

@@ -6,7 +6,7 @@ import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
 import { requireMembership } from "@/lib/session";
 import { planFor, PROFILE_SOURCE_COLUMNS } from "@/lib/sources";
-import { Plus } from "lucide-react";
+import { ChevronRight, Plus } from "lucide-react";
 import { Stat } from "@/components/ui";
 import { DateTime } from "luxon";
 
@@ -71,27 +71,18 @@ export default async function Today({ params, searchParams }: {
     const text = parts.filter(Boolean).join(", ");
     return text.charAt(0).toUpperCase() + text.slice(1);
   };
-  const count = rows.length === 1 ? "1 payment" : `${rows.length} payments`;
-  const diff = total - lastWeek;
-  const compare = lastWeek > 0 || total > 0
-    ? diff === 0 ? `the same as last ${now.toFormat("cccc")} by now`
-      : `${money(Math.abs(diff))} ${diff > 0 ? "more" : "less"} than last ${now.toFormat("cccc")} by now`
-    : null;
+  const count = rows.length === 0 ? "No payments yet" : rows.length === 1 ? "1 payment" : `${rows.length} payments`;
+  // One plain fact for context, not a sum to work out: what last week's same day had by this time.
+  const compare = lastWeek > 0 ? `Last ${now.toFormat("cccc")} by this time: ${money(lastWeek)}` : null;
   const base = `/b/${businessId}`;
   return (
     <>
+      {/* The day's number and one line of context. Payment and Expense already sit in the
+          tab bar and the sidebar, so the page doesn't repeat them. */}
       <header className="today-head">
-        <div>
-          <p className="today-label">Taken today, {now.toFormat("cccc LLL d")}</p>
-          <Stat amount={total} currency={currency} />
-          <p className="today-sub">{rows.length === 0 ? "No payments yet today" : count}{compare && <>, {compare}</>}</p>
-        </div>
-        <div className="actions">
-          {can(m.role, "recordPayment") && (
-            <Link className="button primary" href={`${base}/payments/new`}><Plus size={18} aria-hidden />Record a payment</Link>
-          )}
-          {can(m.role, "recordExpense") && <Link className="button" href={`${base}/expenses/new`}>Add expense</Link>}
-        </div>
+        <p className="today-label">Taken today, {now.toFormat("cccc LLL d")}</p>
+        <Stat amount={total} currency={currency} />
+        <p className="today-sub">{count}{compare && <><span aria-hidden> · </span>{compare}</>}</p>
       </header>
       {justFilled && (
         <p className="notice ok" role="status">
@@ -100,30 +91,41 @@ export default async function Today({ params, searchParams }: {
           <Link href={`${base}/payments`}>Payments</Link>.
         </p>
       )}
-      {history && (
-        <p className="notice">
-          {history} can come over whenever you're ready. <Link href={`${base}/import/history`}>Bring in your history</Link>
-        </p>
-      )}
-      {waiting > 0 && (
-        <p className="notice">
-          <strong>{waiting === 1 ? "1 thing" : `${waiting} things`} to look at.</strong> <Link href={`${base}/inbox`}>Open the inbox</Link>
-        </p>
+      {(waiting > 0 || history) && (
+        <nav className="today-next" aria-label="Waiting for you">
+          {waiting > 0 && (
+            <Link href={`${base}/inbox`}>
+              <span><strong>Inbox</strong><span className="hint block">{waiting === 1 ? "Something" : "Things"} to look at</span></span>
+              <span className="badge warn">{waiting}</span><ChevronRight size={18} aria-hidden />
+            </Link>
+          )}
+          {history && (
+            <Link href={`${base}/import/history`}>
+              <span><strong>Bring in your history</strong><span className="hint block">{history}, whenever you're ready</span></span>
+              <ChevronRight size={18} aria-hidden />
+            </Link>
+          )}
+        </nav>
       )}
       <section className="card">
         <h2>Payments</h2>
         {rows.length === 0 ? (
-          <p className="empty">Nothing recorded yet today.</p>
+          <div className="today-empty">
+            <p className="empty">Nothing recorded yet today.</p>
+            {can(m.role, "recordPayment") && (
+              <Link className="button primary" href={`${base}/payments/new`}><Plus size={18} aria-hidden />Record a payment</Link>
+            )}
+          </div>
         ) : (
           <table className="today-list">
-            <thead><tr><th>Time</th><th>Client</th><th className="wide-only">Paid for</th><th className="num">Amount</th></tr></thead>
+            <thead><tr><th className="wide-only">Time</th><th>Client</th><th className="wide-only">Paid for</th><th className="num">Amount</th></tr></thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id}>
-                  <td className="nowrap time">{time(r)}</td>
+                  <td className="nowrap time wide-only">{time(r)}</td>
                   <td>
                     <Link href={`${base}/payments/${r.id}`}>{r.display_name ?? "Walk-in"}</Link>
-                    <span className="hint block narrow-only">{detail(r)}</span>
+                    <span className="hint block narrow-only">{time(r)} · {detail(r)}</span>
                   </td>
                   <td className="wide-only hint-cell">{detail(r)}</td>
                   <td className="num">{money(Number(r.gross_minor))}</td>
