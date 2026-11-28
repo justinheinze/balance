@@ -1,0 +1,43 @@
+# "Get the latest balance": for a copy made with the Deploy to Vercel button
+# (a separate repository, not a fork). Run it from your repository's Actions
+# tab, "Get the latest balance", "Run workflow". It copies the newest version
+# of balance into your main branch as one new commit; Vercel then deploys it
+# and brings your database up to date.
+#
+# Your own .github folder is kept as it is, because GitHub doesn't let a
+# workflow change workflow files. Anything else you changed in your copy is
+# replaced by balance's version.
+name: Get the latest balance
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    # Only in copies, never in balance's own repository.
+    if: github.repository != 'justinheinze/balance'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: Copy in the newest version
+        run: |
+          set -eu
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch --depth 1 https://github.com/justinheinze/balance.git main
+          latest=$(git rev-parse FETCH_HEAD)
+          git read-tree -u --reset FETCH_HEAD
+          rm -rf .github
+          git rm -r -q --cached .github || true
+          git checkout HEAD -- .github
+          if git diff --cached --quiet HEAD; then
+            echo "Already up to date with balance ${latest:0:12}."
+            exit 0
+          fi
+          git commit -q -m "Get the latest balance (${latest:0:12})"
+          git push origin HEAD:${{ github.ref_name }}
+          echo "Updated to balance ${latest:0:12}. Vercel deploys it now."

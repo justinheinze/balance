@@ -8,18 +8,22 @@
 //    password in DATABASE_URL, as a member of `ledger_app`, and checks it
 //    can't bypass row-level security and owns no tables.
 //
-// Reads .env.local (then .env) when the variables aren't already set.
+// Reads .env.local (then .env) when the variables aren't already set. With
+// only DATABASE_URL_OWNER set, DATABASE_URL is worked out from it
+// (scripts/derived-env.mjs), the same way the running app does. On Vercel this
+// runs during each production deploy (scripts/vercel-build.mjs).
 import { existsSync } from "node:fs";
 import pg from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
+import { derivedEnv, directUrl } from "./derived-env.mjs";
 
 for (const f of [".env.local", ".env"]) if (existsSync(f)) process.loadEnvFile(f);
 
-const ownerUrl = process.env.DATABASE_URL_OWNER;
-const appUrl = process.env.DATABASE_URL;
+const ownerUrl = process.env.DATABASE_URL_OWNER?.trim() ? directUrl(process.env.DATABASE_URL_OWNER.trim()) : undefined;
+const appUrl = process.env.DATABASE_URL?.trim() || derivedEnv(process.env).DATABASE_URL;
 if (!ownerUrl || !appUrl) {
-  console.error("Set DATABASE_URL_OWNER (owner role) and DATABASE_URL (app role) in .env.local first. See README.md.");
+  console.error("Set DATABASE_URL_OWNER (the database owner's connection string) in .env.local first. See docs/setup.");
   process.exit(1);
 }
 
@@ -37,8 +41,16 @@ if (appRole === decodeURIComponent(owner.username)) {
 }
 
 const client = new pg.Client({ connectionString: ownerUrl });
-await client.connect();
 try {
+  await client.connect();
+} catch (e) {
+  console.error(`Couldn't connect to the database with DATABASE_URL_OWNER: ${e.message}. Check it was copied whole from your database host.`);
+  process.exit(1);
+}
+try {
+  // One setup at a time: two deploys at once wait for each other instead of
+  // racing on the same migrations.
+  await client.query("SELECT pg_advisory_lock(hashtext('balance db-setup'))");
   console.log("Applying migrations…");
   await migrate(drizzle(client), { migrationsFolder: "./db/migrations" });
   const { rows: applied } = await client.query("SELECT count(*)::int AS n FROM drizzle.__drizzle_migrations");
