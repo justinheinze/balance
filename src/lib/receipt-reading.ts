@@ -1,11 +1,11 @@
 import "server-only";
-import { get } from "@vercel/blob";
 import { receiptTextReader } from "@/adapters/ocr";
 import { whyUnavailable } from "@/core/assistance";
 import type { Actor } from "@/core/ledger";
 import { readReceipt, type ReceiptDeps, type ReceiptReading } from "@/core/receipt-reading";
 import { aiDeps } from "./assistance";
 import { ledger } from "./db";
+import { files } from "./files";
 
 let reader: ReceiptDeps["reader"] | undefined;
 export function receiptDeps(): ReceiptDeps {
@@ -26,8 +26,8 @@ export async function readStoredReceipt(actor: Actor, receiptId: string): Promis
     (await db.query("SELECT blob_pathname, content_type FROM receipts WHERE id = $1 AND business_id = $2 AND voided_at IS NULL",
       [receiptId, actor.businessId])).rows[0]);
   if (!row) return null;
-  const blob = await get(row.blob_pathname, { access: "private" });
-  if (!blob || !("stream" in blob) || !blob.stream) return null;
-  const data = Buffer.from(await new Response(blob.stream).arrayBuffer());
+  const stream = files && (await files.get(row.blob_pathname));
+  if (!stream) return null;
+  const data = Buffer.from(await new Response(stream).arrayBuffer());
   return readReceipt(receiptDeps(), actor, { data, contentType: row.content_type }, { receiptId });
 }

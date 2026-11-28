@@ -10,10 +10,12 @@ import { allowedToSignIn } from "./signup";
 // Env: AUTH_SECRET, AUTH_RESEND_KEY, AUTH_EMAIL_FROM, and SIGNUP /
 // SIGNUP_ALLOWED_EMAILS for who may create an account.
 //
-// Local development without an email key: when AUTH_RESEND_KEY is unset and
-// the app isn't a production build, the sign-in link is printed in the
-// terminal running `pnpm dev` instead of being emailed.
-const printLinkLocally = !process.env.AUTH_RESEND_KEY && process.env.NODE_ENV !== "production";
+// Without an email key, the sign-in link is printed in the server's log
+// instead of being emailed: always under `pnpm dev`, and in a production build
+// only when SIGNIN_LINK_IN_LOGS is "on" (the Docker setup, where you read it
+// with `docker compose logs app`). Anyone who can read the log can sign in.
+const linksInLogs = ["on", "true", "1", "yes"].includes((process.env.SIGNIN_LINK_IN_LOGS ?? "").trim().toLowerCase());
+const printLinkLocally = !process.env.AUTH_RESEND_KEY && (process.env.NODE_ENV !== "production" || linksInLogs);
 
 const toUser = (r: { id: string; email: string; name: string | null; email_verified: Date | null }): AdapterUser => ({
   id: r.id, email: r.email, name: r.name, emailVerified: r.email_verified,
@@ -74,7 +76,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         ? {
             apiKey: "local-dev-no-email",
             async sendVerificationRequest({ identifier, url }: { identifier: string; url: string }) {
-              console.log(`\n[balance] Sign-in link for ${identifier} (no AUTH_RESEND_KEY, so it isn't emailed):\n${url}\n`);
+              console.log(`\n[balance] Sign-in link for ${identifier} (no AUTH_RESEND_KEY, so it isn't emailed). Open it in your browser:\n${url}\n`);
             },
           }
         : {}),
