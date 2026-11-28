@@ -1,12 +1,17 @@
-// Settings balance can work out for itself from the database owner's
-// connection string, so a copy set up in the browser (the Deploy to Vercel
-// button) only needs DATABASE_URL_OWNER pasted in, not five generated secrets.
+// Settings balance works out for itself, so a copy made with the Deploy to
+// Vercel button needs nothing typed in. The button connects Neon (database)
+// and Resend (email) through Vercel, which set their own variables:
+//   Neon:   DATABASE_URL (pooled) and DATABASE_URL_UNPOOLED, both as the
+//           database owner, plus PGPASSWORD, POSTGRES_URL and similar
+//   Resend: RESEND_API_KEY
+// A copy set up by hand can instead give DATABASE_URL_OWNER.
 //
-// From the owner password (random, made by the database host) it derives,
-// each with its own label so none reveals another:
+// From the owner connection's password (random, made by the database host)
+// it derives, each with its own label so none reveals another:
 //   AUTH_SECRET, CONNECTION_SECRETS_KEY, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY,
-//   and DATABASE_URL: the app's own limited login (ledger_app_login), with a
-//   derived password, on the same database (Neon's pooled address).
+//   and DATABASE_URL: the app's own limited login (ledger_app_login) with a
+//   derived password, on the same database (Neon's pooled address). The app
+//   never runs as the owner, so row-level security always applies.
 // `pnpm db:setup` creates that login with that password.
 //
 // Anything already set wins, so copies that set these by hand (or the Docker
@@ -19,8 +24,20 @@ import { createECDH, hkdfSync } from "node:crypto";
 
 const SALT = "balance derived settings v1";
 const APP_ROLE = "ledger_app_login";
+// Resend's own test sender for accounts without a verified domain: it only
+// delivers to the Resend account's address (the Vercel account's email when
+// Resend was added through Vercel).
+export const DEFAULT_EMAIL_FROM = "balance <onboarding@resend.dev>";
 
 const bytes = (seed, label, n) => Buffer.from(hkdfSync("sha256", seed, SALT, label, n));
+const val = (env, k) => env[k]?.trim() || undefined;
+const parse = (url) => {
+  try {
+    return new URL(url);
+  } catch {
+    return undefined;
+  }
+};
 
 /** Neon serves a pooled address next to each direct one: ep-x.… and ep-x-pooler.… */
 const isNeon = (host) => /\.neon\.tech$/i.test(host);
@@ -42,6 +59,25 @@ export function directUrl(url) {
   return u.toString();
 }
 
+/**
+ * The database owner's connection: DATABASE_URL_OWNER, or the direct one Neon
+ * sets through Vercel (DATABASE_URL_UNPOOLED). A plain DATABASE_URL is never
+ * taken for the owner, since copies set up by hand use it for the app login.
+ */
+export function ownerUrl(env = process.env) {
+  const explicit = val(env, "DATABASE_URL_OWNER");
+  if (explicit) return explicit;
+  const u = parse(val(env, "DATABASE_URL_UNPOOLED") ?? "");
+  return u && u.password && decodeURIComponent(u.username) !== APP_ROLE ? u.toString() : undefined;
+}
+
+/** True when DATABASE_URL is the app's own login, not the owner (as Neon through Vercel sets it). */
+function appUrlIsSet(env, owner) {
+  const u = parse(val(env, "DATABASE_URL") ?? "");
+  if (!u) return false;
+  return !owner || decodeURIComponent(u.username) !== decodeURIComponent(owner.username);
+}
+
 function vapidFrom(seed) {
   // A P-256 private key is any number below the curve order; nearly every
   // 32-byte value is, and the counter covers the rare one that isn't.
@@ -58,38 +94,44 @@ function vapidFrom(seed) {
   return {};
 }
 
-/** The derivable settings that `env` doesn't already have. Empty without DATABASE_URL_OWNER. */
+/** The settings `env` doesn't already have that balance can work out. */
 export function derivedEnv(env = process.env) {
-  const ownerUrl = env.DATABASE_URL_OWNER?.trim();
-  if (!ownerUrl) return {};
-  let owner;
-  try {
-    owner = new URL(ownerUrl);
-  } catch {
-    return {};
-  }
-  const password = decodeURIComponent(owner.password);
-  if (!password) return {};
+  const out = {};
+  // Email through Resend added on Vercel.
+  if (!val(env, "AUTH_RESEND_KEY") && val(env, "RESEND_API_KEY")) out.AUTH_RESEND_KEY = val(env, "RESEND_API_KEY");
+  if (!val(env, "AUTH_EMAIL_FROM") && (out.AUTH_RESEND_KEY || val(env, "AUTH_RESEND_KEY"))) out.AUTH_EMAIL_FROM = DEFAULT_EMAIL_FROM;
+
+  const ownerString = ownerUrl(env);
+  const owner = ownerString ? parse(ownerString) : undefined;
+  const password = owner ? decodeURIComponent(owner.password) : "";
+  if (!owner || !password) return out;
   const seed = Buffer.from(password, "utf8");
 
-  const app = new URL(pooledUrl(ownerUrl));
-  app.username = APP_ROLE;
-  app.password = bytes(seed, "DATABASE_URL app role password", 18).toString("hex");
-
-  const all = {
-    DATABASE_URL: app.toString(),
-    AUTH_SECRET: bytes(seed, "AUTH_SECRET", 32).toString("base64"),
-    CONNECTION_SECRETS_KEY: bytes(seed, "CONNECTION_SECRETS_KEY", 32).toString("base64"),
-    ...(env.VAPID_PUBLIC_KEY?.trim() || env.VAPID_PRIVATE_KEY?.trim() ? {} : vapidFrom(seed)),
-  };
-  return Object.fromEntries(Object.entries(all).filter(([k]) => !env[k]?.trim()));
+  if (!appUrlIsSet(env, owner)) {
+    const app = new URL(pooledUrl(ownerString));
+    app.username = APP_ROLE;
+    app.password = bytes(seed, "DATABASE_URL app role password", 18).toString("hex");
+    out.DATABASE_URL = app.toString();
+  }
+  if (!val(env, "AUTH_SECRET")) out.AUTH_SECRET = bytes(seed, "AUTH_SECRET", 32).toString("base64");
+  if (!val(env, "CONNECTION_SECRETS_KEY")) out.CONNECTION_SECRETS_KEY = bytes(seed, "CONNECTION_SECRETS_KEY", 32).toString("base64");
+  if (!val(env, "VAPID_PUBLIC_KEY") && !val(env, "VAPID_PRIVATE_KEY")) Object.assign(out, vapidFrom(seed));
+  return out;
 }
 
 /**
- * For the running app: fills in what's missing, then drops the owner
- * connection from the environment so no app code can use it by mistake.
+ * For the running app: fills in what's missing, then removes every variable
+ * that carries the owner password (DATABASE_URL_OWNER and the ones Neon sets),
+ * so no app code can use the owner connection by mistake.
  */
 export function applyDerivedEnv(env = process.env) {
+  const owner = ownerUrl(env);
+  const password = owner ? decodeURIComponent(new URL(owner).password) : "";
   Object.assign(env, derivedEnv(env));
   delete env.DATABASE_URL_OWNER;
+  if (password) {
+    for (const [k, v] of Object.entries(env)) {
+      if (k !== "DATABASE_URL" && typeof v === "string" && (v === password || v.includes(`:${password}@`) || v.includes(`:${encodeURIComponent(password)}@`))) delete env[k];
+    }
+  }
 }

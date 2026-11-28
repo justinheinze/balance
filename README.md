@@ -39,10 +39,10 @@ accounts to make, where to click, and what you should see when a step worked.
 | --- | --- | --- |
 | Guide | [Run balance on your own computer](docs/setup/run-on-your-computer.md) | [Put balance online](docs/setup/host-it-online.md) |
 | Good for | Trying it out, or one person keeping their own books on one computer | A business where people use it from phones and other computers |
-| You install | Docker Desktop and Git | Nothing: it's all done in the browser |
-| Accounts you make | None | GitHub, Neon (database), Vercel (hosting and receipt storage), Resend (sign-in emails) |
-| Optional | | A domain name you own, so sign-in emails can go to anyone |
-| Time the first time | About an hour, mostly downloads | 30 to 60 minutes |
+| You install | Docker Desktop and Git | Nothing. No settings to type either |
+| Accounts you make | None | GitHub and Vercel; the button adds Neon (database) and Resend (email) for you |
+| Optional | | A domain name you own, so sign-in emails can go to staff too |
+| Time the first time | About an hour, mostly downloads | 15 to 30 minutes |
 | Sign-in links | Shown in balance's log, not emailed | Emailed, with a short code |
 | Opens from | That computer only, while it's on | Anywhere, on any device, and installs as an app |
 | Square and Plaid feeds | Once a day or on "Sync now" | Within minutes |
@@ -59,14 +59,14 @@ share links only open on that computer. Everything you enter yourself works
 without the internet. The [guide](docs/setup/run-on-your-computer.md#what-you-give-up-by-running-it-at-home)
 explains each.
 
-**Online**, you create a free Neon database and a Resend key, then press the
-button below. It copies balance into your GitHub account, creates the receipt
-storage and asks for four values. Each deploy then sets up the database
-itself, and balance works out its own secret keys from the database
-connection, so there's nothing to install. Follow
-[the guide](docs/setup/host-it-online.md) for what to paste where.
+**Online**, you make a GitHub account and press the button below. It makes
+your Vercel account, copies balance into your GitHub account, and adds the
+database (Neon), email (Resend) and receipt storage for you. Each deploy sets
+up the database itself, and balance works out its own secret keys, so there's
+nothing to install or paste. [The guide](docs/setup/host-it-online.md) walks
+through each screen.
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fjustinheinze%2Fbalance&project-name=balance&repository-name=balance&env=DATABASE_URL_OWNER%2CCRON_SECRET%2CAUTH_RESEND_KEY%2CAUTH_EMAIL_FROM&envDescription=Your%20Neon%20connection%20string%2C%20a%20long%20password%20you%20make%20up%2C%20and%20your%20Resend%20key%20and%20sender.&envLink=https%3A%2F%2Fgithub.com%2Fjustinheinze%2Fbalance%2Fblob%2Fmain%2Fdocs%2Fsetup%2Fhost-it-online.md%23step-4-deploy-with-the-button&stores=%5B%7B%22type%22%3A%22blob%22%2C%22access%22%3A%22private%22%7D%5D)
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fjustinheinze%2Fbalance&project-name=balance&repository-name=balance&stores=%5B%7B%22type%22%3A%22integration%22%2C%22integrationSlug%22%3A%22neon%22%2C%22productSlug%22%3A%22neon%22%2C%22protocol%22%3A%22storage%22%7D%2C%7B%22type%22%3A%22integration%22%2C%22integrationSlug%22%3A%22resend%22%2C%22productSlug%22%3A%22resend-email%22%2C%22protocol%22%3A%22messaging%22%7D%2C%7B%22type%22%3A%22blob%22%2C%22access%22%3A%22private%22%7D%5D)
 
 After signing in, [Your first steps in balance](docs/setup/first-steps.md)
 covers setting up your business, sample data, bringing in your history from

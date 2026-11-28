@@ -337,7 +337,7 @@ then run `docker compose up -d` again.
 | Setting | What it does |
 | --- | --- |
 | `DEMO_MODE=on` | Offers a year of made-up sample books at the end of setup. Remove the line before you start real books. |
-| `AUTH_RESEND_KEY=...` and `AUTH_EMAIL_FROM=balance <onboarding@resend.dev>` | Emails sign-in links instead of putting them in the log. Get a key as in [Step 2 of the online guide](host-it-online.md#step-2-set-up-sign-in-emails-resend). |
+| `AUTH_RESEND_KEY=...` and `AUTH_EMAIL_FROM=balance <onboarding@resend.dev>` | Emails sign-in links instead of putting them in the log. Get a key at [resend.com](https://resend.com): sign up, then **API Keys**, **Create API Key**, with sending access. This test sender only reaches your Resend sign-up address. |
 | `BALANCE_PORT=3001` | Use a different port if something else on your computer already uses 3000. Then open http://localhost:3001 and also set `APP_URL=http://localhost:3001`. |
 | `SIGNUP=open` | Let anyone who can reach this computer create an account. Leave it out for invite-only. |
 | `POSTGRES_PASSWORD=...` | The database's own password. Only set it before the very first start. |

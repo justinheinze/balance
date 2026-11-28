@@ -1,7 +1,12 @@
 // Daily sync of every active connection, as the member who connected each
 // one, then any year-end package left unbuilt, as the member who asked, then
 // Inbox notifications for members who turned them on.
-// Vercel Cron calls this with CRON_SECRET as a bearer token.
+// Vercel Cron calls this with CRON_SECRET as a bearer token. A copy without
+// CRON_SECRET (one made with the Deploy button) leaves the route open, but it
+// runs at most once an hour per server and answers with nothing, so a caller
+// can only make the day's sync happen earlier. Each step only does work
+// that's due (connections not synced in 12 hours, unbuilt packages, Inboxes
+// with something new), so an extra run changes nothing.
 import { NextResponse, type NextRequest } from "next/server";
 import { syncConnection } from "@/core/connections";
 import { pool } from "@/lib/db";
@@ -11,9 +16,24 @@ import { runPackageBuild } from "@/lib/yearend";
 
 export const maxDuration = 300;
 
+const OPEN_RUN_GAP_MS = 60 * 60 * 1000;
+const lastOpenRun = globalThis as unknown as { balanceCronOpenRunAt?: number };
+
 export async function GET(req: NextRequest) {
-  const secret = process.env.CRON_SECRET;
-  if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) return new NextResponse(null, { status: 401 });
+  const secret = process.env.CRON_SECRET?.trim();
+  if (secret) {
+    if (req.headers.get("authorization") !== `Bearer ${secret}`) return new NextResponse(null, { status: 401 });
+  } else {
+    const now = Date.now();
+    if (lastOpenRun.balanceCronOpenRunAt && now - lastOpenRun.balanceCronOpenRunAt < OPEN_RUN_GAP_MS) return new NextResponse(null, { status: 204 });
+    lastOpenRun.balanceCronOpenRunAt = now;
+    await runSync();
+    return new NextResponse(null, { status: 204 });
+  }
+  return NextResponse.json(await runSync());
+}
+
+async function runSync() {
   const { rows } = await pool.query("SELECT * FROM app.connections_due_for_sync(interval '12 hours')");
   let ok = 0;
   let failed = 0;
@@ -39,5 +59,5 @@ export async function GET(req: NextRequest) {
   }
   // Then a notification for each member who asked, when their Inbox has something new.
   const notifications = await notifyInboxes().catch(() => ({ checked: 0, notified: 0 }));
-  return NextResponse.json({ connections: rows.length, ok, failed, packages, notifications });
+  return { connections: rows.length, ok, failed, packages, notifications };
 }

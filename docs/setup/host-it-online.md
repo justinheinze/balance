@@ -2,126 +2,78 @@
 
 This guide takes you from nothing to your own copy of balance on the
 internet, at a web address you can open from any phone or computer, with
-sign-in links sent by email. **Everything happens in your web browser.**
-There's nothing to install and no commands to type.
+sign-in links sent by email. **You make two accounts and press one button.**
+There's nothing to install, nothing to copy and paste, and no settings to
+fill in.
 
-It uses the services balance was built and tested on:
+The button sets up everything balance runs on, each in your own name:
 
 | Service | What it does for balance | Cost to start |
 | --- | --- | --- |
-| [Neon](https://neon.tech) | The database where your books are kept | Free plan |
-| [Resend](https://resend.com) | Sends the sign-in emails | Free plan |
 | [GitHub](https://github.com) | Keeps your copy of balance's code | Free |
 | [Vercel](https://vercel.com) | Runs balance on the web, sets up and updates the database, runs the daily sync, and stores receipt photos | Free plan to try it (see the note below) |
+| [Neon](https://neon.tech), added through Vercel | The database where your books are kept | Free plan |
+| [Resend](https://resend.com), added through Vercel | Sends the sign-in emails | Free plan |
 
-You'll make your own account with each. Your copy and your books are yours
-alone; nothing is shared with anyone else's copy. Plan on 30 to 60 minutes.
+Your copy and your books are yours alone; nothing is shared with anyone
+else's copy. Plan on 15 to 30 minutes.
 
 If you only want to try balance on one computer, without any accounts,
 [Run balance on your own computer](run-on-your-computer.md) is the other way.
 
 **About cost.** Every service above has a free plan that's plenty for trying
-balance and for a small business's volume. Vercel's free **Hobby** plan is
-meant for personal, non-commercial use, so if a business relies on your copy,
-read Vercel's [plans](https://vercel.com/docs/plans) and expect to move to
-their Pro plan. Check each service's pricing page for current limits.
+balance and for a small business's volume (Resend's free plan, for example,
+sends 100 emails a day). Vercel's free **Hobby** plan is meant for personal,
+non-commercial use, so if a business relies on your copy, read Vercel's
+[plans](https://vercel.com/docs/plans) and expect to move to their Pro plan.
+Check each service's pricing page for current limits.
 
 - [What you need](#what-you-need)
-- [Step 1: Create the database (Neon)](#step-1-create-the-database-neon)
-- [Step 2: Set up sign-in emails (Resend)](#step-2-set-up-sign-in-emails-resend)
-- [Step 3: Make a GitHub account](#step-3-make-a-github-account)
-- [Step 4: Deploy with the button](#step-4-deploy-with-the-button)
-- [Step 5: Sign in](#step-5-sign-in)
+- [Step 1: Make a GitHub account](#step-1-make-a-github-account)
+- [Step 2: Press the button](#step-2-press-the-button)
+- [Step 3: Sign in](#step-3-sign-in)
 - [Who can sign up](#who-can-sign-up)
+- [Send sign-in emails to other people](#send-sign-in-emails-to-other-people)
 - [Get a newer version](#get-a-newer-version)
 - [Extras](#extras)
-- [Keep these safe](#keep-these-safe)
+- [Keep this safe](#keep-this-safe)
 - [If something goes wrong](#if-something-goes-wrong)
 
 ## What you need
 
 | | |
 | --- | --- |
-| **A computer or tablet with a web browser** | Any recent Chrome, Edge, Safari or Firefox. Nothing gets installed. balance runs on Vercel, so your computer doesn't need to stay on afterwards. |
-| **An email address** | For signing up to each service, and for signing in to balance. |
-| **Somewhere to keep notes** | You'll copy a few long codes from one site to another. A note on your computer, or your password manager, is ideal. Keep it private. |
-| **A domain name (optional)** | To email sign-in links to anyone other than yourself, Resend needs a domain you own, such as `yoursalon.com`. Without one you can still sign in yourself. See Step 2. |
+| **A computer or tablet with a web browser** | Any recent Chrome, Edge, Safari or Firefox. Nothing gets installed, and your computer doesn't need to stay on afterwards. |
+| **An email address** | For your accounts, and for signing in to balance. Use the same one throughout: at first, balance can only email the address on your Vercel account. |
+| **A domain name (optional, later)** | To email sign-in links to other people, such as staff, you'll need a domain you own, such as `yoursalon.com`. See [Send sign-in emails to other people](#send-sign-in-emails-to-other-people). |
 
-## Step 1: Create the database (Neon)
+## Step 1: Make a GitHub account
 
-1. Go to [neon.tech](https://neon.tech) and sign up. Signing up with GitHub or
-   Google is quickest.
-2. Create a project. Name it `balance`. For the region, pick **AWS US East (N.
-   Virginia)** if you're in North America: Vercel runs in that area by
-   default, so it's fastest. Keep the default Postgres version (16 or newer).
-3. On the project's dashboard, click **Connect**. A box shows a **connection
-   string**: a long line starting with `postgresql://`. Click **Copy** (or
-   **Show password** first, if the password is hidden as `****`), and paste it
-   into your notes. It looks like:
+The button copies balance into your own GitHub account, and Vercel runs it
+from there. Go to [github.com/signup](https://github.com/signup) and make an
+account (free). If you already have one, sign in.
 
-   ```
-   postgresql://neondb_owner:npg_AbC123xyz@ep-cool-name-a1b2c3d4-pooler.us-east-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require
-   ```
+## Step 2: Press the button
 
-That one line is all balance needs from Neon. It's the key to the whole
-database, so treat it like a password. balance uses it to set up its tables
-each time it's deployed, and to work out a separate, limited login for
-everyday use that can only ever see one business's books at a time.
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fjustinheinze%2Fbalance&project-name=balance&repository-name=balance&stores=%5B%7B%22type%22%3A%22integration%22%2C%22integrationSlug%22%3A%22neon%22%2C%22productSlug%22%3A%22neon%22%2C%22protocol%22%3A%22storage%22%7D%2C%7B%22type%22%3A%22integration%22%2C%22integrationSlug%22%3A%22resend%22%2C%22productSlug%22%3A%22resend-email%22%2C%22protocol%22%3A%22messaging%22%7D%2C%7B%22type%22%3A%22blob%22%2C%22access%22%3A%22private%22%7D%5D)
 
-## Step 2: Set up sign-in emails (Resend)
-
-balance has no passwords. You type your email address and it sends a link
-(and a short code) that signs you in.
-
-1. Go to [resend.com](https://resend.com) and sign up.
-2. Click **API Keys**, then **Create API Key**. Name it `balance`, choose
-   **Sending access**, and create it. Copy the key (it starts with `re_`)
-   into your notes right away: Resend only shows it once.
-3. Decide who the emails come from, the "sender":
-   - **Without a domain** (quickest): use `balance <onboarding@resend.dev>`.
-     Resend only lets this sender email the address you signed up to Resend
-     with, so it's fine if you're the only one signing in for now. You can
-     switch later.
-   - **With a domain you own**: in Resend, click **Domains**, **Add Domain**,
-     and type your domain. Resend lists a few DNS records. Add each one where
-     you bought the domain (GoDaddy, Namecheap, Squarespace, Cloudflare and so
-     on, usually under "DNS" or "Manage DNS"), then click **Verify** in
-     Resend. It can take from minutes to a few hours. Your sender is then
-     something like `balance <signin@yoursalon.com>`.
-
-   Put the sender in your notes too.
-
-## Step 3: Make a GitHub account
-
-The button in the next step copies balance into your own GitHub account, and
-Vercel runs it from there. Go to [github.com/signup](https://github.com/signup)
-and make an account (free). If you already have one, sign in.
-
-## Step 4: Deploy with the button
-
-Have your notes open. Then click:
-
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fjustinheinze%2Fbalance&project-name=balance&repository-name=balance&env=DATABASE_URL_OWNER%2CCRON_SECRET%2CAUTH_RESEND_KEY%2CAUTH_EMAIL_FROM&envDescription=Your%20Neon%20connection%20string%2C%20a%20long%20password%20you%20make%20up%2C%20and%20your%20Resend%20key%20and%20sender.&envLink=https%3A%2F%2Fgithub.com%2Fjustinheinze%2Fbalance%2Fblob%2Fmain%2Fdocs%2Fsetup%2Fhost-it-online.md%23step-4-deploy-with-the-button&stores=%5B%7B%22type%22%3A%22blob%22%2C%22access%22%3A%22private%22%7D%5D)
+Then follow Vercel's screens:
 
 1. **Sign in to Vercel.** Choose **Continue with GitHub** and allow it. If
-   you're new to Vercel, pick the **Hobby** plan and your name.
+   you're new to Vercel, pick the **Hobby** plan and your name. This makes
+   your Vercel account.
 2. **Create the Git repository.** Vercel offers to make a repository named
    `balance` in your GitHub account. Keep the name. Ticking **Create private
    Git repository** is a good idea. Click **Create**. If GitHub asks to let
    Vercel see your repositories, allow it.
-3. **Add storage.** Vercel offers to create a Blob store for receipt photos,
-   set to private. Accept it, keep or change the name, and create it.
-4. **Fill in the four settings.** Paste each value exactly, with no spaces or
-   quotes around it:
-
-   | Vercel asks for | What to paste |
-   | --- | --- |
-   | `DATABASE_URL_OWNER` | the Neon connection string from Step 1 |
-   | `CRON_SECRET` | a long password you make up, 20 characters or more, with no spaces. A browser's or password manager's suggested strong password is perfect. You won't need it again. |
-   | `AUTH_RESEND_KEY` | the Resend key from Step 2 (starts with `re_`) |
-   | `AUTH_EMAIL_FROM` | your sender from Step 2, such as `balance <onboarding@resend.dev>` |
-
-5. Click **Deploy** and wait 3 to 6 minutes. While it builds, it also sets up
+3. **Add the three services** Vercel lists, one at a time, accepting the
+   suggested names and the free plans:
+   - **Neon** (the database): pick the region closest to you (for North
+     America, **US East**), and accept Neon's terms.
+   - **Resend** (email): accept Resend's terms. If it asks for a domain and
+     you don't have one, leave it out if it lets you; you can add one later.
+   - **Blob** (receipt photos): it's already set to private. Create it.
+4. Click **Deploy** and wait 3 to 6 minutes. While it builds, it also sets up
    your database: the build log shows "Setting up the database" and then
    "Database ready."
 
@@ -129,11 +81,15 @@ Have your notes open. Then click:
 sign-in page. Click **Continue to Dashboard**. Your site's address is shown
 under **Domains**, something like `balance-abc123.vercel.app`.
 
-## Step 5: Sign in
+If it stops before building with "One or more integration resources failed to
+provision", one of the services was still being set up. Wait a minute or two,
+refresh the page, and click **Redeploy**.
+
+## Step 3: Sign in
 
 1. Open your site's address. You'll see balance's sign-in page.
-2. Type your email address (your Resend sign-up address, if you're using the
-   `onboarding@resend.dev` sender) and click **Email me a sign-in link**.
+2. Type **the email address on your Vercel account** and click **Email me a
+   sign-in link**.
 3. Open the email "Sign in to balance" and click the link, or type its short
    code on the sign-in page. Check your spam folder if it isn't there within a
    minute.
@@ -161,6 +117,24 @@ share `https://<your address>/signup`.
 
 Either way, each address can ask for 5 links an hour and each network 30, so
 nobody can run up your email bill.
+
+## Send sign-in emails to other people
+
+At first, emails come from Resend's test sender, which only delivers to your
+own address (the one on your Vercel and Resend accounts). That's enough to
+use balance yourself. To add staff or a bookkeeper, who'll each sign in with
+their own email, give balance a sender on a domain you own:
+
+1. In Vercel, open your project, **Storage**, then **Resend**, and open it in
+   Resend (the button that takes you to Resend's dashboard).
+2. In Resend, **Domains**, **Add Domain**, and type your domain. Resend lists
+   a few DNS records. Add each one where you bought the domain (GoDaddy,
+   Namecheap, Squarespace, Cloudflare and so on, usually under "DNS" or
+   "Manage DNS"), then click **Verify**. It can take from minutes to a few
+   hours.
+3. In Vercel, add the setting `AUTH_EMAIL_FROM` with a sender on that domain,
+   such as `balance <signin@yoursalon.com>` (see [Extras](#extras) for how),
+   and redeploy.
 
 ## Get a newer version
 
@@ -209,51 +183,57 @@ and need keys of your own; see
 yet been tried with real keys.
 
 **Previews.** Vercel builds a "preview" for any branch other than `main`. Only
-production deploys set up the database. Previews use the same settings,
-including your real database, so if you start changing the code on branches,
-give previews their own database first: in Neon, make a branch called
-`preview`; in Vercel, add a second `DATABASE_URL_OWNER` for the **Preview**
-environment only, with that branch's connection string; and add
-`DB_SETUP_ON_PREVIEW` = `on`, also for **Preview** only, so preview deploys
-set up that branch. If you never make branches, you can ignore this.
+production deploys set up the database, but previews connect to the same
+database, your real books. If you never make branches, you can ignore this.
+If you start changing the code on branches, give previews their own database
+first: make a `preview` branch in Neon, and in Vercel set `DATABASE_URL_OWNER`
+for the **Preview** environment only to that branch's connection string (from
+Neon's **Connect** box), plus `DB_SETUP_ON_PREVIEW` = `on`, also for
+**Preview** only, so preview deploys set that branch up.
 
 **Backups.** Neon keeps a short history of your database that you can restore
 from (see Neon's **Backup & Restore** page for your plan). The year-end
 package (under **Export**) is a good yearly copy of your books and receipts to
 keep yourself.
 
-## Keep these safe
+## Keep this safe
 
-balance works out its own secret keys from the Neon connection string, so you
-don't have to make or store them. That has one consequence: **don't reset the
-Neon owner password** unless you have to.
+balance works out its own secret keys from the database password that Neon
+made, so you never have to make or store any. That has one consequence:
+**don't reset or rotate the Neon database password** (Neon's "Rotate
+Secrets" or "Reset password") unless you have to.
 
-If you do reset it, put the new connection string in `DATABASE_URL_OWNER` in
-Vercel and redeploy. Your books are unaffected, but everyone is signed out,
-notifications need turning on again, and saved Square, Plaid and AI key
-connections need entering again. To avoid that, before resetting, ask
+If you do, redeploy afterwards. Your books are unaffected, but everyone is
+signed out, notifications need turning on again, and saved Square, Plaid and
+AI key connections need entering again. To avoid that, before resetting, ask
 whoever helps you with your copy to copy the current keys (`AUTH_SECRET`,
 `CONNECTION_SECRETS_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`) into
 Vercel's settings: values set there always win.
 
+Vercel may show a yellow "Needs Attention" badge on the Neon settings in your
+project. Nothing is broken: it marks any password-like value that project
+members can read. balance never runs as that database user; it makes its own
+limited login from it.
+
 ## If something goes wrong
 
+- **"One or more integration resources failed to provision":** a service was
+  still being set up. Wait a minute or two, refresh, and click **Redeploy**.
 - **The deployment fails at "Setting up the database":** the build log (click
   the failed deployment) says why. "Couldn't connect to the database" usually
-  means the connection string was cut short or still has `****` for the
-  password: copy it again from Neon's **Connect** box, update
-  `DATABASE_URL_OWNER` in Vercel's settings, and redeploy.
+  means Neon isn't connected to the project: open **Storage** in Vercel and
+  check Neon is listed and connected to Production, then redeploy. Your site
+  keeps running the previous version until a deploy succeeds.
 - **It says the app role "can bypass row-level security":** a login named
   `ledger_app_login` was made by hand in Neon. Delete it in Neon (**Roles**)
   and redeploy, and balance creates it properly.
 - **The site shows an error after deploying:** open your project's **Logs**
   tab in Vercel for the actual error.
-- **No sign-in email arrives:** check spam. With the `onboarding@resend.dev`
-  sender, it only goes to your Resend sign-up address. Resend's **Emails**
-  page shows whether it was sent. If you're not the first account and signup
-  is invite-only, nothing is sent until an owner adds you.
-- **The daily sync doesn't run:** check `CRON_SECRET` is set in Vercel's
-  settings; Vercel uses it to call balance once a day.
+- **No sign-in email arrives:** check spam. Until you
+  [add a domain](#send-sign-in-emails-to-other-people), emails only reach the
+  address on your Resend account (your Vercel account's email). Resend's
+  **Emails** page shows whether one was sent. If you're not the first account
+  and signup is invite-only, nothing is sent until an owner adds you.
 - **Receipts won't attach:** the Blob store isn't connected. In Vercel, open
   **Storage**, create a **Blob** store with **private** access, connect it to
   your project, and redeploy.
@@ -261,10 +241,15 @@ Vercel's settings: values set there always win.
   it says workflows are disabled, enable them on the Actions tab and run it
   again.
 
-## Setting it up from a terminal instead
+## Setting it up by hand instead
 
-If you're comfortable with a terminal, you can still set the secrets and the
-database up yourself, as balance's developers do: see
+If you'd rather create Neon and Resend yourself, or use another database
+host: set `DATABASE_URL_OWNER` to the database owner's connection string,
+plus `AUTH_RESEND_KEY` and `AUTH_EMAIL_FROM`, and balance works out the rest
+the same way. Setting `CRON_SECRET` to a long random value closes the daily
+sync to everyone but Vercel's own call (without it, the sync is open but runs
+at most once an hour and only does work that's due). You can also set every
+secret and run the database setup yourself, as balance's developers do: see
 [Work on the code](../../README.md#work-on-the-code) and
 [.env.example](../../.env.example). Values you set always win over the ones
 balance works out, and `pnpm db:setup` can be run by hand at any time.

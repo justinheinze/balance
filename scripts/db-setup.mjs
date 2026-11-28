@@ -16,12 +16,15 @@ import { existsSync } from "node:fs";
 import pg from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
-import { derivedEnv, directUrl } from "./derived-env.mjs";
+import { derivedEnv, directUrl, ownerUrl as findOwnerUrl } from "./derived-env.mjs";
 
 for (const f of [".env.local", ".env"]) if (existsSync(f)) process.loadEnvFile(f);
 
-const ownerUrl = process.env.DATABASE_URL_OWNER?.trim() ? directUrl(process.env.DATABASE_URL_OWNER.trim()) : undefined;
-const appUrl = process.env.DATABASE_URL?.trim() || derivedEnv(process.env).DATABASE_URL;
+const foundOwner = findOwnerUrl(process.env);
+const ownerUrl = foundOwner ? directUrl(foundOwner) : undefined;
+// The derived login when there is one (DATABASE_URL may be Neon's owner
+// connection on a copy made with the Deploy button), else DATABASE_URL.
+const appUrl = derivedEnv(process.env).DATABASE_URL ?? process.env.DATABASE_URL?.trim();
 if (!ownerUrl || !appUrl) {
   console.error("Set DATABASE_URL_OWNER (the database owner's connection string) in .env.local first. See docs/setup.");
   process.exit(1);

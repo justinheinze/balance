@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import webpush from "web-push";
-import { applyDerivedEnv, derivedEnv, directUrl, pooledUrl } from "../scripts/derived-env.mjs";
+import { applyDerivedEnv, derivedEnv, directUrl, ownerUrl, pooledUrl } from "../scripts/derived-env.mjs";
 
 const owner = "postgresql://neondb_owner:npg_FakePassw0rd@ep-cool-name-a1b2c3d4.us-east-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require";
 
@@ -49,5 +49,34 @@ describe("settings derived from the owner connection", () => {
     expect(pooledUrl(pooled)).toBe(pooled);
     expect(directUrl(pooled)).toBe(new URL(owner).toString());
     expect(pooledUrl("postgres://a:b@localhost:5432/balance")).toBe("postgres://a:b@localhost:5432/balance");
+  });
+
+  it("use Neon and Resend added through Vercel, never running as the owner", () => {
+    const pooledOwner = pooledUrl(owner);
+    const env: Record<string, string | undefined> = {
+      DATABASE_URL: pooledOwner,
+      DATABASE_URL_UNPOOLED: owner,
+      PGPASSWORD: "npg_FakePassw0rd",
+      POSTGRES_URL: pooledOwner,
+      PGHOST: "ep-cool-name-a1b2c3d4-pooler.us-east-1.aws.neon.tech",
+      RESEND_API_KEY: "re_fake_key",
+    };
+    expect(ownerUrl(env)).toBe(new URL(owner).toString());
+    applyDerivedEnv(env);
+    expect(new URL(env.DATABASE_URL!).username).toBe("ledger_app_login");
+    expect(env.AUTH_RESEND_KEY).toBe("re_fake_key");
+    expect(env.AUTH_EMAIL_FROM).toBe("balance <onboarding@resend.dev>");
+    expect(env.AUTH_SECRET).toBeTruthy();
+    // Everything carrying the owner password is gone; harmless ones stay.
+    expect(env.DATABASE_URL_UNPOOLED).toBeUndefined();
+    expect(env.PGPASSWORD).toBeUndefined();
+    expect(env.POSTGRES_URL).toBeUndefined();
+    expect(env.PGHOST).toBeDefined();
+    expect(Object.values(env).some((v) => v?.includes("npg_FakePassw0rd"))).toBe(false);
+  });
+
+  it("leave a hand-set app login alone, whatever its name", () => {
+    const d = derivedEnv({ DATABASE_URL: "postgres://balance_app:pw@ep-x-pooler.us-east-1.aws.neon.tech/neondb" });
+    expect(d).toEqual({});
   });
 });
