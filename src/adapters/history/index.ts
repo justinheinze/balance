@@ -1,5 +1,6 @@
 // History from other programs: QIF files (Microsoft Money, Quicken and most
-// older personal finance programs) and OFX/QFX statement downloads. Each
+// older personal finance programs), QuickBooks report exports (CSV) and
+// OFX/QFX statement downloads. Each
 // transaction becomes one raw event whose payload is a HistoryEntry, and
 // normalizes to one bank line in the account the person picked. What each
 // line then becomes (an expense, a client payment, a transfer set aside) is
@@ -23,6 +24,7 @@ import { HistoryEntry, HistorySettings } from "@/core/history";
 import { maskDigits } from "@/core/mask";
 import { detectDateOrder, detectDecimal, parseQif, parseQifAmount, parseQifDate, type DateOrder } from "./qif";
 import { looksLikeOfx, parseOfx } from "./ofx";
+import { looksLikeQuickBooks, parseQuickBooks } from "./quickbooks";
 
 const MAX_ROWS = 50000;
 const ConnSettings = HistorySettings.extend({ dateOrder: z.enum(["auto", "mdy", "dmy", "ymd"]).default("auto") });
@@ -39,6 +41,12 @@ export const HISTORY_PROGRAMS = [
     label: "Quicken",
     howToExport:
       "In Quicken, choose File, then Export, then QIF File. Pick All Accounts (or one account) and include Transactions. If your version can't export QIF, download OFX or QFX files from your bank instead.",
+  },
+  {
+    key: "quickbooks",
+    label: "QuickBooks",
+    howToExport:
+      "QuickBooks has no QIF export, so use a report. In QuickBooks Online, open Reports, then Transaction Detail by Account. Set the dates to cover all your history, filter the accounts to your bank and credit card accounts, run it, and export it to CSV (or to Excel, then save it as CSV). In QuickBooks Desktop, use Reports, Accountant and Taxes, Transaction Detail by Account, and export it to a CSV file.",
   },
 ] as const;
 
@@ -87,6 +95,27 @@ function fromQif(file: UploadedFile, connection: Connection, business: BusinessC
   });
 }
 
+function fromQuickBooks(file: UploadedFile, connection: Connection, business: BusinessContext): HistoryEntry[] {
+  const txs = parseQuickBooks(file.text, (raw) => parseQifAmount(raw, business.currency, "."));
+  const order = dateOrderOf(connection, txs.map((t) => t.date));
+  return txs.map((t, i) => {
+    const postedOn = parseQifDate(t.date, order);
+    if (!postedOn) throw new AdapterInputError(`Transaction ${i + 1} in ${file.name} has a date Balance can't read: "${t.date}"`);
+    const name = short(t.account.name, 120) ?? "Imported account";
+    return HistoryEntry.parse({
+      account: { key: `qb:${name.toLowerCase()}`, name, type: t.account.type },
+      postedOn,
+      amountMinor: t.amount,
+      payee: short(t.name),
+      memo: short(t.memo),
+      number: short(t.number, 20),
+      category: short(t.category),
+      transferAccount: short(t.transferAccount),
+      splits: [],
+    });
+  });
+}
+
 function readFile(file: UploadedFile, connection: Connection, business: BusinessContext): { entry: HistoryEntry; id?: string }[] {
   if (looksLikeOfx(file.text)) {
     return parseOfx(file.text).map((t) => {
@@ -105,8 +134,11 @@ function readFile(file: UploadedFile, connection: Connection, business: Business
       };
     });
   }
+  if (looksLikeQuickBooks(file.text)) return fromQuickBooks(file, connection, business).map((entry) => ({ entry }));
   if (!/^\s*!(type|account|option)/im.test(file.text)) {
-    throw new AdapterInputError(`${file.name} isn't a QIF or OFX file. Export QIF from the program, or download OFX or QFX from your bank.`);
+    throw new AdapterInputError(
+      `${file.name} isn't a file Balance can read here. Use QIF from the program, OFX or QFX from your bank, or a QuickBooks Transaction Detail by Account report saved as CSV. Other spreadsheets go through Import a file.`,
+    );
   }
   return fromQif(file, connection, business).map((entry) => ({ entry }));
 }
@@ -121,7 +153,7 @@ export const historyAdapter: Adapter = {
   key: "history",
   displayName: "History from another program",
   capabilities: ["bank_transactions"],
-  history: { programs: HISTORY_PROGRAMS, fileTypes: [".qif", ".ofx", ".qfx"] },
+  history: { programs: HISTORY_PROGRAMS, fileTypes: [".qif", ".ofx", ".qfx", ".csv"] },
 
   async connect() {
     return {}; // choices are saved when the person confirms the first file
@@ -148,6 +180,7 @@ export const historyAdapter: Adapter = {
   },
 
   fileNotes(file: UploadedFile): string[] {
+    if (looksLikeQuickBooks(file.text)) return ["Accounts that aren't bank or card accounts are left out unless you pick them. Transactions marked -Split- in QuickBooks wait in the inbox."];
     if (looksLikeOfx(file.text)) return ["Bank statement files have no categories, so these lines wait in the inbox to be sorted."];
     const { skipped } = parseQif(file.text, file.name);
     const notes: string[] = [];

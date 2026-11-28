@@ -252,7 +252,7 @@ a platform.
 Onboarding asks "Are you bringing records over from another program?" Picking
 a program adds a "Bring in your history" step to Settings, Money sources and a
 reminder on Today; "No, I'm starting fresh" hides it. The screen is at
-Import, Bring in your history (`/b/<id>/import/history`).
+Import, Bring in your history (`/b/<id>/import/history`). It reads QIF, OFX/QFX and QuickBooks report CSVs.
 
 - **Microsoft Money** (including Money Plus Sunset): File, Export, Loose QIF,
   one file per account, named after the account. Money has no transaction CSV
@@ -260,8 +260,13 @@ Import, Bring in your history (`/b/<id>/import/history`).
 - **Quicken**: File, Export, QIF File, with All Accounts or one account.
 - **Banks and card issuers**: OFX or QFX statement downloads. These carry no
   categories, so their lines wait in the inbox.
-- **QuickBooks** doesn't export QIF. Until a reader for its reports is added,
-  bring its bank and card lines in as CSV through Import a file.
+- **QuickBooks** (Online or Desktop) has no QIF export. Run the Transaction
+  Detail by Account report for all dates, filtered to the bank and credit card
+  accounts, and export it as CSV. Each account section becomes an account, and
+  the Split column becomes the category (or a transfer, when it names another
+  bank or card account in the file). Which way money moved comes from the
+  transaction type, so card sections that show charges as positive amounts
+  read correctly. Rows marked "-Split-" wait in the inbox.
 
 How it works (`src/adapters/history`, `src/core/history.ts`):
 
