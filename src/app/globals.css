@@ -370,8 +370,10 @@ td a:hover { text-decoration: underline; }
 .topbar .role { font-size: var(--text-xs); color: var(--ink-muted); white-space: nowrap; }
 
 .rail { display: none; }
-.brand { display: flex; align-items: center; gap: 10px; font-weight: var(--w-head); font-size: var(--text-lg); letter-spacing: 0.02em; }
-.brand-mark { display: block; width: 28px; height: 28px; flex: none; color: var(--accent); }
+/* Lockup: the mark scales with the wordmark (sized in em) and stands on the
+   text baseline, its bottom stone dipping slightly like a round letter. */
+.brand { display: flex; align-items: baseline; gap: 0.3em; font-weight: var(--w-head); font-size: var(--text-lg); letter-spacing: 0.01em; line-height: 1; }
+.brand-mark { display: block; height: 1.25em; width: auto; flex: none; margin-bottom: -0.1em; color: var(--accent); }
 
 .nav-group { margin: 0 0 var(--space-4); }
 .nav-group-label { font-size: var(--text-xs); font-weight: var(--w-ui); color: var(--ink-muted); padding: 0 10px; margin: 0 0 var(--space-1); }
