@@ -63,6 +63,10 @@ hover, focus, the "More" sheet opening. Reduced motion turns it off.
   Settings is one entry: `/settings` is a hub (`LinkList`) built from
   `settings/sections.ts`, and every settings screen gets a "Settings" back link
   from `settings/layout.tsx`. Add a settings screen there, not to the rail.
+  Everything AI-related is one entry, "AI (optional)": `/settings/ai` is a
+  second hub (helpers and keys, connected assistants) whose screens get an "AI"
+  back link instead. Put any new AI setting there; in-context AI buttons stay
+  on their own screens and only render when that helper is on and has a key.
   Add any other screen by adding one item to `groups` (or `utility` for an
   occasional tool) in the layout, behind the same `can(role, …)` check as its
   page. Keep the unlabeled first group to five entries.

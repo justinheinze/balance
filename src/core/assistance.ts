@@ -172,13 +172,13 @@ export type Unavailable = { reason: "off" | "no_key" | "over_cap"; message: stri
 /** Why a feature can't run right now, or null when it can. */
 export async function whyUnavailable(db: pg.ClientBase, adapters: AiAdapter[], businessId: string, feature: AiFeature, need?: AiCapability): Promise<Unavailable | null> {
   const a = await loadAssistance(db, businessId);
-  if (!a.settings.features[feature]) return { reason: "off", message: `${AI_FEATURES[feature].label} is turned off in Settings, Assistance.` };
+  if (!a.settings.features[feature]) return { reason: "off", message: `${AI_FEATURES[feature].label} is turned off in Settings, AI.` };
   const capability = need ?? AI_FEATURES[feature].needs;
   if (!adapters.some((ad) => ad.capabilities.includes(capability) && a.keys.some((k) => k.adapterKey === ad.key))) {
-    return { reason: "no_key", message: "Add a key that can do this in Settings, Assistance." };
+    return { reason: "no_key", message: "Add a key that can do this in Settings, AI." };
   }
   if (a.spentMicros >= a.settings.capMinor * MICROS_PER_MINOR) {
-    return { reason: "over_cap", message: "This month's assistance budget is used up. The owner can raise it in Settings, Assistance." };
+    return { reason: "over_cap", message: "This month's assistance budget is used up. The owner can raise it in Settings, AI." };
   }
   return null;
 }

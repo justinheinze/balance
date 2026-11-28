@@ -327,7 +327,7 @@ export function OnboardingForm({ defaultTimeZone, sources, demoMode = false }: {
 
       <Step current={step.id} s={byId("assistance")}>
         <fieldset>
-          <legend>Which helpers would you like?</legend>
+          <legend>Which helpers would you like, if any?</legend>
           <p className="hint">Nothing a helper suggests reaches your books until a person accepts it. Client names and account numbers are removed before anything is sent, and the cost is billed to your own key.</p>
           <div className="options">
             {AI_FEATURE_KEYS.map((f) => (

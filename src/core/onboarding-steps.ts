@@ -39,7 +39,7 @@ export const ONBOARDING_STEPS: OnboardingStep[] = [
   { id: "tax_setup", title: "Your tax setup", intro: "These are questions for you and your tax preparer. Not sure? \"Ask my preparer\" uses a safe default and adds the question to a list you can print for them." },
   { id: "tax_income", title: "How income is reported", intro: "Also for your preparer. Each one changes how the profit and loss report adds up." },
   { id: "records", title: "Receipts and estimated taxes", intro: "Leave any of these blank to ask your preparer. Balance works without them." },
-  { id: "assistance", title: "Assistance", intro: "Optional helpers that fill in forms and suggest choices. All are off unless you turn them on, and you add your own AI key later in Settings." },
+  { id: "assistance", title: "AI helpers (optional)", intro: "Balance works fully without AI. Leave these unchecked to skip it; you can turn any of them on later in Settings, AI, where you'd also add your own AI key." },
   { id: "review", title: "Check your answers", intro: "Change anything here, or later in Settings." },
 ];
 

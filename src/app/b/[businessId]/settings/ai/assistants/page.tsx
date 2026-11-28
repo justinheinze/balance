@@ -57,7 +57,7 @@ export default async function ConnectedAssistants({ params, searchParams }: {
             <li key={s.name}>{s.description}{s.records && <span className="hint"> Needs a connection that can record.</span>}</li>
           ))}
         </ul>
-        <a className="button" href={`/b/${businessId}/settings/assistants/skills`} download><Download size={18} aria-hidden />Download the skills pack</a>
+        <a className="button" href={`/b/${businessId}/settings/ai/assistants/skills`} download><Download size={18} aria-hidden />Download the skills pack</a>
       </section>
 
       <section className="card">
