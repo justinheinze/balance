@@ -97,8 +97,27 @@ describe("reading QIF and OFX files", () => {
     expect(inputs.every((i) => i.externalId.startsWith("ofx:"))).toBe(true);
   });
 
+  it("reads a QuickBooks Transaction Detail by Account export", async () => {
+    const { entries: es } = await entries("quickbooks-transaction-detail.csv");
+    expect(es.map((e) => [e.account.name, e.account.type, e.postedOn, e.amountMinor, e.category ?? null, e.transferAccount ?? null])).toEqual([
+      ["Business Checking", "checking", "2025-01-03", 120000, "Services:Massage", null],
+      ["Business Checking", "checking", "2025-01-06", -8412, "Utilities:Phone", null],
+      ["Business Checking", "checking", "2025-01-10", -30000, null, "Business Card"],
+      ["Business Checking", "checking", "2025-01-15", -16240, null, null],
+      ["Business Checking", "checking", "2025-01-20", -50000, "Owner's Draw", null],
+      // The card section shows charges as positive amounts; Balance reads them as money out.
+      ["Business Card", "credit_card", "2025-01-04", -4900, "Software", null],
+      ["Business Card", "credit_card", "2025-01-10", 30000, null, "Business Checking"],
+      ["Business Card", "credit_card", "2025-01-18", -1234, "Interest Paid", null],
+      // Category sections are listed as "other" accounts, which the screen leaves out by default.
+      ["Utilities:Phone", "other", "2025-01-06", -8412, null, "Business Checking"],
+    ]);
+    expect(es[0]).toMatchObject({ payee: "Sample Client (fake)", memo: "Massage session" });
+    expect(es[1]!.number).toBe("1043");
+  });
+
   it("refuses files that aren't QIF or OFX", async () => {
-    await expect(historyAdapter.parseFile!({ name: "notes.txt", text: "Date,Amount\n1/1/2025,5" }, scratch(), biz)).rejects.toThrow(/isn't a QIF or OFX file/);
+    await expect(historyAdapter.parseFile!({ name: "notes.txt", text: "Date,Amount\n1/1/2025,5" }, scratch(), biz)).rejects.toThrow(/isn't a file Balance can read here/);
   });
 });
 
