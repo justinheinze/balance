@@ -683,3 +683,13 @@ main.consent fieldset { margin-bottom: var(--space-3); }
   .today-list thead { display: none; }
   .today-head .actions { width: 100%; }
 }
+
+/* ---------- Bottom line (profit and loss) ---------- */
+.kept { margin: 0 0 var(--space-5); }
+.kept .stat { margin: 0; }
+.meter { height: 6px; border-radius: 3px; background: var(--surface-sunk); overflow: hidden; margin: var(--space-3) 0 0; max-width: 560px; }
+.meter i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
+.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); margin-top: var(--space-4); max-width: 560px; }
+.tiles > div { background: var(--surface-sunk); border-radius: var(--radius); padding: var(--space-3) var(--space-4); display: flex; flex-direction: column; gap: 4px; }
+.tiles span { font-size: var(--text-xs); color: var(--ink-muted); }
+.tiles strong { font-size: var(--text-lg); font-weight: var(--w-head); }

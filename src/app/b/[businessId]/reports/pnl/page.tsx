@@ -4,7 +4,7 @@ import { pnlReport, rowKey, type PnlRow, type PnlSection } from "@/core/reports/
 import { TAX_QUESTIONS } from "@/core/onboarding";
 import { ledger } from "@/lib/db";
 import { reportPage, type ReportSearch } from "@/lib/reports";
-import { BackLink, PageHeader, PeriodNav } from "@/components/ui";
+import { BackLink, PageHeader, PeriodNav, Stat } from "@/components/ui";
 
 export default async function Pnl({ params, searchParams }: { params: Promise<{ businessId: string }>; searchParams: Promise<ReportSearch> }) {
   const { businessId } = await params;
@@ -29,12 +29,29 @@ export default async function Pnl({ params, searchParams }: { params: Promise<{ 
     </table>
   );
 
+  const { incomeMinor, expensesMinor, netMinor } = r.totals;
+  const keptShare = incomeMinor > 0 && netMinor > 0 ? Math.round((netMinor / incomeMinor) * 100) : 0;
+
   return (
     <>
       <BackLink href={`/b/${businessId}/reports`}>Reports</BackLink>
       <PageHeader title="Profit and loss" description={<span className="no-print">Select any line to see the entries behind it.</span>} />
       <h2 className="print-only">{period.label}</h2>
       <PeriodNav period={period} ctx={ctx} />
+      <section className="kept" aria-label="Bottom line">
+        <p className="today-label">{netMinor >= 0 ? "You kept" : "You spent more than came in by"}</p>
+        <Stat amount={Math.abs(netMinor)} currency={r.currency} />
+        {incomeMinor > 0 && netMinor >= 0 && (
+          <>
+            <p className="today-sub">{keptShare}% of the {money(incomeMinor)} that came in</p>
+            <div className="meter" aria-hidden><i style={{ width: `${Math.min(100, keptShare)}%` }} /></div>
+          </>
+        )}
+        <div className="tiles">
+          <div><span>Came in</span><strong className="num">{money(incomeMinor)}</strong></div>
+          <div><span>Went out</span><strong className="num">{money(expensesMinor)}</strong></div>
+        </div>
+      </section>
       {r.unconfirmedSettings.length > 0 && (
         <p className="notice">
           Not yet confirmed with your preparer:{" "}
