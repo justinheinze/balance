@@ -11,7 +11,7 @@ export default async function Onboarding() {
   await requireUserId();
   return (
     <main>
-      <div className="brand standalone"><BrandMark />Balance</div>
+      <div className="brand standalone"><BrandMark />balance</div>
       <PageHeader
         title="Set up your business"
         description={'A few short steps so the books match how your business works, about three minutes. Not sure about something? Pick "Not sure yet" or "Ask my preparer" and change it later in Settings.'}

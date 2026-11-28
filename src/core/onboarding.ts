@@ -245,7 +245,7 @@ export function preparerQuestions(opts: {
     out.push({
       topic: "unused_balances",
       question: "When can unused gift card and package balances be counted as income, and do any have to be reported to the state as unclaimed property?",
-      currentSetting: "Balance never writes these off on its own. Record an expired balance from Gift cards or Packages when you decide to.",
+      currentSetting: "balance never writes these off on its own. Record an expired balance from Gift cards or Packages when you decide to.",
     });
   if (p.practitioner_arrangement === null || ["contractors", "room_renters", "mixed"].includes(p.practitioner_arrangement))
     out.push({

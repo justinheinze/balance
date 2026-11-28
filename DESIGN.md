@@ -1,63 +1,79 @@
-# Balance design system: "Spa towel stripe"
+# balance design system: "Quiet bank" (Harbor)
 
-The look every screen shares. New screens (Phase 2 and later) use these tokens and
-classes as they are; add to this file before adding a new pattern.
+The look every screen shares. New screens use these tokens and classes as they
+are; add to this file before adding a new pattern.
 
 All styles live in `src/app/globals.css`. Shared React pieces live in
-`src/components/ui.tsx`. Icons come from `lucide-react`, 18 to 24 px, never emoji.
+`src/components/ui.tsx`. Icons come from `lucide-react`, 18 to 24 px at a 1.6
+stroke, never emoji.
 
 ## The idea
 
-A spa's linen closet: crisp white towels with a woven band. The ground is cool
-linen, the shell (desktop side rail, phone header) is deep eucalyptus, and the
-woven band appears as a **two-line stripe on every total** (a CSS `double` border).
-That stripe is the one signature; everything else is a plain, familiar working
-tool. Do not add more decoration.
+balance should feel like a private bank's app: quiet, precise and calm. The
+system follows the documented rules of Mercury's design language (see the
+VoltAgent awesome-design-md collection), in balance's own navy "Harbor" palette:
+
+- A near-white canvas with cool blue-grey panels and navy ink.
+- **One action color.** Harbor blue fills the main pill on each screen. Every
+  other action is a soft tinted pill in the same blue, never an outlined or grey
+  button.
+- **Light weights everywhere.** Nothing is bold in the usual sense. Rank comes
+  from size and color: big light numbers, quiet labels.
+- **The big number** of a page (taken today, you kept) is set large and light
+  with its cents stepped back in a soft grey (`.stat` with a `.cents` span).
+- A dark "night" sidebar on desktop; light top bar and tab bar on phones.
+- Soft amber only for things that need a look. No other accent.
+
+It works for any appointment business (salons, wellness, fitness, nails), so
+nothing in it should point at one kind of business.
 
 ## Tokens
 
 | Token | Light | Dark | Use |
 | --- | --- | --- | --- |
-| `--ground` | `#f4f6f4` | `#0e1513` | Page background |
-| `--surface` | `#ffffff` | `#151d1b` | Panels, inputs |
-| `--surface-sunk` | `#eef2f0` | `#1a2421` | Table headers, hover, disabled |
-| `--ink` | `#16201d` | `#e6eeeb` | Text |
-| `--ink-muted` | `#51605a` | `#a3b2ac` | Secondary text, hints (6.3:1) |
-| `--ink-faint` | `#6b7a74` | `#85958f` | Placeholders only |
-| `--line` / `--line-strong` | `#dde4e1` / `#b9c6c1` | `#2a3632` / `#3d4c47` | Dividers / input borders |
-| `--shell` | `#1d4a42` | `#10231f` | Side rail, phone header |
-| `--accent` | `#1d6253` | `#7fcdb6` | Primary buttons, links, selection, current tab |
-| `--accent-soft` | `#e3f0eb` | `#17302a` | Selected option, success notice, "ok" badge |
-| `--stripe` | `#1d4a42` | `#7fcdb6` | The total stripe |
+| `--ground` | `#fbfcfd` | `#10171f` | The canvas |
+| `--surface` | `#ffffff` | `#161f29` | Lists, panels with a border, inputs |
+| `--surface-sunk` | `#e9eff5` | `#1d2833` | Tinted panels and fields, hover, the total bar, current nav item on phones |
+| `--ink` | `#1b2a38` | `#e8edf2` | Text and headings |
+| `--ink-muted` | `#56697c` | `#a3b0bd` | Secondary text, hints (5.7:1) |
+| `--ink-faint` | `#6b7d8f` | `#8796a5` | Placeholders only |
+| `--ink-soft` | `#a9b6c3` | `#5d6c7b` | The cents in a big number. Decoration only, never the only copy of a value. |
+| `--line` / `--line-strong` | `#e2e8ee` / `#c9d3dd` | `#26323e` / `#364452` | Dividers / input borders |
+| `--shell`, `--shell-raised` | `#121b24`, `#1c2733` | `#0b1118`, `#18222d` | The desktop sidebar and its current item |
+| `--shell-ink`, `--shell-ink-muted` | `#edf1f5`, `#a3b0bd` | same | Text in the sidebar |
+| `--accent` | `#2b5f8e` | `#7fb0dc` | The one action color: primary pill, links, focus |
+| `--accent-soft` | blue at 10% | blue at 14% | Secondary pills, selected options, success notices |
+| `--warn-soft`, `--warn-ink` | `#f6efe2`, `#6f5220` | `#35291a`, `#ecd3a6` | Needs a look: notices, `badge warn`, `mark` |
 | `--danger`, `--danger-soft` | | | Errors, remove actions |
-| `--warn-ink`, `--warn-soft` | | | Needs attention: unconfirmed, missing |
 
-Color strategy is restrained: neutrals plus eucalyptus. The accent is for
-actions, selection and state, never decoration. Red and amber appear only where
-they mean something.
-
-**Type.** One family, Atkinson Hyperlegible Next (self-hosted, OFL), with
-tabular numerals on every amount. Scale (1.2): 13, 15, 16, 19, 23, 28 px as
-`--text-xs` through `--text-2xl`. Inputs stay at 16 px so phones don't zoom.
+**Type.** Avenir Next, which Apple devices already have installed. Avenir Next
+is a licensed font, so the repo doesn't ship it: other devices fall back to
+Nunito Sans (self-hosted variable font, OFL), the closest free match. Weights:
+`--w-body` 400 for text, `--w-ui` 500 (Avenir Next Medium) for labels, buttons
+and links, `--w-head` 500 for headings and big numbers, `--w-strong` 600
+(Demi Bold) for the rare emphasis. Don't go above 600. Scale: 13, 14, 16, 20, 28, 36 px as `--text-xs` through
+`--text-2xl`, plus `--text-stat` 56 px for a page's big number. Inputs stay at
+16 px so phones don't zoom. Amounts use tabular figures, right-aligned.
 
 **Space.** `--space-1` to `--space-7`: 4, 8, 12, 16, 24, 32, 48. Panels pad 24
 (16 on phones). Touch targets are at least 48 px tall.
 
-**Shape.** `--radius-sm` 8 px for controls, `--radius` 12 px for panels, pills
-for badges and the month switcher. Shadows are soft and offset, never colored.
+**Shape.** Buttons are pills (`--pill`). Panels and notices have 12 px corners
+(`--radius`), inputs and nav items 8 px (`--radius-sm`). Badges are small pills.
+No shadows on panels; only the More sheet floats (`--shadow-raised`).
 
-**Motion.** 150 to 200 ms, `--ease` (exponential ease out), only for state:
-hover, focus, the "More" sheet opening. Reduced motion turns it off.
+**Motion.** 150 to 200 ms, `--ease`, only for state: hover, focus, the "More"
+sheet opening. Reduced motion turns it off.
 
 ## Layout
 
 - `src/app/b/[businessId]/layout.tsx` + `AppNav.tsx` build the shell. Desktop
-  (960 px and up): eucalyptus side rail with, top to bottom, two quiet
-  "+ Payment" / "+ Expense" buttons, the daily loop with no label (Today, Inbox,
+  (960 px and up): a dark "night" sidebar with, top to bottom, the "+ Payment" action pill and a soft
+  "+ Expense" pill, the daily loop with no label (Today, Inbox,
   Payments, Expenses, Reports), a "Tracking" group holding only what onboarding
   turned on (Practitioners, Packages, Gift cards, Deposits, Bank), and a smaller
-  foot under a hairline (Import, Export, Settings, Sign out). Phone and tablet:
-  eucalyptus header with the business name, and a bottom tab bar with Today,
+  foot under a faint line (Import, Export, Settings, Sign out). Phone and tablet:
+  a light header with the business name, and a bottom tab bar with Today,
   Payment, Expense, Reports and More; the More sheet repeats the rail's groups in
   two columns so it fits without scrolling.
   Settings is one entry: `/settings` is a hub (`LinkList`) built from
@@ -70,7 +86,7 @@ hover, focus, the "More" sheet opening. Reduced motion turns it off.
   Add any other screen by adding one item to `groups` (or `utility` for an
   occasional tool) in the layout, behind the same `can(role, …)` check as its
   page. Keep the unlabeled first group to five entries.
-- Content column: 720 px for standalone pages, 880 px inside the app.
+- Content column: 720 px for standalone pages, 960 px inside the app.
 
 ## Components
 
@@ -85,13 +101,15 @@ hover, focus, the "More" sheet opening. Reduced motion turns it off.
 | Report page | `BackLink` to Reports, `PageHeader`, a `print-only` h2 with the period, `PeriodNav`, a `p.notice` for anything unconfirmed with the preparer, then one panel per section with `tr.sum` totals. |
 | Panel | `<section className="card">` with an `h2` first. Never nest panels. |
 | Table | Inside a panel it bleeds to the panel edges. `th`/`td` with `className="num"` for amounts, `nowrap` for dates. |
-| Total | `<div className="total">` in forms, `<tr className="sum">` in tables (`sum net` for the bottom line). This draws the stripe. |
-| Buttons | default (secondary), `primary`, `danger`, `link`, `small`. Icon first, then a verb. One primary per screen area. |
+| Total | `<div className="total">` in forms, `<tr className="sum">` in tables (`sum net` for the bottom line). `.total` is a tinted bar with the label and figure; `tr.sum` draws a line above. |
+| Buttons | default (a soft tinted pill), `primary` (the one solid pill), `danger`, `link`, `small`. Icon first, then a verb. One primary per screen area. |
 | Form field | `label` + input/select; `p.hint` under it for help. |
 | Question with options | `fieldset` + `legend` + `div.options` of `label.choice`; add `inline` for short answers like Yes/No/Not sure. |
 | Repeating lines | `div.entry-line` > `div.row` (field, amount, remove button with `className="remove"` and an `X` icon), then `div.sub` for secondary fields. `div.add-row` for the add buttons. |
 | Form submit | `div.submit-bar` with the primary button; it goes full width on phones. |
-| Messages | `p.notice` (needs attention), `p.notice.ok` (done), `p.error` with `role="alert"`. |
+| Messages | `p.notice` (needs attention, soft amber), `p.notice.ok` (done), `p.error` with `role="alert"`. |
+| Highlight a few words | `<mark>` around the words that need a look, inside running text (soft amber). Don't mark whole paragraphs. |
+| Big number | `<p className="stat">$625<span className="cents">.00</span></p>` for the one figure a page is about. Once per page. |
 | Long hint | `span.hint.block` (or `.choice .hint.block`) puts a hint on its own line under a label or option. |
 | Setup steps | `ul.source-steps` of `li.source-step`: an icon, a title, one line on what happens, and the step's button on the right. Connected sources are `div.source-conn` cards with status, last sync and Sync / Disconnect. |
 | Review items | `ul.inbox-items` of `li.inbox-item`: date, description and amount on top, then the actions (one primary, the rest secondary), then a small "Set aside" form with a reason. Group items under an `h2` per kind with a count. |
@@ -105,14 +123,15 @@ hover, focus, the "More" sheet opening. Reduced motion turns it off.
 | Question with confirmation and notes | `ol.preparer-questions` of `li`: the question, a "Confirmed <date>" `badge ok`, the current setting as a `hint block`, then `ul.notes` (who, when, text, Withdraw on your own), then `div.question-actions` with "Mark confirmed" and a `details.add-note`. Owner and accountant only. |
 | Undone row | `tr.voided`: muted and struck through, with an "Undone" badge. |
 | Correct or expire a balance | `<AdjustForm>` inside a `details` under the balance it changes, owner and bookkeeper only. |
-| Step-by-step flow | Used by onboarding. One `form.wizard` holds every step so the action gets the whole form. `div.wizard-progress` (Step N of M, then a segmented bar), one `section.card.wizard-step` per step with `data-step`, an `h2` and a one-line `p.step-intro` on why Balance asks, then `div.wizard-nav` with Back and the primary Next. On phones the nav sticks to the bottom of the screen. Follow-up questions go in `fieldset.reveal`, hidden and disabled until an earlier answer calls for them. The last step reviews every answer in `div.review-group`s with a Change button. Steps, their order and review summaries live in `src/core/onboarding-steps.ts`. |
+| Step-by-step flow | Used by onboarding. One `form.wizard` holds every step so the action gets the whole form. `div.wizard-progress` (Step N of M, then a segmented bar), one `section.card.wizard-step` per step with `data-step`, an `h2` and a one-line `p.step-intro` on why balance asks, then `div.wizard-nav` with Back and the primary Next. On phones the nav sticks to the bottom of the screen. Follow-up questions go in `fieldset.reveal`, hidden and disabled until an earlier answer calls for them. The last step reviews every answer in `div.review-group`s with a Change button. Steps, their order and review summaries live in `src/core/onboarding-steps.ts`. |
 | Number with a unit | `div.suffix-field` (add `prefix` when the unit comes first) around a `short` input and a `span` with `%` or `$`. |
 | Empty state | `p.empty` inside a panel: one calm sentence saying nothing is waiting. |
 | Status | `span.badge`, `badge ok`, `badge warn`. Short words: "Matched", "Missing", "Off by $2.00". |
 
 ## Don'ts
 
-- No new colors, fonts or shadows outside the tokens.
+- No new colors, fonts or shadows outside the tokens. Amber only means "look at this".
+- No bold weights above `--w-strong`; no outlined or grey buttons (secondary actions are soft tinted pills).
 - No cards inside cards, no colored side bars on boxes, no gradients, no emoji icons.
 - No eyebrow labels above headings.
 - No modals for ordinary tasks; keep work inline.

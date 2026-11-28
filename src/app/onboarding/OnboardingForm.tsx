@@ -189,7 +189,7 @@ export function OnboardingForm({ defaultTimeZone, sources, demoMode = false }: {
         <p className="hint">Filled in from this device. Pick another if the business is somewhere else.</p>
         <fieldset>
           <legend>What kind of business is it?</legend>
-          <p className="hint">Picks the starting categories and the words Balance uses. You can rename any category later.</p>
+          <p className="hint">Picks the starting categories and the words balance uses. You can rename any category later.</p>
           <div className="options">
             {BUSINESS_TYPES.map((t) => (
               <label className="choice" key={t}>
@@ -343,7 +343,7 @@ export function OnboardingForm({ defaultTimeZone, sources, demoMode = false }: {
       <Step current={step.id} s={byId("review")}>
         {forPreparer > 0 && (
           <p className="notice">
-            {forPreparer === 1 ? "1 answer is" : `${forPreparer} answers are`} set to &quot;Ask my preparer&quot;. Balance uses a safe
+            {forPreparer === 1 ? "1 answer is" : `${forPreparer} answers are`} set to &quot;Ask my preparer&quot;. balance uses a safe
             default until you change it, and lists each question in Tax settings so you can print them for your preparer.
           </p>
         )}

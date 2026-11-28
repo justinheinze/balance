@@ -33,7 +33,7 @@ export default async function Authorize({ searchParams }: { searchParams: Promis
     <Shell>
       <h1>Connect {req.client.name}?</h1>
       <p className="hint">
-        It will be able to read your books in Balance as you, and see what your role can see. Client names are never shared
+        It will be able to read your books in balance as you, and see what your role can see. Client names are never shared
         with it. You can remove it any time in Settings, AI, Connected assistants.
       </p>
       {businesses.length === 0 ? (
@@ -70,7 +70,7 @@ export default async function Authorize({ searchParams }: { searchParams: Promis
 function Shell({ children }: { children: React.ReactNode }) {
   return (
     <main className="signin consent">
-      <div className="brand standalone"><BrandMark />Balance</div>
+      <div className="brand standalone"><BrandMark />balance</div>
       {children}
     </main>
   );

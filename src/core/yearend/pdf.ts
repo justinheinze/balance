@@ -44,7 +44,7 @@ function wrap(text: string, font: PDFFont, size: number, width: number): string[
 export async function tablePdf(t: ReportTable, meta: { business: string; currency: string; generated: string }): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   doc.setTitle(`${t.title}: ${meta.business}`);
-  doc.setProducer("Balance");
+  doc.setProducer("balance");
   doc.setCreationDate(new Date(meta.generated));
   const regular = await doc.embedFont(StandardFonts.Helvetica);
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);

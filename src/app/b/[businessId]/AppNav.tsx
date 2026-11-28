@@ -82,7 +82,7 @@ export function AppNav({ base, business, role, actions, groups, utility, tabs, s
       </header>
 
       <nav className="rail" aria-label="Main">
-        <div className="brand"><BrandMark />Balance</div>
+        <div className="brand"><BrandMark />balance</div>
         <div className="biz"><strong>{business}</strong><span>{role}</span></div>
         {others.length > 0 && (
           <details className="switch">

@@ -78,7 +78,7 @@ export default async function PractitionerDetail({ params, searchParams }: {
               </label>
               <label className="choice">
                 <input type="checkbox" name="w9" defaultChecked={p.w9OnFile} /> W-9 on file
-                <span className="hint block">Keep the form itself somewhere safe. Balance only records that you have it, never the tax ID number.</span>
+                <span className="hint block">Keep the form itself somewhere safe. balance only records that you have it, never the tax ID number.</span>
               </label>
             </div>
           </fieldset>

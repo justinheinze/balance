@@ -126,21 +126,21 @@ export async function packageReports(
     name: "Balances owed", title: "Balances owed", subtitle: `At the end of ${lastDay(period)}: gift cards, packages and other money held for someone else.`,
     sections: [
       {
-        heading: "Gift cards", columns: [{ label: "Card" }, { label: "Client" }, { label: "Loaded", num: true }, { label: "Spent", num: true }, { label: "Adjusted", num: true }, { label: "Balance", num: true }],
+        heading: "Gift cards", columns: [{ label: "Card" }, { label: "Client" }, { label: "Loaded", num: true }, { label: "Spent", num: true }, { label: "Adjusted", num: true }, { label: "balance", num: true }],
         rows: bal.giftCards.cards.map((c) => [c.reference, c.client, money(c.loadedMinor), money(c.spentMinor), money(c.adjustedMinor), money(c.balanceMinor)]),
         total: ["Total", null, null, null, null, money(bal.giftCards.totalMinor)],
       },
       {
-        heading: "Packages and memberships", columns: [{ label: "Package" }, { label: "Client" }, { label: "Sold" }, { label: "Sessions used" }, { label: "Price", num: true }, { label: "Balance", num: true }],
+        heading: "Packages and memberships", columns: [{ label: "Package" }, { label: "Client" }, { label: "Sold" }, { label: "Sessions used" }, { label: "Price", num: true }, { label: "balance", num: true }],
         rows: bal.packages.items.map((p) => [p.name, p.client, p.soldOn, `${p.sessionsUsed} of ${p.sessionsTotal}`, money(p.priceMinor), money(p.balanceMinor)]),
         total: ["Total", null, null, null, null, money(bal.packages.totalMinor)],
       },
       {
-        heading: "Other money held", columns: [{ label: "Category" }, { label: "In", num: true }, { label: "Out", num: true }, { label: "Balance", num: true }],
+        heading: "Other money held", columns: [{ label: "Category" }, { label: "In", num: true }, { label: "Out", num: true }, { label: "balance", num: true }],
         rows: bal.other.map((c) => [c.name, money(c.inMinor), money(c.outMinor), money(c.balanceMinor)]),
       },
     ],
-    notes: ["Balance never writes off unused balances on its own. When they can count as income is a question for the preparer."],
+    notes: ["balance never writes off unused balances on its own. When they can count as income is a question for the preparer."],
   });
 
   if (opts.practitioners) {
@@ -155,7 +155,7 @@ export async function packageReports(
         columns: [{ label: "Payee" }, { label: "Paid", num: true }],
         rows: cp.unmarked.map((u) => [u.name, money(u.paidMinor)]),
       }] : [])],
-      notes: ["Who needs a 1099-NEC, and whether card payments and tips count, is for the preparer. Balance stores only whether a W-9 is on file, never a tax ID."],
+      notes: ["Who needs a 1099-NEC, and whether card payments and tips count, is for the preparer. balance stores only whether a W-9 is on file, never a tax ID."],
     });
     const ps = await practitionerSummary(db, businessId, range);
     const terms = await loadTerms(db, businessId);

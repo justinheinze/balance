@@ -75,7 +75,7 @@ export default async function GiftCards({ params, searchParams }: {
             cards={linked.map((c) => ({ id: c.giftCardId!, label: `${c.reference} (${money(c.balanceMinor)})` }))} />
         )}
         <p className="hint">
-          Balance never writes off unused cards on its own. Whether they count as income, or have to be reported to the state, is a question for your preparer.{" "}
+          balance never writes off unused cards on its own. Whether they count as income, or have to be reported to the state, is a question for your preparer.{" "}
           <Link href={`/b/${businessId}/reports/balances`}>All balances owed</Link>
         </p>
       </section>

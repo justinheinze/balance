@@ -15,14 +15,14 @@ export default async function SignIn({ searchParams }: { searchParams: Promise<{
   const open = currentSignupMode() === "open";
   return (
     <main className="signin">
-      <div className="brand standalone"><BrandMark />Balance</div>
+      <div className="brand standalone"><BrandMark />balance</div>
       <h1>{open && isNew ? "Create your account" : open ? "Sign in or create an account" : "Sign in"}</h1>
       <p className="hint">Bookkeeping for the front desk and the back office.</p>
       {sent ? (
         <p className="notice ok" role="status">
           {open
             ? "Check your email for a sign-in link. It works once and expires in 24 hours."
-            : "If this address can use Balance here, a sign-in link is on its way. It works once and expires in 24 hours."}
+            : "If this address can use balance here, a sign-in link is on its way. It works once and expires in 24 hours."}
         </p>
       ) : (
         <form

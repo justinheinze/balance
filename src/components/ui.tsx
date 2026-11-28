@@ -1,5 +1,6 @@
 // Shared building blocks for the Balance visual system. See DESIGN.md.
 import Link from "next/link";
+import { formatMoney } from "@/core/money";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { adjacent, lastDay, periodOfKind, type Period, type PeriodContext } from "@/core/reports/period";
 
@@ -94,13 +95,22 @@ export function LinkList({ items }: { items: { href: string; title: string; desc
   );
 }
 
-/** The woven two-line mark, as a small logo. */
+/** A page's one big number: large and light, with the cents stepped back. */
+export function Stat({ amount, currency }: { amount: number; currency: string }) {
+  const text = formatMoney(amount, currency);
+  const dot = text.lastIndexOf(".");
+  return (
+    <p className="stat num">
+      {dot < 0 ? text : <>{text.slice(0, dot)}<span className="cents">{text.slice(dot)}</span></>}
+    </p>
+  );
+}
+
+/** Three stacked stones: the books, balanced. */
 export function BrandMark() {
   return (
-    <svg className="brand-mark" viewBox="0 0 26 26" aria-hidden>
-      <rect width="26" height="26" rx="7" fill="currentColor" />
-      <rect x="0" y="15" width="26" height="2" fill="var(--shell)" />
-      <rect x="0" y="19" width="26" height="2" fill="var(--shell)" />
+    <svg className="brand-mark" viewBox="0 0 64 64" fill="currentColor" aria-hidden>
+      <path fillRule="evenodd" d="M11.00 47.00a21.00 8.80 0 1 0 42.00 0a21.00 8.80 0 1 0 -42.00 0ZM14.20 46.02a18.20 6.28 0 1 0 36.40 0a18.20 6.28 0 1 0 -36.40 0ZM15.60 31.20a15.20 7.00 0 1 0 30.40 0a15.20 7.00 0 1 0 -30.40 0ZM18.60 30.29a12.60 4.66 0 1 0 25.20 0a12.60 4.66 0 1 0 -25.20 0ZM23.20 18.40a10.00 5.40 0 1 0 20.00 0a10.00 5.40 0 1 0 -20.00 0ZM25.90 17.59a7.70 3.33 0 1 0 15.40 0a7.70 3.33 0 1 0 -15.40 0Z" />
     </svg>
   );
 }

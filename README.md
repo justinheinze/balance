@@ -1,4 +1,4 @@
-# Balance
+# balance
 
 Tax-ready bookkeeping for small service businesses: wellness centers, massage
 studios, salons and home-based practices. The front desk records payments, the
@@ -14,7 +14,7 @@ up on the server. The AI helpers stay off until an owner turns one on and adds
 their own provider key, and nobody can reach the books through an assistant
 until someone connects one. All of it lives in one place: **Settings, AI**.
 
-> **Not tax advice.** Balance records and organizes numbers. Anything that
+> **Not tax advice.** balance records and organizes numbers. Anything that
 > depends on a tax rule is left as a question for your tax preparer. Use it at
 > your own risk; see [LICENSE](LICENSE).
 
@@ -26,7 +26,7 @@ until someone connects one. All of it lives in one place: **Settings, AI**.
 
 ## Run it with Docker
 
-Balance can run entirely on one computer, with no web hosting, email service or
+balance can run entirely on one computer, with no web hosting, email service or
 storage account. You need [Docker Desktop](https://docs.docker.com/get-docker/)
 (Windows, Mac or Linux) and a copy of this repository.
 
@@ -37,7 +37,7 @@ docker compose up -d
 
 The first start takes a few minutes while it builds. It then makes its own
 secrets, sets up the database (migrations and the app's database role, as
-`pnpm db:setup` does) and starts Balance at **http://localhost:3000**. Later
+`pnpm db:setup` does) and starts balance at **http://localhost:3000**. Later
 starts take seconds and bring the database up to date after you pull a new
 version (`git pull && docker compose up -d --build`).
 
@@ -55,7 +55,7 @@ file next to `docker-compose.yml` (see [Resend](#3-set-up-sign-in-email-resend))
 
 **Your data** lives in two Docker volumes that survive restarts and upgrades:
 `balance-db` (the books) and `balance-data` (receipts, year-end packages and
-the generated secrets). `docker compose down` stops Balance and keeps both.
+the generated secrets). `docker compose down` stops balance and keeps both.
 Back them up like any important file; losing `balance-data` means re-entering
 connected-source logins and AI keys, and losing the receipts. Adding `-v` to
 `docker compose down` deletes both volumes for good.
@@ -80,7 +80,7 @@ practitioners, packages, gift cards, the year-end package, and demo mode.
 **What needs the internet or more setup:**
 
 - **AI helpers** call the provider you add a key for under Settings, AI. They
-  stay off until you do, and Balance works fully without them.
+  stay off until you do, and balance works fully without them.
 - **Square and Plaid feeds** need the provider's keys (see
   [Optional extras](#optional-extras)) and an internet connection. Their
   webhooks can't reach a computer at home, so new activity arrives with the
@@ -128,7 +128,7 @@ in `.env.local` before running `pnpm db:setup`. A free
 
 ## Host your own copy
 
-The recommended stack, which is what Balance was built and tested on. Each has
+The recommended stack, which is what balance was built and tested on. Each has
 a free tier that's enough for trying it out. You'll create your own account on
 each; nothing is shared with anyone else's copy.
 
@@ -185,9 +185,9 @@ this and stops if the role has any way around it.
 1. Sign up at [resend.com](https://resend.com), add a domain you own under
    **Domains**, and add the DNS records it shows until the domain is verified.
 2. Create an API key under **API Keys** (sending access is enough).
-3. Pick a sender on that domain, such as `Balance <signin@yourdomain.com>`.
+3. Pick a sender on that domain, such as `balance <signin@yourdomain.com>`.
 
-No domain? Use Resend's test sender, `Balance <onboarding@resend.dev>`. It can
+No domain? Use Resend's test sender, `balance <onboarding@resend.dev>`. It can
 only email the address you signed up to Resend with, which is fine if you're
 the only one signing in.
 
@@ -205,7 +205,7 @@ the only one signing in.
    | `CONNECTION_SECRETS_KEY` | from `.env.local` |
    | `CRON_SECRET` | from `.env.local` |
    | `AUTH_RESEND_KEY` | your Resend API key |
-   | `AUTH_EMAIL_FROM` | your sender, e.g. `Balance <signin@yourdomain.com>` |
+   | `AUTH_EMAIL_FROM` | your sender, e.g. `balance <signin@yourdomain.com>` |
    | `DEMO_MODE` | `on` if you want the sample data offer; leave it out for real use |
    | `SIGNUP` | `open` to let anyone create an account; leave it out to keep it invite-only (see [Who can sign up](#who-can-sign-up)) |
 
@@ -267,9 +267,9 @@ Previews still share the Blob store, so don't delete receipts from a preview.
   connects them. Create developer apps with each, then set the variables in
   the Optional section of [`.env.example`](.env.example). Their sandbox modes
   work with fake data.
-- **AI (optional):** nothing to set up on the server, and Balance works fully
+- **AI (optional):** nothing to set up on the server, and balance works fully
   without it. A business that wants the helpers adds its own AI provider key
-  in Balance under **Settings, AI, Helpers and AI keys**; connecting an
+  in balance under **Settings, AI, Helpers and AI keys**; connecting an
   assistant app needs no key at all.
 - **Daily sync:** `vercel.json` schedules `/api/cron/sync` once a day; Vercel
   runs it automatically with `CRON_SECRET`.
@@ -344,11 +344,11 @@ Import, Bring in your history (`/b/<id>/import/history`). It reads QIF, OFX/QFX 
 
 How it works (`src/adapters/history`, `src/core/history.ts`):
 
-1. Balance reads the files and lists every account and every category in them
+1. balance reads the files and lists every account and every category in them
    (for example "Bills:Telephone"), with how many transactions and the totals.
    It guesses a match from the names; the person confirms each one.
-2. Each account goes to an existing Balance account, a new one, or is left out
-   (personal accounts). Each category becomes a Balance category, "transfer
+2. Each account goes to an existing balance account, a new one, or is left out
+   (personal accounts). Each category becomes a balance category, "transfer
    between my own accounts", "owner draw", "not business", or "leave in the
    inbox". Transfers (`[Account]` in QIF) default to transfers.
 3. Every transaction comes in as a bank line, and then, from those choices, is
@@ -387,10 +387,10 @@ one call. Only the owner adds or removes keys; bookkeepers can use them.
 "Fill in from the receipt" on a new expense, and "Check against expense" on a
 saved one (`src/core/receipt-reading.ts`):
 
-1. Balance reads the receipt's text on its own server: OCR for JPEG, PNG and
+1. balance reads the receipt's text on its own server: OCR for JPEG, PNG and
    WebP photos, the text layer for PDFs (`src/adapters/ocr`). HEIC can be stored
    but not read yet.
-2. The text is redacted, and Balance lists every amount, date and name on it
+2. The text is redacted, and balance lists every amount, date and name on it
    (`src/core/receipt-candidates.ts`).
 3. A `choose` model picks the total, date and vendor among those options, with a
    confidence for each. Picks under 0.7 go to an `extract` model with the same
@@ -426,13 +426,13 @@ helper is on:
 2. A small `extract` model picks up to three of the read-only report tools the
    assistants use (profit and loss, entries, payments, missing receipts, sales
    tax, tax lines, categories) and their period. It doesn't see any data.
-3. Balance runs them as the person asking, under row-level security.
+3. balance runs them as the person asking, under row-level security.
 4. A large `extract` model answers from those rows only, quoting amounts as
    they appear and never adding them up itself.
 5. Every amount in the answer must appear in the rows. If one doesn't, the
    answer is held back and only the rows are shown. Questions that depend on a
    tax rule are pointed to the tax preparer. Client codes are turned back into
-   names on Balance's side for the person asking.
+   names on balance's side for the person asking.
 
 ### Connected assistants (MCP)
 
@@ -453,7 +453,7 @@ staff can't connect one. Client names come back only as codes such as
 - Limits: 120 calls a minute per connection (30 that record), 20 client
   registrations an hour and 60 token requests a minute per address.
 
-- Assistant apps sign in with OAuth 2.1: Balance is its own authorization
+- Assistant apps sign in with OAuth 2.1: balance is its own authorization
   server (`/.well-known/oauth-authorization-server`, dynamic client
   registration at `/api/oauth/register`, PKCE S256 required, consent screen at
   `/oauth/authorize` where the member picks the business). Access tokens last
@@ -470,14 +470,14 @@ Settings, AI, Connected assistants has a "Download the skills pack" zip
 (`src/core/skills.ts`): one folder per skill with a SKILL.md, for assistant
 apps that load skills. They cover closing a month, sorting bank lines,
 chasing receipts, the preparer summary, a sales tax check and recording from
-notes. Each uses only the connector's tools, quotes Balance's totals, and
+notes. Each uses only the connector's tools, quotes balance's totals, and
 lists tax-rule questions for the preparer. The two that record ask the person
 to confirm first and use `request_id`, and a test checks every tool a skill
 names exists.
 
 ### Demo mode
 
-For showing Balance before anyone uses it for real. Set `DEMO_MODE=on` and
+For showing balance before anyone uses it for real. Set `DEMO_MODE=on` and
 the last onboarding step offers "Fill this business with sample data"
 (checked by default). The new business then gets about a year of made-up
 books: clients, payments, deposits, fees, gift cards, packages, expenses,

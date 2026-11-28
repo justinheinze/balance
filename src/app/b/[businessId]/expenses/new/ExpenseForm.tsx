@@ -118,7 +118,7 @@ export function ExpenseForm({ businessId, options, today, entryId, prefill, canR
         {fill && !fill.error && (
           <p className="notice" role="status">
             Filled in {listWords([fill.amount && "the amount", fill.date && "the date", (fill.vendorId || fill.vendor) && "the vendor"])} from the receipt.
-            {fill.unsure && fill.unsure.length > 0 ? ` Check ${fill.unsure.join(" and ")}; Balance wasn't sure.` : " Check them before saving."}
+            {fill.unsure && fill.unsure.length > 0 ? ` Check ${fill.unsure.join(" and ")}; balance wasn't sure.` : " Check them before saving."}
             {fill.sentPhoto && " The photo was sent to read it, as the owner allowed."}
           </p>
         )}

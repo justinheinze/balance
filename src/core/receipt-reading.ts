@@ -117,9 +117,9 @@ const EXTRACT_SCHEMA = {
 export async function readReceipt(deps: ReceiptDeps, actor: Actor, file: ReceiptFile, opts: { receiptId?: string } = {}): Promise<ReceiptReading> {
   const ctx = await deps.ledger.tx(actor, (db) => loadContext(db, deps, actor.businessId));
   if (file.contentType === "image/heic") {
-    throw new AssistanceError("Balance can't read HEIC photos yet. Save the photo as JPEG and try again.");
+    throw new AssistanceError("balance can't read HEIC photos yet. Save the photo as JPEG and try again.");
   }
-  if (!deps.reader.types.includes(file.contentType)) throw new AssistanceError("Balance can read JPEG, PNG and WebP photos, and PDFs.");
+  if (!deps.reader.types.includes(file.contentType)) throw new AssistanceError("balance can read JPEG, PNG and WebP photos, and PDFs.");
 
   let text = "";
   let textConfidence: number | null = null;
@@ -137,8 +137,8 @@ export async function readReceipt(deps: ReceiptDeps, actor: Actor, file: Receipt
   if (!legible && !(photo && ctx.canExtract)) {
     throw new AssistanceError(
       ctx.sendPhotos || !(PHOTO_TYPES as readonly string[]).includes(file.contentType)
-        ? "Balance couldn't read any text on this receipt. Try a sharper, well lit photo."
-        : "Balance couldn't read any text on this photo. Try a sharper, well lit photo, or let the owner allow sending photos in Settings, AI.",
+        ? "balance couldn't read any text on this receipt. Try a sharper, well lit photo."
+        : "balance couldn't read any text on this photo. Try a sharper, well lit photo, or let the owner allow sending photos in Settings, AI.",
     );
   }
 
@@ -210,7 +210,7 @@ export async function readReceipt(deps: ReceiptDeps, actor: Actor, file: Receipt
 
   const totalMinor = values.total ? Math.abs(parseAmount(values.total, ctx.currency)) : null;
   if (totalMinor === null && !values.date && !values.vendor) {
-    throw new AssistanceError("Balance couldn't find a total, date or vendor on this receipt.");
+    throw new AssistanceError("balance couldn't find a total, date or vendor on this receipt.");
   }
   const vendorId = values.vendor ? ctx.vendors.find((v) => sameVendor(v.name, values.vendor!))?.id ?? null : null;
   const known = Object.values(fields).map((f) => f?.confidence).filter((c): c is number => typeof c === "number");

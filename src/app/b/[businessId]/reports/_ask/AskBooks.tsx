@@ -26,7 +26,7 @@ export function AskBooks({ businessId }: { businessId: string }) {
       )}
       {r?.kind === "unchecked" && (
         <p className="error" role="alert">
-          <TriangleAlert size={16} aria-hidden /> The answer had {r.unmatched.length === 1 ? "an amount" : "amounts"} ({r.unmatched.join(", ")}) that Balance
+          <TriangleAlert size={16} aria-hidden /> The answer had {r.unmatched.length === 1 ? "an amount" : "amounts"} ({r.unmatched.join(", ")}) that balance
           couldn&apos;t find in your reports, so it isn&apos;t shown. Here are the rows it looked at.
         </p>
       )}

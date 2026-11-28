@@ -33,13 +33,13 @@ export interface OnboardingStep {
 export const ONBOARDING_STEPS: OnboardingStep[] = [
   { id: "business", title: "Your business", intro: "The name shows on reports. The time zone decides which day each payment belongs to." },
   { id: "offers", title: "What you offer", intro: "This turns screens on or off, so you only see what your business uses." },
-  { id: "sales_tax", title: "Sales tax", intro: "Balance keeps sales tax apart from income, so it's ready when you file." },
-  { id: "team", title: "Who does the treatments", intro: "This decides whether Balance tracks practitioners, contractor payments, tips or room rent." },
-  { id: "money", title: "How money comes in", intro: "Balance supports each of these. Your answers decide which ones it sets up for you." },
+  { id: "sales_tax", title: "Sales tax", intro: "balance keeps sales tax apart from income, so it's ready when you file." },
+  { id: "team", title: "Who does the treatments", intro: "This decides whether balance tracks practitioners, contractor payments, tips or room rent." },
+  { id: "money", title: "How money comes in", intro: "balance supports each of these. Your answers decide which ones it sets up for you." },
   { id: "tax_setup", title: "Your tax setup", intro: "These are questions for you and your tax preparer. Not sure? \"Ask my preparer\" uses a safe default and adds the question to a list you can print for them." },
   { id: "tax_income", title: "How income is reported", intro: "Also for your preparer. Each one changes how the profit and loss report adds up." },
-  { id: "records", title: "Receipts and estimated taxes", intro: "Leave any of these blank to ask your preparer. Balance works without them." },
-  { id: "assistance", title: "AI helpers (optional)", intro: "Balance works fully without AI. Leave these unchecked to skip it; you can turn any of them on later in Settings, AI, where you'd also add your own AI key." },
+  { id: "records", title: "Receipts and estimated taxes", intro: "Leave any of these blank to ask your preparer. balance works without them." },
+  { id: "assistance", title: "AI helpers (optional)", intro: "balance works fully without AI. Leave these unchecked to skip it; you can turn any of them on later in Settings, AI, where you'd also add your own AI key." },
   { id: "review", title: "Check your answers", intro: "Change anything here, or later in Settings." },
 ];
 
@@ -76,7 +76,7 @@ function worded(s: OnboardingStep, t: BusinessTerms): OnboardingStep {
   return {
     ...s,
     title: t.teamQuestion.replace(/\?$/, ""),
-    intro: `This decides whether Balance tracks ${t.people}, contractor payments, tips or ${t.space} rent.`,
+    intro: `This decides whether balance tracks ${t.people}, contractor payments, tips or ${t.space} rent.`,
   };
 }
 

@@ -2,16 +2,16 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "Balance", template: "%s · Balance" },
-  description: "Tax-ready bookkeeping for a wellness center",
+  title: { default: "balance", template: "%s · balance" },
+  description: "Tax-ready bookkeeping for small service businesses",
 };
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#1d4a42" },
-    { media: "(prefers-color-scheme: dark)", color: "#10231f" },
+    { media: "(prefers-color-scheme: light)", color: "#fbfcfd" },
+    { media: "(prefers-color-scheme: dark)", color: "#10171f" },
   ],
 };
 
