@@ -3,10 +3,12 @@ import NextAuth from "next-auth";
 import Resend from "next-auth/providers/resend";
 import type { Adapter, AdapterUser, VerificationToken } from "next-auth/adapters";
 import { pool } from "./db";
+import { allowedToSignIn } from "./signup";
 
 // Email magic links through Resend. Users and one-time tokens live in the
 // `auth` schema; sessions are signed JWT cookies, so there is no session table.
-// Env: AUTH_SECRET, AUTH_RESEND_KEY, AUTH_EMAIL_FROM.
+// Env: AUTH_SECRET, AUTH_RESEND_KEY, AUTH_EMAIL_FROM, and SIGNUP /
+// SIGNUP_ALLOWED_EMAILS for who may create an account.
 //
 // Local development without an email key: when AUTH_RESEND_KEY is unset and
 // the app isn't a production build, the sign-in link is printed in the
@@ -80,6 +82,13 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   ],
   pages: { signIn: "/signin", verifyRequest: "/signin?sent=1" },
   callbacks: {
+    // Who may get a link is the host's choice (SIGNUP, src/core/signup.ts).
+    // Anyone refused sees the same "check your email" page as everyone else,
+    // so the form never reveals which addresses have accounts.
+    async signIn({ user }) {
+      if (!user.email) return false;
+      return (await allowedToSignIn(user.email)) ? true : "/signin?sent=1";
+    },
     jwt({ token, user }) {
       if (user?.id) token.sub = user.id;
       return token;

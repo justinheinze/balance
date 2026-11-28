@@ -113,7 +113,7 @@ describe("sample books", () => {
     expect(a.rows.payments.map((x) => x.gross_minor)).toEqual(b.rows.payments.map((x) => x.gross_minor));
     expect(a.rows.payments.every((x) => new Date(x.occurred_at as string) <= NOW)).toBe(true);
     expect(a.rows.payments.some((x) => DateTime.fromISO(x.occurred_at as string).setZone("America/Chicago").hasSame(DateTime.fromJSDate(NOW).setZone("America/Chicago"), "day"))).toBe(true);
-  });
+   }, 30_000); // builds two full sample years, like the generation test above
 });
 
 describe.skipIf(!hasDb)("sample business in the database", () => {

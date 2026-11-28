@@ -10,7 +10,7 @@ const load = (name: string) => JSON.parse(fs.readFileSync(path.join(dir, name), 
 
 export interface FakeCall { method: string; path: string; query: URLSearchParams; body: unknown; headers: Record<string, string> }
 
-export function fakeSquareApi(opts: { unauthorized?: boolean; extraRefunds?: unknown[]; merchantId?: string } = {}) {
+export function fakeSquareApi(opts: { unauthorized?: boolean; extraRefunds?: unknown[]; merchantId?: string; noGiftCardScope?: boolean } = {}) {
   const calls: FakeCall[] = [];
   const fetchFn = async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
     const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
@@ -51,6 +51,9 @@ export function fakeSquareApi(opts: { unauthorized?: boolean; extraRefunds?: unk
         return json(200, load("payouts.json"));
       case /^GET \/v2\/payouts\/[^/]+\/payout-entries$/.test(route):
         return json(200, load(`payout-entries.${url.pathname.split("/")[3]}.json`));
+      case route === "GET /v2/gift-cards/activities":
+        if (opts.noGiftCardScope) return json(403, { errors: [{ category: "AUTHENTICATION_ERROR", code: "INSUFFICIENT_SCOPES" }] });
+        return json(200, load("gift-card-activities.json"));
       case route === "GET /v2/merchants/me":
         return json(200, load("merchant.json"));
       case route === "POST /oauth2/token":

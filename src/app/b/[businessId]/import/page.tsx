@@ -5,12 +5,17 @@ import { ledger } from "@/lib/db";
 import { formOptions } from "@/lib/queries";
 import { requireMembership } from "@/lib/session";
 import { ImportWizard } from "./ImportWizard";
-import { PageHeader } from "@/components/ui";
+import { LinkList, PageHeader } from "@/components/ui";
+import { TARGETS, type Target } from "@/core/import-fields";
 import { whyUnavailable } from "@/core/assistance";
 import { aiDeps } from "@/lib/assistance";
 
-export default async function Import({ params }: { params: Promise<{ businessId: string }> }) {
+export default async function Import({ params, searchParams }: {
+  params: Promise<{ businessId: string }>;
+  searchParams: Promise<Record<string, string | undefined>>;
+}) {
   const { businessId } = await params;
+  const q = await searchParams;
   const m = await requireMembership(businessId);
   if (!can(m.role, "importCsv")) notFound();
   const options = await formOptions(m.actor);
@@ -26,6 +31,8 @@ export default async function Import({ params }: { params: Promise<{ businessId:
   const canGuess = await ledger.tx(m.actor, async (db) => !(await whyUnavailable(db, aiDeps().adapters, businessId, "import_mapping", "choose")));
   return (
     <>
+      {q.formatSaved && <p className="notice ok" role="status">Format saved. Files you import from now on are read with the new choices.</p>}
+      {q.removed && <p className="notice ok" role="status">Format removed. Everything imported with it stays in your books.</p>}
       <PageHeader
         title="Import a file"
         description="Upload a CSV export of payments, deposits or a bank or card statement. Tell us once which column is which, and that format is saved for next time. Importing the same file twice never creates duplicates."
@@ -40,6 +47,13 @@ export default async function Import({ params }: { params: Promise<{ businessId:
         show={{ giftCards: options.profile.sells_gift_cards !== false, packages: options.profile.sells_packages !== false,
                 retail: options.profile.sells_retail !== false, salesTax: options.profile.collects_sales_tax !== false }}
       />
+      {formats.length > 0 && (
+        <section className="card">
+          <h2>Saved formats</h2>
+          <p className="hint">Rename one, change its columns when an export changes, or stop using it.</p>
+          <LinkList items={formats.map((f) => ({ href: `/b/${businessId}/import/formats/${f.id}`, title: f.name, description: TARGETS[f.target as Target] ?? "CSV export" }))} />
+        </section>
+      )}
     </>
   );
 }

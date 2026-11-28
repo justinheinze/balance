@@ -27,6 +27,9 @@ export class SquareApiError extends Error {
 
 export interface Money { amount: number; currency: string }
 
+/** The connection works but wasn't granted a permission this call needs (connected before it was asked for). */
+export class MissingScopeError extends NeedsReauthError {}
+
 export class SquareClient {
   constructor(
     private readonly fetchFn: typeof fetch,
@@ -71,7 +74,7 @@ export class SquareClient {
       const body = (await res.json().catch(() => ({}))) as { errors?: { code?: string; category?: string }[] };
       const code = body.errors?.[0]?.code ?? "UNKNOWN";
       if (res.status === 403 && code === "INSUFFICIENT_SCOPES")
-        throw new NeedsReauthError("The card processor needs more permissions. Reconnect to grant them.");
+        throw new MissingScopeError("The card processor needs more permissions. Reconnect to grant them.");
       throw new SquareApiError(`Card processor request ${u.pathname} failed (${res.status} ${code})`, res.status);
     }
     return (await res.json()) as T;
