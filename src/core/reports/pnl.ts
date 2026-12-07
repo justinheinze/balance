@@ -59,6 +59,8 @@ interface Settings {
   confirmed_by_preparer: Record<string, unknown>;
   currency: string;
   time_zone: string;
+  sells_gift_cards: boolean | null;
+  sells_packages: boolean | null;
 }
 
 export type PnlSection = "income" | "expenses" | "notOnPnl";
@@ -111,7 +113,9 @@ async function load(db: pg.ClientBase, businessId: string, range: DateRange): Pr
 
   const s: Settings = (
     await db.query(
-      `SELECT t.*, b.currency, b.time_zone FROM business_tax_settings t JOIN businesses b ON b.id = t.business_id
+      `SELECT t.*, b.currency, b.time_zone, p.sells_gift_cards, p.sells_packages
+         FROM business_tax_settings t JOIN businesses b ON b.id = t.business_id
+         LEFT JOIN business_profiles p ON p.business_id = t.business_id
         WHERE t.business_id = $1`,
       [businessId],
     )
@@ -322,9 +326,11 @@ export async function pnlReport(db: pg.ClientBase, businessId: string, range: Da
   const expensesMinor = expenseRows.reduce((t, r) => t + r.amountMinor, 0);
 
   const notes: string[] = [];
+  // Only a business that sells gift cards or packages (or hasn't said) needs to know when they count.
+  const prepaid = s.sells_gift_cards !== false || s.sells_packages !== false;
   notes.push(s.accounting_basis === "accrual"
-    ? "Accrual basis: gift cards and packages count as income when they're used."
-    : "Cash basis: gift cards and packages count as income when they're sold.");
+    ? prepaid ? "Accrual basis: gift cards and packages count as income when they're used." : "Accrual basis."
+    : prepaid ? "Cash basis: gift cards and packages count as income when they're sold." : "Cash basis: income counts when it's received.");
   if (s.apply_business_use_pct) notes.push("Expenses show the business-use share; the full amount is shown alongside.");
   const unconfirmed = ["accounting_basis", "tips_in_gross_receipts", "revenue_presentation", "sales_tax_in_gross_receipts", "apply_business_use_pct"]
     .filter((k) => s.ask_preparer.includes(k) || !s.confirmed_by_preparer[k]);

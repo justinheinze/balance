@@ -74,8 +74,7 @@ export async function createBusiness(_prev: OnboardingState, form: FormData): Pr
   const collectsTax = p.collects_sales_tax !== false;
 
   // Sample data only while demo mode is on and the owner left the box ticked.
-  // App businesses get their own sample books with the store import.
-  const demo = demoModeOn() && form.get("demo") === "on" && !apps;
+  const demo = demoModeOn() && form.get("demo") === "on";
   const db = await pool.connect();
   let businessId: string;
   try {

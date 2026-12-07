@@ -342,12 +342,11 @@ export function OnboardingForm({ defaultTimeZone, sources, demoMode = false }: {
               for each and lists them in Tax settings, ready to print.
             </p>
           )}
-          {/* App businesses get sample books of their own with the store import. */}
-          {demoMode && !apps && (
+          {demoMode && (
             <div className="options">
               <label className="choice">
                 <input type="checkbox" name="demo" defaultChecked />
-                <span>Fill it with sample data<span className="hint block">Made-up clients, payments and expenses from January to today, following your answers. You can remove it from the banner at the top.</span></span>
+                <span>Fill it with sample data<span className="hint block">{apps ? "Made-up store months, sales, deposits and expenses" : "Made-up clients, payments and expenses"} from January to today, following your answers. You can remove it from the banner at the top.</span></span>
               </label>
             </div>
           )}

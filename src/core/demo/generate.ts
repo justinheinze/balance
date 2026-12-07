@@ -15,6 +15,7 @@ import { DateTime } from "luxon";
 import type { CanonicalRecord } from "../canonical";
 import { isBusinessType } from "../business-types";
 import { DEMO_FLAVORS } from "./flavors";
+import { generateAppBooks } from "./apps";
 
 export const DEMO_SOURCE = "demo";
 
@@ -129,7 +130,7 @@ const BASE_VENDORS: Vendor[] = [
 // ---------------------------------------------------------------------------
 
 /** A small seeded random source (mulberry32), so a business's books are repeatable. */
-function rng(seed: string) {
+export function rng(seed: string) {
   let a = createHash("sha256").update(seed).digest().readUInt32LE(0);
   const next = () => {
     a = (a + 0x6d2b79f5) | 0;
@@ -151,7 +152,7 @@ function rng(seed: string) {
 }
 
 /** A UUID derived from the business and a name, so ids are stable and never collide across businesses. */
-function idFor(businessId: string, name: string): string {
+export function idFor(businessId: string, name: string): string {
   const h = createHash("sha256").update(`${businessId}:${name}`).digest("hex");
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-${((parseInt(h[16]!, 16) & 3) | 8).toString(16)}${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }
@@ -180,6 +181,8 @@ function nextWeekday(d: DateTime): DateTime {
 // ---------------------------------------------------------------------------
 
 export function generateDemoBooks(input: DemoInput): DemoDataset {
+  // Apps and digital products sell through stores, not visits: their own generator.
+  if (input.profile.businessType === "software") return generateAppBooks(input);
   const { businessId, userId, currency } = input;
   const tz = input.timeZone;
   const r = rng(`${businessId}:demo`);
@@ -198,7 +201,7 @@ export function generateDemoBooks(input: DemoInput): DemoDataset {
   const ownSpace = where.has("own_space") || (!atHome && !rentedSpace);
   const travels = where.has("clients") || atHome;
   const flavorType = isBusinessType(p.businessType) ? p.businessType : "wellness";
-  const flavor = DEMO_FLAVORS[flavorType === "software" ? "other" : flavorType];
+  const flavor = DEMO_FLAVORS[flavorType === "software" ? "other" : flavorType]; // software never gets here
   const { services: SERVICES, products: PRODUCTS, packages: PACKAGES, membership: MEMBERSHIP, roomRentMinor: ROOM_RENT_MINOR, memos } = flavor;
   const VENDORS: Vendor[] = [
     ...BASE_VENDORS.map((v) => ({ ...v, ...flavor.vendors[v.key] })),

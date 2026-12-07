@@ -85,7 +85,8 @@ describe("sample books", () => {
     };
     expect(serviceKeys("hair")).toEqual(new Set(["inc_hair", "inc_hair_color"]));
     expect(serviceKeys("wellness")).toEqual(new Set(["inc_massage", "inc_wellness"]));
-    for (const t of BUSINESS_TYPES) expect(serviceKeys(t).has("inc_massage")).toBe(t === "wellness");
+    // App businesses have their own generator and categories (tested below).
+    for (const t of BUSINESS_TYPES.filter((x) => x !== "software")) expect(serviceKeys(t).has("inc_massage")).toBe(t === "wellness");
     const salon = generateDemoBooks({ ...input, profile: { ...input.profile, businessType: "hair" } });
     const names = salon.rows.parties.map((x) => x.display_name as string);
     expect(names).toContain("Sample Salon Supply");
@@ -114,6 +115,36 @@ describe("sample books", () => {
     expect(a.rows.payments.every((x) => new Date(x.occurred_at as string) <= NOW)).toBe(true);
     expect(a.rows.payments.some((x) => DateTime.fromISO(x.occurred_at as string).setZone("America/Chicago").hasSame(DateTime.fromJSDate(NOW).setZone("America/Chicago"), "day"))).toBe(true);
    }, 30_000); // builds two full sample years, like the generation test above
+});
+
+describe("sample books for an app business", () => {
+  const appInput = (): DemoInput => {
+    const base = fakeInput({ businessType: "software", paymentChannels: ["app_store", "card_processor", "transfer"], workLocations: ["rented_space"],
+      practitionerArrangement: "contractors", collectsSalesTax: false });
+    const keys = ["inc_digital_sales", "inc_in_app", "inc_subscriptions", "inc_client_work", "exp_store_commission", "exp_hosting", "exp_ai",
+      "exp_domains", "exp_dev_program", "exp_software", "exp_advertising", "exp_phone", "exp_bank_fees", "eq_draws", "exp_contractors",
+      "exp_professional", "asset_equipment", "exp_insurance", "exp_education", "exp_meals", "exp_rent", "eq_estimated_tax", "liab_store_tax"];
+    return { ...base, categories: Object.fromEntries(keys.map((k, i) => [k, `00000000-0000-4000-8000-${String(300 + i).padStart(12, "0")}`])) };
+  };
+
+  it("sells through the store, the site and invoices, with deposits that add up", () => {
+    const data = generateDemoBooks(appInput());
+    for (const raw of data.rows.raw_events) expect(() => CanonicalRecord.parse(raw.payload)).not.toThrow();
+    const kinds = new Set(data.rows.payment_lines.map((l) => l.kind));
+    expect([...kinds].sort()).toEqual(["digital_sale", "in_app_purchase", "service", "store_tax", "subscription"]);
+    expect(data.rows.parties.some((x) => x.type === "client" && /Bakery/.test(x.display_name as string))).toBe(true);
+    // Every deposit is its payments less its fees and refunds.
+    for (const po of data.rows.payouts) {
+      const items = data.rows.payout_items.filter((i) => i.payout_id === po.id);
+      const sum = (table: "payments" | "fees" | "refunds", col: string, key: "payment_id" | "fee_id" | "refund_id") =>
+        data.rows[table].filter((x) => items.some((i) => i[key] === x.id)).reduce((s, x) => s + (x[col] as number), 0);
+      expect(sum("payments", "gross_minor", "payment_id") - sum("fees", "amount_minor", "fee_id") - sum("refunds", "amount_minor", "refund_id")).toBe(po.net_minor);
+    }
+    // A store month per finished month, paid about five weeks later.
+    expect(data.rows.payouts.filter((x) => String(x.external_id).startsWith("store-"))).toHaveLength(10);
+    expect(data.rows.gift_cards).toHaveLength(0);
+    expect(data.rows.client_packages).toHaveLength(0);
+  });
 });
 
 describe.skipIf(!hasDb)("sample business in the database", () => {
@@ -246,6 +277,41 @@ describe.skipIf(!hasDb)("sample business in the database", () => {
     await ledger.tx(actor, (db) => db.query("SELECT app.purge_demo_business($1)", [biz.businessId]));
     const left = await owner().query("SELECT (SELECT count(*) FROM mileage_trips WHERE business_id = $1)::int + (SELECT count(*) FROM home_office_facts WHERE business_id = $1)::int AS n", [biz.businessId]);
     expect(left.rows[0].n).toBe(0);
+  }, 120_000);
+
+  it("fills a sample app business from its own categories", async () => {
+    const biz = await newBusiness("Sample Apps (fake)", "software");
+    await owner().query(
+      `UPDATE business_profiles SET payment_channels = '{app_store,card_processor,transfer}', practitioner_arrangement = 'contractors',
+         collects_sales_tax = false, sells_gift_cards = false, sells_packages = false, sells_retail = false, bank_feed_mode = 'automatic',
+         work_locations = '{home}', onboarding_completed_at = now() WHERE business_id = $1`, [biz.businessId]);
+    await owner().query("UPDATE business_tax_settings SET estimate_set_aside_bps = 2500 WHERE business_id = $1", [biz.businessId]);
+    const actor = { userId: biz.ownerUserId, businessId: biz.businessId };
+    const ledger = new Ledger(app());
+    await ledger.tx(actor, async (db) => {
+      await db.query("SELECT app.seed_home_categories($1)", [biz.businessId]);
+      await db.query("SELECT app.mark_demo_business($1)", [biz.businessId]);
+      await seedDemoBusiness(db, actor, { now: NOW });
+    });
+    await ledger.tx(actor, async (db) => {
+      const year = { from: "2026-01-01", to: "2027-01-01" };
+      const pnl = await pnlReport(db, biz.businessId, year);
+      const text = JSON.stringify(pnl);
+      for (const name of ["App and software sales", "In-app purchases", "Subscriptions", "Client and consulting work", "Store commission", "Hosting and cloud services"])
+        expect(text).toContain(name);
+      expect(text).not.toMatch(/massage|linens|gift card/i);
+      expect(pnl.totals.netMinor).toBeGreaterThan(0);
+      const recon = await db.query("SELECT id FROM payouts WHERE business_id = $1", [biz.businessId]);
+      for (const { id } of recon.rows) expect((await ledger.reconcilePayout(actor, id)).matches).toBe(true);
+      // The store's tax nets to nothing: collected in the sale, kept by the store.
+      const tax = await db.query(
+        `SELECT (SELECT coalesce(sum(l.amount_minor), 0) FROM payment_lines l WHERE l.business_id = $1 AND l.kind = 'store_tax')
+              - (SELECT coalesce(sum(f.amount_minor), 0) FROM fees f JOIN categories c ON c.id = f.category_id
+                  WHERE f.business_id = $1 AND c.template_key = 'liab_store_tax') AS left`, [biz.businessId]);
+      expect(Number(tax.rows[0].left)).toBe(0);
+      const people = await practitionerSummary(db, biz.businessId, year);
+      expect(people.rows.filter((x) => x.id).length).toBe(1);
+    });
   }, 120_000);
 
   it("works for a cash-only owner with no bank feed", async () => {
