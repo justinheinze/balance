@@ -17,6 +17,7 @@ import { BackLink, PageHeader } from "@/components/ui";
 const KIND_NAMES: Record<string, string> = {
   service: "Service", product: "Product", tip: "Tip", sales_tax: "Sales tax", discount: "Discount",
   gift_card_sale: "Gift card sold", package_sale: "Package or membership sold", room_rent: "Room rent",
+  digital_sale: "App or software sale", in_app_purchase: "In-app purchase", subscription: "Subscription", store_tax: "Tax the store collected",
 };
 const TENDER_LABELS: Record<string, string> = { card: "Card", cash: "Cash", check: "Check", transfer: "Bank transfer", gift_card: "Gift card", other: "Other" };
 

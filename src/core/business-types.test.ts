@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BUSINESS_TYPE_INFO, BUSINESS_TYPES, businessTypeInfo, headingTerms } from "./business-types";
+import { BUSINESS_TYPE_INFO, BUSINESS_TYPES, OFFERED_BUSINESS_TYPES, businessTypeInfo, headingTerms } from "./business-types";
 import { preparerQuestions } from "./onboarding";
 import { payArrangements } from "./practitioners";
 
@@ -21,5 +21,19 @@ describe("business types", () => {
     });
     expect(qs.find((q) => q.topic === "room_rent")!.question).toContain("chair rent from stylists");
     expect(qs.find((q) => q.topic === "practitioners")!.question).toContain("Are stylists correctly classified");
+  });
+});
+
+describe("app businesses", () => {
+  it("words the team and retail questions for an app business", () => {
+    const t = BUSINESS_TYPE_INFO.software.terms;
+    expect(t.teamQuestion).toBe("Who builds it with you?");
+    expect(headingTerms(t)).toEqual({ Person: "Contractor", People: "Contractors" });
+  });
+
+  it("isn't offered in onboarding until onboarding asks app questions", () => {
+    expect(BUSINESS_TYPES).toContain("software");
+    expect(OFFERED_BUSINESS_TYPES).not.toContain("software");
+    expect(OFFERED_BUSINESS_TYPES).toEqual(["wellness", "hair", "beauty", "fitness", "other"]);
   });
 });

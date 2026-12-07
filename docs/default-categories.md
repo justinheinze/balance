@@ -1,9 +1,10 @@
 # Default categories (massage and wellness)
 
 Onboarding asks what kind of business it is (`business_profiles.business_type`:
-wellness, hair, beauty, fitness or other), and `app.category_template(type)` in
-migration `0020_business_types.sql` seeds that type's list. The table below is
-the wellness list. The other types share it except for:
+wellness, hair, beauty, fitness, other or software), and
+`app.category_template(type)` (migrations `0020_business_types.sql` and
+`0024_app_business.sql`) seeds that type's list. The table below is the
+wellness list. The other appointment types share it except for:
 
 | Type | Service categories (first is the default for service lines) | Extra categories | Renamed |
 | --- | --- | --- | --- |
@@ -11,6 +12,38 @@ the wellness list. The other types share it except for:
 | Nails, skin, lashes or brows | Beauty services; Add-ons and enhancements | Tools and small equipment | Booth rent from technicians, Contract technicians, Booth or suite rent paid, Service supplies (polish, lash, wax), Towels and laundry, Classes and education, Tips owed to technicians |
 | Fitness, yoga or pilates | Classes and drop-ins; Private sessions | Music licensing | Class pack and membership revenue, Studio rent from instructors, Contract instructors, Studio time rented from others, Class supplies (mats, props), Towels and laundry, Certifications and training, Class packs unredeemed, Tips owed to instructors |
 | Another personal service | Services; Other services | none | Space rent from others, Contract workers, Space rent paid to others, Supplies used in services, Tips owed to staff |
+
+### Apps, software or digital products
+
+An app business sells through app stores, resellers and its own site rather
+than a front desk, so its list leaves out room rent (both ways), tips, gift
+cards, packages, linens and cleaning, and adds:
+
+| Category | Type | On P&L | Placeholder Schedule C line | Default for |
+| --- | --- | --- | --- | --- |
+| App and software sales | income | yes | Line 1 | Digital sale lines (paid apps, licences, downloads) |
+| In-app purchases | income | yes | Line 1 | In-app purchase lines |
+| Subscriptions | income | yes | Line 1 | Subscription lines |
+| Client and consulting work | income | yes | Line 1 | Service lines |
+| Store commission | expense | yes | Line 10 | Store commission fees |
+| Reseller fees | expense | yes | Line 10 | Reseller fees |
+| Hosting and cloud services | expense | yes | Line 18 | |
+| AI and API usage | expense | yes | Line 18 | |
+| Domains | expense | yes | Line 18 | |
+| Test devices and small equipment | expense | yes | Line 22 | |
+| Developer program fees | expense | yes | Line 27a | |
+| Taxes collected by stores and resellers | liability | no | none | Store tax lines and store tax fees |
+
+Tax a store or reseller added to the price is part of what the customer paid,
+so it arrives as a store tax line in the sale and leaves as a store tax fee
+with the payout. Both land in the same liability, which nets to zero and never
+touches the P&L or the business's own sales tax.
+
+Renamed for this type: Physical products and merch, Cost of physical products
+sold, Refunds to customers, Advertising and app store ads, Payment processing
+fees, Contract developers and designers, Developer tools and subscriptions,
+Office or coworking rent, Supplies, Courses, books and conferences, Computers
+and equipment.
 
 Every type also gets a category for rent it pays for a room, chair or booth in
 someone else's space (placeholder Schedule C line 20b). For wellness it is

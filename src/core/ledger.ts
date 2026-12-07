@@ -450,7 +450,7 @@ export class Ledger {
     const id = await this.upsert(db, "fees", raw, d.externalId, {
       occurred_at: d.occurredAt, payment_id: await this.ref(db, "payments", raw, d.paymentRef), payout_id: payoutId,
       currency: ccy.rows[0].currency, amount_minor: d.amountMinor,
-      category_id: d.categoryId ?? (await this.defaultCategory(db, raw, "fee:processor")),
+      category_id: d.categoryId ?? (await this.defaultCategory(db, raw, `fee:${d.kind ?? "processor"}`)),
     });
     if (payoutId) {
       await db.query("INSERT INTO payout_items (business_id, payout_id, fee_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING", [

@@ -86,6 +86,7 @@ export function rowKey(row: { categoryId: string | null; name: string }): string
 const LINE_LABELS: Record<string, string> = {
   service: "Service", product: "Product", tip: "Tip", sales_tax: "Sales tax", discount: "Discount",
   gift_card_sale: "Gift card sale", package_sale: "Package sale", room_rent: "Room rent",
+  digital_sale: "App or software sale", in_app_purchase: "In-app purchase", subscription: "Subscription", store_tax: "Tax the store collected",
 };
 
 export interface Loaded {

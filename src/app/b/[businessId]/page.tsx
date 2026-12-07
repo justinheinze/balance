@@ -26,7 +26,7 @@ export default async function Today({ params, searchParams }: {
         `SELECT p.id, p.occurred_at, p.gross_minor, p.currency, pa.display_name,
                 (SELECT array_agg(DISTINCT CASE WHEN l.kind IN ('package_sale', 'gift_card_sale') THEN l.kind::text ELSE COALESCE(ci.name, c.name, l.kind::text) END)
                    FROM payment_lines l LEFT JOIN catalog_items ci ON ci.id = l.catalog_item_id LEFT JOIN categories c ON c.id = l.category_id
-                  WHERE l.payment_id = p.id AND l.voided_at IS NULL AND l.kind IN ('service', 'product', 'package_sale', 'gift_card_sale')) AS what,
+                  WHERE l.payment_id = p.id AND l.voided_at IS NULL AND l.kind IN ('service', 'product', 'package_sale', 'gift_card_sale', 'digital_sale', 'in_app_purchase', 'subscription')) AS what,
                 EXISTS (SELECT 1 FROM payment_lines l WHERE l.payment_id = p.id AND l.voided_at IS NULL AND l.kind = 'tip') AS tip,
                 (SELECT array_agg(DISTINCT t.tender::text) FROM payment_tenders t WHERE t.payment_id = p.id AND t.voided_at IS NULL) AS tenders
            FROM payments p LEFT JOIN parties pa ON pa.id = p.party_id
