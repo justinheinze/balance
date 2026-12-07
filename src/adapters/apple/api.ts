@@ -1,0 +1,83 @@
+// App Store Connect API: just the monthly financial report download.
+//
+// Auth is a JSON Web Token signed with the team's API key (ES256, a .p8
+// private key), good for at most 20 minutes, made fresh for each sync.
+// GET /v1/financeReports?filter[reportType]=FINANCIAL&filter[regionCode]=ZZ
+// returns one month's report for all regions, gzipped, in the same
+// tab-separated format as the files downloaded from Payments and Financial
+// Reports. A 404 means there's no report for that month (yet, or no sales).
+// The API has no payments file, so it doesn't give the exchange rates.
+
+import { createPrivateKey, sign, type KeyObject } from "node:crypto";
+import { gunzipSync, strFromU8 } from "fflate";
+import { AdapterInputError, NeedsReauthError } from "@/core/adapter";
+
+export const API_BASE = "https://api.appstoreconnect.apple.com";
+
+export interface AppleKeys {
+  issuerId: string;
+  keyId: string;
+  privateKey: string; // PEM text of the .p8 file
+  vendorNumber: string;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Checks the shape of the keys before any call, in plain words. */
+export function checkKeys(v: Record<string, string>): AppleKeys {
+  const issuerId = (v.issuerId ?? "").trim();
+  const keyId = (v.keyId ?? "").trim().toUpperCase();
+  const vendorNumber = (v.vendorNumber ?? "").trim();
+  const privateKey = (v.privateKey ?? "").trim();
+  if (!UUID.test(issuerId)) throw new AdapterInputError("The issuer ID looks like 57246542-96fe-1a63-e053-0824d011072a. Copy it from the top of the API keys page.");
+  if (!/^[A-Z0-9]{10}$/.test(keyId)) throw new AdapterInputError("The key ID is 10 letters and digits, shown next to the key's name.");
+  if (!/^\d{5,12}$/.test(vendorNumber)) throw new AdapterInputError("The vendor number is digits only, shown at the top of Payments and Financial Reports.");
+  if (!/-----BEGIN PRIVATE KEY-----[\s\S]+-----END PRIVATE KEY-----/.test(privateKey))
+    throw new AdapterInputError("Paste the whole .p8 file, from -----BEGIN PRIVATE KEY----- to -----END PRIVATE KEY-----.");
+  readKey(privateKey);
+  return { issuerId, keyId, privateKey, vendorNumber };
+}
+
+function readKey(pem: string): KeyObject {
+  let key: KeyObject;
+  try {
+    key = createPrivateKey({ key: pem, format: "pem" });
+  } catch {
+    throw new AdapterInputError("That private key couldn't be read. Paste the .p8 file exactly as downloaded.");
+  }
+  if (key.asymmetricKeyType !== "ec") throw new AdapterInputError("That isn't an App Store Connect API key (.p8).");
+  return key;
+}
+
+const b64 = (v: unknown) => Buffer.from(JSON.stringify(v)).toString("base64url");
+
+/** A token for one sync, valid for 15 minutes. */
+export function token(keys: AppleKeys, now: Date): string {
+  const iat = Math.floor(now.getTime() / 1000);
+  const body = `${b64({ alg: "ES256", kid: keys.keyId, typ: "JWT" })}.${b64({ iss: keys.issuerId, iat, exp: iat + 15 * 60, aud: "appstoreconnect-v1" })}`;
+  const sig = sign("sha256", Buffer.from(body), { key: readKey(keys.privateKey), dsaEncoding: "ieee-p1363" });
+  return `${body}.${sig.toString("base64url")}`;
+}
+
+/** One fiscal month's report (YYYY-MM) as text, or null when there's none. */
+export async function financialReport(f: typeof fetch, keys: AppleKeys, month: string, now: Date): Promise<string | null> {
+  const q = new URLSearchParams({
+    "filter[reportType]": "FINANCIAL", "filter[regionCode]": "ZZ",
+    "filter[reportDate]": month, "filter[vendorNumber]": keys.vendorNumber,
+  });
+  const res = await f(`${API_BASE}/v1/financeReports?${q}`, {
+    headers: { authorization: `Bearer ${token(keys, now)}`, accept: "application/a-gzip" },
+  });
+  if (res.status === 404) return null;
+  if (res.status === 401) throw new NeedsReauthError("The App Store didn't accept this key.");
+  if (res.status === 403)
+    throw new AdapterInputError("This key can't open financial reports. Make a Team key with the Finance role (or Admin) and connect again.");
+  if (res.status === 400) throw new AdapterInputError("The App Store didn't recognize the vendor number. Check it on Payments and Financial Reports.");
+  if (!res.ok) throw new Error(`The App Store answered ${res.status}. Try again later.`);
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  try {
+    return bytes[0] === 0x1f && bytes[1] === 0x8b ? strFromU8(gunzipSync(bytes)) : strFromU8(bytes);
+  } catch {
+    throw new Error("The App Store sent a report that couldn't be unpacked. Try again later.");
+  }
+}

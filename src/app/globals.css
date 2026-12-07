@@ -798,3 +798,9 @@ main.consent fieldset { margin-bottom: var(--space-3); }
 .offline-queue .error .actions { margin-top: var(--space-2); }
 .offline-actions { margin-bottom: var(--space-4); }
 .offline-actions > button { flex: 1 1 100%; }
+
+/* Connecting a source with keys made at the source (Money sources). */
+.key-connect > summary { display: inline-flex; width: auto; }
+.key-connect > summary::before { display: none; }
+.key-connect[open] > summary { margin-bottom: var(--space-3); }
+.key-connect textarea.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.8125rem; }

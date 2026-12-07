@@ -13,7 +13,7 @@ export default async function StoreReports({ params }: { params: Promise<{ busin
   if (!can(m.role, "importCsv")) notFound();
   const stores = listAdapters().filter((a) => a.storeReports && a.parseFiles);
   if (stores.length === 0) notFound();
-  const { currency, commissionBps, picked } = await ledger.tx(m.actor, async (db) => {
+  const { currency, commissionBps, picked, waiting, feeds } = await ledger.tx(m.actor, async (db) => {
     const p = (await db.query(
       `SELECT b.currency, p.store_commission_bps, p.app_store_keys FROM businesses b
          LEFT JOIN business_profiles p ON p.business_id = b.id WHERE b.id = $1`, [businessId],
@@ -22,7 +22,23 @@ export default async function StoreReports({ params }: { params: Promise<{ busin
       "SELECT (settings->>'commissionBps')::int AS bps FROM connections WHERE business_id = $1 AND adapter_key = ANY($2) AND settings ? 'commissionBps' ORDER BY updated_at DESC NULLS LAST LIMIT 1",
       [businessId, stores.map((s) => s.key)],
     )).rows[0];
-    return { currency: p.currency as string, commissionBps: (last?.bps ?? p.store_commission_bps ?? null) as number | null, picked: (p.app_store_keys ?? []) as string[] };
+    // Months the automatic feed downloaded that wait for the payments file.
+    const waiting = (await db.query(
+      `SELECT r.id, r.source, r.payload->>'label' AS label, r.payload->>'waitingFor' AS waiting_for
+         FROM raw_events r
+        WHERE r.business_id = $1 AND r.source = ANY($2) AND r.payload ? 'waitingFor'
+          AND NOT EXISTS (SELECT 1 FROM raw_events d WHERE d.business_id = r.business_id AND d.source = r.source AND d.external_id = r.payload->>'resolvedBy')
+        ORDER BY r.payload->>'periodEnd'`,
+      [businessId, stores.map((s) => s.key)],
+    )).rows.map((r) => ({ id: r.id as string, adapterKey: r.source as string, label: r.label as string, waitingFor: r.waiting_for as string }));
+    const feeds = (await db.query(
+      "SELECT 1 FROM connections WHERE business_id = $1 AND adapter_key = ANY($2) AND status = 'active' AND credentials_ref IS NOT NULL LIMIT 1",
+      [businessId, stores.map((s) => s.key)],
+    )).rowCount! > 0;
+    return {
+      currency: p.currency as string, commissionBps: (last?.bps ?? p.store_commission_bps ?? null) as number | null,
+      picked: (p.app_store_keys ?? []) as string[], waiting, feeds,
+    };
   });
   // The stores chosen in onboarding first.
   const ordered = [...stores].sort((a, b) => Number(picked.includes(b.key)) - Number(picked.includes(a.key)));
@@ -33,6 +49,12 @@ export default async function StoreReports({ params }: { params: Promise<{ busin
         title="Store monthly reports"
         description="An app store pays once a month, after its commission and the tax it collected. Bring in each month's reports and balance records the sales, the commission, the store's tax and the deposit, so it matches your bank. Bringing in the same month twice never adds anything twice."
       />
+      {feeds && (
+        <p className="notice ok" role="status">
+          Your store is connected, so each month downloads by itself. Bring a month in here when it&apos;s waiting for its payments file,
+          or to record a month with its real deposit date.
+        </p>
+      )}
       <section className="card">
         <h2>Get the files out</h2>
         <ul className="source-steps">
@@ -49,6 +71,7 @@ export default async function StoreReports({ params }: { params: Promise<{ busin
         currency={currency}
         stores={ordered.map((a) => ({ key: a.key, label: a.displayName }))}
         commissionBps={commissionBps}
+        waiting={waiting}
         fileTypes={[...new Set(ordered.flatMap((a) => a.storeReports!.fileTypes))]}
       />
     </>

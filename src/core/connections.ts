@@ -9,7 +9,7 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import type pg from "pg";
 import {
-  NeedsReauthError, type Adapter, type BusinessContext, type Connection, type ConnectOptions, type SourceAccount,
+  NeedsReauthError, type Adapter, type BusinessContext, type Connection, type ConnectOptions, type FinishConnectResult, type SourceAccount,
 } from "./adapter";
 import { applyAutoRules } from "./bank-actions";
 import type { Actor, IngestResult, Ledger } from "./ledger";
@@ -127,6 +127,47 @@ export async function finishConnect(
 ): Promise<void> {
   const pending = ((await readSecret(db, keys, business.businessId, connectionId)) as { pending?: unknown } | undefined)?.pending;
   const done = await adapter.finishConnect!(params, pending, business);
+  await activate(db, keys, business, connectionId, done);
+}
+
+/**
+ * Connects a source with keys the owner made at the source (no sign-in page).
+ * The adapter tests them first; nothing is stored if they don't work. Reuses
+ * the source's connection when it's waiting for new keys, or was only used for
+ * file uploads so far, so earlier imports stay with it. Returns its id.
+ */
+export async function connectWithKeys(
+  db: pg.ClientBase, keys: SecretKey[], adapter: Adapter, business: BusinessContext,
+  values: Record<string, string>, settings: Record<string, unknown> = {},
+): Promise<string> {
+  const fields = adapter.setup?.keyFields;
+  if (!fields?.length || !adapter.connectWithKeys) throw new ConnectionError(`${adapter.displayName} isn't connected with keys.`);
+  const clean: Record<string, string> = {};
+  for (const f of fields) {
+    const v = (values[f.name] ?? "").trim();
+    if (!v) throw new ConnectionError(`Enter the ${f.label.toLowerCase()}.`);
+    if (v.length > 10_000) throw new ConnectionError(`The ${f.label.toLowerCase()} is too long.`);
+    clean[f.name] = v;
+  }
+  const done = await adapter.connectWithKeys(clean, business);
+  const reuse = (await db.query(
+    `SELECT id FROM connections WHERE business_id = $1 AND adapter_key = $2
+        AND (status = 'needs_reauth' OR (status = 'active' AND credentials_ref IS NULL))
+      ORDER BY (status = 'needs_reauth') DESC, created_at LIMIT 1`,
+    [business.businessId, adapter.key],
+  )).rows[0]?.id as string | undefined;
+  const connectionId = reuse ?? (await db.query(
+    `INSERT INTO connections (business_id, adapter_key, display_name, status, settings)
+     VALUES ($1, $2, $3, 'pending', '{}') RETURNING id`,
+    [business.businessId, adapter.key, adapter.displayName],
+  )).rows[0].id as string;
+  if (reuse) await db.query("UPDATE connections SET connected_by = app.current_user_id() WHERE id = $1", [reuse]);
+  await activate(db, keys, business, connectionId, { ...done, settings: { ...settings, ...(done.settings ?? {}) } });
+  return connectionId;
+}
+
+/** Stores the credentials encrypted, creates any accounts the source reports, and makes the connection active. */
+async function activate(db: pg.ClientBase, keys: SecretKey[], business: BusinessContext, connectionId: string, done: FinishConnectResult) {
   const accountMap = await createAccounts(db, business, done.accounts ?? []);
   const ref = await storeSecret(db, keys[0]!, business.businessId, connectionId, done.credentials);
   try {
