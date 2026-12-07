@@ -91,6 +91,18 @@ describe("app business sources", () => {
     expect(plan.features.deposits).toBe(true);
   });
 
+  it("offers a store whose monthly reports can be imported, and plans an upload step for it", () => {
+    const reports = { ...fake("store_r"), storeReports: { description: "Import its reports.", howToDownload: "Download the month.", fileTypes: [".txt"] } } as unknown as Adapter;
+    expect(sourceOptions([...STORES, reports], "app_store", {})).toEqual([
+      { key: "store_a", label: "STORE_A", description: "store_a desc", available: true },
+      { key: "store_r", label: "STORE_R", description: "Import its reports.", available: true },
+    ]);
+    const plan = planSources({ ...blank, payment_channels: ["app_store"], app_store_keys: ["store_r"], bank_feed_mode: "none" }, [...STORES, reports]);
+    expect(plan.steps).toEqual([
+      { purpose: "app_store", how: "upload", adapterKey: "store_r", label: "Monthly reports from STORE_R", hint: "Download the month." },
+    ]);
+  });
+
   it("drops store answers for a business that doesn't sell through stores, and flags stores not picked yet", () => {
     const input = SourcesInput.parse({ paymentChannels: ["card_processor"], appStores: ["store_a"], storeCommission: "3000", reseller: "resell_a", bankFeedMode: "none" });
     expect(toProfileColumns(input)).toMatchObject({ app_store_keys: null, reseller_key: null, store_commission_bps: null });

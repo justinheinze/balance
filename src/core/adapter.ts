@@ -158,6 +158,31 @@ export interface HistorySetup {
   fileTypes: readonly string[];
 }
 
+/**
+ * Declared by adapters that read a store's monthly financial reports (an app
+ * store that sells for the business and pays out once a month). Several
+ * files make up one month, so they come in together through parseFiles.
+ */
+export interface StoreReportSetup {
+  /** One sentence shown under the store's name in onboarding. */
+  description: string;
+  /** Plain steps for downloading one month's reports from the store. */
+  howToDownload: string;
+  /** File extensions accepted, e.g. [".txt", ".csv"]. */
+  fileTypes: readonly string[];
+}
+
+/**
+ * What the person answers when bringing in one store month, handed to
+ * parseFiles in connection.settings alongside the saved settings.
+ */
+export interface StoreMonthAnswers {
+  /** The store's commission rate in basis points (1500 or 3000). */
+  commissionBps: number;
+  /** The date the month's deposit reached the bank (YYYY-MM-DD). */
+  depositOn: string;
+}
+
 /** Thrown when the source says the stored authorization no longer works. */
 export class NeedsReauthError extends Error {}
 
@@ -170,6 +195,8 @@ export interface Adapter {
   setup?: SourceSetup;
   /** Present on adapters that bring in history from another program's files. */
   history?: HistorySetup;
+  /** Present on adapters that read a store's monthly financial reports. */
+  storeReports?: StoreReportSetup;
 
   /** Starts authorization and returns what to store on the connection. */
   connect(business: BusinessContext, options?: ConnectOptions): Promise<ConnectResult>;
@@ -192,6 +219,11 @@ export interface Adapter {
   handleSourceWebhook?(request: InboundRequest): Promise<WebhookResult | null>;
   /** Turns an uploaded export into raw events. Optional. */
   parseFile?(file: UploadedFile, connection: Connection, business: BusinessContext): Promise<RawEventInput[]>;
+  /**
+   * Turns a set of files that only make sense together (one store month's
+   * reports) into raw events. Optional.
+   */
+  parseFiles?(files: UploadedFile[], connection: Connection, business: BusinessContext): Promise<RawEventInput[]>;
   /** Things in an uploaded file that parseFile leaves out, in plain words (e.g. "Investment accounts aren't brought in"). Optional. */
   fileNotes?(file: UploadedFile): string[];
   /**

@@ -1,0 +1,159 @@
+[
+  {
+    "externalId": "month:2026-11-29",
+    "records": [
+      {
+        "type": "payment",
+        "externalId": "2026-11-29:sales:SAMPLEAPP1",
+        "occurredAt": "2026-11-29T12:00:00Z",
+        "status": "completed",
+        "grossMinor": 15036,
+        "lines": [
+          {
+            "key": "sale",
+            "kind": "digital_sale",
+            "amountMinor": 14195,
+            "quantity": 1
+          },
+          {
+            "key": "store_tax",
+            "kind": "store_tax",
+            "amountMinor": 841,
+            "quantity": 1
+          }
+        ],
+        "tenders": [
+          {
+            "key": "store",
+            "tender": "other",
+            "amountMinor": 15036
+          }
+        ],
+        "payoutRef": "2026-11-29:deposit"
+      },
+      {
+        "type": "payment",
+        "externalId": "2026-11-29:sales:SAMPLEPRO",
+        "occurredAt": "2026-11-29T12:00:00Z",
+        "status": "completed",
+        "grossMinor": 2000,
+        "lines": [
+          {
+            "key": "sale",
+            "kind": "in_app_purchase",
+            "amountMinor": 2000,
+            "quantity": 1
+          }
+        ],
+        "tenders": [
+          {
+            "key": "store",
+            "tender": "other",
+            "amountMinor": 2000
+          }
+        ],
+        "payoutRef": "2026-11-29:deposit"
+      },
+      {
+        "type": "payment",
+        "externalId": "2026-11-29:sales:SAMPLESUB",
+        "occurredAt": "2026-11-29T12:00:00Z",
+        "status": "completed",
+        "grossMinor": 600,
+        "lines": [
+          {
+            "key": "sale",
+            "kind": "subscription",
+            "amountMinor": 600,
+            "quantity": 1
+          }
+        ],
+        "tenders": [
+          {
+            "key": "store",
+            "tender": "other",
+            "amountMinor": 600
+          }
+        ],
+        "payoutRef": "2026-11-29:deposit"
+      },
+      {
+        "type": "refund",
+        "externalId": "2026-11-29:returns:SAMPLEAPP1",
+        "paymentRef": "2026-11-29:sales:SAMPLEAPP1",
+        "occurredAt": "2026-11-29T12:00:00Z",
+        "amountMinor": 1000,
+        "tender": "other",
+        "lines": [
+          {
+            "key": "sale",
+            "paymentLineKey": "sale",
+            "amountMinor": 1000
+          }
+        ]
+      },
+      {
+        "type": "fee",
+        "externalId": "2026-11-29:commission:SAMPLEAPP1",
+        "occurredAt": "2026-11-29T12:00:00Z",
+        "paymentRef": "2026-11-29:sales:SAMPLEAPP1",
+        "payoutRef": "2026-11-29:deposit",
+        "kind": "store_commission",
+        "amountMinor": 1979
+      },
+      {
+        "type": "fee",
+        "externalId": "2026-11-29:store_tax:SAMPLEAPP1",
+        "occurredAt": "2026-11-29T12:00:00Z",
+        "paymentRef": "2026-11-29:sales:SAMPLEAPP1",
+        "payoutRef": "2026-11-29:deposit",
+        "kind": "store_tax",
+        "amountMinor": 841
+      },
+      {
+        "type": "fee",
+        "externalId": "2026-11-29:commission:SAMPLEPRO",
+        "occurredAt": "2026-11-29T12:00:00Z",
+        "paymentRef": "2026-11-29:sales:SAMPLEPRO",
+        "payoutRef": "2026-11-29:deposit",
+        "kind": "store_commission",
+        "amountMinor": 300
+      },
+      {
+        "type": "fee",
+        "externalId": "2026-11-29:commission:SAMPLESUB",
+        "occurredAt": "2026-11-29T12:00:00Z",
+        "paymentRef": "2026-11-29:sales:SAMPLESUB",
+        "payoutRef": "2026-11-29:deposit",
+        "kind": "store_commission",
+        "amountMinor": 90
+      },
+      {
+        "type": "payout",
+        "externalId": "2026-11-29:deposit",
+        "arrivalOn": "2026-12-31",
+        "status": "paid",
+        "grossMinor": 17636,
+        "feesMinor": 3210,
+        "refundsMinor": 1000,
+        "netMinor": 13426,
+        "itemRefs": {
+          "payments": [
+            "2026-11-29:sales:SAMPLEAPP1",
+            "2026-11-29:sales:SAMPLEPRO",
+            "2026-11-29:sales:SAMPLESUB"
+          ],
+          "refunds": [
+            "2026-11-29:returns:SAMPLEAPP1"
+          ],
+          "fees": [
+            "2026-11-29:commission:SAMPLEAPP1",
+            "2026-11-29:store_tax:SAMPLEAPP1",
+            "2026-11-29:commission:SAMPLEPRO",
+            "2026-11-29:commission:SAMPLESUB"
+          ]
+        }
+      }
+    ]
+  }
+]

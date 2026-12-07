@@ -33,6 +33,8 @@ export interface ContractSpec {
   snapshotFile: string;
   refund?: { fixture(env: FixtureEnv): Promise<Batch[]>; refundExternalId: string; expected: { paymentLineKey: string; amountMinor: number }[] };
   payout?: { fixture(env: FixtureEnv): Promise<Batch[]>; payoutExternalId: string };
+  /** The kind of business the source is for, when it isn't the default (its default categories differ). */
+  businessType?: string;
 }
 
 // Fixed context so the snapshot never depends on random ids or the clock.
@@ -94,7 +96,7 @@ export function runAdapterContract(spec: ContractSpec) {
       afterAll(closePools);
 
       async function setup(): Promise<FixtureEnv> {
-        biz = await newBusiness();
+        biz = await newBusiness(undefined, spec.businessType);
         ledger = new Ledger(app());
         actor = { userId: biz.ownerUserId, businessId: biz.businessId };
         return {

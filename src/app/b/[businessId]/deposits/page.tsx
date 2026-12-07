@@ -21,7 +21,7 @@ export default async function Deposits({ params }: { params: Promise<{ businessI
     <>
       <PageHeader
         title="Deposits"
-        description="Each deposit from a card processor, checked two ways: do the payments, fees and refunds it covers add up to the amount deposited, and has it been found on a bank statement?"
+        description="Each deposit from a card processor or store, checked two ways: do the payments, fees and refunds it covers add up to the amount deposited, and has it been found on a bank statement?"
       />
       <div className="card">
         <table>

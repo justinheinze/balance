@@ -92,3 +92,60 @@ export async function importFile(ledger: Ledger, actor: Actor, adapter: Adapter,
     problems: result.failed.map((f) => ({ line: lineOf.get(f.externalId) ?? 0, error: f.error })).sort((a, b) => a.line - b.line),
   };
 }
+
+/** One deposit, as a set of files that belong together (a store month) would record it. */
+export interface DepositPreview {
+  /** The deposit date. */
+  arrivalOn: string;
+  sales: number;
+  salesMinor: number;
+  refundsMinor: number;
+  commissionMinor: number;
+  storeTaxMinor: number;
+  otherFeesMinor: number;
+  depositMinor: number;
+  review?: string;
+}
+
+function depositsOf(adapter: Adapter, inputs: RawEventInput[], conn: Connection, business: BusinessContext): DepositPreview[] {
+  return inputs.flatMap((input) => {
+    const raw: RawEvent = { ...input, id: randomUUID(), businessId: business.businessId, connectionId: conn.id, receivedAt: new Date(0).toISOString() };
+    const records = adapter.normalize(raw, { ...business, connection: conn }).map((r) => CanonicalRecord.parse(r));
+    const fee = (kind: string) => records.reduce((t, r) => t + (r.type === "fee" && (r.kind ?? "processor") === kind ? r.amountMinor : 0), 0);
+    return records.flatMap((r) => r.type !== "payout" ? [] : [{
+      arrivalOn: r.arrivalOn,
+      sales: records.filter((x) => x.type === "payment").length,
+      salesMinor: r.grossMinor,
+      refundsMinor: r.refundsMinor,
+      commissionMinor: fee("store_commission"),
+      storeTaxMinor: fee("store_tax"),
+      otherFeesMinor: r.feesMinor - fee("store_commission") - fee("store_tax"),
+      depositMinor: r.netMinor,
+      review: r.review,
+    }]);
+  });
+}
+
+/**
+ * Reads files that belong together (one store month) and reports the deposits
+ * they would record, without storing anything. Throws on files that can't be read.
+ */
+export async function previewFiles(adapter: Adapter, files: UploadedFile[], connection: Connection, business: BusinessContext): Promise<DepositPreview[]> {
+  if (!adapter.parseFiles) throw new Error(`${adapter.displayName} does not read sets of files`);
+  const conn = connection.id ? connection : { ...connection, id: randomUUID() };
+  return depositsOf(adapter, await adapter.parseFiles(files, conn, business), conn, business);
+}
+
+/** Records files that belong together. Nothing is added twice. */
+export async function importFiles(ledger: Ledger, actor: Actor, adapter: Adapter, files: UploadedFile[], connection: Connection): Promise<ImportOutcome> {
+  if (!adapter.parseFiles) throw new Error(`${adapter.displayName} does not read sets of files`);
+  const business = await ledger.tx(actor, (db) => ledger.businessContext(db, actor));
+  const inputs = await adapter.parseFiles(files, connection, business);
+  const result = await ledger.ingest(actor, adapter, connection, inputs);
+  return {
+    rows: inputs.length,
+    added: result.inserted + result.retried - result.failed.length,
+    alreadyImported: result.duplicates,
+    problems: result.failed.map((f) => ({ line: 0, error: f.error })),
+  };
+}

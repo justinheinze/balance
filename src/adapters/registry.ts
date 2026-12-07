@@ -1,6 +1,7 @@
 // The one place the app learns which adapters exist. Everything outside
 // src/adapters/ looks adapters up by key and talks to the Adapter interface.
 import type { Adapter } from "@/core/adapter";
+import { appleAdapter } from "./apple";
 import { csvAdapter } from "./csv";
 import { historyAdapter } from "./history";
 import { manualAdapter } from "./manual";
@@ -13,6 +14,7 @@ const ADAPTERS: Record<string, Adapter> = {
   [historyAdapter.key]: historyAdapter,
   [squareAdapter.key]: squareAdapter,
   [plaidAdapter.key]: plaidAdapter,
+  [appleAdapter.key]: appleAdapter,
 };
 
 export function getAdapter(key: string): Adapter {

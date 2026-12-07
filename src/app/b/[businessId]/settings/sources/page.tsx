@@ -111,7 +111,9 @@ export default async function Sources({ params, searchParams }: {
           <p className="hint">{s.hint}</p>
           {s.how === "upload" && (s.purpose === "history"
             ? <Link className="button small" href={`${base}/import/history`}>Bring in your history</Link>
-            : <Link className="button small" href={`${base}/import`}>Import a file</Link>)}
+            : s.purpose === "app_store" && s.adapterKey
+              ? <Link className="button small" href={`${base}/import/store-reports`}>Bring in a month</Link>
+              : <Link className="button small" href={`${base}/import`}>Import a file</Link>)}
         </div>
       </li>
     );
