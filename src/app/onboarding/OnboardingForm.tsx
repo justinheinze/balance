@@ -11,7 +11,7 @@ import { ASK, ESTIMATE_PERIOD_CHOICES, GIFT_CARD_TRACKING, SALES_TAX_FILING, TAX
 import {
   briefSection, countForPreparer, ONBOARDING_STEPS, TAX_LATER, teamChoices, termsFor, visibleSections, visibleSteps, type Answers, type OnboardingStep, type SectionId,
 } from "@/core/onboarding-steps";
-import { BUSINESS_TYPE_INFO, BUSINESS_TYPES } from "@/core/business-types";
+import { BUSINESS_TYPE_INFO, OFFERED_BUSINESS_TYPES } from "@/core/business-types";
 import { WORK_LOCATION_LABELS, WORK_LOCATIONS } from "@/core/home-mileage";
 import { AI_FEATURE_KEYS, AI_FEATURES } from "@/core/assist";
 import { BANK_FEED_LABELS, BANK_FEED_MODES, CHANNEL_LABELS, NONE, OTHER, PAYMENT_CHANNELS, UNSURE, type SourceOption } from "@/core/sources";
@@ -200,7 +200,7 @@ export function OnboardingForm({ defaultTimeZone, sources, demoMode = false }: {
         </Screen>
 
         <Screen id="business_type">
-          <Options name="businessType" required choices={BUSINESS_TYPES.map((t) => ({ value: t, label: BUSINESS_TYPE_INFO[t].label }))} />
+          <Options name="businessType" required choices={OFFERED_BUSINESS_TYPES.map((t) => ({ value: t, label: BUSINESS_TYPE_INFO[t].label }))} />
         </Screen>
 
         <Screen id="work_locations">

@@ -31,10 +31,19 @@ export type Tender = z.infer<typeof Tender>;
 // separate redemption record (Phase 3). The schema rejects them here.
 export const LINE_KINDS = [
   "service", "product", "tip", "sales_tax", "discount", "gift_card_sale", "package_sale", "room_rent",
+  // Apps and digital products: a one-time purchase (a paid app, a licence, a
+  // download), an in-app purchase, or a subscription charge.
+  "digital_sale", "in_app_purchase", "subscription",
+  // Tax a store or reseller added to the price and paid itself. It is part of
+  // what the customer paid, so it sits in the sale, and leaves with the
+  // payout as a store_tax fee. Never the business's own sales tax.
+  "store_tax",
 ] as const;
 export const LineKind = z.enum(LINE_KINDS);
+/** Digital sale kinds. */
+export const DIGITAL_KINDS: readonly LineKind[] = ["digital_sale", "in_app_purchase", "subscription"];
 /** Line kinds that can be marked taxable. */
-export const TAXABLE_KINDS: readonly LineKind[] = ["service", "product", "discount"];
+export const TAXABLE_KINDS: readonly LineKind[] = ["service", "product", "discount", ...DIGITAL_KINDS];
 export type LineKind = z.infer<typeof LineKind>;
 
 export const PartyDraft = z.object({
@@ -87,7 +96,7 @@ export const PaymentLineDraft = z
     message: "discount lines are negative; all other lines are zero or positive",
   })
   .refine((l) => l.taxable === undefined || TAXABLE_KINDS.includes(l.kind), {
-    message: "only service, product and discount lines can be marked taxable",
+    message: "only sale lines (services, products, digital sales) and discounts can be marked taxable",
   })
   .refine((l) => l.salesTaxRateId === undefined || l.kind === "sales_tax" || (TAXABLE_KINDS.includes(l.kind) && l.taxable === true), {
     message: "a sales tax rate goes on a sales tax line or a taxable line",
@@ -146,6 +155,9 @@ export const RefundDraft = z
     uniqueKeys(r.lines, "refund line", ctx);
   });
 
+export const FEE_KINDS = ["processor", "store_commission", "reseller", "store_tax"] as const;
+export type FeeKind = (typeof FEE_KINDS)[number];
+
 export const FeeDraft = z.object({
   type: z.literal("fee"),
   externalId,
@@ -154,6 +166,10 @@ export const FeeDraft = z.object({
   payoutRef: externalId.optional(),
   // Negative when the processor gives a fee back (for example on a refund).
   amountMinor: minor.refine((v) => v !== 0, "a fee can't be zero"),
+  // What the fee is, which picks its default category: a processor's fee, a
+  // store's commission, a reseller's fee, or tax a store or reseller kept to
+  // pay itself (which clears the store_tax line of the sale). Omitted = processor.
+  kind: z.enum(FEE_KINDS).optional(),
   categoryId: uuid.optional(),
 });
 

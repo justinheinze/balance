@@ -169,6 +169,13 @@
       "when": 1797042498103,
       "tag": "0023_notifications",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797128898103,
+      "tag": "0024_app_business",
+      "breakpoints": true
     }
   ]
 }

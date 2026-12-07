@@ -239,5 +239,11 @@ const OTHER: DemoFlavor = {
   extras: [],
 };
 
-export const DEMO_FLAVORS: Record<BusinessType, DemoFlavor> = { wellness: WELLNESS, hair: HAIR, beauty: BEAUTY, fitness: FITNESS, other: OTHER };
+/**
+ * Appointment businesses share one generator. An app business sells through
+ * stores and its own site, so its sample books need their own shape; until
+ * then it falls back to the general list.
+ */
+export type AppointmentType = Exclude<BusinessType, "software">;
+export const DEMO_FLAVORS: Record<AppointmentType, DemoFlavor> = { wellness: WELLNESS, hair: HAIR, beauty: BEAUTY, fitness: FITNESS, other: OTHER };
 

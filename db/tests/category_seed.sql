@@ -76,7 +76,10 @@ BEGIN
   FOREACH t IN ARRAY enum_range(NULL::business_type) LOOP
     b := app.create_business('Type check ' || t || ' (fake)', 'single_member_llc', 'America/Chicago', t);
     PERFORM set_config('app.business_id', b::text, false);
-    IF (SELECT count(*) FROM category_defaults WHERE business_id = b) <> 10 THEN
+    -- Appointment businesses have 10 defaults; an app business drops tips,
+    -- gift cards, packages and room rent and adds digital sales, store tax and
+    -- store and reseller fees, for 13.
+    IF (SELECT count(*) FROM category_defaults WHERE business_id = b) <> (CASE WHEN t::text = 'software' THEN 13 ELSE 10 END) THEN
       RAISE EXCEPTION 'business type % is missing a default category', t;
     END IF;
     IF (SELECT count(DISTINCT name) FROM categories WHERE business_id = b) <> (SELECT count(*) FROM categories WHERE business_id = b) THEN
@@ -89,6 +92,32 @@ BEGIN
   PERFORM set_config('app.business_id', '', false);
 END $$;
 SELECT test.ok('every business type seeds a complete list with every default set', true);
+
+-- An app business: digital sales, store commission and store tax, and none of
+-- the front-desk categories.
+DO $$ BEGIN PERFORM set_config('app.user_id', 'a1000000-0000-0000-0000-000000000000', false); END $$;
+\o /dev/null
+SELECT set_config('test.apps', app.create_business('Sample Apps LLC (fake)', 'single_member_llc', 'America/Chicago', 'software')::text, false);
+SELECT set_config('app.business_id', current_setting('test.apps'), false);
+\o
+SELECT test.ok('an app business gets app sales, in-app purchases and subscriptions',
+  (SELECT count(*) FROM categories WHERE business_id = current_setting('test.apps')::uuid
+    AND template_key IN ('inc_digital_sales', 'inc_in_app', 'inc_subscriptions', 'inc_client_work')) = 4);
+SELECT test.ok('an app business has no tips, gift cards, packages, room rent or linens',
+  NOT EXISTS (SELECT 1 FROM categories WHERE business_id = current_setting('test.apps')::uuid
+    AND template_key IN ('liab_tips', 'liab_gift_cards', 'liab_packages', 'inc_room_rent', 'exp_booth_rent', 'exp_linens', 'exp_cleaning', 'inc_packages', 'inc_gift_redeemed')));
+SELECT test.ok('store commission is a fee on the P&L',
+  (SELECT c.type || '|' || c.on_pnl || '|' || c.tax_line_code FROM category_defaults d JOIN categories c ON c.id = d.category_id
+    WHERE d.business_id = current_setting('test.apps')::uuid AND d.purpose = 'fee:store_commission') = 'expense|true|sched_c:10');
+SELECT test.ok('tax a store collected and the tax it kept land in the same liability, off the P&L',
+  (SELECT count(DISTINCT d.category_id) = 1 AND bool_and(c.type = 'liability' AND NOT c.on_pnl)
+     FROM category_defaults d JOIN categories c ON c.id = d.category_id
+    WHERE d.business_id = current_setting('test.apps')::uuid AND d.purpose IN ('payment_line:store_tax', 'fee:store_tax')));
+SELECT test.ok('an app business''s services default to client work',
+  (SELECT c.template_key FROM category_defaults d JOIN categories c ON c.id = d.category_id
+    WHERE d.business_id = current_setting('test.apps')::uuid AND d.purpose = 'payment_line:service') = 'inc_client_work');
+SELECT test.ok('a wellness business has no default for subscriptions',
+  NOT EXISTS (SELECT 1 FROM category_defaults WHERE business_id = current_setting('test.new_b')::uuid AND purpose = 'payment_line:subscription'));
 
 -- Staff of Willow cannot seed it.
 DO $$ BEGIN PERFORM set_config('app.user_id', 'a2000000-0000-0000-0000-000000000000', false),

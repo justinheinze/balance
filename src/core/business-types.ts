@@ -3,7 +3,7 @@
 // app.category_template in migration 0020), the sample data, and the words
 // the screens use for the people who do the work and the space they rent.
 
-export const BUSINESS_TYPES = ["wellness", "hair", "beauty", "fitness", "other"] as const;
+export const BUSINESS_TYPES = ["wellness", "hair", "beauty", "fitness", "other", "software"] as const;
 export type BusinessType = (typeof BUSINESS_TYPES)[number];
 
 export interface BusinessTerms {
@@ -55,7 +55,19 @@ export const BUSINESS_TYPE_INFO: Record<BusinessType, BusinessTypeInfo> = {
     hint: "Any appointment business. Rename the categories to fit after setup.",
     terms: { person: "provider", people: "providers", work: "services", space: "space", teamQuestion: "Who does the work for clients?", teamLabel: "Work done by", rentLabel: "Space rent", retailExamples: "products you resell" },
   },
+  software: {
+    label: "Apps, software or digital products",
+    hint: "Apps in an app store, software or downloads sold on your own site, and client work.",
+    terms: { person: "contractor", people: "contractors", work: "work", space: "space", teamQuestion: "Who builds it with you?", teamLabel: "Built by", rentLabel: "Space rent", retailExamples: "merch, stickers, physical copies" },
+  },
 };
+
+/**
+ * Types onboarding offers. An app business joins once onboarding asks the
+ * questions that fit it (where customers buy, store commission) and skips
+ * the front-desk ones.
+ */
+export const OFFERED_BUSINESS_TYPES: readonly BusinessType[] = BUSINESS_TYPES.filter((t) => t !== "software");
 
 export function isBusinessType(v: unknown): v is BusinessType {
   return typeof v === "string" && (BUSINESS_TYPES as readonly string[]).includes(v);

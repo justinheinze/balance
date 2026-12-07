@@ -197,7 +197,8 @@ export function generateDemoBooks(input: DemoInput): DemoDataset {
   const rentedSpace = where.has("rented_space") && !where.has("own_space");
   const ownSpace = where.has("own_space") || (!atHome && !rentedSpace);
   const travels = where.has("clients") || atHome;
-  const flavor = DEMO_FLAVORS[isBusinessType(p.businessType) ? p.businessType : "wellness"];
+  const flavorType = isBusinessType(p.businessType) ? p.businessType : "wellness";
+  const flavor = DEMO_FLAVORS[flavorType === "software" ? "other" : flavorType];
   const { services: SERVICES, products: PRODUCTS, packages: PACKAGES, membership: MEMBERSHIP, roomRentMinor: ROOM_RENT_MINOR, memos } = flavor;
   const VENDORS: Vendor[] = [
     ...BASE_VENDORS.map((v) => ({ ...v, ...flavor.vendors[v.key] })),
