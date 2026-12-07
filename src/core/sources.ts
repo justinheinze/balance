@@ -149,19 +149,24 @@ export interface SourceOption {
 
 export function sourceOptions(adapters: Adapter[], kind: SourceSetup["kind"], env: Record<string, string | undefined>): SourceOption[] {
   return adapters
-    .filter((a) => a.setup?.kind === kind)
+    .filter((a) => a.setup?.kind === kind || (kind === "app_store" && a.storeReports))
     .map((a) => ({
       key: a.key,
       label: a.displayName,
-      description: a.setup!.description,
-      available: a.setup!.requiredEnv.every((k) => Boolean(env[k])),
+      description: a.setup?.kind === kind ? a.setup.description : a.storeReports!.description,
+      // A store whose reports can be imported is always usable; connecting it needs the server's keys.
+      available: a.setup?.kind === kind ? a.setup.requiredEnv.every((k) => Boolean(env[k])) || Boolean(a.storeReports) : true,
     }));
 }
 
 /** One step the business should take to get its data in, derived from the answers. */
 export type PlannedSource =
   | { purpose: SourceSetup["kind"]; how: "connect"; adapterKey: string; label: string }
-  | { purpose: "card_processor" | "booking_platform" | "bank_feed" | "history" | "app_store" | "reseller"; how: "upload"; label: string; hint: string }
+  | {
+      purpose: "card_processor" | "booking_platform" | "bank_feed" | "history" | "app_store" | "reseller"; how: "upload"; label: string; hint: string;
+      /** The adapter that reads the files, when one does (a store's monthly reports). */
+      adapterKey?: string;
+    }
   | { purpose: "cash_and_checks" | "transfers"; how: "manual"; label: string; hint: string };
 
 export interface SourcePlan {
@@ -203,7 +208,9 @@ export function planSources(p: SourcesProfile, adapters: Adapter[]): SourcePlan 
     for (const key of keys) {
       const a = byKey.get(key);
       if (a?.setup?.kind === "app_store") steps.push({ purpose: "app_store", how: "connect", adapterKey: a.key, label: a.displayName });
-      else if (key === OTHER)
+      if (a?.storeReports)
+        steps.push({ purpose: "app_store", how: "upload", adapterKey: a.key, label: `Monthly reports from ${a.displayName}`, hint: a.storeReports.howToDownload });
+      else if (!a && key === OTHER)
         steps.push({
           purpose: "app_store", how: "upload", label: "Store financial reports",
           hint: "Download each month's financial report from the store and import it. balance matches it to the store's deposit.",

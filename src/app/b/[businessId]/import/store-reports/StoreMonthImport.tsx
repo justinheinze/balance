@@ -1,0 +1,100 @@
+"use client";
+import { useState, useTransition } from "react";
+import { formatMoney } from "@/core/money";
+import { importStoreMonth, previewStoreMonth, type StoreMonthState } from "./actions";
+
+const RATES: [number, string][] = [
+  [1500, "15%, small business program or a subscription past its first year"],
+  [3000, "30%, the standard rate"],
+];
+
+export function StoreMonthImport({ businessId, currency, stores, commissionBps, fileTypes }: {
+  businessId: string;
+  currency: string;
+  stores: { key: string; label: string }[];
+  /** The rate from onboarding or the last import, if known. */
+  commissionBps: number | null;
+  fileTypes: string[];
+}) {
+  const [store, setStore] = useState(stores[0]?.key ?? "");
+  const [files, setFiles] = useState<File[]>([]);
+  const [rate, setRate] = useState(commissionBps ?? 1500);
+  const [depositOn, setDepositOn] = useState("");
+  const [state, setState] = useState<StoreMonthState>({});
+  const [pending, start] = useTransition();
+  const money = (v: number) => formatMoney(v, currency);
+
+  function form() {
+    const f = new FormData();
+    for (const file of files) f.append("files", file);
+    f.set("adapterKey", store);
+    f.set("commissionBps", String(rate));
+    f.set("depositOn", depositOn);
+    return f;
+  }
+  const changed = () => setState({});
+
+  return (
+    <section className="card">
+      <h2>Bring in a month</h2>
+      {stores.length > 1 && (
+        <label>
+          Store
+          <select value={store} onChange={(e) => { setStore(e.target.value); changed(); }}>
+            {stores.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+          </select>
+        </label>
+      )}
+      <label>
+        The month&apos;s files
+        <input type="file" multiple accept={fileTypes.join(",")} onChange={(e) => { setFiles(Array.from(e.target.files ?? [])); changed(); }} />
+        <span className="hint">Add the financial reports and the payments file together. Zipped and .gz downloads are fine.</span>
+      </label>
+      <fieldset>
+        <legend>The store&apos;s commission</legend>
+        {RATES.map(([bps, label]) => (
+          <label key={bps} className="choice">
+            <input type="radio" name="commissionBps" checked={rate === bps} onChange={() => { setRate(bps); changed(); }} /> {label}
+          </label>
+        ))}
+        <span className="hint">It&apos;s used to split the tax the store collected from its commission. You can change it for any month.</span>
+      </fieldset>
+      <label>
+        Date the deposit reached your bank
+        <input type="date" value={depositOn} onChange={(e) => { setDepositOn(e.target.value); changed(); }} />
+      </label>
+      <div className="actions">
+        <button type="button" disabled={pending || files.length === 0} onClick={() => start(async () => setState(await previewStoreMonth(businessId, form())))}>
+          {pending && !state.preview ? "Reading…" : "Check the month"}
+        </button>
+        {state.preview && (
+          <button type="button" className="primary" disabled={pending} onClick={() => start(async () => setState(await importStoreMonth(businessId, form())))}>
+            {pending ? "Recording…" : "Record this month"}
+          </button>
+        )}
+      </div>
+      {state.error && <p className="error" role="alert">{state.error}</p>}
+      {state.preview?.map((d) => (
+        <div key={d.arrivalOn} className="preview">
+          <table>
+            <tbody>
+              <tr><th scope="row">Sales ({d.sales} product{d.sales === 1 ? "" : "s"}), what customers paid</th><td className="num">{money(d.salesMinor)}</td></tr>
+              {d.refundsMinor !== 0 && <tr><th scope="row">Returns</th><td className="num">−{money(d.refundsMinor)}</td></tr>}
+              <tr><th scope="row">Store commission</th><td className="num">−{money(d.commissionMinor)}</td></tr>
+              {d.storeTaxMinor !== 0 && <tr><th scope="row">Tax the store collected and paid</th><td className="num">−{money(d.storeTaxMinor)}</td></tr>}
+              {d.otherFeesMinor !== 0 && <tr><th scope="row">Other amounts the store kept</th><td className="num">−{money(d.otherFeesMinor)}</td></tr>}
+              <tr><th scope="row">Deposit on {d.arrivalOn}</th><td className="num"><strong>{money(d.depositMinor)}</strong></td></tr>
+            </tbody>
+          </table>
+          {d.review && <p className="notice">{d.review}</p>}
+        </div>
+      ))}
+      {state.outcome && (
+        <p className="notice ok" role="status">
+          {state.outcome.added > 0 ? "Month recorded. Its deposit is under Deposits, ready to match to the bank." : "This month was already in your books, so nothing was added."}
+          {state.outcome.problems.length > 0 && <> Some of it couldn&apos;t be recorded: {state.outcome.problems.map((p) => p.error).join("; ")}</>}
+        </p>
+      )}
+    </section>
+  );
+}

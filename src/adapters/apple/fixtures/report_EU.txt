@@ -1,0 +1,5 @@
+Start Date	End Date	UPC	ISRC/ISBN	Vendor Identifier	Quantity	Partner Share	Extended Partner Share	Partner Share Currency	Sale or Return	Apple Identifier	Artist/Show/Developer/Author	Title	Label/Studio/Network/Developer/Publisher	Grid	Product Type Identifier	ISAN/Other Identifier	Country Of Sale	Pre-order Flag	Promo Code	Customer Price	Customer Currency
+11/02/2026	11/29/2026		SAMPLEAPP1	SAMPLEAPP1	4	8.49	33.96	EUR	S	1000000001	Sample Apps LLC (fake)	Sample Notes (fake)			1F		DE			11.99	EUR
+Total_Rows	1
+Total_Amount	0
+Total_Units	0

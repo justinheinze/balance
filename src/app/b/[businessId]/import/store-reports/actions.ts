@@ -1,0 +1,120 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { gunzipSync, strFromU8, unzipSync } from "fflate";
+import { z } from "zod";
+import { getAdapter } from "@/adapters/registry";
+import { AdapterInputError, type Adapter, type Connection, type UploadedFile } from "@/core/adapter";
+import { importFiles, previewFiles, type DepositPreview, type ImportOutcome } from "@/core/import";
+import { type Actor } from "@/core/ledger";
+import { can } from "@/core/roles";
+import { ledger } from "@/lib/db";
+import { requireMembership } from "@/lib/session";
+
+const MAX_FILE_BYTES = 5 * 1024 * 1024;
+const MAX_TOTAL_BYTES = 11 * 1024 * 1024; // the server takes 12 MB a request
+const MAX_UNPACKED_BYTES = 40 * 1024 * 1024;
+
+export interface StoreMonthState {
+  error?: string;
+  preview?: DepositPreview[];
+  outcome?: ImportOutcome;
+}
+
+class UserError extends Error {}
+
+const Answers = z.object({
+  commissionBps: z.coerce.number().int().min(0).max(5000),
+  depositOn: z.iso.date("Enter the date the deposit reached your bank."),
+});
+
+/** Opens .gz and .zip downloads; reports come from the store compressed. */
+function unpack(name: string, bytes: Uint8Array): UploadedFile[] {
+  let total = 0;
+  const text = (n: string, b: Uint8Array) => {
+    total += b.length;
+    if (total > MAX_UNPACKED_BYTES) throw new UserError("These files are too large once unpacked. Bring in one month at a time.");
+    return { name: n.slice(0, 120), text: strFromU8(b) };
+  };
+  try {
+    if (/\.zip$/i.test(name)) {
+      const entries = unzipSync(bytes, { filter: (f) => /\.(txt|csv|tsv)$/i.test(f.name) && !f.name.startsWith("__MACOSX") });
+      return Object.entries(entries).map(([n, b]) => text(n.split("/").pop()!, b));
+    }
+    if (/\.gz$/i.test(name)) return [text(name.replace(/\.gz$/i, ""), gunzipSync(bytes))];
+  } catch (e) {
+    if (e instanceof UserError) throw e;
+    throw new UserError(`${name} couldn't be opened. Download it again, or unpack it and add the files inside.`);
+  }
+  return [text(name, bytes)];
+}
+
+async function read(businessId: string, form: FormData) {
+  const m = await requireMembership(businessId);
+  if (!can(m.role, "importCsv")) throw new UserError("Your role can't import files.");
+  let adapter: Adapter;
+  try {
+    adapter = getAdapter(String(form.get("adapterKey") ?? ""));
+  } catch {
+    throw new UserError("Choose the store these reports are from.");
+  }
+  if (!adapter.storeReports || !adapter.parseFiles) throw new UserError("Choose the store these reports are from.");
+  const files: UploadedFile[] = [];
+  let total = 0;
+  for (const f of form.getAll("files")) {
+    if (!(f instanceof File) || f.size === 0) continue;
+    if (f.size > MAX_FILE_BYTES) throw new UserError(`${f.name} is over 5 MB.`);
+    total += f.size;
+    files.push(...unpack(f.name, new Uint8Array(await f.arrayBuffer())));
+  }
+  if (files.length === 0) throw new UserError("Choose the month's report files first.");
+  if (total > MAX_TOTAL_BYTES) throw new UserError("Upload up to 11 MB at a time.");
+  const answers = Answers.safeParse({ commissionBps: form.get("commissionBps"), depositOn: form.get("depositOn") });
+  if (!answers.success) throw new UserError(answers.error.issues[0]?.message ?? "Choose the commission rate and the deposit date.");
+  return { m, adapter, files, answers: answers.data };
+}
+
+/** The business's connection for this store, made on first use. Keeps the commission rate for next time. */
+async function storeConnection(actor: Actor, adapter: Adapter, commissionBps: number): Promise<Connection> {
+  const row = await ledger.tx(actor, async (db) => {
+    const found = (await db.query(
+      "SELECT id, settings, sync_cursor FROM connections WHERE business_id = $1 AND adapter_key = $2 AND status = 'active' ORDER BY created_at LIMIT 1",
+      [actor.businessId, adapter.key],
+    )).rows[0];
+    if (found && found.settings?.commissionBps !== commissionBps)
+      await db.query("UPDATE connections SET settings = settings || $3::jsonb WHERE id = $1 AND business_id = $2", [found.id, actor.businessId, { commissionBps }]);
+    return found;
+  });
+  if (!row) return ledger.createConnection(actor, adapter.key, adapter.displayName, { commissionBps });
+  return { id: row.id, businessId: actor.businessId, adapterKey: adapter.key, settings: { ...row.settings, commissionBps }, syncCursor: row.sync_cursor };
+}
+
+async function guarded(fn: () => Promise<StoreMonthState>): Promise<StoreMonthState> {
+  try {
+    return await fn();
+  } catch (e) {
+    if (e instanceof UserError || e instanceof AdapterInputError) return { error: e.message };
+    if (e instanceof z.ZodError) return { error: "Something in these files couldn't be read. Check they're the month's financial reports and payments file." };
+    throw e;
+  }
+}
+
+/** Reads one month's files and shows what would be recorded. Saves nothing. */
+export async function previewStoreMonth(businessId: string, form: FormData): Promise<StoreMonthState> {
+  return guarded(async () => {
+    const { m, adapter, files, answers } = await read(businessId, form);
+    const business = await ledger.tx(m.actor, (db) => ledger.businessContext(db, m.actor));
+    const conn: Connection = { id: null, businessId, adapterKey: adapter.key, settings: answers, syncCursor: null };
+    return { preview: await previewFiles(adapter, files, conn, business) };
+  });
+}
+
+/** Records one month. Bringing the same month in again adds nothing. */
+export async function importStoreMonth(businessId: string, form: FormData): Promise<StoreMonthState> {
+  return guarded(async () => {
+    const { m, adapter, files, answers } = await read(businessId, form);
+    const saved = await storeConnection(m.actor, adapter, answers.commissionBps);
+    const outcome = await importFiles(ledger, m.actor, adapter, files, { ...saved, settings: { ...saved.settings, ...answers } });
+    revalidatePath(`/b/${businessId}`, "layout");
+    return { outcome };
+  });
+}

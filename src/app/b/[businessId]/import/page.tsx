@@ -12,6 +12,10 @@ import { aiDeps } from "@/lib/assistance";
 import { listAdapters } from "@/adapters/registry";
 import { NONE } from "@/core/sources";
 
+function sellsThroughStores(p: { payment_channels?: string[] | null; business_type?: string }): boolean {
+  return p.payment_channels ? p.payment_channels.includes("app_store") : p.business_type === "software";
+}
+
 export default async function Import({ params, searchParams }: {
   params: Promise<{ businessId: string }>;
   searchParams: Promise<Record<string, string | undefined>>;
@@ -46,6 +50,16 @@ export default async function Import({ params, searchParams }: {
             href: `/b/${businessId}/import/history`,
             title: "Bring in your history",
             description: "Past years from a personal finance or bookkeeping program (QIF), or bank statement files (OFX, QFX), with their categories.",
+          }]} />
+        </section>
+      )}
+      {listAdapters().some((a) => a.storeReports) && sellsThroughStores(options.profile as { payment_channels?: string[] | null; business_type?: string }) && (
+        <section className="card">
+          <h2>Selling through an app store?</h2>
+          <LinkList items={[{
+            href: `/b/${businessId}/import/store-reports`,
+            title: "Bring in a store month",
+            description: "Each month's financial reports and payments file: sales, the store's commission and tax, and the deposit.",
           }]} />
         </section>
       )}
