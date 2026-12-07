@@ -20,7 +20,9 @@ import {
 import { AI_FEATURE_KEYS, AI_FEATURES } from "./assist";
 import { BUSINESS_TYPE_INFO, businessTypeInfo, capitalize, type BusinessTerms } from "./business-types";
 import { WORK_LOCATION_LABELS, type WorkLocation } from "./home-mileage";
-import { BANK_FEED_LABELS, CHANNEL_LABELS, NONE, OTHER, UNSURE, type BankFeedMode, type PaymentChannel } from "./sources";
+import {
+  BANK_FEED_LABELS, channelLabel, NONE, onlyThroughStores, OTHER, STORE_COMMISSION_CHOICES, UNSURE, type BankFeedMode, type PaymentChannel,
+} from "./sources";
 
 /** The form's current answers, read with FormData: field name to value (or values, for checkboxes). */
 export type Answers = Record<string, string | string[] | undefined>;
@@ -70,6 +72,14 @@ export const taxLater = (a: Answers) => one(a, "taxGate") === TAX_LATER;
 const taxNow = (a: Answers) => !taxLater(a);
 const mayCollect = (a: Answers) => !saidNo(a, "collects_sales_tax");
 const paysBy = (a: Answers, c: PaymentChannel) => many(a, "sources.paymentChannels").includes(c);
+/** An app business: sells through stores and its own site, with no front desk. */
+export const isApps = (a: Answers) => one(a, "businessType") === "software";
+const notApps = (a: Answers) => !isApps(a);
+/**
+ * Sales tax questions apply unless the business sells only through app
+ * stores and resellers, which collect and pay it themselves.
+ */
+export const asksSalesTax = (a: Answers) => !(isApps(a) && onlyThroughStores(many(a, "sources.paymentChannels")));
 
 const taxStep = (key: TaxSettingKey, section: SectionId, when?: (a: Answers) => boolean): OnboardingStep => {
   const q = TAX_QUESTIONS.find((t) => t.key === key)!;
@@ -85,23 +95,30 @@ export const ONBOARDING_STEPS: OnboardingStep[] = [
   { id: "work_locations", section: "business", title: "Where do you see clients?", hint: "Pick any that apply, or none if you're not sure yet." },
 
   { id: "retail", section: "offers", title: "Do you sell retail products?" },
-  { id: "gift_cards", section: "offers", title: "Do you sell gift cards?" },
+  { id: "gift_cards", section: "offers", title: "Do you sell gift cards?", when: notApps },
   { id: "gift_card_tracking", section: "offers", title: "How should balance keep gift card balances?",
     hint: "By code, the payment form asks which card was used. Use the code on the card, never the card number.",
-    when: (a) => !saidNo(a, "sells_gift_cards") },
-  { id: "packages", section: "offers", title: "Do you sell packages or memberships?" },
-  { id: "hsa_fsa", section: "offers", title: "Do clients ever pay with HSA or FSA cards?" },
+    when: (a) => notApps(a) && !saidNo(a, "sells_gift_cards") },
+  { id: "packages", section: "offers", title: "Do you sell packages or memberships?", when: notApps },
+  { id: "hsa_fsa", section: "offers", title: "Do clients ever pay with HSA or FSA cards?", when: notApps },
 
-  { id: "collects_sales_tax", section: "sales_tax", title: "Do you collect sales tax on anything?", hint: "Many businesses charge it on retail products only." },
+  { id: "collects_sales_tax", section: "sales_tax", title: "Do you collect sales tax on anything?", hint: "Many businesses charge it on retail products only.", when: asksSalesTax },
   { id: "sales_tax_rate", section: "sales_tax", title: "What's your sales tax rate?",
-    hint: "It fills in the sales tax line on payments. Leave it blank if you don't know it yet.", when: mayCollect },
-  { id: "sales_tax_filing", section: "sales_tax", title: "How often do you file sales tax?", when: mayCollect },
+    hint: "It fills in the sales tax line on payments. Leave it blank if you don't know it yet.", when: (a) => asksSalesTax(a) && mayCollect(a) },
+  { id: "sales_tax_filing", section: "sales_tax", title: "How often do you file sales tax?", when: (a) => asksSalesTax(a) && mayCollect(a) },
   { id: "sales_tax_taxable", section: "sales_tax", title: "What's usually taxable?",
-    hint: "New payment lines start ticked this way. You can change any line.", when: mayCollect },
+    hint: "New payment lines start ticked this way. You can change any line.", when: (a) => asksSalesTax(a) && mayCollect(a) },
 
   { id: "team", section: "team", title: "Who does the treatments?" },
 
   { id: "channels", section: "money", title: "How do clients pay you?", hint: "Pick any that apply." },
+  { id: "app_stores", section: "money", title: "Which app stores do you sell in?",
+    hint: "balance reads each month's sales, the store's commission and its deposit. Pick any that apply.", when: (a) => paysBy(a, "app_store") },
+  { id: "store_commission", section: "money", title: "What commission do the stores take?",
+    hint: "Store reports show what customers paid and what you earned. The rate splits the difference into commission and the tax the store kept.",
+    when: (a) => paysBy(a, "app_store") },
+  { id: "reseller", section: "money", title: "Which reseller sells for you?",
+    hint: "A reseller is the seller of record: it collects the sales tax, takes a fee and pays you the rest.", when: (a) => paysBy(a, "reseller") },
   { id: "card_processor", section: "money", title: "Which card processor do you use?",
     hint: "balance reads payments, fees and deposits from it. It never sees card numbers.", when: (a) => paysBy(a, "card_processor") },
   { id: "booking_platform", section: "money", title: "Which booking software takes your payments?",
@@ -116,9 +133,9 @@ export const ONBOARDING_STEPS: OnboardingStep[] = [
   taxStep("entity_type", "tax_setup"),
   taxStep("accounting_basis", "tax_setup"),
   taxStep("apply_business_use_pct", "tax_setup"),
-  taxStep("tips_in_gross_receipts", "tax_income"),
+  taxStep("tips_in_gross_receipts", "tax_income", notApps),
   taxStep("revenue_presentation", "tax_income"),
-  taxStep("sales_tax_in_gross_receipts", "tax_income", mayCollect),
+  taxStep("sales_tax_in_gross_receipts", "tax_income", (a) => asksSalesTax(a) && mayCollect(a)),
   { id: "receipt_threshold", section: "records", title: "Flag expenses without a receipt above what amount?",
     hint: "Leave it blank to ask your preparer. Until then, every expense without a receipt is flagged.", when: taxNow },
   { id: "set_aside", section: "records", title: "What share of profit should you set aside for taxes?",
@@ -140,7 +157,9 @@ export const TAX_STEP_QUESTIONS: Record<"tax_setup" | "tax_income", TaxSettingKe
 
 /** Whether a tax question applies to this business given its earlier answers. */
 export function taxQuestionApplies(a: Answers, key: TaxSettingKey): boolean {
-  if (key === "sales_tax_in_gross_receipts") return !saidNo(a, "collects_sales_tax");
+  if (key === "sales_tax_in_gross_receipts") return asksSalesTax(a) && !saidNo(a, "collects_sales_tax");
+  // An app business has no tips to report.
+  if (key === "tips_in_gross_receipts") return notApps(a);
   return true;
 }
 
@@ -148,30 +167,59 @@ export function taxQuestionApplies(a: Answers, key: TaxSettingKey): boolean {
 export const termsFor = (a: Answers): BusinessTerms => businessTypeInfo(one(a, "businessType")).terms;
 
 /** Screens and sections whose wording follows the business type. */
-function worded(s: OnboardingStep, t: BusinessTerms): OnboardingStep {
+function worded(s: OnboardingStep, t: BusinessTerms, apps: boolean): OnboardingStep {
   if (s.id === "team") return { ...s, title: t.teamQuestion };
-  if (s.id === "retail") return { ...s, hint: `Like ${t.retailExamples}.` };
-  return s;
+  if (s.id === "retail")
+    return apps ? { ...s, title: "Do you sell anything physical?", hint: `Like ${t.retailExamples}.` } : { ...s, hint: `Like ${t.retailExamples}.` };
+  if (!apps) return s;
+  switch (s.id) {
+    case "work_locations": return { ...s, title: "Where do you work?" };
+    case "channels": return { ...s, title: "Where do customers buy?" };
+    case "card_processor":
+      return { ...s, title: "Which payment processor does your site use?", hint: "balance reads sales, refunds, fees and payouts from it. It never sees card numbers." };
+    case "tax.revenue_presentation":
+      return { ...s, title: "How should store commissions and processing fees appear?",
+        hint: "Reporting what customers paid, with commissions and fees as expenses, matches the 1099-K." };
+    default: return s;
+  }
+}
+
+/** Sections in the order they're asked. An app business says where customers buy first, since that decides the sales tax questions. */
+function sectionOrder(a: Answers): SectionId[] {
+  const order = ONBOARDING_SECTIONS.map((s) => s.id) as SectionId[];
+  if (!isApps(a)) return order;
+  return ["business", "money", ...order.filter((id) => id !== "business" && id !== "money")];
 }
 
 export function visibleSteps(a: Answers): OnboardingStep[] {
   const t = termsFor(a);
-  return ONBOARDING_STEPS.filter((s) => !s.when || s.when(a)).map((s) => worded(s, t));
+  const apps = isApps(a);
+  const rank = new Map(sectionOrder(a).map((id, i) => [id, i]));
+  // Welcome first, review and finish last; sections in their order; screens within a section as listed.
+  const place = (s: OnboardingStep) => (s.section ? rank.get(s.section)! + 1 : s.id === "welcome" ? 0 : 100);
+  return ONBOARDING_STEPS.map((s, i) => ({ s, i }))
+    .filter(({ s }) => !s.when || s.when(a))
+    .sort((x, y) => place(x.s) - place(y.s) || x.i - y.i)
+    .map(({ s }) => worded(s, t, apps));
 }
 
 /** The sections that have at least one screen showing, in order, worded for the business type. */
 export function visibleSections(a: Answers): OnboardingSection[] {
   const t = termsFor(a);
   const shown = new Set(visibleSteps(a).map((s) => s.section));
-  return ONBOARDING_SECTIONS.filter((s) => shown.has(s.id))
-    .map((s) => (s.id === "team" ? { ...s, title: t.teamQuestion.replace(/\?$/, "") } : { ...s }));
+  const byId = new Map(ONBOARDING_SECTIONS.map((s) => [s.id, s]));
+  return sectionOrder(a).map((id) => byId.get(id)!).filter((s) => shown.has(s.id))
+    .map((s) => (s.id === "team" ? { ...s, title: t.teamQuestion.replace(/\?$/, ""), short: isApps(a) ? "Team" : s.short }
+      : s.id === "offers" && isApps(a) ? { ...s, title: "What else you sell", short: "Physical products" }
+      : { ...s }));
 }
 
 /** The answers to "Who does the work?", worded for the business type. */
-export function teamChoices(t: BusinessTerms): [string, string][] {
+export function teamChoices(t: BusinessTerms, apps = false): [string, string][] {
   return [
-    ["owner_only", "Just me"], ["employees", "Employees"], ["contractors", "Independent contractors"],
-    ["room_renters", `${capitalize(t.people)} who rent a ${t.space}`.replace(/ a (studio time|space)$/, " $1")],
+    ["owner_only", "Just me"], ["employees", "Employees"], ["contractors", apps ? "Contractors, like developers or designers" : "Independent contractors"],
+    // An app business has nobody renting space from it.
+    ...(apps ? [] : [["room_renters", `${capitalize(t.people)} who rent a ${t.space}`.replace(/ a (studio time|space)$/, " $1")] as [string, string]]),
     ["mixed", "A mix"], ["unsure", "Not sure yet"],
   ];
 }
@@ -189,6 +237,8 @@ const label = (choices: { value: string; label: string }[], v: string | undefine
 export interface SourceNames {
   cardProcessors: { key: string; label: string }[];
   bookingPlatforms: { key: string; label: string }[];
+  appStores?: { key: string; label: string }[];
+  resellers?: { key: string; label: string }[];
   historyPrograms?: { key: string; label: string }[];
 }
 
@@ -218,6 +268,7 @@ export function summarizeStep(stepId: string, a: Answers, names: SourceNames): S
         { label: "Time zone", value: (one(a, "timeZone") ?? "").replace(/_/g, " ") },
       ];
     case "offers": {
+      if (isApps(a)) return [yesNo(a, "sells_retail", "Physical products")];
       const lines = [
         yesNo(a, "sells_retail", "Retail products"),
         yesNo(a, "sells_gift_cards", "Gift cards"),
@@ -243,21 +294,36 @@ export function summarizeStep(stepId: string, a: Answers, names: SourceNames): S
     case "team": {
       const v = one(a, "profile.practitioner_arrangement") ?? "unsure";
       const t = termsFor(a);
-      const choices = Object.fromEntries(teamChoices(t));
+      const choices = Object.fromEntries(teamChoices(t, isApps(a)));
       return [{ label: t.teamLabel, value: choices[v] ?? v, open: v === "unsure" }];
     }
     case "money": {
       const channels = many(a, "sources.paymentChannels") as PaymentChannel[];
+      const type = one(a, "businessType");
       const lines: SummaryLine[] = [
         {
-          label: "Clients pay by",
-          value: channels.length ? channels.map((c) => CHANNEL_LABELS[c] ?? c).join("; ") : "Not sure yet",
+          label: isApps(a) ? "Customers buy" : "Clients pay by",
+          value: channels.length ? channels.map((c) => channelLabel(c, type)).join("; ") : "Not sure yet",
           open: channels.length === 0,
         },
       ];
+      if (channels.includes("app_store")) {
+        const picked = many(a, "sources.appStores").filter((k) => k !== UNSURE);
+        lines.push({
+          label: "App stores",
+          value: picked.length ? picked.map((k) => (k === OTHER ? "Another store (import its reports)" : names.appStores?.find((s) => s.key === k)?.label ?? k)).join("; ") : "Not sure yet",
+          open: picked.length === 0,
+        });
+        const rate = one(a, "sources.storeCommission") ?? UNSURE;
+        lines.push({ label: "Store commission", value: STORE_COMMISSION_CHOICES.find((c) => c.value === rate)?.label.split(",")[0] ?? "Not sure yet", open: rate === UNSURE });
+      }
+      if (channels.includes("reseller")) {
+        const v = one(a, "sources.reseller");
+        lines.push({ label: "Reseller", value: pickedSource(v, names.resellers ?? [], one(a, "sources.resellerName")), open: !v || v === UNSURE });
+      }
       if (channels.includes("card_processor")) {
         const v = one(a, "sources.cardProcessor");
-        lines.push({ label: "Card processor", value: pickedSource(v, names.cardProcessors), open: !v || v === UNSURE });
+        lines.push({ label: isApps(a) ? "Payment processor" : "Card processor", value: pickedSource(v, names.cardProcessors), open: !v || v === UNSURE });
       }
       if (channels.includes("booking_platform")) {
         const v = one(a, "sources.bookingPlatform");
@@ -307,7 +373,7 @@ export function summarizeStep(stepId: string, a: Answers, names: SourceNames): S
 export function countForPreparer(a: Answers): number {
   let n = 0;
   for (const q of TAX_QUESTIONS) if (taxQuestionApplies(a, q.key) && (one(a, `answer.${q.key}`) ?? ASK) === ASK) n++;
-  if (!saidNo(a, "collects_sales_tax") && (one(a, "salesTaxFiling") ?? ASK) === ASK) n++;
+  if (asksSalesTax(a) && !saidNo(a, "collects_sales_tax") && (one(a, "salesTaxFiling") ?? ASK) === ASK) n++;
   if (!one(a, "receiptThreshold")) n++;
   if (!one(a, "setAsidePercent")) n++;
   if ((one(a, "estimatePeriods") ?? ASK) === ASK) n++;
@@ -316,6 +382,7 @@ export function countForPreparer(a: Answers): number {
 
 const SHORT_CHANNEL: Record<PaymentChannel, string> = {
   card_processor: "Cards", booking_platform: "Booking software", cash: "Cash", check: "Checks", transfer: "Transfers and apps",
+  app_store: "App stores", reseller: "Reseller",
 };
 const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 const joinList = (xs: string[]) => xs.map((x, i) => (i ? lower(x) : x)).join(", ");
@@ -327,6 +394,7 @@ export function briefSection(id: SectionId, a: Answers, names: SourceNames): str
     case "business":
       return [one(a, "name"), BUSINESS_TYPE_INFO[one(a, "businessType") as keyof typeof BUSINESS_TYPE_INFO]?.label].filter(Boolean).join(" · ");
     case "offers": {
+      if (isApps(a)) return lines[0]!.value === "Yes" ? "Sells physical products" : lines[0]!.value === "No" ? "None" : "Not sure yet";
       const keys: [string, string][] = [["sells_retail", "Retail products"], ["sells_gift_cards", "Gift cards"], ["sells_packages", "Packages or memberships"], ["accepts_hsa_fsa", "HSA or FSA cards"]];
       const yes = keys.filter(([k]) => one(a, `profile.${k}`) === "yes").map(([, l]) => l);
       const unsure = keys.filter(([k]) => (one(a, `profile.${k}`) ?? "unsure") === "unsure").length;
@@ -342,7 +410,8 @@ export function briefSection(id: SectionId, a: Answers, names: SourceNames): str
     }
     case "money": {
       const channels = many(a, "sources.paymentChannels") as PaymentChannel[];
-      return channels.length ? joinList(channels.map((c) => SHORT_CHANNEL[c] ?? c)) : "Not sure yet";
+      const short = (c: PaymentChannel) => (isApps(a) && c === "card_processor" ? "Own site" : isApps(a) && c === "transfer" ? "Invoices" : SHORT_CHANNEL[c] ?? c);
+      return channels.length ? joinList(channels.map(short)) : "Not sure yet";
     }
     case "tax_setup":
     case "tax_income":

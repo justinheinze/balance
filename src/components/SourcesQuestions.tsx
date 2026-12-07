@@ -1,7 +1,9 @@
 "use client";
 // "How money comes in" questions, shared by onboarding and the sources settings page.
 import { useState } from "react";
-import { BANK_FEED_LABELS, BANK_FEED_MODES, CHANNEL_LABELS, NONE, OTHER, PAYMENT_CHANNELS, UNSURE, type HistoryProgramOption, type SourceOption } from "@/core/sources";
+import {
+  BANK_FEED_LABELS, BANK_FEED_MODES, channelLabel, channelsFor, NONE, OTHER, STORE_COMMISSION_CHOICES, UNSURE, type HistoryProgramOption, type SourceOption,
+} from "@/core/sources";
 
 export interface SourcesDefaults {
   paymentChannels: string[];
@@ -10,6 +12,10 @@ export interface SourcesDefaults {
   bookingPlatformName: string | null;
   bankFeedMode: string | null;
   previousSoftware?: string | null;
+  appStores?: string[];
+  reseller?: string | null;
+  resellerName?: string | null;
+  storeCommissionBps?: number | null;
 }
 
 function Pick({ name, legend, help, options, current, otherLabel }: {
@@ -38,34 +44,92 @@ function Pick({ name, legend, help, options, current, otherLabel }: {
   );
 }
 
-export function SourcesQuestions({ choices, defaults, disabled }: {
-  choices: { cardProcessors: SourceOption[]; bookingPlatforms: SourceOption[]; bankFeeds: SourceOption[]; historyPrograms?: HistoryProgramOption[] };
+export function SourcesQuestions({ choices, defaults, disabled, businessType = null }: {
+  choices: {
+    cardProcessors: SourceOption[]; bookingPlatforms: SourceOption[]; bankFeeds: SourceOption[];
+    appStores?: SourceOption[]; resellers?: SourceOption[]; historyPrograms?: HistoryProgramOption[];
+  };
   defaults?: SourcesDefaults;
   disabled?: boolean;
+  businessType?: string | null;
 }) {
+  const apps = businessType === "software";
+  // A channel saved earlier stays listed, so changing type never hides an answer.
+  const offered = [...channelsFor(businessType), ...(defaults?.paymentChannels ?? []).filter((c) => !channelsFor(businessType).includes(c as never))] as ReturnType<typeof channelsFor>;
   const [channels, setChannels] = useState<string[]>(defaults?.paymentChannels ?? []);
   const [booking, setBooking] = useState<string | null>(defaults?.bookingPlatform ?? null);
+  const [reseller, setReseller] = useState<string | null>(defaults?.reseller ?? null);
   const toggle = (c: string, on: boolean) => setChannels((cs) => (on ? [...cs, c] : cs.filter((x) => x !== c)));
   return (
     <div onChange={(e) => {
       const t = e.target as HTMLInputElement;
       if (t.name === "sources.bookingPlatform") setBooking(t.value);
+      if (t.name === "sources.reseller") setReseller(t.value);
     }}>
       <fieldset disabled={disabled}>
-        <legend>How do clients pay you?</legend>
+        <legend>{apps ? "Where do customers buy?" : "How do clients pay you?"}</legend>
         <p className="hint">Pick all that apply. This decides what balance connects to and which screens you see.</p>
         <div className="options">
-          {PAYMENT_CHANNELS.map((c) => (
+          {offered.map((c) => (
             <label className="choice" key={c}>
               <input type="checkbox" name="sources.paymentChannels" value={c} checked={channels.includes(c)}
-                onChange={(e) => toggle(c, e.target.checked)} /> {CHANNEL_LABELS[c]}
+                onChange={(e) => toggle(c, e.target.checked)} /> {channelLabel(c, businessType)}
             </label>
           ))}
         </div>
       </fieldset>
 
+      {channels.includes("app_store") && (
+        <>
+          <fieldset disabled={disabled}>
+            <legend>Which app stores do you sell in?</legend>
+            <p className="hint">balance reads each month's sales, the store's commission and its deposit.</p>
+            <div className="options">
+              {(choices.appStores ?? []).map((o) => (
+                <label className="choice" key={o.key}>
+                  <input type="checkbox" name="sources.appStores" value={o.key} defaultChecked={defaults?.appStores?.includes(o.key)} />
+                  <span>{o.label}<span className="hint block">{o.description}</span></span>
+                </label>
+              ))}
+              <label className="choice">
+                <input type="checkbox" name="sources.appStores" value={OTHER} defaultChecked={defaults?.appStores?.includes(OTHER)} />
+                <span>{choices.appStores?.length ? "Another store" : "A store"}<span className="hint block">You'll import its monthly financial reports.</span></span>
+              </label>
+            </div>
+          </fieldset>
+          <fieldset disabled={disabled}>
+            <legend>What commission do the stores take?</legend>
+            <p className="hint">The rate splits what customers paid, less what you earned, into commission and the tax the store kept.</p>
+            <div className="options">
+              {STORE_COMMISSION_CHOICES.map((c) => (
+                <label className="choice" key={c.value}>
+                  <input type="radio" name="sources.storeCommission" value={c.value} defaultChecked={String(defaults?.storeCommissionBps ?? "") === c.value} /> {c.label}
+                </label>
+              ))}
+              <label className="choice">
+                <input type="radio" name="sources.storeCommission" value={UNSURE} defaultChecked={defaults?.storeCommissionBps == null} /> Not sure yet
+              </label>
+            </div>
+          </fieldset>
+        </>
+      )}
+
+      {channels.includes("reseller") && (
+        <>
+          <Pick name="sources.reseller" legend="Which reseller sells for you?" current={reseller}
+            help="A reseller is the seller of record: it collects the sales tax, takes a fee and pays you the rest."
+            options={choices.resellers ?? []} otherLabel="It's not listed" />
+          {reseller === OTHER && (
+            <>
+              <label htmlFor="resellerName">What is it called?</label>
+              <input id="resellerName" name="sources.resellerName" maxLength={60} defaultValue={defaults?.resellerName ?? ""} />
+            </>
+          )}
+        </>
+      )}
+
       {channels.includes("card_processor") && (
-        <Pick name="sources.cardProcessor" legend="Which card processor do you use?" current={defaults?.cardProcessor ?? null}
+        <Pick name="sources.cardProcessor" legend={apps ? "Which payment processor does your site use?" : "Which card processor do you use?"} current={defaults?.cardProcessor ?? null}
           help="balance reads payments, refunds, fees and deposits from it. It never sees card numbers."
           options={choices.cardProcessors} otherLabel="Another one" />
       )}

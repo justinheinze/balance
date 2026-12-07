@@ -31,9 +31,7 @@ describe("app businesses", () => {
     expect(headingTerms(t)).toEqual({ Person: "Contractor", People: "Contractors" });
   });
 
-  it("isn't offered in onboarding until onboarding asks app questions", () => {
-    expect(BUSINESS_TYPES).toContain("software");
-    expect(OFFERED_BUSINESS_TYPES).not.toContain("software");
-    expect(OFFERED_BUSINESS_TYPES).toEqual(["wellness", "hair", "beauty", "fitness", "other"]);
+  it("is offered in onboarding", () => {
+    expect(OFFERED_BUSINESS_TYPES).toContain("software");
   });
 });

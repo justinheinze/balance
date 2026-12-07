@@ -128,7 +128,10 @@ export interface WebhookResult {
 /** How a source is offered in onboarding and on the connections screen. */
 export interface SourceSetup {
   /** What job the source does for the business. */
-  kind: "card_processor" | "booking_platform" | "bank_feed";
+  // app_store: sells on the business's behalf and pays out monthly, net of
+  // its commission and the tax it collected. reseller: a merchant of record
+  // on the business's own site, which does the same per payout.
+  kind: "card_processor" | "booking_platform" | "bank_feed" | "app_store" | "reseller";
   /** One sentence shown under the name. */
   description: string;
   /** Environment variables the server needs before this source can be connected. */
