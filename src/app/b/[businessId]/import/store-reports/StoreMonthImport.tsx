@@ -8,15 +8,18 @@ const RATES: [number, string][] = [
   [3000, "30%, the standard rate"],
 ];
 
-export function StoreMonthImport({ businessId, currency, stores, commissionBps, fileTypes }: {
+export function StoreMonthImport({ businessId, currency, stores, commissionBps, fileTypes, waiting }: {
   businessId: string;
   currency: string;
   stores: { key: string; label: string }[];
   /** The rate from onboarding or the last import, if known. */
   commissionBps: number | null;
   fileTypes: string[];
+  /** Months the automatic feed downloaded that need only the payments file. */
+  waiting: { id: string; adapterKey: string; label: string; waitingFor: string }[];
 }) {
-  const [store, setStore] = useState(stores[0]?.key ?? "");
+  const [finishing, setFinishing] = useState(waiting[0]?.id ?? "");
+  const [store, setStore] = useState(waiting[0]?.adapterKey ?? stores[0]?.key ?? "");
   const [files, setFiles] = useState<File[]>([]);
   const [rate, setRate] = useState(commissionBps ?? 1500);
   const [depositOn, setDepositOn] = useState("");
@@ -30,6 +33,7 @@ export function StoreMonthImport({ businessId, currency, stores, commissionBps, 
     f.set("adapterKey", store);
     f.set("commissionBps", String(rate));
     f.set("depositOn", depositOn);
+    if (finishing) f.set("waiting", finishing);
     return f;
   }
   const changed = () => setState({});
@@ -37,7 +41,21 @@ export function StoreMonthImport({ businessId, currency, stores, commissionBps, 
   return (
     <section className="card">
       <h2>Bring in a month</h2>
-      {stores.length > 1 && (
+      {waiting.length > 0 && (
+        <fieldset>
+          <legend>Months waiting for the payments file</legend>
+          {waiting.map((w) => (
+            <label key={w.id} className="choice">
+              <input type="radio" name="waiting" checked={finishing === w.id} onChange={() => { setFinishing(w.id); setStore(w.adapterKey); changed(); }} />
+              {" "}{w.label}. <span className="hint">{w.waitingFor}</span>
+            </label>
+          ))}
+          <label className="choice">
+            <input type="radio" name="waiting" checked={finishing === ""} onChange={() => { setFinishing(""); changed(); }} /> A different month
+          </label>
+        </fieldset>
+      )}
+      {stores.length > 1 && !finishing && (
         <label>
           Store
           <select value={store} onChange={(e) => { setStore(e.target.value); changed(); }}>
@@ -46,9 +64,13 @@ export function StoreMonthImport({ businessId, currency, stores, commissionBps, 
         </label>
       )}
       <label>
-        The month&apos;s files
+        {finishing ? "The payments file" : <>The month&apos;s files</>}
         <input type="file" multiple accept={fileTypes.join(",")} onChange={(e) => { setFiles(Array.from(e.target.files ?? [])); changed(); }} />
-        <span className="hint">Add the financial reports and the payments file together. Zipped and .gz downloads are fine.</span>
+        <span className="hint">
+          {finishing
+            ? "Add only that month's payments file (financial_report.csv). The report itself was already downloaded."
+            : "Add the financial reports and the payments file together. Zipped and .gz downloads are fine."}
+        </span>
       </label>
       <fieldset>
         <legend>The store&apos;s commission</legend>

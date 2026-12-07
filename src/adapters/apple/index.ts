@@ -5,52 +5,179 @@
 // keyed by the month's last day, so bringing the same month in twice adds
 // nothing. normalize() turns it into a payment per product, its returns, the
 // store's commission and the tax it kept, and the deposit (normalize.ts).
-// The automatic feed (App Store Connect API, a team key) comes later.
+// The automatic feed (api.ts, a team API key entered on Money sources)
+// downloads each closed month's report. A month with sales only in the
+// business's currency is recorded with a guessed deposit date. A month with
+// other currencies waits, stored as is, until the payments file (which has
+// the exchange rates) is brought in on the Store reports page.
 
+import { DateTime } from "luxon";
 import { z } from "zod";
 import type { Adapter, Connection, RawEvent, RawEventInput, UploadedFile, BusinessContext } from "@/core/adapter";
 import { AdapterInputError } from "@/core/adapter";
-import { buildMonth, StoreMonth } from "./reports";
+import { checkKeys, financialReport, type AppleKeys } from "./api";
+import { buildMonth, isReportFile, readReport, StoreMonth } from "./reports";
 import { normalizeStoreMonth } from "./normalize";
 
 const KEY = "apple_app_store";
 const LABEL = "Apple";
+/** Apple pays within 45 days of the fiscal month's end, usually about a month after. */
+const DEPOSIT_GUESS_DAYS = 33;
+/** A month still has no report this long after it ends: it had no sales. */
+const NO_REPORT_AFTER_DAYS = 45;
+const MONTHS_PER_SYNC = 14;
+const MAX_WAITING_BYTES = 4 * 1024 * 1024;
 
 const Answers = z.object({
   commissionBps: z.number().int().min(0).max(5000),
   depositOn: z.iso.date(),
 });
 
-export const appleAdapter: Adapter = {
-  key: KEY,
-  displayName: "Apple App Store",
-  capabilities: ["payments", "refunds", "fees", "payouts"],
-  storeReports: {
-    description: "Import each month's financial reports and payments file from App Store Connect.",
-    howToDownload:
-      "In App Store Connect, open Payments and Financial Reports. Pick the month, download the financial reports for all regions (a .txt file per region, or one file), " +
-      "then use Download on the payments page to get financial_report.csv. Bring them in together, one month at a time.",
-    fileTypes: [".txt", ".csv", ".gz", ".zip"],
-  },
+const Month = z.string().regex(/^\d{4}-\d{2}$/);
+const FeedSettings = z.object({
+  commissionBps: z.number().int().min(0).max(5000).default(1500),
+  currency: z.string().regex(/^[A-Z]{3}$/),
+  startMonth: Month,
+});
+const Cursor = z.object({ through: Month });
+const Keys = z.object({ issuerId: z.string(), keyId: z.string(), privateKey: z.string(), vendorNumber: z.string() });
 
-  async connect() {
-    throw new AdapterInputError("The App Store can't be connected yet. Import its monthly reports instead.");
-  },
-  async sync(_connection: Connection, cursor: unknown) {
-    return { events: [], nextCursor: cursor };
-  },
-  async disconnect() {},
+/**
+ * A month the feed downloaded that has sales in other currencies. It waits
+ * for the payments file, which has the exchange rates; bringing that in on
+ * the Store reports page records the month (resolvedBy) from these files.
+ */
+export const WaitingMonth = z.object({
+  version: z.literal(1),
+  waitingFor: z.string(),
+  label: z.string(),
+  periodStart: z.iso.date(),
+  periodEnd: z.iso.date(),
+  currencies: z.array(z.string()),
+  resolvedBy: z.string(),
+  files: z.array(z.object({ name: z.string(), text: z.string() })).min(1),
+});
+export type WaitingMonth = z.infer<typeof WaitingMonth>;
 
-  async parseFiles(files: UploadedFile[], connection: Connection, business: BusinessContext): Promise<RawEventInput[]> {
-    const a = Answers.safeParse(connection.settings);
-    if (!a.success) throw new AdapterInputError("Choose the commission rate and the date the deposit reached your bank.");
-    const month = buildMonth(files, { businessCurrency: business.currency, ...a.data });
-    return [{ source: KEY, externalId: `month:${month.periodEnd}`, payload: month }];
-  },
+const monthOf = (d: DateTime) => d.toFormat("yyyy-MM");
+const parseMonth = (m: string) => DateTime.fromFormat(m, "yyyy-MM", { zone: "utc" });
 
-  normalize(raw: RawEvent) {
-    const parsed = StoreMonth.safeParse(raw.payload);
-    if (!parsed.success) throw new AdapterInputError("This store month couldn't be read", z.treeifyError(parsed.error));
-    return normalizeStoreMonth(parsed.data, LABEL);
-  },
-};
+export interface AppleDeps {
+  fetch: typeof fetch;
+  now?: () => Date;
+}
+
+export function createAppleAdapter(deps: AppleDeps): Adapter {
+  const now = deps.now ?? (() => new Date());
+
+  /** The event for one downloaded month, or null when the report has no rows. */
+  function eventFor(text: string, month: string, s: z.infer<typeof FeedSettings>): RawEventInput | null {
+    const file: UploadedFile = { name: `${month} all regions.txt`, text };
+    if (!isReportFile(text)) throw new Error(`The App Store's report for ${month} wasn't in the expected format.`);
+    const rows = readReport(file);
+    if (rows.length === 0) return null;
+    const end = rows[0]!.end;
+    const resolvedBy = `month:${end}`;
+    const foreign = [...new Set(rows.map((r) => r.partnerCurrency))].filter((c) => c !== s.currency).sort();
+    if (foreign.length === 0) {
+      const depositOn = DateTime.fromISO(end, { zone: "utc" }).plus({ days: DEPOSIT_GUESS_DAYS }).toISODate()!;
+      const payload = buildMonth([file], { businessCurrency: s.currency, commissionBps: s.commissionBps, depositOn, depositEstimated: true });
+      return { source: KEY, externalId: resolvedBy, payload, skipIfStored: [resolvedBy] };
+    }
+    if (text.length > MAX_WAITING_BYTES) throw new Error(`The App Store's report for ${month} is too large to keep. Bring that month in by hand.`);
+    const start = rows.reduce((a, r) => (r.start < a ? r.start : a), rows[0]!.start);
+    const payload: WaitingMonth = {
+      version: 1,
+      waitingFor: `Sales in ${foreign.join(", ")} need the payments file, which has the exchange rates ${LABEL} used.`,
+      label: `Month ending ${DateTime.fromISO(end).toFormat("LLL d, yyyy")}`,
+      periodStart: start, periodEnd: end, currencies: foreign, resolvedBy, files: [file],
+    };
+    return { source: KEY, externalId: `report:${end}`, payload, skipIfStored: [resolvedBy, `report:${end}`] };
+  }
+
+  return {
+    key: KEY,
+    displayName: "Apple App Store",
+    capabilities: ["payments", "refunds", "fees", "payouts"],
+    setup: {
+      kind: "app_store",
+      description: "Connect a team API key and each month's financial report downloads by itself, or bring in the monthly files.",
+      requiredEnv: [],
+      keyFields: [
+        { name: "issuerId", label: "Issuer ID", hint: "In App Store Connect, open Users and Access, then Integrations, then App Store Connect API. The issuer ID is at the top of Team Keys." },
+        { name: "keyId", label: "Key ID", hint: "Make a team key with the Finance role (Admin works too). Its key ID is shown next to its name." },
+        { name: "privateKey", label: "Private key", hint: "Download the key's .p8 file (Apple lets you download it once), open it in a text editor and paste all of it.", secret: true, multiline: true },
+        { name: "vendorNumber", label: "Vendor number", hint: "Shown at the top of Payments and Financial Reports." },
+      ],
+    },
+    storeReports: {
+      description: "Import each month's financial reports and payments file from App Store Connect.",
+      howToDownload:
+        "In App Store Connect, open Payments and Financial Reports. Pick the month, download the financial reports for all regions (a .txt file per region, or one file), " +
+        "then use Download on the payments page to get financial_report.csv. Bring them in together, one month at a time.",
+      fileTypes: [".txt", ".csv", ".gz", ".zip"],
+    },
+
+    async connect() {
+      throw new AdapterInputError("The App Store connects with an API key. Enter the key on Money sources.");
+    },
+
+    async connectWithKeys(values: Record<string, string>, business: BusinessContext) {
+      const keys = checkKeys(values);
+      const today = DateTime.fromJSDate(now(), { zone: "utc" });
+      // A test call: any answer but a refusal means the key works.
+      await financialReport(deps.fetch, keys, monthOf(today.minus({ months: 1 })), now());
+      return {
+        credentials: keys,
+        externalAccountRef: `vendor:${keys.vendorNumber}`,
+        displayName: "Apple App Store",
+        settings: { currency: business.currency, startMonth: monthOf(today.minus({ months: 12 })) },
+      };
+    },
+
+    async sync(connection: Connection, cursor: unknown) {
+      const keys = Keys.safeParse(connection.credentials);
+      if (!keys.success) throw new AdapterInputError("This connection has no key. Connect it again.");
+      const s = FeedSettings.parse(connection.settings);
+      const today = DateTime.fromJSDate(now(), { zone: "utc" });
+      const lastClosed = monthOf(today.minus({ months: 1 }));
+      const c = Cursor.safeParse(cursor);
+      let through = c.success ? c.data.through : monthOf(parseMonth(s.startMonth).minus({ months: 1 }));
+      const events: RawEventInput[] = [];
+      for (let i = 0; i < MONTHS_PER_SYNC; i++) {
+        const month = monthOf(parseMonth(through).plus({ months: 1 }));
+        if (month > lastClosed) break;
+        const text = await financialReport(deps.fetch, keys.data as AppleKeys, month, now());
+        if (text === null) {
+          // Not out yet: try again tomorrow. Long past: that month had no sales.
+          if (today < parseMonth(month).endOf("month").plus({ days: NO_REPORT_AFTER_DAYS })) break;
+        } else {
+          const e = eventFor(text, month, s);
+          if (e) events.push(e);
+        }
+        through = month;
+      }
+      return { events, nextCursor: { through } };
+    },
+
+    async disconnect() {
+      // The key lives at the store; the owner revokes it there. The stored copy is deleted.
+    },
+
+    async parseFiles(files: UploadedFile[], connection: Connection, business: BusinessContext): Promise<RawEventInput[]> {
+      const a = Answers.safeParse(connection.settings);
+      if (!a.success) throw new AdapterInputError("Choose the commission rate and the date the deposit reached your bank.");
+      const month = buildMonth(files, { businessCurrency: business.currency, ...a.data });
+      return [{ source: KEY, externalId: `month:${month.periodEnd}`, payload: month }];
+    },
+
+    normalize(raw: RawEvent) {
+      if (WaitingMonth.safeParse(raw.payload).success) return [];
+      const parsed = StoreMonth.safeParse(raw.payload);
+      if (!parsed.success) throw new AdapterInputError("This store month couldn't be read", z.treeifyError(parsed.error));
+      return normalizeStoreMonth(parsed.data, LABEL);
+    },
+  };
+}
+
+export const appleAdapter = createAppleAdapter({ fetch: (...a) => fetch(...a) });

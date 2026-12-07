@@ -47,6 +47,8 @@ export const StoreMonth = z.object({
   commissionBps: z.number().int().min(0).max(5000),
   /** True when the payments file came with the reports. */
   hasPayments: z.boolean(),
+  /** True when the month came from the automatic feed, before the deposit: depositOn is a guess. */
+  depositEstimated: z.boolean().optional(),
   products: z.array(z.object({
     id: z.string().min(1).max(120),
     title: z.string().min(1).max(200),
@@ -205,7 +207,7 @@ const emptySide = (): Side => ({ units: 0, customer: 0, partnerSameCurrency: 0, 
 /** Puts one month's files together. Refuses files from different months or a deposit in another currency. */
 export function buildMonth(
   files: UploadedFile[],
-  opts: { businessCurrency: string; commissionBps: number; depositOn: string },
+  opts: { businessCurrency: string; commissionBps: number; depositOn: string; depositEstimated?: boolean },
 ): StoreMonth {
   const reports = files.filter((f) => isReportFile(f.text));
   const payments = files.filter((f) => !isReportFile(f.text) && isPaymentsFile(f.text));
@@ -264,6 +266,7 @@ export function buildMonth(
   return StoreMonth.parse({
     version: 1, periodStart, periodEnd, depositOn: opts.depositOn, depositCurrency: opts.businessCurrency,
     commissionBps: opts.commissionBps, hasPayments: payments.length > 0,
+    ...(opts.depositEstimated ? { depositEstimated: true } : {}),
     products: [...products.values()].sort((a, b) => a.id.localeCompare(b.id)),
     currencies: currencies.sort((a, b) => a.currency.localeCompare(b.currency)),
   });

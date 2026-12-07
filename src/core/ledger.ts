@@ -110,6 +110,16 @@ export class Ledger {
       const ctx = { ...(await this.businessContext(db, actor)), connection };
       const result: IngestResult = { inserted: 0, duplicates: 0, retried: 0, failed: [], records: [] };
       for (const input of inputs) {
+        if (input.skipIfStored?.length) {
+          const stored = await db.query(
+            "SELECT 1 FROM raw_events WHERE business_id = $1 AND source = $2 AND external_id = ANY($3) LIMIT 1",
+            [actor.businessId, input.source, [...input.skipIfStored]],
+          );
+          if (stored.rows[0]) {
+            result.duplicates++;
+            continue;
+          }
+        }
         const { rows } = await db.query(
           `INSERT INTO raw_events (business_id, connection_id, source, external_id, payload, received_by)
            VALUES ($1, $2, $3, $4, $5, $6)

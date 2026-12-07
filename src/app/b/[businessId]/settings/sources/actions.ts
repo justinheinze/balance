@@ -3,8 +3,8 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { getAdapter } from "@/adapters/registry";
-import { AdapterInputError } from "@/core/adapter";
-import { ConnectionError, disconnect, finishConnect, startConnect, syncConnection } from "@/core/connections";
+import { AdapterInputError, NeedsReauthError } from "@/core/adapter";
+import { ConnectionError, connectWithKeys, disconnect, finishConnect, startConnect, syncConnection } from "@/core/connections";
 import { can } from "@/core/roles";
 import { toProfileColumns } from "@/core/sources";
 import { ledger } from "@/lib/db";
@@ -55,6 +55,37 @@ export async function connectSource(businessId: string, adapterKey: string) {
   }
   (await cookies()).set(CONNECT_COOKIE, businessId, { httpOnly: true, secure: true, sameSite: "lax", maxAge: 60 * 30, path: "/api/connect" });
   redirect(url);
+}
+
+/** For sources connected with keys made at the source: checks them, stores them encrypted, and runs the first sync. */
+export async function connectKeys(businessId: string, adapterKey: string, form: FormData) {
+  const m = await requireMembership(businessId);
+  if (!can(m.role, "manageConnections") || !KEY.test(adapterKey)) return;
+  let connectionId: string;
+  try {
+    const adapter = getAdapter(adapterKey);
+    const values: Record<string, string> = {};
+    for (const f of adapter.setup?.keyFields ?? []) values[f.name] = String(form.get(f.name) ?? "");
+    connectionId = await ledger.tx(m.actor, async (db) => {
+      // Keep the commission rate last used for this store, else the one from onboarding.
+      const { rows } = await db.query(
+        `SELECT coalesce(
+            (SELECT (settings->>'commissionBps')::int FROM connections WHERE business_id = $1 AND adapter_key = $2 AND settings ? 'commissionBps'
+              ORDER BY updated_at DESC NULLS LAST LIMIT 1),
+            (SELECT store_commission_bps FROM business_profiles WHERE business_id = $1)) AS bps`,
+        [businessId, adapter.key],
+      );
+      const settings = adapter.setup?.kind === "app_store" ? { commissionBps: rows[0]?.bps ?? 1500 } : {};
+      return connectWithKeys(db, secretKeys(), adapter, await ledger.businessContext(db, m.actor), values, settings);
+    });
+  } catch (e) {
+    redirect(page(businessId, "error=" + encodeURIComponent(e instanceof NeedsReauthError
+      ? "Those keys weren't accepted. Check the IDs and paste the private key again."
+      : msg(e, "Couldn't connect with those keys. Check them and try again."))));
+  }
+  await syncConnection(feedDeps(businessId), m.actor, connectionId).catch(() => {});
+  revalidatePath(`/b/${businessId}`, "layout");
+  redirect(page(businessId, `connected=${connectionId}`));
 }
 
 /** For sources whose sign-in page may not send the owner back: check whether it finished. */

@@ -9,7 +9,9 @@ import { planFor, PROFILE_SOURCE_COLUMNS, sourceChoices } from "@/lib/sources";
 import { PageHeader } from "@/components/ui";
 import { SourcesQuestions } from "@/components/SourcesQuestions";
 import { isDemoBusiness } from "@/core/demo";
-import { connectSource, disconnectSource, finishPending, saveSourceAnswers, syncNow } from "./actions";
+import { getAdapter } from "@/adapters/registry";
+import type { KeyField } from "@/core/adapter";
+import { connectKeys, connectSource, disconnectSource, finishPending, saveSourceAnswers, syncNow } from "./actions";
 
 interface ConnectionRow {
   id: string; adapter_key: string; display_name: string; status: string;
@@ -42,7 +44,36 @@ export default async function Sources({ params, searchParams }: {
   }));
   const plan = planFor(profile);
   const choices = sourceChoices();
-  const ready = new Set([...choices.cardProcessors, ...choices.bookingPlatforms, ...choices.bankFeeds].filter((o) => o.available).map((o) => o.key));
+  const ready = new Set(
+    [...choices.cardProcessors, ...choices.bookingPlatforms, ...choices.bankFeeds, ...choices.appStores, ...choices.resellers]
+      .filter((o) => o.available).map((o) => o.key),
+  );
+  const keyFields = (adapterKey: string): readonly KeyField[] | undefined => {
+    try {
+      return getAdapter(adapterKey).setup?.keyFields;
+    } catch {
+      return undefined;
+    }
+  };
+  // Sources connected with keys made at the source: a form instead of a sign-in button.
+  const keyForm = (adapterKey: string, label: string, fields: readonly KeyField[], again = false) => (
+    <details className="key-connect" open={again || undefined}>
+      <summary className="button primary"><PlugZap size={18} aria-hidden />{again ? `Enter new keys for ${label}` : `Connect ${label}`}</summary>
+      <form action={connectKeys.bind(null, businessId, adapterKey)} autoComplete="off">
+        {fields.map((f) => (
+          <label key={f.name}>
+            {f.label}
+            {f.multiline
+              ? <textarea name={f.name} rows={5} required spellCheck={false} autoComplete="off" className="mono" />
+              : <input name={f.name} type={f.secret ? "password" : "text"} required spellCheck={false} autoComplete="off" />}
+            {f.hint && <span className="hint">{f.hint}</span>}
+          </label>
+        ))}
+        <p className="hint">The keys are checked with a test call, then kept encrypted. They&apos;re never shown again.</p>
+        <div className="submit-bar"><button className="primary" type="submit">Check and connect</button></div>
+      </form>
+    </details>
+  );
   const owner = can(m.role, "manageConnections");
   const canSync = can(m.role, "syncConnections");
   const base = `/b/${businessId}`;
@@ -67,7 +98,7 @@ export default async function Sources({ params, searchParams }: {
         {c.status === "pending" && owner && (
           <form action={finishPending.bind(null, businessId, c.id)}><button className="small primary" type="submit">I've finished signing in</button></form>
         )}
-        {c.status === "needs_reauth" && owner && (
+        {c.status === "needs_reauth" && owner && !keyFields(c.adapter_key) && (
           <form action={connectSource.bind(null, businessId, c.adapter_key)}><button className="small primary" type="submit"><PlugZap size={16} aria-hidden />Reconnect</button></form>
         )}
         {owner && (
@@ -88,10 +119,11 @@ export default async function Sources({ params, searchParams }: {
           <div className="grow">
             <strong>{s.label}</strong>
             {mine.map(connectionCard)}
+            {owner && mine.some((c) => c.status === "needs_reauth") && keyFields(s.adapterKey) && keyForm(s.adapterKey, s.label, keyFields(s.adapterKey)!, true)}
             {mine.length === 0 && (
               ready.has(s.adapterKey)
                 ? owner
-                  ? <form action={connectSource.bind(null, businessId, s.adapterKey)}><button className="primary" type="submit"><PlugZap size={18} aria-hidden />Connect {s.label}</button></form>
+                  ? keyFields(s.adapterKey) ? keyForm(s.adapterKey, s.label, keyFields(s.adapterKey)!) : <form action={connectSource.bind(null, businessId, s.adapterKey)}><button className="primary" type="submit"><PlugZap size={18} aria-hidden />Connect {s.label}</button></form>
                   : <p className="hint">An owner can connect this.</p>
                 : <p className="notice">Balance isn't set up to connect to {s.label} yet. Until it is, import its export files from <Link href={`${base}/import`}>Import</Link>.</p>
             )}

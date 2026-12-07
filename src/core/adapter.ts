@@ -18,6 +18,13 @@ export interface RawEventInput {
   source: string; // e.g. "manual", "csv"; lowercase, matches raw_events.source
   externalId: string;
   payload: unknown; // stored unchanged (JSON)
+  /**
+   * External ids (same source) that, when any is already stored for the
+   * business, mean this event is skipped. For feeds that must never replace
+   * what the owner brought in by hand (an estimated month after a real one).
+   * Not stored.
+   */
+  skipIfStored?: readonly string[];
 }
 
 /** A stored raw event, as handed to normalize(). */
@@ -136,6 +143,22 @@ export interface SourceSetup {
   description: string;
   /** Environment variables the server needs before this source can be connected. */
   requiredEnv: readonly string[];
+  /**
+   * For sources connected with keys the owner makes at the source (no sign-in
+   * page): the fields to ask for. The values go to connectWithKeys and are
+   * stored encrypted like any other credentials.
+   */
+  keyFields?: readonly KeyField[];
+}
+
+export interface KeyField {
+  name: string;
+  label: string;
+  hint?: string;
+  /** Hidden as it's typed, and never shown again. */
+  secret?: boolean;
+  /** A pasted file, such as a private key. */
+  multiline?: boolean;
 }
 
 /** A program whose files an adapter can bring in, offered in onboarding. */
@@ -205,6 +228,12 @@ export interface Adapter {
    * query parameters and the pending values connect() returned. Optional.
    */
   finishConnect?(params: Record<string, string>, pending: unknown, business: BusinessContext): Promise<FinishConnectResult>;
+  /**
+   * For sources with setup.keyFields: checks the keys work (a test call) and
+   * returns what to store, as finishConnect does. Throws AdapterInputError
+   * with plain words when they don't.
+   */
+  connectWithKeys?(values: Record<string, string>, business: BusinessContext): Promise<FinishConnectResult>;
   /** Raw events since the cursor, plus the next cursor. Safe to run twice. */
   sync(connection: Connection, cursor: unknown): Promise<SyncResult>;
   /**

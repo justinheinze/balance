@@ -130,7 +130,8 @@ export function normalizeStoreMonth(m: StoreMonth, label: string): CanonicalReco
         reviews.push(`${label} kept ${rest > 0 ? "" : "back "}an extra amount this month beyond its commission (tax withheld or an adjustment). Check the month on its payments page and ask your preparer where it belongs.`);
     }
   }
-  if (!m.hasPayments) reviews.push("Brought in without the payments file, so the deposit is the month's earnings. Check it against the bank.");
+  if (m.depositEstimated) reviews.push(`Downloaded from ${label} before the deposit, so its date is a guess. Match it to the bank line when it arrives.`);
+  else if (!m.hasPayments) reviews.push("Brought in without the payments file, so the deposit is the month's earnings. Check it against the bank.");
 
   const gross = payments.reduce((t, p) => t + p.grossMinor, 0);
   // Every product's returns, including any with no sale to go against.

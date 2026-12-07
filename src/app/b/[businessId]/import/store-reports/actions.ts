@@ -66,11 +66,31 @@ async function read(businessId: string, form: FormData) {
     total += f.size;
     files.push(...unpack(f.name, new Uint8Array(await f.arrayBuffer())));
   }
+  const waiting = String(form.get("waiting") ?? "");
+  if (waiting) {
+    if (!/^[0-9a-f-]{36}$/.test(waiting)) throw new UserError("Choose the month again.");
+    if (files.length === 0) throw new UserError("Add the month's payments file.");
+    files.unshift(...(await waitingFiles(m.actor, adapter.key, waiting)));
+  }
   if (files.length === 0) throw new UserError("Choose the month's report files first.");
   if (total > MAX_TOTAL_BYTES) throw new UserError("Upload up to 11 MB at a time.");
   const answers = Answers.safeParse({ commissionBps: form.get("commissionBps"), depositOn: form.get("depositOn") });
   if (!answers.success) throw new UserError(answers.error.issues[0]?.message ?? "Choose the commission rate and the deposit date.");
   return { m, adapter, files, answers: answers.data };
+}
+
+const StoredFiles = z.object({ files: z.array(z.object({ name: z.string(), text: z.string() })).min(1) });
+
+/** The files the automatic feed kept for a month that's waiting for its payments file. */
+async function waitingFiles(actor: Actor, source: string, rawEventId: string): Promise<UploadedFile[]> {
+  const row = await ledger.tx(actor, async (db) =>
+    (await db.query("SELECT payload FROM raw_events WHERE id = $1 AND business_id = $2 AND source = $3 AND payload ? 'waitingFor'", [
+      rawEventId, actor.businessId, source,
+    ])).rows[0],
+  );
+  const stored = StoredFiles.safeParse(row?.payload);
+  if (!stored.success) throw new UserError("That month isn't waiting any more. Reload the page.");
+  return stored.data.files;
 }
 
 /** The business's connection for this store, made on first use. Keeps the commission rate for next time. */
