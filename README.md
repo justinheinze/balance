@@ -382,7 +382,9 @@ people use the app; existing samples keep working and can still be deleted.
 - `pnpm test` with `TEST_DATABASE_URL` and `TEST_APP_DATABASE_URL`: unit, adapter contract and report tests.
 - CI runs both against Postgres 16 on every pull request.
 
-## Security and support
+## Contributing, security and support
+
+Want to help? See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Found a security problem? Please report it privately; see [SECURITY.md](SECURITY.md).
 
