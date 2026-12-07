@@ -9,12 +9,12 @@ import { createContext, useActionState, useContext, useEffect, useRef, useState 
 import { ArrowLeft, ArrowRight, Check, ChevronRight } from "lucide-react";
 import { ASK, ESTIMATE_PERIOD_CHOICES, GIFT_CARD_TRACKING, SALES_TAX_FILING, TAX_QUESTIONS, TAXABLE_DEFAULTS, type TaxSettingKey } from "@/core/onboarding";
 import {
-  briefSection, countForPreparer, ONBOARDING_STEPS, TAX_LATER, teamChoices, termsFor, visibleSections, visibleSteps, type Answers, type OnboardingStep, type SectionId,
+  briefSection, countForPreparer, isApps, ONBOARDING_STEPS, TAX_LATER, teamChoices, termsFor, visibleSections, visibleSteps, type Answers, type OnboardingStep, type SectionId,
 } from "@/core/onboarding-steps";
 import { BUSINESS_TYPE_INFO, OFFERED_BUSINESS_TYPES } from "@/core/business-types";
 import { WORK_LOCATION_LABELS, WORK_LOCATIONS } from "@/core/home-mileage";
 import { AI_FEATURE_KEYS, AI_FEATURES } from "@/core/assist";
-import { BANK_FEED_LABELS, BANK_FEED_MODES, CHANNEL_LABELS, NONE, OTHER, PAYMENT_CHANNELS, UNSURE, type SourceOption } from "@/core/sources";
+import { BANK_FEED_LABELS, BANK_FEED_MODES, channelLabel, channelsFor, NONE, OTHER, STORE_COMMISSION_CHOICES, UNSURE, type SourceOption } from "@/core/sources";
 import { BrandMark } from "@/components/ui";
 import type { SourceChoices } from "@/lib/sources";
 import { createBusiness } from "./actions";
@@ -68,6 +68,13 @@ function Options({ name, choices, checked, many = false, required = false }: {
     </div>
   );
 }
+
+/** Where an app business works. It has no clients' homes to drive to. */
+const APP_WORK_LOCATIONS: Choice[] = [
+  { value: "home", label: "At home" },
+  { value: "own_space", label: "An office of my own" },
+  { value: "rented_space", label: "Coworking or a shared office" },
+];
 
 const sourceChoices = (options: SourceOption[], otherLabel: string): Choice[] => [
   ...options.map((o) => ({ value: o.key, label: o.label })),
@@ -163,6 +170,8 @@ export function OnboardingForm({ defaultTimeZone, sources, demoMode = false }: {
   };
 
   const terms = termsFor(answers);
+  const apps = isApps(answers);
+  const businessType = typeof answers.businessType === "string" ? answers.businessType : undefined;
   const forPreparer = countForPreparer(answers);
   const sectionIndex = step.section ? sections.findIndex((s) => s.id === step.section) : -1;
   const progress = step.id === "welcome" ? 0 : step.section ? index / (steps.length - 1) : 1;
@@ -204,7 +213,9 @@ export function OnboardingForm({ defaultTimeZone, sources, demoMode = false }: {
         </Screen>
 
         <Screen id="work_locations">
-          <Options name="workLocations" many choices={WORK_LOCATIONS.map((w) => ({ value: w, label: WORK_LOCATION_LABELS[w].label }))} />
+          {/* Keyed by kind of business, so switching types starts the list fresh. */}
+          <Options key={apps ? "apps" : "appointments"} name="workLocations" many
+            choices={apps ? APP_WORK_LOCATIONS : WORK_LOCATIONS.map((w) => ({ value: w, label: WORK_LOCATION_LABELS[w].label }))} />
         </Screen>
 
         <Screen id="retail"><Options name="profile.sells_retail" required checked="unsure" choices={YES_NO} /></Screen>
@@ -227,11 +238,28 @@ export function OnboardingForm({ defaultTimeZone, sources, demoMode = false }: {
         <Screen id="sales_tax_taxable"><Options name="taxableDefault" checked="none" choices={TAXABLE_DEFAULTS} /></Screen>
 
         <Screen id="team">
-          <Options name="profile.practitioner_arrangement" required checked="unsure" choices={teamChoices(terms).map(([value, label]) => ({ value, label }))} />
+          <Options name="profile.practitioner_arrangement" required checked="unsure" choices={teamChoices(terms, apps).map(([value, label]) => ({ value, label }))} />
         </Screen>
 
         <Screen id="channels">
-          <Options name="sources.paymentChannels" many choices={PAYMENT_CHANNELS.map((c) => ({ value: c, label: CHANNEL_LABELS[c] }))} />
+          <Options key={apps ? "apps" : "appointments"} name="sources.paymentChannels" many
+            choices={channelsFor(businessType).map((c) => ({ value: c, label: channelLabel(c, businessType) }))} />
+        </Screen>
+        <Screen id="app_stores">
+          <Options name="sources.appStores" many choices={[
+            ...sources.appStores.map((o) => ({ value: o.key, label: o.label })),
+            { value: OTHER, label: sources.appStores.length ? "Another store (import its reports)" : "A store (import its monthly reports)" },
+          ]} />
+        </Screen>
+        <Screen id="store_commission">
+          <Options name="sources.storeCommission" checked={UNSURE} choices={[...STORE_COMMISSION_CHOICES, { value: UNSURE, label: "Not sure yet" }]} />
+        </Screen>
+        <Screen id="reseller">
+          <Options name="sources.reseller" checked={UNSURE} choices={sourceChoices(sources.resellers, "It's not listed")} />
+          <fieldset className="reveal" hidden={answers["sources.reseller"] !== OTHER} disabled={answers["sources.reseller"] !== OTHER}>
+            <label htmlFor="resellerName">What is it called?</label>
+            <input id="resellerName" name="sources.resellerName" maxLength={60} />
+          </fieldset>
         </Screen>
         <Screen id="card_processor">
           <Options name="sources.cardProcessor" checked={UNSURE} choices={sourceChoices(sources.cardProcessors, "Another one")} />
@@ -314,7 +342,8 @@ export function OnboardingForm({ defaultTimeZone, sources, demoMode = false }: {
               for each and lists them in Tax settings, ready to print.
             </p>
           )}
-          {demoMode && (
+          {/* App businesses get sample books of their own with the store import. */}
+          {demoMode && !apps && (
             <div className="options">
               <label className="choice">
                 <input type="checkbox" name="demo" defaultChecked />

@@ -62,12 +62,8 @@ export const BUSINESS_TYPE_INFO: Record<BusinessType, BusinessTypeInfo> = {
   },
 };
 
-/**
- * Types onboarding offers. An app business joins once onboarding asks the
- * questions that fit it (where customers buy, store commission) and skips
- * the front-desk ones.
- */
-export const OFFERED_BUSINESS_TYPES: readonly BusinessType[] = BUSINESS_TYPES.filter((t) => t !== "software");
+/** Types onboarding offers: all of them. */
+export const OFFERED_BUSINESS_TYPES: readonly BusinessType[] = BUSINESS_TYPES;
 
 export function isBusinessType(v: unknown): v is BusinessType {
   return typeof v === "string" && (BUSINESS_TYPES as readonly string[]).includes(v);

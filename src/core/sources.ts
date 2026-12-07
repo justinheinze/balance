@@ -9,7 +9,7 @@
 import { z } from "zod";
 import type { Adapter, SourceSetup } from "./adapter";
 
-export const PAYMENT_CHANNELS = ["card_processor", "booking_platform", "cash", "check", "transfer"] as const;
+export const PAYMENT_CHANNELS = ["card_processor", "booking_platform", "cash", "check", "transfer", "app_store", "reseller"] as const;
 export type PaymentChannel = (typeof PAYMENT_CHANNELS)[number];
 
 export const CHANNEL_LABELS: Record<PaymentChannel, string> = {
@@ -18,7 +18,38 @@ export const CHANNEL_LABELS: Record<PaymentChannel, string> = {
   cash: "Cash",
   check: "Checks",
   transfer: "Bank transfers or person-to-person payment apps",
+  app_store: "Through an app store",
+  reseller: "On my own site, through a reseller that handles the sales tax",
 };
+
+/** The ways to get paid that onboarding offers, by kind of business. */
+export function channelsFor(businessType: string | null | undefined): PaymentChannel[] {
+  return businessType === "software"
+    ? ["app_store", "reseller", "card_processor", "transfer", "check"]
+    : ["card_processor", "booking_platform", "cash", "check", "transfer"];
+}
+
+/** A channel's label, worded for the kind of business. */
+export function channelLabel(c: PaymentChannel, businessType: string | null | undefined): string {
+  if (businessType === "software") {
+    if (c === "card_processor") return "On my own site, through a payment processor";
+    if (c === "transfer") return "Invoices paid by bank transfer";
+  }
+  return CHANNEL_LABELS[c];
+}
+
+/** Store commission choices, in basis points. Not sure yet = UNSURE. */
+export const STORE_COMMISSION_CHOICES = [
+  { value: "1500", label: "15%, through a small business program or on subscriptions after the first year" },
+  { value: "3000", label: "30%, the standard rate" },
+] as const;
+
+/** Channels where someone else sells for the business and pays out the rest. */
+export const SELLS_FOR_YOU: readonly PaymentChannel[] = ["app_store", "reseller"];
+/** True when the business sells only through stores and resellers, which collect and pay the sales tax. */
+export function onlyThroughStores(channels: readonly string[] | null | undefined): boolean {
+  return !!channels && channels.length > 0 && channels.every((c) => (SELLS_FOR_YOU as readonly string[]).includes(c));
+}
 
 export const BANK_FEED_MODES = ["automatic", "statement_upload", "none"] as const;
 export type BankFeedMode = (typeof BANK_FEED_MODES)[number];
@@ -55,6 +86,11 @@ export const SourcesInput = z
     cardProcessor: adapterChoice.optional(),
     bookingPlatform: adapterChoice.optional(),
     bookingPlatformName: z.string().trim().max(60).optional(),
+    // App stores picked (adapter keys or OTHER). UNSURE or nothing = not answered.
+    appStores: z.array(adapterChoice).max(10).default([]),
+    reseller: adapterChoice.optional(),
+    resellerName: z.string().trim().max(60).optional(),
+    storeCommission: z.enum(["1500", "3000", UNSURE]).default(UNSURE),
     bankFeedMode: z.enum([...BANK_FEED_MODES, UNSURE]),
     // A program key from a history adapter, OTHER, NONE or UNSURE.
     previousSoftware: z.string().regex(/^[a-z][a-z0-9_-]{0,39}$/).default(UNSURE),
@@ -66,6 +102,10 @@ export const SourcesInput = z
     cardProcessor: v.paymentChannels.includes("card_processor") ? v.cardProcessor ?? UNSURE : undefined,
     bookingPlatform: v.paymentChannels.includes("booking_platform") ? v.bookingPlatform ?? UNSURE : undefined,
     bookingPlatformName: v.paymentChannels.includes("booking_platform") && v.bookingPlatform === OTHER ? v.bookingPlatformName || undefined : undefined,
+    appStores: v.paymentChannels.includes("app_store") ? [...new Set(v.appStores.filter((k) => k !== UNSURE))] : [],
+    reseller: v.paymentChannels.includes("reseller") ? v.reseller ?? UNSURE : undefined,
+    resellerName: v.paymentChannels.includes("reseller") && v.reseller === OTHER ? v.resellerName || undefined : undefined,
+    storeCommission: v.paymentChannels.includes("app_store") ? v.storeCommission : UNSURE,
   }));
 export type SourcesInput = z.output<typeof SourcesInput>;
 
@@ -77,6 +117,10 @@ export interface SourcesProfile {
   booking_platform_name: string | null;
   bank_feed_mode: BankFeedMode | null;
   previous_software?: string | null;
+  app_store_keys?: string[] | null;
+  reseller_key?: string | null;
+  reseller_name?: string | null;
+  store_commission_bps?: number | null;
 }
 
 export function toProfileColumns(input: SourcesInput) {
@@ -87,6 +131,10 @@ export function toProfileColumns(input: SourcesInput) {
     booking_platform_name: input.bookingPlatformName ?? null,
     bank_feed_mode: input.bankFeedMode === UNSURE ? null : input.bankFeedMode,
     previous_software: input.previousSoftware === UNSURE ? null : input.previousSoftware,
+    app_store_keys: input.appStores.length ? input.appStores : null,
+    reseller_key: input.reseller && input.reseller !== UNSURE ? input.reseller : null,
+    reseller_name: input.resellerName ?? null,
+    store_commission_bps: input.storeCommission === UNSURE ? null : Number(input.storeCommission),
   };
 }
 
@@ -113,7 +161,7 @@ export function sourceOptions(adapters: Adapter[], kind: SourceSetup["kind"], en
 /** One step the business should take to get its data in, derived from the answers. */
 export type PlannedSource =
   | { purpose: SourceSetup["kind"]; how: "connect"; adapterKey: string; label: string }
-  | { purpose: "card_processor" | "booking_platform" | "bank_feed" | "history"; how: "upload"; label: string; hint: string }
+  | { purpose: "card_processor" | "booking_platform" | "bank_feed" | "history" | "app_store" | "reseller"; how: "upload"; label: string; hint: string }
   | { purpose: "cash_and_checks" | "transfers"; how: "manual"; label: string; hint: string };
 
 export interface SourcePlan {
@@ -126,7 +174,7 @@ export interface SourcePlan {
     history: boolean; // records to bring over from another program
   };
   /** Questions still open, to show as a gentle reminder. */
-  unanswered: ("payment_channels" | "card_processor" | "booking_platform" | "bank_feed_mode")[];
+  unanswered: ("payment_channels" | "card_processor" | "booking_platform" | "bank_feed_mode" | "app_store" | "reseller")[];
 }
 
 export function planSources(p: SourcesProfile, adapters: Adapter[]): SourcePlan {
@@ -136,7 +184,7 @@ export function planSources(p: SourcesProfile, adapters: Adapter[]): SourcePlan 
   const channels = p.payment_channels;
   if (channels === null) unanswered.push("payment_channels");
 
-  const processor = (purpose: "card_processor" | "booking_platform", key: string | null, name: string | null, what: string) => {
+  const processor = (purpose: "card_processor" | "booking_platform" | "reseller", key: string | null, name: string | null, what: string) => {
     const a = key ? byKey.get(key) : undefined;
     if (a?.setup?.kind === purpose) steps.push({ purpose, how: "connect", adapterKey: a.key, label: a.displayName });
     else if (key === OTHER)
@@ -149,6 +197,20 @@ export function planSources(p: SourcesProfile, adapters: Adapter[]): SourcePlan 
 
   if (channels?.includes("card_processor")) processor("card_processor", p.card_processor_key, null, "card processor");
   if (channels?.includes("booking_platform")) processor("booking_platform", p.booking_platform_key, p.booking_platform_name, "booking software");
+  if (channels?.includes("app_store")) {
+    const keys = p.app_store_keys ?? [];
+    if (keys.length === 0) unanswered.push("app_store");
+    for (const key of keys) {
+      const a = byKey.get(key);
+      if (a?.setup?.kind === "app_store") steps.push({ purpose: "app_store", how: "connect", adapterKey: a.key, label: a.displayName });
+      else if (key === OTHER)
+        steps.push({
+          purpose: "app_store", how: "upload", label: "Store financial reports",
+          hint: "Download each month's financial report from the store and import it. balance matches it to the store's deposit.",
+        });
+    }
+  }
+  if (channels?.includes("reseller")) processor("reseller", p.reseller_key ?? null, p.reseller_name ?? null, "reseller");
   if (channels?.includes("cash") || channels?.includes("check"))
     steps.push({ purpose: "cash_and_checks", how: "manual", label: "Cash and checks", hint: "Record them at the front desk with New payment." });
   const bankMode = p.bank_feed_mode;
@@ -180,7 +242,7 @@ export function planSources(p: SourcesProfile, adapters: Adapter[]): SourcePlan 
   }
 
   const takesProcessorPayments =
-    channels === null || channels.includes("card_processor") || channels.includes("booking_platform");
+    channels === null || channels.some((c) => ["card_processor", "booking_platform", "app_store", "reseller"].includes(c));
   return {
     steps,
     features: {

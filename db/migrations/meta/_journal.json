@@ -176,6 +176,13 @@
       "when": 1797128898103,
       "tag": "0024_app_business",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797215298103,
+      "tag": "0025_app_onboarding",
+      "breakpoints": true
     }
   ]
 }

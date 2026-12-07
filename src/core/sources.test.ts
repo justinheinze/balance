@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Adapter } from "./adapter";
 import { planSources, SourcesInput, sourceOptions, toProfileColumns } from "./sources";
 
-const fake = (key: string, kind?: "card_processor" | "booking_platform" | "bank_feed", env: string[] = []): Adapter =>
+const fake = (key: string, kind?: "card_processor" | "booking_platform" | "bank_feed" | "app_store" | "reseller", env: string[] = []): Adapter =>
   ({ key, displayName: key.toUpperCase(), capabilities: ["payments"], setup: kind ? { kind, description: `${key} desc`, requiredEnv: env } : undefined } as unknown as Adapter);
 const history = { ...fake("hist"), history: { programs: [{ key: "prog_a", label: "Program A", howToExport: "Export from Program A." }], fileTypes: [".x"] } } as unknown as Adapter;
 const ADAPTERS = [fake("manual"), fake("csv"), fake("proc_a", "card_processor", ["PROC_A_KEY"]), fake("feed_a", "bank_feed"), history];
@@ -68,5 +68,33 @@ describe("source plan from onboarding answers", () => {
     const unanswered = planSources(toProfileColumns(SourcesInput.parse({ paymentChannels: [], bankFeedMode: "unsure" })), ADAPTERS);
     expect(unanswered.features.history).toBe(true);
     expect(unanswered.steps.some((s) => s.purpose === "history")).toBe(false);
+  });
+});
+
+describe("app business sources", () => {
+  const STORES = [...ADAPTERS, fake("store_a", "app_store"), fake("resell_a", "reseller")];
+
+  it("connects the stores and reseller picked, imports reports for an unlisted store, and keeps the commission", () => {
+    const input = SourcesInput.parse({
+      paymentChannels: ["app_store", "reseller"], appStores: ["store_a", "other", "unsure"], reseller: "resell_a",
+      storeCommission: "1500", bankFeedMode: "automatic",
+    });
+    const cols = toProfileColumns(input);
+    expect(cols).toMatchObject({ app_store_keys: ["store_a", "other"], reseller_key: "resell_a", store_commission_bps: 1500 });
+    const plan = planSources(cols, STORES);
+    expect(plan.steps.slice(0, 3)).toEqual([
+      { purpose: "app_store", how: "connect", adapterKey: "store_a", label: "STORE_A" },
+      expect.objectContaining({ purpose: "app_store", how: "upload", label: "Store financial reports" }),
+      { purpose: "reseller", how: "connect", adapterKey: "resell_a", label: "RESELL_A" },
+    ]);
+    // Stores and resellers pay out, so deposits are on.
+    expect(plan.features.deposits).toBe(true);
+  });
+
+  it("drops store answers for a business that doesn't sell through stores, and flags stores not picked yet", () => {
+    const input = SourcesInput.parse({ paymentChannels: ["card_processor"], appStores: ["store_a"], storeCommission: "3000", reseller: "resell_a", bankFeedMode: "none" });
+    expect(toProfileColumns(input)).toMatchObject({ app_store_keys: null, reseller_key: null, store_commission_bps: null });
+    const open = planSources({ ...blank, payment_channels: ["app_store"], bank_feed_mode: "none" }, STORES);
+    expect(open.unanswered).toContain("app_store");
   });
 });

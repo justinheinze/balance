@@ -29,7 +29,7 @@ export default async function Sources({ params, searchParams }: {
   if (!can(m.role, "viewReports")) notFound();
   const { profile, connections, tz, sample } = await ledger.tx(m.actor, async (db) => ({
     sample: await isDemoBusiness(db, businessId),
-    profile: (await db.query(`SELECT ${PROFILE_SOURCE_COLUMNS} FROM business_profiles WHERE business_id = $1`, [businessId])).rows[0],
+    profile: (await db.query(`SELECT ${PROFILE_SOURCE_COLUMNS}, business_type::text AS business_type FROM business_profiles WHERE business_id = $1`, [businessId])).rows[0],
     connections: (await db.query(
       `SELECT id, adapter_key, display_name, status, last_synced_at, last_sync_error,
               (SELECT count(*) FROM jsonb_object_keys(coalesce(settings->'accountMap', '{}'))) ::int AS accounts
@@ -159,6 +159,7 @@ export default async function Sources({ params, searchParams }: {
           <h2>How money comes in</h2>
           <SourcesQuestions
             choices={choices}
+            businessType={profile?.business_type ?? null}
             disabled={!owner}
             defaults={{
               paymentChannels: profile?.payment_channels ?? [],
@@ -167,6 +168,10 @@ export default async function Sources({ params, searchParams }: {
               bookingPlatformName: profile?.booking_platform_name ?? null,
               bankFeedMode: profile?.bank_feed_mode ?? null,
               previousSoftware: profile?.previous_software ?? null,
+              appStores: profile?.app_store_keys ?? [],
+              reseller: profile?.reseller_key ?? null,
+              resellerName: profile?.reseller_name ?? null,
+              storeCommissionBps: profile?.store_commission_bps ?? null,
             }}
           />
           {owner ? <div className="submit-bar"><button className="primary" type="submit">Save answers</button></div>

@@ -25,14 +25,28 @@ function fieldName(path: PropertyKey[]): string | undefined {
   return head;
 }
 
+/**
+ * Answers an app business is never asked: it sells no gift cards, packages or
+ * HSA-eligible services, and when it sells only through stores and resellers
+ * they collect the sales tax. Skipped screens send nothing, so these fill in.
+ */
+function skippedForApps(form: FormData, key: string): string | null {
+  if (form.get("businessType") !== "software") return null;
+  if (["sells_gift_cards", "sells_packages", "accepts_hsa_fsa"].includes(key)) return "no";
+  if (key === "collects_sales_tax") return "no";
+  return null;
+}
+
 export async function createBusiness(_prev: OnboardingState, form: FormData): Promise<OnboardingState> {
   const userId = await requireUserId();
+  const apps = form.get("businessType") === "software";
   const parsed = OnboardingInput.safeParse({
     name: form.get("name"),
     timeZone: form.get("timeZone"),
     businessType: form.get("businessType"),
     // A question the form left out (it doesn't apply, e.g. no sales tax) stays with the preparer.
-    answers: Object.fromEntries(TAX_QUESTIONS.map((q) => [q.key, form.get(`answer.${q.key}`) ?? ASK])),
+    // An app business has no tips, so whether they count as income isn't a question for it.
+    answers: Object.fromEntries(TAX_QUESTIONS.map((q) => [q.key, form.get(`answer.${q.key}`) ?? (apps && q.key === "tips_in_gross_receipts" ? "false" : ASK)])),
     salesTaxRatePercent: form.get("salesTaxRatePercent") || undefined,
     receiptThreshold: form.get("receiptThreshold") || undefined,
     salesTaxFiling: form.get("salesTaxFiling") || undefined,
@@ -42,7 +56,7 @@ export async function createBusiness(_prev: OnboardingState, form: FormData): Pr
     estimatePeriods: form.get("estimatePeriods") || undefined,
     profile: Object.fromEntries(
       ["sells_retail", "collects_sales_tax", "sells_gift_cards", "sells_packages", "accepts_hsa_fsa", "practitioner_arrangement"].map(
-        (k) => [k, form.get(`profile.${k}`)],
+        (k) => [k, form.get(`profile.${k}`) ?? skippedForApps(form, k)],
       ),
     ),
   });
@@ -60,7 +74,8 @@ export async function createBusiness(_prev: OnboardingState, form: FormData): Pr
   const collectsTax = p.collects_sales_tax !== false;
 
   // Sample data only while demo mode is on and the owner left the box ticked.
-  const demo = demoModeOn() && form.get("demo") === "on";
+  // App businesses get their own sample books with the store import.
+  const demo = demoModeOn() && form.get("demo") === "on" && !apps;
   const db = await pool.connect();
   let businessId: string;
   try {
@@ -106,13 +121,14 @@ export async function createBusiness(_prev: OnboardingState, form: FormData): Pr
          payment_channels = $9, card_processor_key = $10, booking_platform_key = $11, booking_platform_name = $12,
          bank_feed_mode = $13::bank_feed_mode,
          ai_receipts = $14, ai_categories = $15, ai_import_mapping = $16, ai_questions = $17, work_locations = $18,
-         previous_software = $19
+         previous_software = $19, app_store_keys = $20, reseller_key = $21, reseller_name = $22, store_commission_bps = $23
        WHERE business_id = $1`,
       [
         businessId, p.sells_retail, p.collects_sales_tax, p.sells_gift_cards, p.sells_packages, p.accepts_hsa_fsa,
         p.practitioner_arrangement === "unsure" ? null : p.practitioner_arrangement, userId,
         s.payment_channels, s.card_processor_key, s.booking_platform_key, s.booking_platform_name, s.bank_feed_mode,
         ...AI_FEATURE_KEYS.map((f) => form.get(`ai.${f}`) === "on"), workLocations, s.previous_software,
+        s.app_store_keys, s.reseller_key, s.reseller_name, s.store_commission_bps,
       ],
     );
     // Working from home adds the whole-home cost categories, kept off the P&L.

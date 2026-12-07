@@ -18,7 +18,8 @@ describe("onboarding steps", () => {
     expect(ONBOARDING_STEPS.slice(-2).map((s) => s.id)).toEqual(["review", "finish"]);
     expect(new Set(ONBOARDING_STEPS.map((s) => s.id)).size).toBe(ONBOARDING_STEPS.length);
     // Card processor and booking software only show for those ways of being paid.
-    expect(visibleSteps(fresh).length).toBe(ONBOARDING_STEPS.length - 2);
+    // Store, commission and reseller screens are for app businesses that sell that way.
+    expect(visibleSteps(fresh).length).toBe(ONBOARDING_STEPS.length - 5);
     expect(visibleSections(fresh).map((s) => s.id)).toEqual(
       ["business", "offers", "sales_tax", "team", "money", "tax_setup", "tax_income", "records", "assistance"]);
   });
@@ -103,5 +104,54 @@ describe("onboarding steps", () => {
     expect(visibleSteps(fresh).find((s) => s.id === "team")!.title).toBe("Who does the treatments?");
     expect(summarizeStep("team", { ...fresh, businessType: "fitness", "profile.practitioner_arrangement": "room_renters" }, names)[0]!.value)
       .toBe("Instructors who rent studio time");
+  });
+});
+
+describe("onboarding for an app business", () => {
+  const apps: Answers = { ...fresh, businessType: "software" };
+  const ids = (a: Answers) => visibleSteps(a).map((s) => s.id);
+
+  it("asks where customers buy before sales tax, and skips the front-desk questions", () => {
+    expect(visibleSections(apps).map((s) => s.id)).toEqual(
+      ["business", "money", "offers", "sales_tax", "team", "tax_setup", "tax_income", "records", "assistance"]);
+    for (const id of ["gift_cards", "gift_card_tracking", "packages", "hsa_fsa", "tax.tips_in_gross_receipts"]) expect(ids(apps)).not.toContain(id);
+    expect(ids(apps)).toContain("retail");
+    const titles = Object.fromEntries(visibleSteps(apps).map((s) => [s.id, s.title]));
+    expect(titles.channels).toBe("Where do customers buy?");
+    expect(titles.team).toBe("Who builds it with you?");
+    expect(titles["tax.revenue_presentation"]).toBe("How should store commissions and processing fees appear?");
+  });
+
+  it("asks which stores, the commission and the reseller only for those channels", () => {
+    expect(ids(apps)).not.toContain("app_stores");
+    const both = { ...apps, "sources.paymentChannels": ["app_store", "reseller"] };
+    expect(ids(both)).toEqual(expect.arrayContaining(["app_stores", "store_commission", "reseller"]));
+  });
+
+  it("skips sales tax when only stores and resellers sell, and asks it for direct sales", () => {
+    const storesOnly = { ...apps, "sources.paymentChannels": ["app_store", "reseller"] };
+    expect(visibleSections(storesOnly).map((s) => s.id)).not.toContain("sales_tax");
+    expect(ids(storesOnly)).not.toContain("tax.sales_tax_in_gross_receipts");
+    expect(taxQuestionApplies(storesOnly, "sales_tax_in_gross_receipts")).toBe(false);
+    const direct = { ...apps, "sources.paymentChannels": ["app_store", "card_processor"] };
+    expect(ids(direct)).toContain("collects_sales_tax");
+  });
+
+  it("doesn't count sales tax or tips as waiting for the preparer when they don't apply", () => {
+    const storesOnly = { ...apps, "sources.paymentChannels": ["app_store"] };
+    expect(countForPreparer(storesOnly)).toBe(countForPreparer({ ...fresh, "profile.collects_sales_tax": "no" }) - 1);
+  });
+
+  it("summarizes stores, commission and reseller on the review screen", () => {
+    const a = {
+      ...apps, "sources.paymentChannels": ["app_store", "reseller", "card_processor"], "sources.appStores": ["test_store", "other"],
+      "sources.storeCommission": "1500", "sources.reseller": "other", "sources.resellerName": "Sample Reseller",
+    };
+    const lines = summarizeStep("money", a, { ...names, appStores: [{ key: "test_store", label: "Test Store" }], resellers: [] });
+    expect(lines.find((l) => l.label === "Customers buy")!.value).toContain("Through an app store");
+    expect(lines.find((l) => l.label === "App stores")!.value).toBe("Test Store; Another store (import its reports)");
+    expect(lines.find((l) => l.label === "Store commission")!.value).toBe("15%");
+    expect(lines.find((l) => l.label === "Reseller")!.value).toBe("Sample Reseller (import its files)");
+    expect(briefSection("money", a, names)).toBe("App stores, reseller, own site");
   });
 });

@@ -26,8 +26,10 @@ export async function saveSourceAnswers(businessId: string, form: FormData) {
   await ledger.tx(m.actor, (db) =>
     db.query(
       `UPDATE business_profiles SET payment_channels = $2, card_processor_key = $3, booking_platform_key = $4,
-         booking_platform_name = $5, bank_feed_mode = $6::bank_feed_mode, updated_by = $7, previous_software = $8 WHERE business_id = $1`,
-      [businessId, s.payment_channels, s.card_processor_key, s.booking_platform_key, s.booking_platform_name, s.bank_feed_mode, m.actor.userId, s.previous_software],
+         booking_platform_name = $5, bank_feed_mode = $6::bank_feed_mode, updated_by = $7, previous_software = $8,
+         app_store_keys = $9, reseller_key = $10, reseller_name = $11, store_commission_bps = $12 WHERE business_id = $1`,
+      [businessId, s.payment_channels, s.card_processor_key, s.booking_platform_key, s.booking_platform_name, s.bank_feed_mode, m.actor.userId, s.previous_software,
+        s.app_store_keys, s.reseller_key, s.reseller_name, s.store_commission_bps],
     ),
   );
   revalidatePath(`/b/${businessId}`, "layout");

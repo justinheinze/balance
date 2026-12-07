@@ -6,6 +6,8 @@ export interface SourceChoices {
   cardProcessors: SourceOption[];
   bookingPlatforms: SourceOption[];
   bankFeeds: SourceOption[];
+  appStores: SourceOption[];
+  resellers: SourceOption[];
   historyPrograms: HistoryProgramOption[];
 }
 
@@ -16,12 +18,15 @@ export function sourceChoices(): SourceChoices {
     cardProcessors: sourceOptions(adapters, "card_processor", process.env),
     bookingPlatforms: sourceOptions(adapters, "booking_platform", process.env),
     bankFeeds: sourceOptions(adapters, "bank_feed", process.env),
+    appStores: sourceOptions(adapters, "app_store", process.env),
+    resellers: sourceOptions(adapters, "reseller", process.env),
     historyPrograms: historyPrograms(adapters),
   };
 }
 
 const UNANSWERED: SourcesProfile = {
   payment_channels: null, card_processor_key: null, booking_platform_key: null, booking_platform_name: null, bank_feed_mode: null, previous_software: null,
+  app_store_keys: null, reseller_key: null, reseller_name: null, store_commission_bps: null,
 };
 
 /** The plan for a business; a missing profile row counts as every question unanswered. */
@@ -40,9 +45,14 @@ export function parseSourcesForm(form: FormData) {
     cardProcessor: str("sources.cardProcessor"),
     bookingPlatform: str("sources.bookingPlatform"),
     bookingPlatformName: str("sources.bookingPlatformName"),
+    appStores: form.getAll("sources.appStores").map(String),
+    reseller: str("sources.reseller"),
+    resellerName: str("sources.resellerName"),
+    storeCommission: str("sources.storeCommission") ?? "unsure",
     bankFeedMode: str("sources.bankFeedMode") ?? "unsure",
     previousSoftware: str("sources.previousSoftware") ?? "unsure",
   });
 }
 
-export const PROFILE_SOURCE_COLUMNS = "payment_channels, card_processor_key, booking_platform_key, booking_platform_name, bank_feed_mode, previous_software";
+export const PROFILE_SOURCE_COLUMNS =
+  "payment_channels, card_processor_key, booking_platform_key, booking_platform_name, bank_feed_mode, previous_software, app_store_keys, reseller_key, reseller_name, store_commission_bps";
