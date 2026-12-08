@@ -25,7 +25,7 @@ function fakeInput(over: Partial<DemoInput["profile"]> = {}, tax: Partial<DemoIn
     "exp_phone", "exp_bank_fees", "eq_draws", "cogs_retail", "exp_linens", "exp_cleaning", "exp_supplies", "exp_professional",
     "exp_licenses", "asset_equipment", "exp_education", "exp_meals", "liab_tips", "exp_contractors", "exp_wages", "exp_payroll_tax",
     "eq_estimated_tax", "inc_hair", "inc_hair_color", "exp_tools", "inc_beauty", "inc_beauty_addons", "inc_classes", "inc_training",
-    "exp_music", "inc_services", "inc_services_other", "exp_booth_rent", "home_rent", "home_utilities", "home_insurance", "home_repairs", "home_taxes"];
+    "exp_music", "inc_services", "inc_services_other", "inc_shoots", "inc_projects", "exp_booth_rent", "home_rent", "home_utilities", "home_insurance", "home_repairs", "home_taxes"];
   return {
     businessId: "00000000-0000-4000-8000-000000000001", userId: "00000000-0000-4000-8000-000000000002",
     timeZone: "America/Chicago", currency: "USD", now: NOW,
@@ -85,6 +85,7 @@ describe("sample books", () => {
     };
     expect(serviceKeys("hair")).toEqual(new Set(["inc_hair", "inc_hair_color"]));
     expect(serviceKeys("wellness")).toEqual(new Set(["inc_massage", "inc_wellness"]));
+    expect(serviceKeys("creative")).toEqual(new Set(["inc_shoots", "inc_projects"]));
     // App businesses have their own generator and categories (tested below).
     for (const t of BUSINESS_TYPES.filter((x) => x !== "software")) expect(serviceKeys(t).has("inc_massage")).toBe(t === "wellness");
     const salon = generateDemoBooks({ ...input, profile: { ...input.profile, businessType: "hair" } });

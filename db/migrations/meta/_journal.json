@@ -246,6 +246,13 @@
       "when": 1797992898103,
       "tag": "0034_emailed_receipts",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1798165698103,
+      "tag": "0036_creative_type",
+      "breakpoints": true
     }
   ]
 }

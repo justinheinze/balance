@@ -93,6 +93,21 @@ BEGIN
 END $$;
 SELECT test.ok('every business type seeds a complete list with every default set', true);
 
+-- A photographer: sessions and shoots, prints, and camera gear, with every
+-- shared category kept (they sell packages and gift cards too).
+DO $$ BEGIN PERFORM set_config('app.user_id', 'a1000000-0000-0000-0000-000000000000', false); END $$;
+\o /dev/null
+SELECT set_config('test.photo', app.create_business('Sample Photo Studio (fake)', 'sole_proprietor', 'America/Chicago', 'creative')::text, false);
+SELECT set_config('app.business_id', current_setting('test.photo'), false);
+\o
+SELECT test.ok('a photographer''s services default to sessions and shoots',
+  (SELECT c.name FROM category_defaults d JOIN categories c ON c.id = d.category_id
+    WHERE d.business_id = current_setting('test.photo')::uuid AND d.purpose = 'payment_line:service') = 'Sessions and shoots');
+SELECT test.ok('a photographer sells prints and keeps packages and gift cards',
+  (SELECT count(*) FROM categories WHERE business_id = current_setting('test.photo')::uuid
+    AND name IN ('Prints, albums and products', 'Gift cards outstanding', 'Packages unredeemed', 'Cameras, lenses and equipment')) = 4
+  AND NOT EXISTS (SELECT 1 FROM categories WHERE business_id = current_setting('test.photo')::uuid AND template_key = 'inc_massage'));
+
 -- An app business: digital sales, store commission and store tax, and none of
 -- the front-desk categories.
 DO $$ BEGIN PERFORM set_config('app.user_id', 'a1000000-0000-0000-0000-000000000000', false); END $$;
