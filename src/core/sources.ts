@@ -149,7 +149,7 @@ export interface SourceOption {
 
 export function sourceOptions(adapters: Adapter[], kind: SourceSetup["kind"], env: Record<string, string | undefined>): SourceOption[] {
   return adapters
-    .filter((a) => a.setup?.kind === kind || (kind === "app_store" && a.storeReports))
+    .filter((a) => a.setup?.kind === kind || (a.storeReports && (a.storeReports.kind ?? "app_store") === kind))
     .map((a) => ({
       key: a.key,
       label: a.displayName,
@@ -191,8 +191,12 @@ export function planSources(p: SourcesProfile, adapters: Adapter[]): SourcePlan 
 
   const processor = (purpose: "card_processor" | "booking_platform" | "reseller", key: string | null, name: string | null, what: string) => {
     const a = key ? byKey.get(key) : undefined;
+    const reports = a?.storeReports && (a.storeReports.kind ?? "app_store") === purpose ? a.storeReports : undefined;
     if (a?.setup?.kind === purpose) steps.push({ purpose, how: "connect", adapterKey: a.key, label: a.displayName });
-    else if (key === OTHER)
+    if (a && reports)
+      steps.push({ purpose: "reseller", how: "upload", adapterKey: a.key, label: `Payout reports from ${a.displayName}`, hint: reports.howToDownload });
+    if (a?.setup?.kind === purpose || reports) return;
+    if (key === OTHER)
       steps.push({
         purpose, how: "upload", label: name ? `${name} export files` : `${what} export files`,
         hint: `Download payments and deposits from ${name ?? `your ${what}`} as CSV and import them. Save the column mapping once and reuse it.`,

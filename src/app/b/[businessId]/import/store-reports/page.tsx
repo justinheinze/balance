@@ -15,7 +15,7 @@ export default async function StoreReports({ params }: { params: Promise<{ busin
   if (stores.length === 0) notFound();
   const { currency, commissionBps, picked, waiting, feeds } = await ledger.tx(m.actor, async (db) => {
     const p = (await db.query(
-      `SELECT b.currency, p.store_commission_bps, p.app_store_keys FROM businesses b
+      `SELECT b.currency, p.store_commission_bps, array_append(coalesce(p.app_store_keys, '{}'), p.reseller_key) AS app_store_keys FROM businesses b
          LEFT JOIN business_profiles p ON p.business_id = b.id WHERE b.id = $1`, [businessId],
     )).rows[0];
     const last = (await db.query(
@@ -40,14 +40,14 @@ export default async function StoreReports({ params }: { params: Promise<{ busin
       picked: (p.app_store_keys ?? []) as string[], waiting, feeds,
     };
   });
-  // The stores chosen in onboarding first.
+  // The stores and reseller chosen in onboarding first.
   const ordered = [...stores].sort((a, b) => Number(picked.includes(b.key)) - Number(picked.includes(a.key)));
   return (
     <>
       <BackLink href={`/b/${businessId}/import`}>Import</BackLink>
       <PageHeader
-        title="Store monthly reports"
-        description="An app store pays once a month, after its commission and the tax it collected. Bring in each month's reports and balance records the sales, the commission, the store's tax and the deposit, so it matches your bank. Bringing in the same month twice never adds anything twice."
+        title="Store and reseller reports"
+        description="An app store or a reseller pays out after its commission or fees and the tax it collected. Bring in its reports and balance records the sales, the fees, the tax it paid and the deposit, so it matches your bank. Bringing in the same report twice never adds anything twice."
       />
       {feeds && (
         <p className="notice ok" role="status">
@@ -69,7 +69,7 @@ export default async function StoreReports({ params }: { params: Promise<{ busin
       <StoreMonthImport
         businessId={businessId}
         currency={currency}
-        stores={ordered.map((a) => ({ key: a.key, label: a.displayName }))}
+        stores={ordered.map((a) => ({ key: a.key, label: a.displayName, asks: [...(a.storeReports!.asks ?? ["commission", "depositDate"])], reseller: a.storeReports!.kind === "reseller" }))}
         commissionBps={commissionBps}
         waiting={waiting}
         fileTypes={[...new Set(ordered.flatMap((a) => a.storeReports!.fileTypes))]}

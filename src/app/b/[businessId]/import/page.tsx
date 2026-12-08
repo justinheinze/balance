@@ -13,7 +13,7 @@ import { listAdapters } from "@/adapters/registry";
 import { NONE } from "@/core/sources";
 
 function sellsThroughStores(p: { payment_channels?: string[] | null; business_type?: string }): boolean {
-  return p.payment_channels ? p.payment_channels.includes("app_store") : p.business_type === "software";
+  return p.payment_channels ? p.payment_channels.some((c) => c === "app_store" || c === "reseller") : p.business_type === "software";
 }
 
 export default async function Import({ params, searchParams }: {
@@ -55,11 +55,11 @@ export default async function Import({ params, searchParams }: {
       )}
       {listAdapters().some((a) => a.storeReports) && sellsThroughStores(options.profile as { payment_channels?: string[] | null; business_type?: string }) && (
         <section className="card">
-          <h2>Selling through an app store?</h2>
+          <h2>Selling through an app store or a reseller?</h2>
           <LinkList items={[{
             href: `/b/${businessId}/import/store-reports`,
-            title: "Bring in a store month",
-            description: "Each month's financial reports and payments file: sales, the store's commission and tax, and the deposit.",
+            title: "Bring in store or reseller reports",
+            description: "A store's monthly reports, or a reseller's payout report: sales, the commission or fees, the tax it paid, and the deposit.",
           }]} />
         </section>
       )}
