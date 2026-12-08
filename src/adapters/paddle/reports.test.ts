@@ -14,6 +14,7 @@ import { loadPreparerQuestions } from "@/core/preparer";
 import { listBankLines, matchBankLine } from "@/core/reconcile";
 import { packageReports } from "@/core/yearend/reports";
 import { periodContext, yearPeriod } from "@/core/reports/period";
+import { appToday } from "@/core/app-today";
 import { setVendorApp } from "@/core/reports/apps";
 import { appEntries, appsPnl, listApps, moveProduct, renameApp, setExpenseApp, SHARED } from "@/core/reports/apps";
 import { manualAdapter } from "@/adapters/manual";
@@ -207,5 +208,15 @@ describe.skipIf(!hasDb)("reports for sales a reseller made", () => {
     await ledger.tx(actor, (db) => setVendorApp(db, biz.businessId, vendor, null));
     expect(await tied(await expense("2026-10-12", vendor))).toBeNull();
     expect(await tied(second)).toBe(app1.id);
+  });
+
+  it("the home screen's month adds up and names the latest sales by product", async () => {
+    const { biz, actor, ledger } = await seeded();
+    const v = await ledger.tx(actor, (db) => appToday(db, biz.businessId));
+    expect(v.apps.reduce((t, a) => t + a.netMinor, 0)).toBe(v.month.netMinor);
+    expect(v.month.netMinor).toBe(v.month.incomeMinor - v.month.expensesMinor);
+    expect(v.recent.length).toBeGreaterThan(0);
+    expect(v.recent.every((r) => r.soldForYou && r.title !== "Sale")).toBe(true);
+    expect(v.waitingMonths).toBe(0);
   });
 });
