@@ -21,6 +21,14 @@ describe("menu shape from onboarding answers", () => {
     expect(hired.tips).toBe(false);
   });
 
+  it("covers every kind of work one business does", () => {
+    const both = businessShape({ business_type: "creative", also_does: ["software"] });
+    expect(both).toMatchObject({ apps: true, services: true, team: true, tips: true, kinds: ["creative", "software"] });
+    const appsFirst = businessShape({ business_type: "software", also_does: ["creative", "software"] });
+    expect(appsFirst).toMatchObject({ apps: true, services: true, team: true, kinds: ["software", "creative"] });
+    expect(businessShape({ business_type: "software", also_does: ["nonsense"] }).services).toBe(false);
+  });
+
   it("follows the packages and gift card answers", () => {
     const s = businessShape({ business_type: "software", sells_packages: false, sells_gift_cards: false });
     expect(s).toMatchObject({ packages: false, giftCards: false });

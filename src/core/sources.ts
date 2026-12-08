@@ -22,11 +22,17 @@ export const CHANNEL_LABELS: Record<PaymentChannel, string> = {
   reseller: "On my own site, through a reseller that handles the sales tax",
 };
 
-/** The ways to get paid that onboarding offers, by kind of business. */
-export function channelsFor(businessType: string | null | undefined): PaymentChannel[] {
-  return businessType === "software"
+/**
+ * The ways to get paid that onboarding offers, by kind of business. Other
+ * kinds of work the business also does add their ways, after the main ones.
+ */
+export function channelsFor(businessType: string | null | undefined, alsoDoes: readonly string[] = []): PaymentChannel[] {
+  const own = (t: string | null | undefined): PaymentChannel[] => t === "software"
     ? ["app_store", "reseller", "card_processor", "transfer", "check"]
     : ["card_processor", "booking_platform", "cash", "check", "transfer"];
+  const out = own(businessType);
+  for (const t of alsoDoes) for (const c of own(t)) if (!out.includes(c)) out.push(c);
+  return out;
 }
 
 /** A channel's label, worded for the kind of business. */

@@ -21,7 +21,7 @@ export default async function Reports({ params }: { params: Promise<{ businessId
     const hasApps = (await db.query("SELECT EXISTS (SELECT 1 FROM apps WHERE business_id = $1) AS yes", [businessId])).rows[0].yes as boolean;
     return {
       ...planFor(p), salesTax: p?.collects_sales_tax !== false, shape: businessShape(p), terms: await loadTerms(db, businessId),
-      apps: p?.business_type === "software" || hasApps,
+      apps: businessShape(p).apps || hasApps,
     };
   });
   const base = `/b/${businessId}/reports`;

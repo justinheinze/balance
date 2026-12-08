@@ -9,6 +9,7 @@ import { toProfileColumns } from "@/core/sources";
 import { parseWorkLocations, worksFromHome } from "@/core/home-mileage";
 import { parseRatePercent } from "@/core/sales-tax";
 import { seedDemoBusiness } from "@/core/demo";
+import { isBusinessType, type BusinessType } from "@/core/business-types";
 import { demoModeOn, storeSampleReceipt } from "@/lib/demo";
 
 export interface OnboardingState {
@@ -31,15 +32,21 @@ function fieldName(path: PropertyKey[]): string | undefined {
  * they collect the sales tax. Skipped screens send nothing, so these fill in.
  */
 function skippedForApps(form: FormData, key: string): string | null {
-  if (form.get("businessType") !== "software") return null;
+  if (form.get("businessType") !== "software" || otherWork(form).some((t) => t !== "software")) return null;
   if (["sells_gift_cards", "sells_packages", "accepts_hsa_fsa"].includes(key)) return "no";
   if (key === "collects_sales_tax") return "no";
   return null;
 }
 
+/** The other kinds of work the business also does, besides its main type. */
+function otherWork(form: FormData): BusinessType[] {
+  const main = form.get("businessType");
+  return [...new Set(form.getAll("alsoDoes"))].filter((t): t is BusinessType => isBusinessType(t) && t !== main);
+}
+
 export async function createBusiness(_prev: OnboardingState, form: FormData): Promise<OnboardingState> {
   const userId = await requireUserId();
-  const apps = form.get("businessType") === "software";
+  const apps = form.get("businessType") === "software" && otherWork(form).every((t) => t === "software");
   const parsed = OnboardingInput.safeParse({
     name: form.get("name"),
     timeZone: form.get("timeZone"),
@@ -120,16 +127,19 @@ export async function createBusiness(_prev: OnboardingState, form: FormData): Pr
          payment_channels = $9, card_processor_key = $10, booking_platform_key = $11, booking_platform_name = $12,
          bank_feed_mode = $13::bank_feed_mode,
          ai_receipts = $14, ai_categories = $15, ai_import_mapping = $16, ai_questions = $17, work_locations = $18,
-         previous_software = $19, app_store_keys = $20, reseller_key = $21, reseller_name = $22, store_commission_bps = $23
+         previous_software = $19, app_store_keys = $20, reseller_key = $21, reseller_name = $22, store_commission_bps = $23,
+         also_does = $24::business_type[]
        WHERE business_id = $1`,
       [
         businessId, p.sells_retail, p.collects_sales_tax, p.sells_gift_cards, p.sells_packages, p.accepts_hsa_fsa,
         p.practitioner_arrangement === "unsure" ? null : p.practitioner_arrangement, userId,
         s.payment_channels, s.card_processor_key, s.booking_platform_key, s.booking_platform_name, s.bank_feed_mode,
         ...AI_FEATURE_KEYS.map((f) => form.get(`ai.${f}`) === "on"), workLocations, s.previous_software,
-        s.app_store_keys, s.reseller_key, s.reseller_name, s.store_commission_bps,
+        s.app_store_keys, s.reseller_key, s.reseller_name, s.store_commission_bps, otherWork(form),
       ],
     );
+    // Categories for the other kinds of work, beside the main type's (seeded when the business was made).
+    if (otherWork(form).length) await db.query("SELECT app.seed_default_categories($1)", [businessId]);
     // Working from home adds the whole-home cost categories, kept off the P&L.
     if (worksFromHome(workLocations)) await db.query("SELECT app.seed_home_categories($1)", [businessId]);
     if (demo) {

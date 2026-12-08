@@ -74,12 +74,16 @@ const mayCollect = (a: Answers) => !saidNo(a, "collects_sales_tax");
 const paysBy = (a: Answers, c: PaymentChannel) => many(a, "sources.paymentChannels").includes(c);
 /** An app business: sells through stores and its own site, with no front desk. */
 export const isApps = (a: Answers) => one(a, "businessType") === "software";
-const notApps = (a: Answers) => !isApps(a);
+/** The other kinds of work this business also does, besides its main type. */
+export const alsoDoes = (a: Answers): string[] => many(a, "alsoDoes").filter((t) => t !== one(a, "businessType") && t in BUSINESS_TYPE_INFO);
+/** Only apps: no appointment work alongside, so no front-desk questions. */
+export const onlyApps = (a: Answers) => isApps(a) && alsoDoes(a).every((t) => t === "software");
+const notApps = (a: Answers) => !onlyApps(a);
 /**
  * Sales tax questions apply unless the business sells only through app
  * stores and resellers, which collect and pay it themselves.
  */
-export const asksSalesTax = (a: Answers) => !(isApps(a) && onlyThroughStores(many(a, "sources.paymentChannels")));
+export const asksSalesTax = (a: Answers) => !(onlyApps(a) && onlyThroughStores(many(a, "sources.paymentChannels")));
 
 const taxStep = (key: TaxSettingKey, section: SectionId, when?: (a: Answers) => boolean): OnboardingStep => {
   const q = TAX_QUESTIONS.find((t) => t.key === key)!;
@@ -92,6 +96,8 @@ export const ONBOARDING_STEPS: OnboardingStep[] = [
 
   { id: "name", section: "business", title: "What's the business called?", hint: "It shows on your reports." },
   { id: "business_type", section: "business", title: "What kind of business is it?", hint: "This sets your starting categories and the words balance uses." },
+  { id: "also_does", section: "business", title: "Does this business do any other kind of work?",
+    hint: "Like selling apps alongside photography. Each adds its own categories. A separate company is better set up as its own business later." },
   { id: "work_locations", section: "business", title: "Where do you see clients?", hint: "Pick any that apply, or none if you're not sure yet." },
 
   { id: "retail", section: "offers", title: "Do you sell retail products?" },
@@ -193,7 +199,7 @@ function sectionOrder(a: Answers): SectionId[] {
 
 export function visibleSteps(a: Answers): OnboardingStep[] {
   const t = termsFor(a);
-  const apps = isApps(a);
+  const apps = onlyApps(a);
   const rank = new Map(sectionOrder(a).map((id, i) => [id, i]));
   // Welcome first, review and finish last; sections in their order; screens within a section as listed.
   const place = (s: OnboardingStep) => (s.section ? rank.get(s.section)! + 1 : s.id === "welcome" ? 0 : 100);
@@ -210,7 +216,7 @@ export function visibleSections(a: Answers): OnboardingSection[] {
   const byId = new Map(ONBOARDING_SECTIONS.map((s) => [s.id, s]));
   return sectionOrder(a).map((id) => byId.get(id)!).filter((s) => shown.has(s.id))
     .map((s) => (s.id === "team" ? { ...s, title: t.teamQuestion.replace(/\?$/, ""), short: isApps(a) ? "Team" : s.short }
-      : s.id === "offers" && isApps(a) ? { ...s, title: "What else you sell", short: "Physical products" }
+      : s.id === "offers" && onlyApps(a) ? { ...s, title: "What else you sell", short: "Physical products" }
       : { ...s }));
 }
 
@@ -260,6 +266,7 @@ export function summarizeStep(stepId: string, a: Answers, names: SourceNames): S
       return [
         { label: "Name", value: one(a, "name") ?? "Not filled in", open: !one(a, "name") },
         { label: "Kind of business", value: BUSINESS_TYPE_INFO[one(a, "businessType") as keyof typeof BUSINESS_TYPE_INFO]?.label ?? "Not picked", open: !one(a, "businessType") },
+        ...(alsoDoes(a).length ? [{ label: "Also does", value: alsoDoes(a).map((t) => BUSINESS_TYPE_INFO[t as keyof typeof BUSINESS_TYPE_INFO].label).join("; ") }] : []),
         {
           label: "Where you work",
           value: many(a, "workLocations").map((w) => WORK_LOCATION_LABELS[w as WorkLocation]?.label ?? w).join("; ") || "Not sure yet",
@@ -268,7 +275,7 @@ export function summarizeStep(stepId: string, a: Answers, names: SourceNames): S
         { label: "Time zone", value: (one(a, "timeZone") ?? "").replace(/_/g, " ") },
       ];
     case "offers": {
-      if (isApps(a)) return [yesNo(a, "sells_retail", "Physical products")];
+      if (onlyApps(a)) return [yesNo(a, "sells_retail", "Physical products")];
       const lines = [
         yesNo(a, "sells_retail", "Retail products"),
         yesNo(a, "sells_gift_cards", "Gift cards"),
@@ -294,7 +301,7 @@ export function summarizeStep(stepId: string, a: Answers, names: SourceNames): S
     case "team": {
       const v = one(a, "profile.practitioner_arrangement") ?? "unsure";
       const t = termsFor(a);
-      const choices = Object.fromEntries(teamChoices(t, isApps(a)));
+      const choices = Object.fromEntries(teamChoices(t, onlyApps(a)));
       return [{ label: t.teamLabel, value: choices[v] ?? v, open: v === "unsure" }];
     }
     case "money": {
@@ -394,7 +401,7 @@ export function briefSection(id: SectionId, a: Answers, names: SourceNames): str
     case "business":
       return [one(a, "name"), BUSINESS_TYPE_INFO[one(a, "businessType") as keyof typeof BUSINESS_TYPE_INFO]?.label].filter(Boolean).join(" · ");
     case "offers": {
-      if (isApps(a)) return lines[0]!.value === "Yes" ? "Sells physical products" : lines[0]!.value === "No" ? "None" : "Not sure yet";
+      if (onlyApps(a)) return lines[0]!.value === "Yes" ? "Sells physical products" : lines[0]!.value === "No" ? "None" : "Not sure yet";
       const keys: [string, string][] = [["sells_retail", "Retail products"], ["sells_gift_cards", "Gift cards"], ["sells_packages", "Packages or memberships"], ["accepts_hsa_fsa", "HSA or FSA cards"]];
       const yes = keys.filter(([k]) => one(a, `profile.${k}`) === "yes").map(([, l]) => l);
       const unsure = keys.filter(([k]) => (one(a, `profile.${k}`) ?? "unsure") === "unsure").length;

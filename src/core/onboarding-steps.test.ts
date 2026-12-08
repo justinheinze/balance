@@ -155,3 +155,18 @@ describe("onboarding for an app business", () => {
     expect(briefSection("money", a, names)).toBe("App stores, reseller, own site");
   });
 });
+
+describe("onboarding for a business that does several kinds of work", () => {
+  const ids = (a: Answers) => visibleSteps(a).map((s) => s.id);
+
+  it("asks the front-desk questions when an app business also does client sessions", () => {
+    const mixed: Answers = { ...fresh, businessType: "software", alsoDoes: ["creative"] };
+    for (const id of ["gift_cards", "packages", "hsa_fsa", "tax.tips_in_gross_receipts"]) expect(ids(mixed)).toContain(id);
+    expect(summarizeStep("business", mixed, names).find((l) => l.label === "Also does")?.value).toBe("Photography, design or creative work");
+  });
+
+  it("ignores the main type ticked again as another kind of work", () => {
+    const same: Answers = { ...fresh, businessType: "software", alsoDoes: ["software"] };
+    expect(ids(same)).not.toContain("gift_cards");
+  });
+});

@@ -1,4 +1,8 @@
--- 0036_creative_type
+-- 0036_kinds_of_work
+-- Two changes for businesses that do more than one kind of work: a photography
+-- and creative type, and a list of the other kinds of work a business does
+-- (bottom of this file).
+--
 -- A seventh business type: photography, video, design and other creative
 -- client work. It keeps every shared category (sessions are booked like
 -- appointments, and packages, gift cards and prints all happen), adds its own
@@ -191,3 +195,58 @@ LANGUAGE sql IMMUTABLE AS $$
     ('expense:uncategorized_review', 'exp_other')
   ) AS t (purpose, template_key)
 $$;
+
+-- ---------------------------------------------------------------------------
+-- Several kinds of work in one business
+-- ---------------------------------------------------------------------------
+-- One business (one LLC, one return) can sell apps and do photography. The
+-- main type still picks the wording and the defaults; also_does lists the
+-- other kinds of work, and their categories are added alongside. A shared
+-- category keeps the main type's name, and a default the main type already
+-- set stays, so an extra kind only fills what's missing (an app business
+-- that also photographs gets Sessions and shoots; a photographer who also
+-- sells apps gets app sales, store commission and store tax).
+ALTER TABLE business_profiles ADD COLUMN also_does business_type[] NOT NULL DEFAULT '{}';
+
+CREATE OR REPLACE FUNCTION app.seed_default_categories(b uuid) RETURNS integer
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE
+  et entity_type;
+  bt business_type;
+  extra business_type[];
+  t business_type;
+  n integer;
+  added integer := 0;
+BEGIN
+  IF NOT app.is_owner(b) THEN
+    RAISE EXCEPTION 'Only an owner of this business can seed categories';
+  END IF;
+  SELECT entity_type INTO et FROM businesses WHERE id = b;
+  SELECT coalesce(p.business_type, 'wellness'), coalesce(p.also_does, '{}') INTO bt, extra
+    FROM business_profiles p WHERE p.business_id = b;
+  bt := coalesce(bt, 'wellness');
+
+  -- The main type first, so its names and defaults win.
+  FOREACH t IN ARRAY (ARRAY[bt] || coalesce(extra, '{}')) LOOP
+    INSERT INTO categories (business_id, template_key, name, type, on_pnl, sort_order,
+                            tax_line_code, tax_line_label, tax_line_is_placeholder)
+    SELECT b, c.template_key, c.name, c.type, c.on_pnl, c.sort_order,
+           CASE WHEN et IN ('sole_proprietor', 'single_member_llc') AND c.sched_c_line IS NOT NULL
+                THEN 'sched_c:' || c.sched_c_line END,
+           CASE WHEN et IN ('sole_proprietor', 'single_member_llc') AND c.sched_c_line IS NOT NULL
+                THEN 'Schedule C line ' || c.sched_c_line || ': ' || c.sched_c_label END,
+           true
+      FROM app.category_template(t) c
+    ON CONFLICT DO NOTHING;
+    GET DIAGNOSTICS n = ROW_COUNT;
+    added := added + n;
+
+    INSERT INTO category_defaults (business_id, purpose, category_id)
+    SELECT b, d.purpose, c.id
+      FROM app.purpose_template(t) d
+      JOIN categories c ON c.business_id = b AND c.template_key = d.template_key
+    ON CONFLICT DO NOTHING;
+  END LOOP;
+
+  RETURN added;
+END $$;

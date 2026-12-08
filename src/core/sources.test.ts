@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Adapter } from "./adapter";
-import { planSources, SourcesInput, sourceOptions, toProfileColumns } from "./sources";
+import { channelsFor, planSources, SourcesInput, sourceOptions, toProfileColumns } from "./sources";
 
 const fake = (key: string, kind?: "card_processor" | "booking_platform" | "bank_feed" | "app_store" | "reseller", env: string[] = []): Adapter =>
   ({ key, displayName: key.toUpperCase(), capabilities: ["payments"], setup: kind ? { kind, description: `${key} desc`, requiredEnv: env } : undefined } as unknown as Adapter);
@@ -108,5 +108,12 @@ describe("app business sources", () => {
     expect(toProfileColumns(input)).toMatchObject({ app_store_keys: null, reseller_key: null, store_commission_bps: null });
     const open = planSources({ ...blank, payment_channels: ["app_store"], bank_feed_mode: "none" }, STORES);
     expect(open.unanswered).toContain("app_store");
+  });
+});
+
+describe("ways to get paid for several kinds of work", () => {
+  it("adds the other kinds' channels after the main ones", () => {
+    expect(channelsFor("creative", ["software"])).toEqual(["card_processor", "booking_platform", "cash", "check", "transfer", "app_store", "reseller"]);
+    expect(channelsFor("software")).toEqual(["app_store", "reseller", "card_processor", "transfer", "check"]);
   });
 });

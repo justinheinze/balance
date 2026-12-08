@@ -108,6 +108,20 @@ SELECT test.ok('a photographer sells prints and keeps packages and gift cards',
     AND name IN ('Prints, albums and products', 'Gift cards outstanding', 'Packages unredeemed', 'Cameras, lenses and equipment')) = 4
   AND NOT EXISTS (SELECT 1 FROM categories WHERE business_id = current_setting('test.photo')::uuid AND template_key = 'inc_massage'));
 
+-- One business, several kinds of work: a photographer who also sells apps
+-- gets the app categories and defaults, and keeps her own names and defaults.
+UPDATE business_profiles SET also_does = '{software}' WHERE business_id = current_setting('test.photo')::uuid;
+\o /dev/null
+SELECT app.seed_default_categories(current_setting('test.photo')::uuid);
+\o
+SELECT test.ok('another kind of work adds its categories and fills only missing defaults',
+  EXISTS (SELECT 1 FROM categories WHERE business_id = current_setting('test.photo')::uuid AND name = 'App and software sales')
+  AND (SELECT c.template_key FROM category_defaults d JOIN categories c ON c.id = d.category_id
+        WHERE d.business_id = current_setting('test.photo')::uuid AND d.purpose = 'payment_line:service') = 'inc_shoots'
+  AND (SELECT c.template_key FROM category_defaults d JOIN categories c ON c.id = d.category_id
+        WHERE d.business_id = current_setting('test.photo')::uuid AND d.purpose = 'fee:store_commission') = 'exp_store_commission'
+  AND (SELECT name FROM categories WHERE business_id = current_setting('test.photo')::uuid AND template_key = 'exp_contractors') = 'Second shooters, assistants and contract help');
+
 -- An app business: digital sales, store commission and store tax, and none of
 -- the front-desk categories.
 DO $$ BEGIN PERFORM set_config('app.user_id', 'a1000000-0000-0000-0000-000000000000', false); END $$;

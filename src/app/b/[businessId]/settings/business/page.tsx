@@ -31,7 +31,8 @@ export default async function AboutBusiness({ params, searchParams }: {
   const terms = businessTypeInfo(shape.type).terms;
   const team = p?.practitioner_arrangement ?? "unsure";
   const locations: string[] = p?.work_locations ?? [];
-  const locationChoices = shape.apps ? APP_WORK_LOCATIONS : WORK_LOCATIONS.map((w) => ({ value: w, label: WORK_LOCATION_LABELS[w].label }));
+  const appsOnly = !shape.services;
+  const locationChoices = appsOnly ? APP_WORK_LOCATIONS : WORK_LOCATIONS.map((w) => ({ value: w, label: WORK_LOCATION_LABELS[w].label }));
 
   const yesNo = (name: string, legend: string, hint: string, current: boolean | null | undefined) => (
     <fieldset disabled={!owner}>
@@ -66,10 +67,21 @@ export default async function AboutBusiness({ params, searchParams }: {
             </div>
           </fieldset>
           <fieldset disabled={!owner}>
+            <legend>Does this business do any other kind of work?</legend>
+            <p className="hint">Like selling apps alongside photography. Each one adds its categories and pages. A separate company is better as its own business, with its own books.</p>
+            <div className="options">
+              {OFFERED_BUSINESS_TYPES.map((t) => (
+                <label className="choice" key={t}>
+                  <input type="checkbox" name="alsoDoes" value={t} defaultChecked={t !== shape.type && shape.kinds.includes(t)} /> {BUSINESS_TYPE_INFO[t].label}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <fieldset disabled={!owner}>
             <legend>{terms.teamQuestion}</legend>
             <p className="hint">&quot;Just me&quot; takes the {terms.people} page and tips off the menu.</p>
             <div className="options">
-              {teamChoices(terms, shape.apps).map(([v, label]) => (
+              {teamChoices(terms, appsOnly).map(([v, label]) => (
                 <label className="choice" key={v}><input type="radio" name="team" value={v} defaultChecked={team === v} /> {label}</label>
               ))}
             </div>
