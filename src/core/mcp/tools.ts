@@ -13,8 +13,10 @@ import type { Adapter, Connection } from "../adapter";
 import type { Ledger } from "../ledger";
 import { z } from "zod";
 import { listCategories } from "../categories";
+import { HORIZONS, loadForecast, type Horizon } from "../forecast";
 import { loadInbox, type InboxOptions } from "../inbox";
 import { minorDigits } from "../money";
+import { loadRecurring } from "../recurring";
 import { clientCode, redactValue, type RedactContext } from "../redact";
 import { parsePeriod, periodContext, type Period } from "../reports/period";
 import { pnlEntries, pnlReport } from "../reports/pnl";
@@ -180,7 +182,7 @@ export const READ_TOOLS: Tool<McpCtx>[] = [
                 coalesce((SELECT sum(r.amount_minor) FROM refunds r WHERE r.payment_id = p.id AND r.voided_at IS NULL), 0)::bigint AS refunded
            FROM payments p JOIN businesses b ON b.id = p.business_id
           WHERE p.business_id = $1 AND p.voided_at IS NULL
-            AND p.occurred_at >= ($2::date AT TIME ZONE b.time_zone) AND p.occurred_at < ($3::date AT TIME ZONE b.time_zone)
+            AND p.occurred_at >= ($2::date::timestamp AT TIME ZONE b.time_zone) AND p.occurred_at < ($3::date::timestamp AT TIME ZONE b.time_zone)
             AND ($4::uuid[] IS NULL OR p.party_id = ANY ($4))
           ORDER BY p.occurred_at DESC LIMIT 201`,
         [c.businessId, p.from, p.to, partyIds],
@@ -251,6 +253,35 @@ export const READ_TOOLS: Tool<McpCtx>[] = [
     run: async (c, a) => {
       const { p, currency } = await period(c, a, "year");
       return out(c, { period: p.label, ...(await taxLineSummary(db(c), c.businessId, range(p))) }, currency);
+    },
+  }),
+
+  tool({
+    name: "get_recurring_costs",
+    title: "Recurring costs",
+    description: "Costs that come back on a schedule (rent, software, payroll), found from the expenses: how often, the usual amount, when the next is expected, what they add up to a month, and flags for a price change, a missed one or a possible double charge.",
+    input: z.object({}),
+    available: reads,
+    run: async (c) => {
+      const r = await loadRecurring(db(c), c.businessId);
+      return out(c, {
+        today: r.today, monthlyMinor: r.monthlyMinor,
+        costs: r.costs.map(({ vendorId: _, categoryId, last, ...x }) => ({ ...x, category: categoryId ? r.categories.get(categoryId) ?? null : null, lastPaidOn: last.date, lastMinor: last.amountMinor })),
+      }, r.currency);
+    },
+  }),
+
+  tool({
+    name: "get_cash_forecast",
+    title: "Cash forecast",
+    description: "What is safe to spend over the next 30, 60 or 90 days: the bank balance the owner typed, payouts on their way, expected recurring costs day by day, and money held for sales tax, tips and the owner's own tax set-aside. Sales that haven't happened are not counted. cash is null until the owner has typed a bank balance. It is not a tax calculation.",
+    input: z.object({ days: z.union([z.literal(30), z.literal(60), z.literal(90)]).optional().describe("How far ahead to look. 30 when left out.") }),
+    available: reads,
+    run: async (c, a) => {
+      const days: Horizon = (HORIZONS as readonly number[]).includes(a.days ?? 30) ? ((a.days ?? 30) as Horizon) : 30;
+      const { accounts, ...f } = await loadForecast(db(c), c.businessId, days);
+      if (f.cashMinor === null) return out(c, { today: f.today, cashMinor: null, note: "No bank balance has been typed in yet (Reports, Cash forecast), so there is nothing to forecast from." }, f.currency);
+      return out(c, { ...f, events: f.events.map(({ ref: _, ...e }) => e), accounts: accounts.map(({ id: _, ...x }) => x) }, f.currency);
     },
   }),
 

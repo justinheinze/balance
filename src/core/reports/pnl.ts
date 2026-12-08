@@ -145,7 +145,7 @@ async function load(db: pg.ClientBase, businessId: string, range: DateRange): Pr
   const cashDeposit = s.accounting_basis === "cash";
   const lines = await db.query(
     `WITH period AS (
-       SELECT ($2::date AT TIME ZONE $3) AS from_ts, ($4::date AT TIME ZONE $3) AS to_ts
+       SELECT ($2::date::timestamp AT TIME ZONE $3) AS from_ts, ($4::date::timestamp AT TIME ZONE $3) AS to_ts
      ),
      paid AS (
        SELECT i.payment_id, i.refund_id, min(o.arrival_on) AS arrival_on
@@ -198,7 +198,7 @@ async function load(db: pg.ClientBase, businessId: string, range: DateRange): Pr
          LEFT JOIN payouts o ON o.id = f.payout_id
         WHERE f.business_id = $1
           AND (($5 AND (coalesce(p.sold_for_you, false) OR coalesce(o.sold_for_you, false)))
-               OR (f.occurred_at >= ($2::date AT TIME ZONE $3) AND f.occurred_at < ($4::date AT TIME ZONE $3)))
+               OR (f.occurred_at >= ($2::date::timestamp AT TIME ZONE $3) AND f.occurred_at < ($4::date::timestamp AT TIME ZONE $3)))
      )
      SELECT id, category_id, amount, sold_for_you, to_char(day, 'YYYY-MM-DD') AS date
        FROM dated
@@ -292,12 +292,12 @@ async function load(db: pg.ClientBase, businessId: string, range: DateRange): Pr
          FROM payment_tenders t JOIN payments p ON p.id = t.payment_id
          LEFT JOIN parties pa ON pa.id = p.party_id
         WHERE t.business_id = $1 AND t.tender = 'gift_card' AND t.voided_at IS NULL AND p.voided_at IS NULL AND p.status = 'completed'
-          AND p.occurred_at >= ($2::date AT TIME ZONE $3) AND p.occurred_at < ($4::date AT TIME ZONE $3)
+          AND p.occurred_at >= ($2::date::timestamp AT TIME ZONE $3) AND p.occurred_at < ($4::date::timestamp AT TIME ZONE $3)
        UNION ALL
        SELECT 'refund', r.id, r.amount_minor::bigint, to_char(r.occurred_at AT TIME ZONE $3, 'YYYY-MM-DD'), pa.display_name, r.occurred_at
          FROM refunds r JOIN payments p ON p.id = r.payment_id LEFT JOIN parties pa ON pa.id = p.party_id
         WHERE r.business_id = $1 AND r.voided_at IS NULL AND r.tender = 'gift_card'
-          AND r.occurred_at >= ($2::date AT TIME ZONE $3) AND r.occurred_at < ($4::date AT TIME ZONE $3)
+          AND r.occurred_at >= ($2::date::timestamp AT TIME ZONE $3) AND r.occurred_at < ($4::date::timestamp AT TIME ZONE $3)
         ORDER BY at`,
       [businessId, range.from, s.time_zone, range.to],
     );
@@ -314,7 +314,7 @@ async function load(db: pg.ClientBase, businessId: string, range: DateRange): Pr
          FROM package_redemptions pr JOIN client_packages cp ON cp.id = pr.client_package_id
          LEFT JOIN parties pa ON pa.id = cp.party_id
         WHERE pr.business_id = $1 AND pr.voided_at IS NULL
-          AND pr.occurred_at >= ($2::date AT TIME ZONE $3) AND pr.occurred_at < ($4::date AT TIME ZONE $3)
+          AND pr.occurred_at >= ($2::date::timestamp AT TIME ZONE $3) AND pr.occurred_at < ($4::date::timestamp AT TIME ZONE $3)
         ORDER BY pr.occurred_at`,
       [businessId, range.from, s.time_zone, range.to],
     );
@@ -392,7 +392,7 @@ async function spreadLines(db: pg.ClientBase, businessId: string, tz: string, be
        JOIN payments p ON p.id = l.payment_id
        LEFT JOIN parties pa ON pa.id = p.party_id
       WHERE l.business_id = $1 AND l.status = 'completed' AND l.term_months >= 2
-        AND l.occurred_at < ($3::date AT TIME ZONE $2)
+        AND l.occurred_at < ($3::date::timestamp AT TIME ZONE $2)
         AND l.occurred_at >= (($3::date - interval '8 years') AT TIME ZONE $2)
       ORDER BY l.occurred_at`,
     [businessId, tz, before],
@@ -445,7 +445,24 @@ export async function monthlyPnl(db: pg.ClientBase, businessId: string, month: s
 
 /** Any period. Must run inside a transaction with the user's RLS context set. */
 export async function pnlReport(db: pg.ClientBase, businessId: string, range: DateRange): Promise<PnlReport> {
-  const { s, cats, entries, spread } = await load(db, businessId, range);
+  return build(await load(db, businessId, range), range);
+}
+
+/**
+ * Several periods from one read of the books, for comparing them side by side:
+ * the entries from the earliest start to the latest end are loaded once, and
+ * each period keeps the ones dated inside it. Each report has the same rows
+ * and totals as `pnlReport` for that period alone.
+ */
+export async function pnlSeries(db: pg.ClientBase, businessId: string, ranges: DateRange[]): Promise<PnlReport[]> {
+  if (ranges.length === 0) return [];
+  const from = ranges.reduce((a, r) => (r.from < a ? r.from : a), ranges[0]!.from);
+  const to = ranges.reduce((a, r) => (r.to > a ? r.to : a), ranges[0]!.to);
+  const loaded = await load(db, businessId, { from, to });
+  return ranges.map((r) => build({ ...loaded, entries: loaded.entries.filter((e) => e.date >= r.from && e.date < r.to) }, r));
+}
+
+function build({ s, cats, entries, spread }: Loaded, range: DateRange): PnlReport {
   const income = new Bucket();
   const expense = new Bucket();
   const memo = new Bucket();

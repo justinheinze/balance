@@ -75,7 +75,7 @@ export async function payoutReconciliation(db: pg.ClientBase, businessId: string
   const year = calendarYear(range);
   const params = [businessId, range.from, range.to, b.time_zone];
   const conn = (alias: string) => `(SELECT re.connection_id FROM raw_events re WHERE re.id = ${alias}.raw_event_id)`;
-  const inPeriod = (col: string) => `${col} >= ($2::date AT TIME ZONE $4) AND ${col} < ($3::date AT TIME ZONE $4)`;
+  const inPeriod = (col: string) => `${col} >= ($2::date::timestamp AT TIME ZONE $4) AND ${col} < ($3::date::timestamp AT TIME ZONE $4)`;
 
   const { rows } = await db.query(
     `WITH card AS (

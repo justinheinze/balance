@@ -1,6 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { BooksLockedError } from "@/core/books-lock";
 import { CorrectionError, setCategory, voidRecord, type LineTable } from "@/core/corrections";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
@@ -22,7 +23,7 @@ export async function setCategoryAction(businessId: string, table: LineTable, re
   try {
     await ledger.tx(m.actor, (db) => setCategory(db, businessId, m.actor.userId, table, recordId, categoryId));
   } catch (e) {
-    if (e instanceof CorrectionError) return { error: e.message };
+    if (e instanceof CorrectionError || e instanceof BooksLockedError) return { error: e.message };
     throw e;
   }
   revalidatePath(`/b/${businessId}`, "layout");
@@ -36,7 +37,7 @@ export async function voidAction(businessId: string, table: "payments" | "expens
   try {
     await ledger.tx(m.actor, (db) => voidRecord(db, businessId, m.actor.userId, table, id, String(form.get("reason") ?? "")));
   } catch (e) {
-    if (e instanceof CorrectionError) return { error: e.message };
+    if (e instanceof CorrectionError || e instanceof BooksLockedError) return { error: e.message };
     throw e;
   }
   revalidatePath(`/b/${businessId}`, "layout");

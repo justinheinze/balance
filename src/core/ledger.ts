@@ -8,6 +8,7 @@
 // savepoint: one bad row is reported and skipped, the rest still import, and
 // the bad row's raw event is kept so it can be replayed after a fix.
 
+import { asBooksLocked } from "./books-lock";
 import type pg from "pg";
 import type { Adapter, BusinessContext, Connection, RawEvent, RawEventInput } from "./adapter";
 import {
@@ -65,7 +66,8 @@ export class Ledger {
       return out;
     } catch (e) {
       await db.query("ROLLBACK").catch(() => {});
-      throw e;
+      // An entry dated in a locked period: a named error, so screens can say so.
+      throw asBooksLocked(e);
     } finally {
       db.release();
     }

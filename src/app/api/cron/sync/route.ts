@@ -1,6 +1,7 @@
 // Daily sync of every active connection, as the member who connected each
 // one, then any year-end package left unbuilt, as the member who asked, then
-// Inbox notifications for members who turned them on.
+// Inbox notifications for members who turned them on, then the weekly
+// summary and period reminders for members who asked for those.
 // Vercel Cron calls this with CRON_SECRET as a bearer token. A copy without
 // CRON_SECRET (one made with the Deploy button) leaves the route open, but it
 // runs at most once an hour per server and answers with nothing, so a caller
@@ -10,8 +11,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { syncConnection } from "@/core/connections";
 import { pool } from "@/lib/db";
-import { feedDeps } from "@/lib/feeds";
+import { appOrigin, feedDeps } from "@/lib/feeds";
 import { notifyInboxes } from "@/lib/push";
+import { sendSummaries } from "@/lib/summary";
 import { runPackageBuild } from "@/lib/yearend";
 
 export const maxDuration = 300;
@@ -59,5 +61,8 @@ async function runSync() {
   }
   // Then a notification for each member who asked, when their Inbox has something new.
   const notifications = await notifyInboxes().catch(() => ({ checked: 0, notified: 0 }));
-  return { connections: rows.length, ok, failed, packages, notifications };
+  // Then the weekly summary and period reminders, for members who asked.
+  const origin = await appOrigin().catch(() => null);
+  const summaries = await sendSummaries(origin).catch(() => ({ checked: 0, summaries: 0, reminders: 0 }));
+  return { connections: rows.length, ok, failed, packages, notifications, summaries };
 }

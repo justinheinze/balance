@@ -41,7 +41,7 @@ export async function listPayments(db: pg.ClientBase, businessId: string, month:
     `SELECT ${SUMMARY}
        FROM payments p JOIN businesses b ON b.id = p.business_id LEFT JOIN parties pa ON pa.id = p.party_id
       WHERE p.business_id = $1 AND p.voided_at IS NULL
-        AND p.occurred_at >= (($2 || '-01')::date AT TIME ZONE b.time_zone)
+        AND p.occurred_at >= (($2 || '-01')::date::timestamp AT TIME ZONE b.time_zone)
         AND p.occurred_at < ((($2 || '-01')::date + interval '1 month') AT TIME ZONE b.time_zone)
       ORDER BY p.occurred_at DESC, p.created_at DESC`,
     [businessId, month],

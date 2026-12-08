@@ -82,8 +82,8 @@ export async function practitionerSummary(db: pg.ClientBase, businessId: string,
         WHERE r.business_id = $1 AND rl.voided_at IS NULL AND l.kind IN ('service', 'tip', 'room_rent')
      )
      SELECT who, kind,
-            coalesce(sum(amt) FILTER (WHERE at >= ($2::date AT TIME ZONE $4) AND at < ($3::date AT TIME ZONE $4)), 0)::bigint AS in_period,
-            coalesce(sum(amt) FILTER (WHERE at < ($3::date AT TIME ZONE $4)), 0)::bigint AS to_end
+            coalesce(sum(amt) FILTER (WHERE at >= ($2::date::timestamp AT TIME ZONE $4) AND at < ($3::date::timestamp AT TIME ZONE $4)), 0)::bigint AS in_period,
+            coalesce(sum(amt) FILTER (WHERE at < ($3::date::timestamp AT TIME ZONE $4)), 0)::bigint AS to_end
        FROM moves
       GROUP BY who, kind`,
     [businessId, range.from, range.to, c.tz],

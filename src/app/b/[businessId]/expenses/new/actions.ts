@@ -1,7 +1,9 @@
 "use server";
 import { randomUUID } from "node:crypto";
+import { redirect } from "next/navigation";
 import { manualAdapter } from "@/adapters/manual";
 import { AdapterInputError } from "@/core/adapter";
+import { FilingError, fileEmailedReceipt } from "@/core/emailed-receipts";
 import { manualConnection } from "@/core/ledger";
 import { minorDigits, parseAmount } from "@/core/money";
 import { AI_ERROR_MESSAGES, AiError } from "@/core/assist";
@@ -77,6 +79,17 @@ export async function recordExpense(businessId: string, prev: ExpenseState, form
     if (/^[0-9a-f-]{36}$/.test(suggestionId)) {
       const totalMinor = lines.reduce((t, l) => t + l.amountMinor, 0);
       await ledger.tx(m.actor, (db) => settleReceiptSuggestion(db, m.actor, suggestionId, { totalMinor, date: body.incurredOn }));
+    }
+
+    const emailedId = String(form.get("emailedId") ?? "");
+    if (/^[0-9a-f-]{36}$/.test(emailedId)) {
+      try {
+        await ledger.tx(m.actor, (db) => fileEmailedReceipt(db, m.actor, emailedId, expenseId));
+      } catch (e) {
+        if (!(e instanceof FilingError)) throw e;
+        return { ...next, ok: true, expenseId, message: `Expense saved, but the emailed receipt wasn't attached. ${e.message}` };
+      }
+      redirect(`/b/${businessId}/expenses/emailed?filed=${expenseId}`);
     }
 
     if (file && !(await attachReceipt(m.actor, expenseId, file))) {

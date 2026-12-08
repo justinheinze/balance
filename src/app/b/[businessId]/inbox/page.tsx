@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowDownLeft, ArrowUpRight, Check, CheckCheck, CircleAlert, Link2, PlugZap, Sparkles, Undo2 } from "lucide-react";
 import { listCategories } from "@/core/categories";
+import { waitingCount } from "@/core/emailed-receipts";
 import { DISMISS_REASONS, loadInbox, recentDismissals, type InboxItem } from "@/core/inbox";
 import { formatMoney } from "@/core/money";
 import { can } from "@/core/roles";
@@ -157,6 +158,7 @@ export default async function Inbox({ params, searchParams }: {
   const icon = (i: InboxItem) =>
     i.kind === "money_out" ? <ArrowUpRight size={18} aria-hidden /> : i.kind === "money_in" ? <ArrowDownLeft size={18} aria-hidden /> : <CircleAlert size={18} aria-hidden />;
 
+  const emailed = can(m.role, "viewReports") ? await ledger.tx(m.actor, (db) => waitingCount(db, businessId)) : 0;
   return (
     <>
       {q.done && <p className="notice ok" role="status">{q.done === "matches" ? `Confirmed ${q.n ?? 0} match${q.n === "1" ? "" : "es"}.`
@@ -170,7 +172,10 @@ export default async function Inbox({ params, searchParams }: {
           <form action={confirmAllMatches.bind(null, businessId)}><button className="primary" type="submit"><CheckCheck size={18} aria-hidden />Confirm all {matchCount} matches</button></form>
         )}
       />
-      {inbox.items.length === 0 && (
+      {emailed > 0 && (
+        <p className="notice ok"><Link href={`/b/${businessId}/expenses/emailed`}>{emailed === 1 ? "1 receipt came by email" : `${emailed} receipts came by email`}</Link> and {emailed === 1 ? "needs" : "need"} an expense.</p>
+      )}
+      {inbox.items.length === 0 && emailed === 0 && (
         <section className="card"><p className="empty"><Check size={20} aria-hidden /> Nothing needs you right now.</p></section>
       )}
       {GROUPS.map((g) => {

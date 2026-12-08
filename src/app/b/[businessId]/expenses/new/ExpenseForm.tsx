@@ -12,7 +12,9 @@ export function ExpenseForm({ businessId, userId, options, today, entryId, prefi
   /** Show "Fill in from the receipt": the receipt helper is on and has a key. */
   canRead?: boolean;
   /** From a link such as the sales tax report's "Record a payment to the state". */
-  prefill?: { categoryId?: string; memo?: string; vendorId?: string };
+  prefill?: { categoryId?: string; memo?: string; vendorId?: string; amount?: string; date?: string; vendorName?: string;
+    /** A receipt that arrived by email: saving the expense attaches it. */
+    emailed?: { id: string; label: string } };
 }) {
   const [state, action, pending] = useActionState(async (prev: ExpenseState, form: FormData): Promise<ExpenseState> => {
     try {
@@ -42,7 +44,7 @@ export function ExpenseForm({ businessId, userId, options, today, entryId, prefi
     saveCategories(businessId, expenseCategories.map((c) => ({ id: c.id, name: c.name }))).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [businessId]);
-  const [newVendor, setNewVendor] = useState("");
+  const [newVendor, setNewVendor] = useState(prefill?.vendorName ?? "");
   const [hasFile, setHasFile] = useState(false);
   const [fill, setFill] = useState<ReceiptFill | null>(null);
   const [reading, startReading] = useTransition();
@@ -74,9 +76,10 @@ export function ExpenseForm({ businessId, userId, options, today, entryId, prefi
     <form action={action} key={state.entryId} ref={formRef}>
       <input type="hidden" name="lineCount" value={lineCount} />
       {fill?.suggestionId && <input type="hidden" name="suggestionId" value={fill.suggestionId} />}
+      {prefill?.emailed && <input type="hidden" name="emailedId" value={prefill.emailed.id} />}
       <section className="card">
         <label htmlFor="date">Date on the receipt</label>
-        <input id="date" name="incurredOn" type="date" defaultValue={today} required />
+        <input id="date" name="incurredOn" type="date" defaultValue={prefill?.date ?? today} required />
         <label htmlFor="vendor">Vendor</label>
         <select id="vendor" name="vendorId" value={vendorId} onChange={(e) => setVendorId(e.target.value)}>
           <option value="">New vendor</option>
@@ -111,7 +114,7 @@ export function ExpenseForm({ businessId, userId, options, today, entryId, prefi
             </div>
             <div>
               <label htmlFor={`amt-${i}`}>Amount</label>
-              <input id={`amt-${i}`} name={`line.${i}.amount`} inputMode="decimal" placeholder="0.00" required={i === 0} />
+              <input id={`amt-${i}`} name={`line.${i}.amount`} inputMode="decimal" placeholder="0.00" required={i === 0} defaultValue={i === 0 ? prefill?.amount : undefined} />
             </div>
             <div>
               <label htmlFor={`use-${i}`}>Business use %</label>
@@ -125,27 +128,35 @@ export function ExpenseForm({ businessId, userId, options, today, entryId, prefi
         </div>
       </section>
 
-      <section className="card">
-        <label htmlFor="receipt">Receipt</label>
-        <input id="receipt" name="receipt" type="file" accept="image/jpeg,image/png,image/heic,image/webp,application/pdf" capture="environment"
-          onChange={(e) => { setHasFile(Boolean(e.target.files?.length)); setFill(null); }} />
-        <p className="hint">Photo or PDF, up to 10 MB. Stored privately; only people in this business can open it.</p>
-        {canRead && (
-          <div className="add-row">
-            <button type="button" onClick={readReceipt} disabled={!hasFile || reading}>
-              <ScanText size={18} aria-hidden />{reading ? "Reading the receipt…" : "Fill in from the receipt"}
-            </button>
-          </div>
-        )}
-        {fill?.error && <p className="error" role="alert">{fill.error}</p>}
-        {fill && !fill.error && (
-          <p className="notice" role="status">
-            Filled in {listWords([fill.amount && "the amount", fill.date && "the date", (fill.vendorId || fill.vendor) && "the vendor"])} from the receipt.
-            {fill.unsure && fill.unsure.length > 0 ? ` Check ${fill.unsure.join(" and ")}; balance wasn't sure.` : " Check them before saving."}
-            {fill.sentPhoto && " The photo was sent to read it, as the owner allowed."}
-          </p>
-        )}
-      </section>
+      {prefill?.emailed ? (
+        <section className="card">
+          <h2>Receipt</h2>
+          <p>The receipt that came by email is attached when you save. <a href={`/b/${businessId}/expenses/emailed/${prefill.emailed.id}`} target="_blank" rel="noreferrer">Open {prefill.emailed.label}</a></p>
+          <p className="hint">The amount, date and vendor above were read off the email where balance could find them. Check them against the receipt.</p>
+        </section>
+      ) : (
+        <section className="card">
+          <label htmlFor="receipt">Receipt</label>
+          <input id="receipt" name="receipt" type="file" accept="image/jpeg,image/png,image/heic,image/webp,application/pdf" capture="environment"
+            onChange={(e) => { setHasFile(Boolean(e.target.files?.length)); setFill(null); }} />
+          <p className="hint">Photo or PDF, up to 10 MB. Stored privately; only people in this business can open it.</p>
+          {canRead && (
+            <div className="add-row">
+              <button type="button" onClick={readReceipt} disabled={!hasFile || reading}>
+                <ScanText size={18} aria-hidden />{reading ? "Reading the receipt…" : "Fill in from the receipt"}
+              </button>
+            </div>
+          )}
+          {fill?.error && <p className="error" role="alert">{fill.error}</p>}
+          {fill && !fill.error && (
+            <p className="notice" role="status">
+              Filled in {listWords([fill.amount && "the amount", fill.date && "the date", (fill.vendorId || fill.vendor) && "the vendor"])} from the receipt.
+              {fill.unsure && fill.unsure.length > 0 ? ` Check ${fill.unsure.join(" and ")}; balance wasn't sure.` : " Check them before saving."}
+              {fill.sentPhoto && " The photo was sent to read it, as the owner allowed."}
+            </p>
+          )}
+        </section>
+      )}
 
       {state.error && <p className="error" role="alert">{state.error}</p>}
       {state.message && (

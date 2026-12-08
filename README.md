@@ -351,6 +351,57 @@ with only `DATABASE_URL_OWNER` works them out from it, or run
 off. They say what kind of thing is waiting, never amounts, clients or
 vendors. On an iPhone or iPad they work once balance is on the Home Screen.
 
+**Summaries and reminders.** On the same screen, a member who can see
+reports can ask for a summary of last week every Monday and a note when an
+estimate period, a sales tax filing period or the year has ended. With email
+set up (`AUTH_RESEND_KEY`), these arrive by email with the numbers; devices
+with notifications on get a short note without them. Reminders never state a
+due date. The same summary is always under Reports, Last week.
+
+**Comparing periods.** Profit and loss can sit beside the previous period or
+the same period a year earlier, or run month by month, and shows what was
+kept in each of the last twelve months.
+
+**Locking a finished year.** Under Export, an owner can lock the books
+through a date. The database then refuses anything new or changed that is
+dated on or before it, from a person, an import, a feed or an assistant,
+until an owner unlocks it.
+
+**Recurring costs.** Expenses, Recurring costs lists what comes back on a
+schedule: paying the same vendor about the same amount at a steady gap puts
+it there, with nothing to set up. It shows what they add up to a month, when
+each is next expected, and anything worth a look: a price that changed, one
+that didn't arrive, two charges close together.
+
+**Cash forecast.** Reports, Cash forecast starts from the bank balance you
+type in, adds payouts already on their way, takes off the recurring costs
+expected over the next 30, 60 or 90 days, and keeps back sales tax collected,
+tips owed and your own tax set-aside. What is left at the lowest point is
+"safe to spend". It never guesses future sales, and the tax line is your own
+rate, not a tax calculation.
+
+**Receipts by email.** Under Expenses, Receipts by email, a business gets a
+private address. Forward a receipt to it, or give it to a vendor, and the
+attached PDF or photo (or the email itself, when it has no attachment) waits
+there. balance reads a total, date and vendor off the email's words where it
+can, offers an expense with the same amount and no receipt, and otherwise
+starts a new expense from it. Nothing is recorded until a person says so.
+
+It is off until whoever runs this copy sets it up, and it needs file storage
+(`BLOB_READ_WRITE_TOKEN` or `FILE_STORAGE_DIR`):
+
+1. In Resend, turn on receiving for a domain: one of your own with the MX
+   record Resend shows, or the `.resend.app` address Resend gives you.
+2. Add a webhook for the `email.received` event pointing at
+   `https://<your address>/api/inbound/email`.
+3. Set `RECEIPTS_EMAIL_DOMAIN` to that domain and `RECEIPTS_WEBHOOK_SECRET`
+   to the webhook's signing secret, and redeploy.
+4. `AUTH_RESEND_KEY` must be a full access key. A sending-only key can send
+   sign-in links but can't read received mail.
+
+A copy running on one computer with no public address (the Docker setup)
+can't receive mail, so the screen says it isn't set up.
+
 Icons and launch screens are drawn by
 `node scripts/make-app-icons.mjs` (needs Playwright installed globally).
 

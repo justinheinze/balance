@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { Ledger, manualConnection } from "@/core/ledger";
-import { monthlyPnl, pnlEntries, rowKey } from "./pnl";
+import { monthlyPnl, pnlEntries, pnlReport, pnlSeries, rowKey } from "./pnl";
 import { manualAdapter } from "@/adapters/manual";
 import entries from "@/adapters/manual/fixtures/entries.json";
 import { app, closePools, hasDb, newBusiness, owner } from "../../../tests/helpers/db";
@@ -19,6 +19,42 @@ describe.skipIf(!hasDb)("monthly P&L", () => {
     return { biz, actor, ledger };
   }
   const row = (rows: { name: string; amountMinor: number }[], name: string) => rows.find((r) => r.name === name)?.amountMinor;
+
+  it("reads several periods at once with the same rows and totals as one at a time", async () => {
+    const { biz, actor, ledger } = await seeded();
+    const ranges = [
+      { from: "2026-11-01", to: "2026-12-01" }, { from: "2026-10-01", to: "2026-11-01" },
+      { from: "2025-11-01", to: "2025-12-01" }, { from: "2026-01-01", to: "2027-01-01" }, { from: "2026-11-10", to: "2026-11-20" },
+    ];
+    await ledger.tx(actor, async (db) => {
+      const together = await pnlSeries(db, biz.businessId, ranges);
+      for (const [i, range] of ranges.entries()) {
+        const alone = await pnlReport(db, biz.businessId, range);
+        expect(together[i]!.totals, range.from).toEqual(alone.totals);
+        expect(together[i]!.income).toEqual(alone.income);
+        expect(together[i]!.expenses).toEqual(alone.expenses);
+        expect(together[i]!.notOnPnl).toEqual(alone.notOnPnl);
+      }
+      expect(await pnlSeries(db, biz.businessId, [])).toEqual([]);
+    });
+  });
+
+  it("counts the evening of a period's last day in that period", async () => {
+    const { biz, actor, ledger } = await seeded();
+    const conn = manualConnection(biz.businessId);
+    // 8 pm on Nov 30 in Chicago is already Dec 1 in UTC; the business's day decides.
+    const late = { ...(entries[1] as object), entryId: "0b6f2a8e-5c1d-4f7a-9e3b-1a2c3d4e5f77", occurredAt: "2026-11-30T20:00:00-06:00" };
+    const inputs = await manualAdapter.handleWebhook!({ headers: {}, body: late, authenticatedUserId: actor.userId }, conn);
+    expect((await ledger.ingest(actor, manualAdapter, conn, inputs)).failed).toEqual([]);
+    await ledger.tx(actor, async (db) => {
+      const nov = await monthlyPnl(db, biz.businessId, "2026-11");
+      const dec = await monthlyPnl(db, biz.businessId, "2026-12");
+      expect(row(nov.income, "Massage services")).toBe(20000 + 9000);
+      expect(dec.totals.incomeMinor).toBe(0);
+      const year = await pnlReport(db, biz.businessId, { from: "2026-01-01", to: "2027-01-01" });
+      expect(year.totals.incomeMinor).toBe(nov.totals.incomeMinor);
+    });
+  });
 
   it("totals the fixture month with the default (placeholder) settings", async () => {
     const { biz, actor, ledger } = await seeded();
