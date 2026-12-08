@@ -1,4 +1,5 @@
 import { logsMileage, worksFromHome } from "@/core/home-mileage";
+import { sendsInvoices } from "@/core/invoices";
 import { headingTerms, loadTerms } from "@/core/business-types";
 import { can, ROLE_LABELS } from "@/core/roles";
 import { signOut } from "@/lib/auth";
@@ -17,8 +18,8 @@ export default async function BusinessLayout({ children, params }: { children: R
   const base = `/b/${businessId}`;
   const r = m.role;
   // Deposits and Bank only show when the onboarding answers call for them.
-  const { features, sells, practitioners, sample, terms, homeOrRoad, currency } = await ledger.tx(m.actor, async (db) => {
-    const p = (await db.query(`SELECT ${PROFILE_SOURCE_COLUMNS}, sells_packages, sells_gift_cards, practitioner_arrangement, work_locations FROM business_profiles WHERE business_id = $1`, [businessId])).rows[0];
+  const { features, sells, practitioners, sample, terms, homeOrRoad, currency, invoices } = await ledger.tx(m.actor, async (db) => {
+    const p = (await db.query(`SELECT ${PROFILE_SOURCE_COLUMNS}, sells_packages, sells_gift_cards, practitioner_arrangement, work_locations, sends_invoices, business_type::text FROM business_profiles WHERE business_id = $1`, [businessId])).rows[0];
     // Packages and gift cards show unless onboarding said the business doesn't sell them.
     return {
       ...planFor(p),
@@ -30,6 +31,8 @@ export default async function BusinessLayout({ children, params }: { children: R
       // Home and mileage shows for a business that works from home or travels to clients.
       homeOrRoad: worksFromHome(p?.work_locations) || logsMileage(p?.work_locations),
       currency: (await db.query("SELECT currency FROM businesses WHERE id = $1", [businessId])).rows[0]?.currency as string,
+      // Invoices show when onboarding said the business bills clients, or once it has any.
+      invoices: sendsInvoices(p, Boolean((await db.query("SELECT 1 FROM invoices WHERE business_id = $1 LIMIT 1", [businessId])).rows[0])),
     };
   });
   const settings = settingsSections(base, r);
@@ -53,6 +56,7 @@ export default async function BusinessLayout({ children, params }: { children: R
       // Only what onboarding turned on: balances owed to clients and staff, and money to match.
       label: "Tracking",
       items: [
+        ...(can(r, "viewReports") && invoices ? [{ key: "invoices", href: `${base}/invoices`, label: "Invoices" }] : []),
         ...(can(r, "viewReports") && practitioners ? [{ key: "practitioners", href: `${base}/practitioners`, label: headingTerms(terms).People }] : []),
         ...(can(r, "recordPayment") && sells.packages ? [{ key: "packages", href: `${base}/packages`, label: "Packages" }] : []),
         ...(can(r, "viewReports") && sells.giftCards ? [{ key: "giftcards", href: `${base}/gift-cards`, label: "Gift cards" }] : []),

@@ -101,6 +101,8 @@ export const ONBOARDING_STEPS: OnboardingStep[] = [
     when: (a) => notApps(a) && !saidNo(a, "sells_gift_cards") },
   { id: "packages", section: "offers", title: "Do you sell packages or memberships?", when: notApps },
   { id: "hsa_fsa", section: "offers", title: "Do clients ever pay with HSA or FSA cards?", when: notApps },
+  { id: "invoices", section: "offers", title: "Do you send clients invoices?",
+    hint: "For work you bill before or after it's done, like a deposit on a shoot or a finished project. balance can make, send and keep track of them." },
 
   { id: "collects_sales_tax", section: "sales_tax", title: "Do you collect sales tax on anything?", hint: "Many businesses charge it on retail products only.", when: asksSalesTax },
   { id: "sales_tax_rate", section: "sales_tax", title: "What's your sales tax rate?",
@@ -268,12 +270,13 @@ export function summarizeStep(stepId: string, a: Answers, names: SourceNames): S
         { label: "Time zone", value: (one(a, "timeZone") ?? "").replace(/_/g, " ") },
       ];
     case "offers": {
-      if (isApps(a)) return [yesNo(a, "sells_retail", "Physical products")];
+      if (isApps(a)) return [yesNo(a, "sells_retail", "Physical products"), yesNo(a, "sends_invoices", "Sends invoices")];
       const lines = [
         yesNo(a, "sells_retail", "Retail products"),
         yesNo(a, "sells_gift_cards", "Gift cards"),
         yesNo(a, "sells_packages", "Packages or memberships"),
         yesNo(a, "accepts_hsa_fsa", "HSA or FSA cards"),
+        yesNo(a, "sends_invoices", "Sends invoices"),
       ];
       if (!saidNo(a, "sells_gift_cards"))
         lines.splice(2, 0, { label: "Gift card balances", value: label(GIFT_CARD_TRACKING, one(a, "giftCardTracking")) ?? "One total for all cards" });
@@ -394,8 +397,9 @@ export function briefSection(id: SectionId, a: Answers, names: SourceNames): str
     case "business":
       return [one(a, "name"), BUSINESS_TYPE_INFO[one(a, "businessType") as keyof typeof BUSINESS_TYPE_INFO]?.label].filter(Boolean).join(" · ");
     case "offers": {
-      if (isApps(a)) return lines[0]!.value === "Yes" ? "Sells physical products" : lines[0]!.value === "No" ? "None" : "Not sure yet";
-      const keys: [string, string][] = [["sells_retail", "Retail products"], ["sells_gift_cards", "Gift cards"], ["sells_packages", "Packages or memberships"], ["accepts_hsa_fsa", "HSA or FSA cards"]];
+      const keys: [string, string][] = isApps(a)
+        ? [["sells_retail", "Physical products"], ["sends_invoices", "Invoices"]]
+        : [["sells_retail", "Retail products"], ["sells_gift_cards", "Gift cards"], ["sells_packages", "Packages or memberships"], ["accepts_hsa_fsa", "HSA or FSA cards"], ["sends_invoices", "Invoices"]];
       const yes = keys.filter(([k]) => one(a, `profile.${k}`) === "yes").map(([, l]) => l);
       const unsure = keys.filter(([k]) => (one(a, `profile.${k}`) ?? "unsure") === "unsure").length;
       return [yes.length ? joinList(yes) : unsure === keys.length ? "" : "None of these", unsure ? `${unsure} not sure yet` : ""].filter(Boolean).join(" · ");

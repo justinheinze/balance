@@ -17,6 +17,8 @@ import { HORIZONS, loadForecast, type Horizon } from "../forecast";
 import { loadInbox, type InboxOptions } from "../inbox";
 import { minorDigits } from "../money";
 import { loadRecurring } from "../recurring";
+import { listInvoices, moneyOwed } from "../invoices";
+import { DateTime } from "luxon";
 import { clientCode, redactValue, type RedactContext } from "../redact";
 import { parsePeriod, periodContext, type Period } from "../reports/period";
 import { pnlEntries, pnlReport } from "../reports/pnl";
@@ -282,6 +284,23 @@ export const READ_TOOLS: Tool<McpCtx>[] = [
       const { accounts, ...f } = await loadForecast(db(c), c.businessId, days);
       if (f.cashMinor === null) return out(c, { today: f.today, cashMinor: null, note: "No bank balance has been typed in yet (Reports, Cash forecast), so there is nothing to forecast from." }, f.currency);
       return out(c, { ...f, events: f.events.map(({ ref: _, ...e }) => e), accounts: accounts.map(({ id: _, ...x }) => x) }, f.currency);
+    },
+  }),
+
+  tool({
+    name: "get_money_owed",
+    title: "Money owed on invoices",
+    description: "What clients owe the business on issued invoices today: the total, how much is late, by age (not due yet, 1-30, 31-60, 61-90, over 90 days late), by client, and each open invoice with its number, due date and what's left. Clients appear as codes.",
+    input: z.object({}),
+    available: reads,
+    run: async (c) => {
+      const tz = (await db(c).query("SELECT time_zone FROM businesses WHERE id = $1", [c.businessId])).rows[0].time_zone as string;
+      const today = DateTime.now().setZone(tz).toISODate()!;
+      const owed = await moneyOwed(db(c), c.businessId, today);
+      const open = (await listInvoices(db(c), c.businessId, "owed", today)).map((i) => ({
+        number: i.number, client: i.client, issuedOn: i.issuedOn, dueOn: i.dueOn, totalMinor: i.totalMinor, paidMinor: i.paidMinor, owedMinor: i.owedMinor, daysLate: i.daysLate,
+      }));
+      return out(c, { today, ...owed, byClient: owed.byClient.map(({ partyId: _, ...x }) => x), invoices: open.slice(0, 100) }, owed.currency);
     },
   }),
 

@@ -156,6 +156,7 @@ export const OnboardingInput = z.object({
     sells_gift_cards: yesNoUnknown,
     sells_packages: yesNoUnknown,
     accepts_hsa_fsa: yesNoUnknown,
+    sends_invoices: yesNoUnknown.default(null),
     practitioner_arrangement: z.enum(["owner_only", "employees", "contractors", "room_renters", "mixed", "unsure"]),
   }),
 });

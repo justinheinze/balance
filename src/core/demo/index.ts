@@ -15,6 +15,7 @@ import type pg from "pg";
 import type { Actor } from "../ledger";
 import { DEMO_TABLES, generateDemoBooks, type DemoDataset, type DemoInput, type ReceiptPlan } from "./generate";
 import { sampleReceiptPdf } from "./receipt";
+import { seedDemoInvoices } from "./invoices";
 
 export { DEMO_SOURCE } from "./generate";
 
@@ -97,6 +98,7 @@ export async function seedDemoBusiness(db: pg.ClientBase, actor: Actor, deps: Se
   const input = await loadDemoInput(db, actor, deps.now ?? new Date());
   const data = generateDemoBooks(input);
   for (const table of DEMO_TABLES) await bulkInsert(db, table, data.rows[table]);
+  await seedDemoInvoices(db, actor, input.now);
   if (deps.storeReceipt) await storeReceipts(db, actor, input.currency, data.receipts, deps.storeReceipt);
   // So the first screens after the fill get good query plans.
   await db.query("SELECT app.refresh_demo_statistics()");
