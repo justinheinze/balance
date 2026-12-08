@@ -8,6 +8,9 @@ import { planFor, PROFILE_SOURCE_COLUMNS } from "@/lib/sources";
 import { ChevronRight, Plus } from "lucide-react";
 import { Initials, Money, Stat } from "@/components/ui";
 import { DateTime } from "luxon";
+import { appToday } from "@/core/app-today";
+import { getAdapter } from "@/adapters/registry";
+import { AppToday } from "./AppToday";
 
 export default async function Today({ params, searchParams }: {
   params: Promise<{ businessId: string }>;
@@ -18,6 +21,22 @@ export default async function Today({ params, searchParams }: {
   const m = await requireMembership(businessId);
   // The accountant's home is Reports.
   if (m.role === "accountant") redirect(`/b/${businessId}/reports`);
+  // A business that sells apps opens on its month, not on today's till.
+  if (can(m.role, "viewReports")) {
+    const app = await ledger.tx(m.actor, async (db) => {
+      const p = (await db.query(`SELECT business_type, ${PROFILE_SOURCE_COLUMNS} FROM business_profiles WHERE business_id = $1`, [businessId])).rows[0];
+      if (p?.business_type !== "software") return null;
+      const { features } = planFor(p);
+      const inbox = can(m.role, "reviewInbox") ? (await loadInbox(db, businessId, { bank: features.bank, deposits: features.deposits })).items.length : 0;
+      return { v: await appToday(db, businessId), inbox };
+    });
+    if (app) {
+      const sourceName = (key: string) => {
+        try { return getAdapter(key).displayName; } catch { return "Store"; }
+      };
+      return <AppToday businessId={businessId} v={app.v} waiting={app.inbox} sourceName={sourceName} justFilled={justFilled} />;
+    }
+  }
   // Staff see only what they entered today (enforced by RLS); others see everyone's.
   const { rows, now, lastWeek } = await ledger.tx(m.actor, async (db) => {
     const tz = (await db.query("SELECT time_zone FROM businesses WHERE id = $1", [businessId])).rows[0]?.time_zone ?? "UTC";

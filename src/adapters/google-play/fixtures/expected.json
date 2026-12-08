@@ -1,0 +1,204 @@
+[
+  {
+    "externalId": "month:2026-11",
+    "records": [
+      {
+        "type": "payment",
+        "externalId": "2026-11:sales:com.example.samplenotes",
+        "occurredAt": "2026-11-30T12:00:00Z",
+        "status": "completed",
+        "soldForYou": true,
+        "product": {
+          "key": "com.example.samplenotes",
+          "title": "Sample Notes (fake)"
+        },
+        "grossMinor": 1040,
+        "lines": [
+          {
+            "key": "sale",
+            "kind": "digital_sale",
+            "amountMinor": 998,
+            "quantity": 1
+          },
+          {
+            "key": "store_tax",
+            "kind": "store_tax",
+            "amountMinor": 42,
+            "quantity": 1
+          }
+        ],
+        "tenders": [
+          {
+            "key": "store",
+            "tender": "other",
+            "amountMinor": 1040
+          }
+        ],
+        "payoutRef": "2026-11:deposit"
+      },
+      {
+        "type": "payment",
+        "externalId": "2026-11:sales:com.example.samplenotes:plus",
+        "occurredAt": "2026-11-30T12:00:00Z",
+        "status": "completed",
+        "soldForYou": true,
+        "product": {
+          "key": "com.example.samplenotes:plus",
+          "title": "Plus yearly (fake)",
+          "app": {
+            "key": "com.example.samplenotes",
+            "title": "Sample Notes (fake)"
+          }
+        },
+        "grossMinor": 2164,
+        "lines": [
+          {
+            "key": "sale",
+            "kind": "subscription",
+            "amountMinor": 1999,
+            "quantity": 1
+          },
+          {
+            "key": "store_tax",
+            "kind": "store_tax",
+            "amountMinor": 165,
+            "quantity": 1
+          }
+        ],
+        "tenders": [
+          {
+            "key": "store",
+            "tender": "other",
+            "amountMinor": 2164
+          }
+        ],
+        "payoutRef": "2026-11:deposit"
+      },
+      {
+        "type": "payment",
+        "externalId": "2026-11:sales:com.example.samplenotes:pro_upgrade",
+        "occurredAt": "2026-11-30T12:00:00Z",
+        "status": "completed",
+        "soldForYou": true,
+        "product": {
+          "key": "com.example.samplenotes:pro_upgrade",
+          "title": "Pro upgrade (fake)",
+          "app": {
+            "key": "com.example.samplenotes",
+            "title": "Sample Notes (fake)"
+          }
+        },
+        "grossMinor": 999,
+        "lines": [
+          {
+            "key": "sale",
+            "kind": "in_app_purchase",
+            "amountMinor": 999,
+            "quantity": 1
+          }
+        ],
+        "tenders": [
+          {
+            "key": "store",
+            "tender": "other",
+            "amountMinor": 999
+          }
+        ],
+        "payoutRef": "2026-11:deposit"
+      },
+      {
+        "type": "refund",
+        "externalId": "2026-11:refunds:com.example.samplenotes",
+        "paymentRef": "2026-11:sales:com.example.samplenotes",
+        "occurredAt": "2026-11-30T12:00:00Z",
+        "amountMinor": 541,
+        "tender": "other",
+        "lines": [
+          {
+            "key": "sale",
+            "paymentLineKey": "sale",
+            "amountMinor": 499
+          },
+          {
+            "key": "store_tax",
+            "paymentLineKey": "store_tax",
+            "amountMinor": 42
+          }
+        ]
+      },
+      {
+        "type": "fee",
+        "externalId": "2026-11:fee:com.example.samplenotes",
+        "occurredAt": "2026-11-30T12:00:00Z",
+        "paymentRef": "2026-11:sales:com.example.samplenotes",
+        "payoutRef": "2026-11:deposit",
+        "kind": "store_commission",
+        "amountMinor": 75
+      },
+      {
+        "type": "fee",
+        "externalId": "2026-11:fee:com.example.samplenotes:plus",
+        "occurredAt": "2026-11-30T12:00:00Z",
+        "paymentRef": "2026-11:sales:com.example.samplenotes:plus",
+        "payoutRef": "2026-11:deposit",
+        "kind": "store_commission",
+        "amountMinor": 300
+      },
+      {
+        "type": "fee",
+        "externalId": "2026-11:store_tax:com.example.samplenotes:plus",
+        "occurredAt": "2026-11-30T12:00:00Z",
+        "paymentRef": "2026-11:sales:com.example.samplenotes:plus",
+        "payoutRef": "2026-11:deposit",
+        "kind": "store_tax",
+        "amountMinor": 165
+      },
+      {
+        "type": "fee",
+        "externalId": "2026-11:fee:com.example.samplenotes:pro_upgrade",
+        "occurredAt": "2026-11-30T12:00:00Z",
+        "paymentRef": "2026-11:sales:com.example.samplenotes:pro_upgrade",
+        "payoutRef": "2026-11:deposit",
+        "kind": "store_commission",
+        "amountMinor": 150
+      },
+      {
+        "type": "fee",
+        "externalId": "2026-11:adjustments",
+        "occurredAt": "2026-11-30T12:00:00Z",
+        "payoutRef": "2026-11:deposit",
+        "kind": "store_commission",
+        "amountMinor": 100
+      },
+      {
+        "type": "payout",
+        "externalId": "2026-11:deposit",
+        "arrivalOn": "2026-12-15",
+        "status": "paid",
+        "soldForYou": true,
+        "grossMinor": 4203,
+        "feesMinor": 790,
+        "refundsMinor": 541,
+        "netMinor": 2872,
+        "itemRefs": {
+          "payments": [
+            "2026-11:sales:com.example.samplenotes",
+            "2026-11:sales:com.example.samplenotes:plus",
+            "2026-11:sales:com.example.samplenotes:pro_upgrade"
+          ],
+          "refunds": [
+            "2026-11:refunds:com.example.samplenotes"
+          ],
+          "fees": [
+            "2026-11:fee:com.example.samplenotes",
+            "2026-11:fee:com.example.samplenotes:plus",
+            "2026-11:store_tax:com.example.samplenotes:plus",
+            "2026-11:fee:com.example.samplenotes:pro_upgrade",
+            "2026-11:adjustments"
+          ]
+        },
+        "review": "Google Play's report has adjustment, recorded as a fee. Ask your preparer if it belongs elsewhere. Google Play pays around the 15th, so this date is a guess. Match it to the bank line when it arrives."
+      }
+    ]
+  }
+]

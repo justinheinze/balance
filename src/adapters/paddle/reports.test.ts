@@ -11,7 +11,12 @@ import { monthlyPnl, pnlEntries, rowKey } from "@/core/reports/pnl";
 import { salesTaxReport } from "@/core/reports/sales-tax";
 import { payoutReconciliation } from "@/core/reports/payouts";
 import { loadPreparerQuestions } from "@/core/preparer";
-import { appsPnl, listApps, moveProduct, renameApp, setExpenseApp, SHARED } from "@/core/reports/apps";
+import { listBankLines, matchBankLine } from "@/core/reconcile";
+import { packageReports } from "@/core/yearend/reports";
+import { periodContext, yearPeriod } from "@/core/reports/period";
+import { appToday } from "@/core/app-today";
+import { setVendorApp } from "@/core/reports/apps";
+import { appEntries, appsPnl, listApps, moveProduct, renameApp, setExpenseApp, SHARED } from "@/core/reports/apps";
 import { manualAdapter } from "@/adapters/manual";
 import { manualConnection } from "@/core/ledger";
 import entries from "@/adapters/manual/fixtures/entries.json";
@@ -125,6 +130,15 @@ describe.skipIf(!hasDb)("reports for sales a reseller made", () => {
     const oct = await ledger.tx(actor, (db) => appsPnl(db, biz.businessId, { from: "2026-10-01", to: "2026-11-01" }));
     expect(oct.totals).toEqual(pnl.totals);
     expect(oct.apps.find((a) => a.appId === sync.id)!.totals.incomeMinor).toBe(2000);
+    // Each row of an app's column opens to its own entries, and the year-end package carries the report.
+    for (const a of oct.apps) for (const section of ["income", "expenses"] as const) for (const row of a[section]) {
+      const es = await ledger.tx(actor, (db) => appEntries(db, biz.businessId, { from: "2026-10-01", to: "2026-11-01" }, a.appId, section, rowKey(row)));
+      expect(es.reduce((t, e) => t + e.amountMinor, 0)).toBe(row.amountMinor);
+    }
+    const tables = await ledger.tx(actor, async (db) =>
+      packageReports(db, biz.businessId, 2026, yearPeriod(2026, await periodContext(db, biz.businessId)), { salesTax: false, practitioners: false, deposits: true }));
+    const table = tables.find((t) => t.title === "Profit and loss by app")!;
+    expect(table.sections.map((x) => x.heading)).toEqual(expect.arrayContaining([mac.name, sync.name, "Shared, not tied to one app"]));
     // The Mac sale of 11.00 was refunded in full.
     expect(oct.apps.find((a) => a.appId === mac.id)!.totals.incomeMinor).toBe(0);
 
@@ -146,5 +160,63 @@ describe.skipIf(!hasDb)("reports for sales a reseller made", () => {
     const listed = await ledger.tx(actor, (db) => listApps(db, biz.businessId));
     expect(listed.find((a) => a.id === mac.id)!.archived).toBe(true);
     await expect(ledger.tx(actor, (db) => renameApp(db, biz.businessId, mac.id, "sample notes (FAKE)"))).rejects.toThrow(/already has that name/);
+  });
+
+  it("takes the payout's date from the bank line it is matched to", async () => {
+    const { biz, actor, ledger } = await seeded("cash");
+    const payout = (await owner().query("SELECT id, net_minor::int AS net FROM payouts WHERE business_id = $1", [biz.businessId])).rows[0];
+    const accountId = await ledger.createAccount(actor, { type: "checking", nickname: "Operating" });
+    // The bank shows the money 17 days after the date on the report.
+    await owner().query(
+      `INSERT INTO bank_transactions (business_id, account_id, posted_on, currency, amount_minor, description, source, external_id, raw_event_id)
+       SELECT $1, $2, '2026-12-02', 'USD', $3, 'Reseller payout (fake)', 'test', 'b1', id FROM raw_events WHERE business_id = $1 LIMIT 1`,
+      [biz.businessId, accountId, payout.net],
+    );
+    const [line] = await ledger.tx(actor, (db) => listBankLines(db, biz.businessId, "2026-12"));
+    expect(line!.suggestions).toMatchObject([{ type: "deposit", id: payout.id }]);
+    expect(await ledger.tx(actor, (db) => matchBankLine(db, biz.businessId, line!.id, { type: "deposit", id: payout.id }))).toBe(true);
+    const date = async () => (await owner().query("SELECT to_char(arrival_on, 'YYYY-MM-DD') AS d FROM payouts WHERE id = $1", [payout.id])).rows[0].d;
+    expect(await date()).toBe("2026-12-02");
+    expect((await ledger.tx(actor, (db) => monthlyPnl(db, biz.businessId, "2026-11"))).totals.incomeMinor).toBe(0);
+    expect((await ledger.tx(actor, (db) => monthlyPnl(db, biz.businessId, "2026-12"))).totals.incomeMinor).toBe(2000);
+    // Reading the same report again doesn't put the reported date back.
+    const conn = (await owner().query("SELECT id FROM connections WHERE business_id = $1 AND adapter_key = $2", [biz.businessId, paddleAdapter.key])).rows[0];
+    const again = await paddleAdapter.parseFiles!([REPORT], { id: conn.id, businessId: biz.businessId, settings: {} } as never, biz);
+    await ledger.ingest(actor, paddleAdapter, { id: conn.id, businessId: biz.businessId, settings: {} } as never, again);
+    expect(await date()).toBe("2026-12-02");
+  });
+
+  it("ties a vendor's expenses to an app, new ones as they are recorded", async () => {
+    const { biz, actor, ledger } = await seeded();
+    const conn = manualConnection(biz.businessId);
+    const expense = async (day: string, vendorId?: string) => {
+      const body = { entryType: "expense", entryId: crypto.randomUUID(), incurredOn: day, ...(vendorId ? { vendorRef: `db:${vendorId}` } : { vendor: { name: "Sample Ads (fake)" } }), lines: [{ amountMinor: 700, businessUseBps: 10000 }] };
+      const res = await ledger.ingest(actor, manualAdapter, conn, await manualAdapter.handleWebhook!({ headers: {}, body, authenticatedUserId: actor.userId }, conn));
+      expect(res.failed).toEqual([]);
+      return res.records.find((r) => r.type === "expense")!.id;
+    };
+    const first = await expense("2026-10-03");
+    const app1 = (await ledger.tx(actor, (db) => listApps(db, biz.businessId)))[0]!;
+    const vendor = (await owner().query("SELECT vendor_party_id AS v FROM expenses WHERE id = $1", [first])).rows[0].v;
+    expect(await ledger.tx(actor, (db) => setVendorApp(db, biz.businessId, vendor, app1.id))).toBe(1);
+    const second = await expense("2026-10-09", vendor);
+    const tied = async (id: string) => (await owner().query("SELECT app_id FROM expenses WHERE id = $1", [id])).rows[0].app_id;
+    expect(await tied(first)).toBe(app1.id);
+    expect(await tied(second)).toBe(app1.id);
+    expect((await ledger.tx(actor, (db) => listApps(db, biz.businessId))).find((a) => a.id === app1.id)!.vendors).toMatchObject([{ name: "Sample Ads (fake)" }]);
+    // Letting go leaves what is already tied and stops tying new ones.
+    await ledger.tx(actor, (db) => setVendorApp(db, biz.businessId, vendor, null));
+    expect(await tied(await expense("2026-10-12", vendor))).toBeNull();
+    expect(await tied(second)).toBe(app1.id);
+  });
+
+  it("the home screen's month adds up and names the latest sales by product", async () => {
+    const { biz, actor, ledger } = await seeded();
+    const v = await ledger.tx(actor, (db) => appToday(db, biz.businessId));
+    expect(v.apps.reduce((t, a) => t + a.netMinor, 0)).toBe(v.month.netMinor);
+    expect(v.month.netMinor).toBe(v.month.incomeMinor - v.month.expensesMinor);
+    expect(v.recent.length).toBeGreaterThan(0);
+    expect(v.recent.every((r) => r.soldForYou && r.title !== "Sale")).toBe(true);
+    expect(v.waitingMonths).toBe(0);
   });
 });

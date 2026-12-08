@@ -18,6 +18,7 @@
 // Must run inside a transaction with the user's RLS context set.
 
 import type pg from "pg";
+import { paidAheadAt } from "./reports/pnl";
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -66,6 +67,8 @@ export interface Balances {
   packages: { totalMinor: number; items: PackageBalance[] };
   /** Other liability categories: sales tax collected, tips held, and any the business added. */
   other: CategoryBalance[];
+  /** Accrual only: the part of subscriptions paid for several months at once that isn't counted as income yet. */
+  paidAheadMinor: number;
 }
 
 async function settings(db: pg.ClientBase, businessId: string) {
@@ -151,6 +154,7 @@ export async function liabilityBalances(db: pg.ClientBase, businessId: string, a
     giftCards: { totalMinor: cards.reduce((t, c) => t + c.balanceMinor, 0), cards },
     packages: { totalMinor: pk.reduce((t, p) => t + p.balanceMinor, 0), items: pk },
     other,
+    paidAheadMinor: await paidAheadAt(db, businessId, asOf),
   };
 }
 

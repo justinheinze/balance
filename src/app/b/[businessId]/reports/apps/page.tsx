@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { formatMoney } from "@/core/money";
+import { rowKey, type PnlRow } from "@/core/reports/pnl";
 import { appsPnl, listApps, type AppPnl } from "@/core/reports/apps";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
 import { reportPage, type ReportSearch } from "@/lib/reports";
 import { BackLink, PageHeader, PeriodNav } from "@/components/ui";
-import { move, rename } from "./actions";
+import { letGoOfVendor, move, rename } from "./actions";
 
 // Profit and loss for each app, plus what's shared. Below it, the apps
 // themselves: rename one, or move a product into another app to merge them.
@@ -17,14 +18,17 @@ export default async function AppsReport({ params, searchParams }: { params: Pro
   const editable = can(m.role, "editCategories");
   const active = apps.filter((a) => !a.archived);
 
+  const line = (a: AppPnl, section: "income" | "expenses", row: PnlRow) => (
+    <Link href={`/b/${businessId}/reports/pnl/detail?${period.query}&section=${section}&row=${encodeURIComponent(rowKey(row))}&from_report=apps&app=${a.appId}`}>{row.name}</Link>
+  );
   const card = (a: AppPnl) => (
     <section className="card" key={a.appId}>
       <h2>{a.name}</h2>
       <table>
         <tbody>
-          {a.income.map((row) => <tr key={`i${row.categoryId ?? row.name}`}><td>{row.name}</td><td className="num">{money(row.amountMinor)}</td></tr>)}
+          {a.income.map((row) => <tr key={`i${row.categoryId ?? row.name}`}><td>{line(a, "income", row)}</td><td className="num">{money(row.amountMinor)}</td></tr>)}
           <tr className="sum"><td>Came in</td><td className="num">{money(a.totals.incomeMinor)}</td></tr>
-          {a.expenses.map((row) => <tr key={`e${row.categoryId ?? row.name}`}><td>{row.name}</td><td className="num">{money(row.amountMinor)}</td></tr>)}
+          {a.expenses.map((row) => <tr key={`e${row.categoryId ?? row.name}`}><td>{line(a, "expenses", row)}</td><td className="num">{money(row.amountMinor)}</td></tr>)}
           <tr className="sum"><td>Went out</td><td className="num">{money(a.totals.expensesMinor)}</td></tr>
           <tr className="sum net"><td>Kept</td><td className="num">{money(a.totals.netMinor)}</td></tr>
         </tbody>
@@ -72,6 +76,16 @@ export default async function AppsReport({ params, searchParams }: { params: Pro
                           {active.map((o) => <option key={o.id} value={o.id}>{o.id === a.id ? `In ${o.name}` : `Move to ${o.name}`}</option>)}
                         </select>
                         <button type="submit" className="link">Move</button>
+                      </form>
+                    )}
+                  </li>
+                ))}
+                {a.vendors.map((v) => (
+                  <li key={v.id} style={{ display: "flex", gap: 8, alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" }}>
+                    <span>Every expense from {v.name}</span>
+                    {editable && (
+                      <form action={letGoOfVendor.bind(null, businessId, v.id)}>
+                        <button type="submit" className="link">Stop</button>
                       </form>
                     )}
                   </li>

@@ -24,7 +24,7 @@ export default async function Expense({ params }: { params: Promise<{ businessId
     const expense = (
       await db.query(
         `SELECT to_char(e.incurred_on, 'FMMonth FMDD, YYYY') AS day, e.amount_minor, e.currency, e.memo, e.app_id,
-                pa.display_name AS vendor, a.nickname AS account
+                pa.display_name AS vendor, pa.default_app_id AS vendor_app_id, e.vendor_party_id, a.nickname AS account
            FROM expenses e
            LEFT JOIN parties pa ON pa.id = e.vendor_party_id
            LEFT JOIN accounts a ON a.id = e.payment_account_id
@@ -94,6 +94,13 @@ export default async function Expense({ params }: { params: Promise<{ businessId
                 <option value="">Shared, not tied to one app</option>
                 {apps.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
               </select>
+              {expense.vendor_party_id && (
+                <label>
+                  <input type="hidden" name="always_was" value={expense.vendor_app_id && expense.vendor_app_id === expense.app_id ? "on" : ""} />
+                  <input type="checkbox" name="always" defaultChecked={Boolean(expense.vendor_app_id) && expense.vendor_app_id === expense.app_id} />
+                  {" "}Every expense from {expense.vendor}, earlier ones not tied to an app included
+                </label>
+              )}
               <button type="submit">Save</button>
             </form>
           ) : (

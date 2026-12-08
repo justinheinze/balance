@@ -87,6 +87,12 @@ export const PaymentLineDraft = z
     // A rate the business named: what a taxable line was taxed at, or what a
     // sales tax line collected. Only hand entries know the business's rates.
     salesTaxRateId: uuid.optional(),
+    // Where the customer was, when the source says: a country code, with the
+    // state or province where sales tax follows one ("US-TX", "CA-ON", "DE").
+    taxRegion: z.string().regex(/^[A-Z]{2}(-[A-Z0-9]{1,3})?$/).optional(),
+    // How many months the line pays for, when it's more than one (a yearly
+    // subscription is 12). Accrual reports count it a month at a time.
+    termMonths: z.number().int().min(2).max(60).optional(),
     // Gift card sale lines: the card that was loaded.
     giftCardRef: externalId.optional(),
     // Package sale lines: what the client bought.
@@ -133,7 +139,12 @@ export const PaymentDraft = z
     soldForYou: z.boolean().optional(),
     // The product sold, as the source names it. A business's P&L by app reads
     // the app through the product, so a sale with no product is shared.
-    product: z.object({ key: z.string().min(1).max(200), title: z.string().min(1).max(200) }).optional(),
+    // app: the product this one is sold inside (an in-app purchase's app), when
+    // the source says. The purchase then joins that app instead of its own.
+    product: z.object({
+      key: z.string().min(1).max(200), title: z.string().min(1).max(200),
+      app: z.object({ key: z.string().min(1).max(200), title: z.string().min(1).max(200) }).optional(),
+    }).optional(),
     review,
   })
   .superRefine((p, ctx) => {

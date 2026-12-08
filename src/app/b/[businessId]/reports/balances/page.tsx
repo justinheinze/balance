@@ -32,7 +32,7 @@ export default async function Balances({ params, searchParams }: {
   const yearEnd = `${Number(today.slice(0, 4)) - 1}-12-31`;
   const packages = b.packages.items.filter((p) => p.balanceMinor !== 0);
   const otherTotal = b.other.reduce((t, c) => t + c.balanceMinor, 0);
-  const total = b.giftCards.totalMinor + b.packages.totalMinor + otherTotal;
+  const total = b.giftCards.totalMinor + b.packages.totalMinor + otherTotal + b.paidAheadMinor;
 
   return (
     <>
@@ -88,6 +88,18 @@ export default async function Balances({ params, searchParams }: {
               <tr className="sum"><td colSpan={3}>Held for others</td><td className="num">{money(otherTotal)}</td></tr>
             </tbody>
           </table>
+        </section>
+      )}
+
+      {b.paidAheadMinor !== 0 && (
+        <section className="card">
+          <h2>Paid ahead by subscribers</h2>
+          <table>
+            <tbody>
+              <tr><td>Subscriptions paid for several months at once, not yet counted as income</td><td className="num">{money(b.paidAheadMinor)}</td></tr>
+            </tbody>
+          </table>
+          <p className="hint">On an accrual basis these count a month at a time on the profit and loss.</p>
         </section>
       )}
 

@@ -6,13 +6,14 @@
 // What ties an entry to an app:
 //   * a sale, through the product it was for (app_products);
 //   * a refund or a fee, through the sale it belongs to;
-//   * an expense, when the owner tied it to the app.
+//   * an expense, when the owner tied it to the app, or its vendor belongs
+//     to the app (parties.default_app_id, applied as the expense is recorded).
 // Everything else is shared. Shared costs are never split between apps.
 //
 // Must run inside a transaction with the user's RLS context set.
 
 import type pg from "pg";
-import { pnlLedger, type DateRange, type PnlEntry, type PnlRow } from "./pnl";
+import { pnlLedger, type DateRange, type PnlEntry, type PnlRow, type PnlSection } from "./pnl";
 
 export const SHARED = "shared";
 
@@ -42,6 +43,8 @@ export interface AppSummary {
   archived: boolean;
   products: { source: string; productKey: string; title: string }[];
   expenseCount: number;
+  /** Vendors whose new expenses are tied to this app as they are recorded. */
+  vendors: { id: string; name: string }[];
 }
 
 /** Which app each payment, refund, fee and expense of the business belongs to. */
@@ -59,6 +62,18 @@ async function appOf(db: pg.ClientBase, businessId: string): Promise<Map<string,
     [businessId],
   );
   return new Map(rows.map((r) => [r.key as string, r.app_id as string]));
+}
+
+/**
+ * The entries behind one row of one app's column (appId, or SHARED). Together
+ * the apps' entries for a row are the profit and loss's entries for it.
+ */
+export async function appEntries(
+  db: pg.ClientBase, businessId: string, range: DateRange, appId: string, section: PnlSection, key: string,
+): Promise<PnlEntry[]> {
+  const { entries } = await pnlLedger(db, businessId, range);
+  const owner = await appOf(db, businessId);
+  return entries.filter((e) => e.section === section && e.key === key && (owner.get(`${e.source.type}:${e.source.id}`) ?? SHARED) === appId);
 }
 
 export async function appsPnl(db: pg.ClientBase, businessId: string, range: DateRange): Promise<AppsPnlReport> {
@@ -119,8 +134,13 @@ export async function listApps(db: pg.ClientBase, businessId: string): Promise<A
     "SELECT app_id, source, product_key, title FROM app_products WHERE business_id = $1 ORDER BY lower(title)",
     [businessId],
   )).rows;
+  const vendors = (await db.query(
+    "SELECT id, display_name, default_app_id FROM parties WHERE business_id = $1 AND default_app_id IS NOT NULL AND voided_at IS NULL ORDER BY lower(display_name)",
+    [businessId],
+  )).rows;
   return apps.map((a) => ({
     id: a.id, name: a.name, archived: a.archived, expenseCount: a.expenses,
+    vendors: vendors.filter((v) => v.default_app_id === a.id).map((v) => ({ id: v.id, name: v.display_name })),
     products: products.filter((p) => p.app_id === a.id).map((p) => ({ source: p.source, productKey: p.product_key, title: p.title })),
   }));
 }
@@ -162,7 +182,8 @@ export async function moveProduct(
     `UPDATE apps SET archived_at = now()
       WHERE business_id = $1 AND id = $2 AND archived_at IS NULL
         AND NOT EXISTS (SELECT 1 FROM app_products WHERE app_id = $2)
-        AND NOT EXISTS (SELECT 1 FROM expenses WHERE app_id = $2 AND voided_at IS NULL)`,
+        AND NOT EXISTS (SELECT 1 FROM expenses WHERE app_id = $2 AND voided_at IS NULL)
+        AND NOT EXISTS (SELECT 1 FROM parties WHERE default_app_id = $2 AND voided_at IS NULL)`,
     [businessId, from.app_id],
   );
   await db.query("UPDATE apps SET archived_at = NULL WHERE business_id = $1 AND id = $2 AND archived_at IS NOT NULL", [businessId, toAppId]);
@@ -176,4 +197,28 @@ export async function setExpenseApp(db: pg.ClientBase, businessId: string, expen
   }
   const r = await db.query("UPDATE expenses SET app_id = $3 WHERE business_id = $1 AND id = $2", [businessId, expenseId, appId]);
   if (r.rowCount !== 1) throw new Error("Expense not found");
+}
+
+/**
+ * Makes a vendor belong to an app (or, with appId null, to none). From then
+ * on each new expense from the vendor is tied to the app as it is recorded.
+ * Earlier expenses from the vendor that aren't tied to any app move too;
+ * ones already tied to another app stay where they are. Returns how many moved.
+ */
+export async function setVendorApp(db: pg.ClientBase, businessId: string, vendorPartyId: string, appId: string | null): Promise<number> {
+  if (appId) {
+    const a = (await db.query("SELECT 1 FROM apps WHERE business_id = $1 AND id = $2 AND archived_at IS NULL", [businessId, appId])).rows[0];
+    if (!a) throw new Error("App not found");
+  }
+  const r = await db.query(
+    "UPDATE parties SET default_app_id = $3 WHERE business_id = $1 AND id = $2 AND type = 'vendor' AND voided_at IS NULL",
+    [businessId, vendorPartyId, appId],
+  );
+  if (r.rowCount !== 1) throw new Error("Vendor not found");
+  if (!appId) return 0;
+  const moved = await db.query(
+    "UPDATE expenses SET app_id = $3 WHERE business_id = $1 AND vendor_party_id = $2 AND app_id IS NULL AND voided_at IS NULL",
+    [businessId, vendorPartyId, appId],
+  );
+  return moved.rowCount ?? 0;
 }

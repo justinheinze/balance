@@ -8,7 +8,7 @@ import { reportPage, type ReportSearch } from "@/lib/reports";
 import { BackLink, PageHeader, PeriodNav } from "@/components/ui";
 
 const KINDS = { payment: "Payment", refund: "Refund", expense: "Expense" };
-const KEY = /^(sales|nontaxable|unrecorded|other|paid|taxable|collected|(taxable|collected):[0-9a-f-]{36}|(taxable|collected):none)$/;
+const KEY = /^(sales|nontaxable|unrecorded|other|paid|taxable|collected|store|(taxable|collected):[0-9a-f-]{36}|(taxable|collected):none|place:[A-Z]{2}(-[A-Z0-9]{1,3})?:(sales|taxable|collected))$/;
 
 // The entries behind one number on the sales tax report.
 export default async function SalesTaxDetail({ params, searchParams }: {

@@ -23,6 +23,10 @@
 
 import type pg from "pg";
 import { onlyThroughStores } from "../sources";
+import { spreadSteps, type SpreadStep } from "./spread";
+
+/** The held row for sales counted a month at a time: what isn't counted yet. */
+export const PAID_AHEAD = "Paid ahead by subscribers";
 
 export interface PnlRow {
   categoryId: string | null;
@@ -101,6 +105,8 @@ const LINE_LABELS: Record<string, string> = {
 };
 
 export interface Loaded {
+  /** True when a sale in the period is being counted a month at a time. */
+  spread: boolean;
   s: Settings & { has_store_sales: boolean };
   cats: Map<string, { name: string; type: string; on_pnl: boolean; sort_order: number; tax_line_code: string | null; tax_line_label: string | null; tax_line_is_placeholder: boolean }>;
   entries: PnlEntry[];
@@ -148,7 +154,7 @@ async function load(db: pg.ClientBase, businessId: string, range: DateRange): Pr
         GROUP BY i.payment_id, i.refund_id
      ),
      dated AS (
-       SELECT 'payment' AS source_type, l.payment_id AS source_id, l.kind, l.category_id, l.amount_minor::bigint AS amount,
+       SELECT 'payment' AS source_type, l.payment_id AS source_id, l.kind, l.category_id, l.amount_minor::bigint AS amount, l.term_months,
               CASE WHEN $5 AND p.sold_for_you
                    THEN (SELECT min(x.arrival_on) FROM paid x WHERE x.payment_id = p.id)
                    ELSE (l.occurred_at AT TIME ZONE $3)::date END AS day,
@@ -159,7 +165,7 @@ async function load(db: pg.ClientBase, businessId: string, range: DateRange): Pr
         WHERE l.business_id = $1 AND l.status = 'completed'
           AND (($5 AND p.sold_for_you) OR (l.occurred_at >= period.from_ts AND l.occurred_at < period.to_ts))
        UNION ALL
-       SELECT 'refund', r.id, l.kind, l.category_id, -rl.amount_minor::bigint,
+       SELECT 'refund', r.id, l.kind, l.category_id, -rl.amount_minor::bigint, l.term_months,
               CASE WHEN $5 AND p.sold_for_you
                    THEN coalesce((SELECT min(x.arrival_on) FROM paid x WHERE x.refund_id = r.id),
                                  (SELECT min(x.arrival_on) FROM paid x WHERE x.payment_id = p.id))
@@ -173,7 +179,7 @@ async function load(db: pg.ClientBase, businessId: string, range: DateRange): Pr
         WHERE r.business_id = $1 AND rl.voided_at IS NULL
           AND (($5 AND p.sold_for_you) OR (r.occurred_at >= period.from_ts AND r.occurred_at < period.to_ts))
      )
-     SELECT source_type, source_id, kind, category_id, amount, to_char(day, 'YYYY-MM-DD') AS date, party, at
+     SELECT source_type, source_id, kind, category_id, amount, term_months, to_char(day, 'YYYY-MM-DD') AS date, party, at
        FROM dated
       WHERE day >= $2::date AND day < $4::date
       ORDER BY day, at`,
@@ -236,9 +242,32 @@ async function load(db: pg.ClientBase, businessId: string, range: DateRange): Pr
     rest: Pick<PnlEntry, "date" | "description" | "source"> & { fullAmountMinor?: number },
   ) => entries.push({ section, key: rowKey({ categoryId, name }), categoryId, name, amountMinor, ...rest });
 
+  // On accrual, an income line that pays for several months counts a month at a time.
+  const spreads = (term: unknown, cat: { on_pnl: boolean; type: string } | undefined) =>
+    s.accounting_basis === "accrual" && Number(term) >= 2 && Boolean(cat?.on_pnl) && cat?.type === "income";
+  let spread = false;
+  if (s.accounting_basis === "accrual") {
+    for (const l of await spreadLines(db, businessId, s.time_zone, range.to)) {
+      const cat = l.categoryId ? cats.get(l.categoryId) : undefined;
+      if (!spreads(l.months, cat)) continue;
+      const label = LINE_LABELS[l.kind] ?? l.kind;
+      for (const st of l.steps) {
+        if (st.date < range.from || st.date >= range.to) continue;
+        spread = true;
+        const source = st.kind === "refund" ? { type: "refund" as const, id: st.refundId! } : { type: "payment" as const, id: l.paymentId };
+        const what = st.kind === "refund" ? `Refund: ${label.toLowerCase()}, ${st.month} of ${l.months} months counted` : `${label}, month ${st.month} of ${l.months}`;
+        const rest = { date: st.date, description: `${what}, ${l.party ?? "walk-in"}`, source };
+        if (st.earnedMinor !== 0) add("income", l.categoryId, cat!.name, st.earnedMinor, rest);
+        if (st.heldMinor !== 0) add("notOnPnl", null, PAID_AHEAD, st.heldMinor, rest);
+      }
+    }
+  }
+
   for (const r of lines.rows) {
     const amount = Number(r.amount);
     const cat = r.category_id ? cats.get(r.category_id) : undefined;
+    // Counted a month at a time below, not on the day it was sold.
+    if (spreads(r.term_months, cat)) continue;
     const label = LINE_LABELS[r.kind] ?? r.kind;
     const rest = {
       date: r.date,
@@ -338,7 +367,64 @@ async function load(db: pg.ClientBase, businessId: string, range: DateRange): Pr
     else if (cat && !cat.on_pnl) add("notOnPnl", r.category_id, cat.name, full, rest);
     else add("expenses", r.category_id, catName(r.category_id), shown, { ...rest, fullAmountMinor: full });
   }
-  return { s, cats, entries };
+  return { s, cats, entries, spread };
+}
+
+interface SpreadLoaded {
+  paymentId: string;
+  kind: string;
+  categoryId: string | null;
+  months: number;
+  party: string | null;
+  steps: SpreadStep[];
+}
+
+/** Lines that pay for several months, sold before `before` and recent enough to still be counting, with their schedules. */
+async function spreadLines(db: pg.ClientBase, businessId: string, tz: string, before: string): Promise<SpreadLoaded[]> {
+  const { rows } = await db.query(
+    `SELECT l.payment_id, l.kind, l.category_id, l.amount_minor::bigint AS amount, l.term_months,
+            to_char((l.occurred_at AT TIME ZONE $2)::date, 'YYYY-MM-DD') AS sold_on, pa.display_name AS party,
+            coalesce((SELECT jsonb_agg(jsonb_build_object('id', r.id, 'amount', rl.amount_minor,
+                                                          'on', to_char((r.occurred_at AT TIME ZONE $2)::date, 'YYYY-MM-DD')))
+                        FROM refund_lines rl JOIN refunds r ON r.id = rl.refund_id AND r.voided_at IS NULL
+                       WHERE rl.payment_line_id = l.id AND rl.voided_at IS NULL), '[]') AS refunds
+       FROM effective_payment_lines l
+       JOIN payments p ON p.id = l.payment_id
+       LEFT JOIN parties pa ON pa.id = p.party_id
+      WHERE l.business_id = $1 AND l.status = 'completed' AND l.term_months >= 2
+        AND l.occurred_at < ($3::date AT TIME ZONE $2)
+        AND l.occurred_at >= (($3::date - interval '8 years') AT TIME ZONE $2)
+      ORDER BY l.occurred_at`,
+    [businessId, tz, before],
+  );
+  return rows.map((r) => ({
+    paymentId: r.payment_id as string, kind: r.kind as string, categoryId: r.category_id as string | null, months: Number(r.term_months), party: r.party as string | null,
+    steps: spreadSteps({
+      amountMinor: Number(r.amount), months: Number(r.term_months), soldOn: r.sold_on,
+      refunds: (r.refunds as { id: string; amount: number | string; on: string }[]).map((x) => ({ id: x.id, amountMinor: Number(x.amount), on: x.on })),
+    }),
+  }));
+}
+
+/**
+ * What subscribers have paid ahead as of the start of a day: the part of
+ * sales counted a month at a time that isn't counted yet. Zero on a cash
+ * basis, where a sale counts in full when the money comes in.
+ */
+export async function paidAheadAt(db: pg.ClientBase, businessId: string, asOf: string): Promise<number> {
+  const b = (await db.query(
+    "SELECT t.accounting_basis, b.time_zone FROM business_tax_settings t JOIN businesses b ON b.id = t.business_id WHERE t.business_id = $1",
+    [businessId],
+  )).rows[0];
+  if (!b || b.accounting_basis !== "accrual") return 0;
+  const cats = new Map((await db.query("SELECT id, type, on_pnl FROM categories WHERE business_id = $1", [businessId])).rows.map((c) => [c.id as string, c]));
+  let held = 0;
+  for (const l of await spreadLines(db, businessId, b.time_zone, asOf)) {
+    const cat = l.categoryId ? cats.get(l.categoryId) : undefined;
+    if (!cat?.on_pnl || cat.type !== "income") continue;
+    for (const st of l.steps) if (st.date < asOf) held += st.heldMinor;
+  }
+  return held;
 }
 
 /** The entries behind one report row, for a month (YYYY-MM) or a date range. Must run inside a transaction with the user's RLS context set. */
@@ -359,7 +445,7 @@ export async function monthlyPnl(db: pg.ClientBase, businessId: string, month: s
 
 /** Any period. Must run inside a transaction with the user's RLS context set. */
 export async function pnlReport(db: pg.ClientBase, businessId: string, range: DateRange): Promise<PnlReport> {
-  const { s, cats, entries } = await load(db, businessId, range);
+  const { s, cats, entries, spread } = await load(db, businessId, range);
   const income = new Bucket();
   const expense = new Bucket();
   const memo = new Bucket();
@@ -382,6 +468,7 @@ export async function pnlReport(db: pg.ClientBase, businessId: string, range: Da
     notes.push(s.accounting_basis === "accrual"
       ? "Sales through app stores and resellers count in the month the store reports them."
       : "Sales through app stores and resellers count when their payout arrives, along with what the store kept. A month the store hasn't paid out yet isn't counted.");
+  if (spread) notes.push("A subscription paid for several months at once counts a month at a time. What isn't counted yet is held as paid ahead.");
   if (s.apply_business_use_pct) notes.push("Expenses show the business-use share; the full amount is shown alongside.");
   const unconfirmed = pnlSettingKeys(s).filter((k) => s.ask_preparer.includes(k) || !s.confirmed_by_preparer[k]);
 

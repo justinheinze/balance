@@ -3,6 +3,7 @@
 import type { Adapter } from "@/core/adapter";
 import { appleAdapter } from "./apple";
 import { csvAdapter } from "./csv";
+import { googlePlayAdapter } from "./google-play";
 import { historyAdapter } from "./history";
 import { manualAdapter } from "./manual";
 import { paddleAdapter } from "./paddle";
@@ -17,6 +18,7 @@ const ADAPTERS: Record<string, Adapter> = {
   [squareAdapter.key]: squareAdapter,
   [plaidAdapter.key]: plaidAdapter,
   [appleAdapter.key]: appleAdapter,
+  [googlePlayAdapter.key]: googlePlayAdapter,
   [stripeAdapter.key]: stripeAdapter,
   [paddleAdapter.key]: paddleAdapter,
 };

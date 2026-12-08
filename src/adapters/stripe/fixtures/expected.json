@@ -12,10 +12,23 @@
           {
             "key": "sale",
             "kind": "digital_sale",
-            "amountMinor": 4900,
-            "quantity": 1
+            "amountMinor": 4500,
+            "quantity": 1,
+            "taxable": true,
+            "taxRegion": "US-TX"
+          },
+          {
+            "key": "sales_tax",
+            "kind": "sales_tax",
+            "amountMinor": 400,
+            "quantity": 1,
+            "taxRegion": "US-TX"
           }
         ],
+        "product": {
+          "key": "prod_NOTES",
+          "title": "Sample Notes (fake)"
+        },
         "tenders": [
           {
             "key": "card",
@@ -50,9 +63,16 @@
             "key": "sale",
             "kind": "subscription",
             "amountMinor": 1200,
-            "quantity": 1
+            "quantity": 1,
+            "taxable": false,
+            "taxRegion": "DE",
+            "termMonths": 12
           }
         ],
+        "product": {
+          "key": "prod_PLUS",
+          "title": "Sample Notes Plus (fake)"
+        },
         "tenders": [
           {
             "key": "card",
@@ -118,10 +138,23 @@
           {
             "key": "sale",
             "kind": "digital_sale",
-            "amountMinor": 3000,
-            "quantity": 1
+            "amountMinor": 2750,
+            "quantity": 1,
+            "taxable": true,
+            "taxRegion": "US-TX"
+          },
+          {
+            "key": "sales_tax",
+            "kind": "sales_tax",
+            "amountMinor": 250,
+            "quantity": 1,
+            "taxRegion": "US-TX"
           }
         ],
+        "product": {
+          "key": "prod_NOTES",
+          "title": "Sample Notes (fake)"
+        },
         "tenders": [
           {
             "key": "card",
@@ -139,6 +172,31 @@
         "paymentRef": "ch_A3",
         "kind": "processor",
         "amountMinor": 117
+      }
+    ]
+  },
+  {
+    "externalId": "refund:re_R2",
+    "records": [
+      {
+        "type": "refund",
+        "externalId": "re_R2",
+        "paymentRef": "ch_A3",
+        "occurredAt": "2026-11-09T15:00:00.000Z",
+        "amountMinor": 1500,
+        "tender": "card",
+        "lines": [
+          {
+            "key": "sale",
+            "paymentLineKey": "sale",
+            "amountMinor": 1375
+          },
+          {
+            "key": "sales_tax",
+            "paymentLineKey": "sales_tax",
+            "amountMinor": 125
+          }
+        ]
       }
     ]
   },

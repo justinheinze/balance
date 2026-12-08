@@ -38,7 +38,7 @@ export const RowSchema = z.object({
   tax: int,
   net: int,
 });
-export type Row = z.infer<typeof RowSchema> & { line?: number };
+export type Row = z.infer<typeof RowSchema> & { line?: number; periodStart?: string | null };
 
 export const Group = z.object({ version: z.literal(1), reference: z.string().nullable(), rows: z.array(RowSchema).min(1) });
 export type Group = z.infer<typeof Group>;

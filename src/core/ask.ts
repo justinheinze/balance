@@ -23,7 +23,7 @@ import { READ_TOOLS, type McpCtx } from "./mcp/tools";
 
 /** The report tools a question can use. Inbox, client lookup and anything that writes are left out. */
 export const ASK_TOOLS = [
-  "get_business", "get_profit_and_loss", "get_report_entries", "list_payments", "list_categories", "get_missing_receipts", "get_sales_tax", "get_tax_lines",
+  "get_business", "get_profit_and_loss", "get_profit_and_loss_by_app", "get_report_entries", "list_payments", "list_categories", "get_missing_receipts", "get_sales_tax", "get_tax_lines",
 ] as const;
 const MAX_CALLS = 3;
 const MAX_DATA_CHARS = 40_000;

@@ -9,14 +9,16 @@
 // downloads each closed month's report. A month with sales only in the
 // business's currency is recorded with a guessed deposit date. A month with
 // other currencies waits, stored as is, until the payments file (which has
-// the exchange rates) is brought in on the Store reports page.
+// the exchange rates) is brought in on the Store reports page. The feed also
+// downloads the month's sales summary, which names the app each in-app
+// purchase and subscription belongs to, so they land under their app.
 
 import { DateTime } from "luxon";
 import { z } from "zod";
 import type { Adapter, Connection, RawEvent, RawEventInput, UploadedFile, BusinessContext } from "@/core/adapter";
 import { AdapterInputError } from "@/core/adapter";
-import { checkKeys, financialReport, type AppleKeys } from "./api";
-import { buildMonth, isReportFile, readReport, StoreMonth } from "./reports";
+import { checkKeys, financialReport, salesSummary, type AppleKeys } from "./api";
+import { buildMonth, compactSummary, isReportFile, readReport, StoreMonth } from "./reports";
 import { normalizeStoreMonth } from "./normalize";
 
 const KEY = "apple_app_store";
@@ -71,8 +73,11 @@ export function createAppleAdapter(deps: AppleDeps): Adapter {
   const now = deps.now ?? (() => new Date());
 
   /** The event for one downloaded month, or null when the report has no rows. */
-  function eventFor(text: string, month: string, s: z.infer<typeof FeedSettings>): RawEventInput | null {
+  function eventFor(text: string, month: string, s: z.infer<typeof FeedSettings>, summary: string | null): RawEventInput | null {
     const file: UploadedFile = { name: `${month} all regions.txt`, text };
+    // Which app each in-app purchase belongs to, kept with the month.
+    const apps = summary ? compactSummary(summary) : "";
+    const extra: UploadedFile[] = apps ? [{ name: `${month} sales summary.txt`, text: apps }] : [];
     if (!isReportFile(text)) throw new Error(`The App Store's report for ${month} wasn't in the expected format.`);
     const rows = readReport(file);
     if (rows.length === 0) return null;
@@ -81,7 +86,7 @@ export function createAppleAdapter(deps: AppleDeps): Adapter {
     const foreign = [...new Set(rows.map((r) => r.partnerCurrency))].filter((c) => c !== s.currency).sort();
     if (foreign.length === 0) {
       const depositOn = DateTime.fromISO(end, { zone: "utc" }).plus({ days: DEPOSIT_GUESS_DAYS }).toISODate()!;
-      const payload = buildMonth([file], { businessCurrency: s.currency, commissionBps: s.commissionBps, depositOn, depositEstimated: true });
+      const payload = buildMonth([file, ...extra], { businessCurrency: s.currency, commissionBps: s.commissionBps, depositOn, depositEstimated: true });
       return { source: KEY, externalId: resolvedBy, payload, skipIfStored: [resolvedBy] };
     }
     if (text.length > MAX_WAITING_BYTES) throw new Error(`The App Store's report for ${month} is too large to keep. Bring that month in by hand.`);
@@ -90,7 +95,7 @@ export function createAppleAdapter(deps: AppleDeps): Adapter {
       version: 1,
       waitingFor: `Sales in ${foreign.join(", ")} need the payments file, which has the exchange rates ${LABEL} used.`,
       label: `Month ending ${DateTime.fromISO(end).toFormat("LLL d, yyyy")}`,
-      periodStart: start, periodEnd: end, currencies: foreign, resolvedBy, files: [file],
+      periodStart: start, periodEnd: end, currencies: foreign, resolvedBy, files: [file, ...extra],
     };
     return { source: KEY, externalId: `report:${end}`, payload, skipIfStored: [resolvedBy, `report:${end}`] };
   }
@@ -114,7 +119,8 @@ export function createAppleAdapter(deps: AppleDeps): Adapter {
       description: "Import each month's financial reports and payments file from App Store Connect.",
       howToDownload:
         "In App Store Connect, open Payments and Financial Reports. Pick the month, download the financial reports for all regions (a .txt file per region, or one file), " +
-        "then use Download on the payments page to get financial_report.csv. Bring them in together, one month at a time.",
+        "then use Download on the payments page to get financial_report.csv. Bring them in together, one month at a time. " +
+        "To put in-app purchases under their app, add the month's Summary Sales Report from Sales and Trends, Reports.",
       fileTypes: [".txt", ".csv", ".gz", ".zip"],
     },
 
@@ -152,7 +158,7 @@ export function createAppleAdapter(deps: AppleDeps): Adapter {
           // Not out yet: try again tomorrow. Long past: that month had no sales.
           if (today < parseMonth(month).endOf("month").plus({ days: NO_REPORT_AFTER_DAYS })) break;
         } else {
-          const e = eventFor(text, month, s);
+          const e = eventFor(text, month, s, await salesSummary(deps.fetch, keys.data as AppleKeys, month, now()));
           if (e) events.push(e);
         }
         through = month;

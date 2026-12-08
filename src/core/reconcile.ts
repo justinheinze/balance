@@ -12,6 +12,8 @@ import type pg from "pg";
 
 /** How far apart a bank line's date and a deposit's or expense's date may be to be suggested. */
 const WINDOW_DAYS = 5;
+// A store or reseller pays weeks after the sales and its date is often a guess, so look further for its bank line.
+export const STORE_WINDOW_DAYS = 45;
 
 export interface DepositSummary {
   id: string;
@@ -51,7 +53,7 @@ export interface BankRow extends BankLine {
 
 const DEPOSITS = `
   SELECT p.id, to_char(p.arrival_on, 'YYYY-MM-DD') AS arrival_on, p.external_id, p.currency,
-         p.gross_minor::bigint AS gross, p.fees_minor::bigint AS fees, p.refunds_minor::bigint AS refunds, p.net_minor::bigint AS net,
+         p.gross_minor::bigint AS gross, p.fees_minor::bigint AS fees, p.refunds_minor::bigint AS refunds, p.net_minor::bigint AS net, p.sold_for_you,
          a.nickname AS account,
          coalesce((SELECT sum(pm.gross_minor) FROM payout_items i JOIN payments pm ON pm.id = i.payment_id
                     WHERE i.payout_id = p.id AND pm.voided_at IS NULL), 0)::bigint AS l_payments,
@@ -108,7 +110,7 @@ export async function depositDetail(db: pg.ClientBase, businessId: string, payou
           WHERE t.business_id = $1 AND t.voided_at IS NULL AND t.matched_payout_id IS NULL AND t.matched_expense_id IS NULL
             AND t.amount_minor = $2 AND t.posted_on BETWEEN $3::date - $4::int AND $3::date + $4::int
           ORDER BY abs(t.posted_on - $3::date), t.posted_on LIMIT 5`,
-        [businessId, r.net, r.arrival_on, WINDOW_DAYS],
+        [businessId, r.net, r.arrival_on, r.sold_for_you ? STORE_WINDOW_DAYS : WINDOW_DAYS],
       );
   return {
     ...summary(r),
@@ -135,7 +137,7 @@ export async function listBankLines(db: pg.ClientBase, businessId: string, month
                  SELECT p.id, 'Deposit ' || p.external_id || ' on ' || to_char(p.arrival_on, 'Mon FMDD') AS label
                    FROM payouts p
                   WHERE p.business_id = $1 AND p.voided_at IS NULL AND p.net_minor = t.amount_minor
-                    AND p.arrival_on BETWEEN t.posted_on - $4::int AND t.posted_on + $4::int
+                    AND abs(p.arrival_on - t.posted_on) <= CASE WHEN p.sold_for_you THEN $5::int ELSE $4::int END
                     AND NOT EXISTS (SELECT 1 FROM bank_transactions o WHERE o.matched_payout_id = p.id AND o.voided_at IS NULL)
                   ORDER BY abs(p.arrival_on - t.posted_on) LIMIT 3) c)
             END AS payout_suggestions,
@@ -153,7 +155,7 @@ export async function listBankLines(db: pg.ClientBase, businessId: string, month
         AND t.posted_on >= ($2 || '-01')::date AND t.posted_on < ($2 || '-01')::date + interval '1 month'
         AND ($3::uuid IS NULL OR t.account_id = $3)
       ORDER BY t.posted_on DESC, t.created_at DESC, t.id`,
-    [businessId, month, accountId ?? null, WINDOW_DAYS],
+    [businessId, month, accountId ?? null, WINDOW_DAYS, STORE_WINDOW_DAYS],
   );
   return rows.map((r) => ({
     ...bankLine(r),
@@ -173,6 +175,10 @@ export async function listBankLines(db: pg.ClientBase, businessId: string, month
  * Ties a bank line to a deposit or an expense. Only an unmatched line can be
  * matched, the amounts must agree exactly, and a deposit or expense takes one
  * bank line. Returns false when any of that doesn't hold.
+ *
+ * A store or reseller deposit takes the bank line's date: the date the feed
+ * gave is often a guess, and cash-basis reports count the sales on the day
+ * the money arrived.
  */
 export async function matchBankLine(db: pg.ClientBase, businessId: string, bankTransactionId: string, to: { type: "deposit" | "expense"; id: string }): Promise<boolean> {
   const sql =
@@ -187,7 +193,19 @@ export async function matchBankLine(db: pg.ClientBase, businessId: string, bankT
             AND t.voided_at IS NULL AND t.matched_payout_id IS NULL AND t.matched_expense_id IS NULL
             AND t.amount_minor = -e.amount_minor
             AND NOT EXISTS (SELECT 1 FROM bank_transactions o WHERE o.matched_expense_id = e.id AND o.voided_at IS NULL)`;
-  return ((await db.query(sql, [businessId, bankTransactionId, to.id])).rowCount ?? 0) === 1;
+  if (((await db.query(sql, [businessId, bankTransactionId, to.id])).rowCount ?? 0) !== 1) return false;
+  if (to.type === "deposit") await useBankDate(db, businessId, to.id);
+  return true;
+}
+
+/** Moves a matched store or reseller deposit to the day its bank line posted. */
+export async function useBankDate(db: pg.ClientBase, businessId: string, payoutId: string): Promise<void> {
+  await db.query(
+    `UPDATE payouts p SET arrival_on = t.posted_on FROM bank_transactions t
+      WHERE p.id = $2 AND p.business_id = $1 AND p.sold_for_you AND t.matched_payout_id = p.id
+        AND t.voided_at IS NULL AND p.arrival_on <> t.posted_on`,
+    [businessId, payoutId],
+  );
 }
 
 export async function unmatchBankLine(db: pg.ClientBase, businessId: string, bankTransactionId: string): Promise<void> {

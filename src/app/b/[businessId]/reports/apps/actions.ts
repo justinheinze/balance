@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { can } from "@/core/roles";
-import { moveProduct, renameApp } from "@/core/reports/apps";
+import { moveProduct, renameApp, setVendorApp } from "@/core/reports/apps";
 import { ledger } from "@/lib/db";
 import { requireMembership } from "@/lib/session";
 
@@ -19,5 +19,13 @@ export async function move(businessId: string, source: string, productKey: strin
   const to = String(form.get("app") ?? "");
   if (!can(m.role, "editCategories") || !UUID.test(to)) return;
   await ledger.tx(m.actor, (db) => moveProduct(db, businessId, { source, productKey }, to));
+  revalidatePath(`/b/${businessId}/reports/apps`);
+}
+
+/** Stops tying a vendor's new expenses to an app. Expenses already tied stay. */
+export async function letGoOfVendor(businessId: string, vendorPartyId: string): Promise<void> {
+  const m = await requireMembership(businessId);
+  if (!can(m.role, "editCategories") || !UUID.test(vendorPartyId)) return;
+  await ledger.tx(m.actor, (db) => setVendorApp(db, businessId, vendorPartyId, null));
   revalidatePath(`/b/${businessId}/reports/apps`);
 }

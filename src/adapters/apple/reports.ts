@@ -53,6 +53,10 @@ export const StoreMonth = z.object({
     id: z.string().min(1).max(120),
     title: z.string().min(1).max(200),
     kind: ProductKind,
+    /** The app an in-app purchase or subscription belongs to, when a sales summary named it. */
+    app: z.object({ id: z.string().min(1).max(120), title: z.string().min(1).max(200) }).optional(),
+    /** A subscription's length in months, when a sales summary gave it and it's more than one. */
+    termMonths: z.number().int().min(2).max(60).optional(),
     byCurrency: z.array(z.object({ currency, sales: Side, returns: Side })).min(1),
   })),
   /** Per currency: what the store owes (local), and the proceeds it paid (deposit currency). */
@@ -113,6 +117,77 @@ export function isReportFile(text: string): boolean {
 export function isPaymentsFile(text: string): boolean {
   const head = norm(text.slice(0, 2000));
   return head.includes("exchangerate") && head.includes("proceeds");
+}
+
+/** A Sales and Trends summary: it names the app each in-app purchase belongs to. */
+export function isSalesSummary(text: string): boolean {
+  const head = norm(text.slice(0, 2000));
+  return head.includes("parentidentifier") && head.includes("sku") && !head.includes("vendoridentifier");
+}
+
+export type Parents = Map<string, { id: string; title: string }>;
+
+/** For each in-app purchase or subscription in a sales summary: the app it belongs to. */
+export function readParents(file: UploadedFile): Parents {
+  const lines = file.text.replace(/^\uFEFF/, "").split(/\r?\n/);
+  const at = lines.findIndex((l) => norm(l).includes("parentidentifier"));
+  const out: Parents = new Map();
+  if (at < 0) return out;
+  const header = lines[at]!.split("\t").map(norm);
+  const [sku, title, parent] = [header.indexOf("sku"), header.indexOf("title"), header.indexOf("parentidentifier")];
+  if (sku < 0 || parent < 0) return out;
+  const rows = lines.slice(at + 1).map((l) => l.split("\t")).filter((r) => (r[sku] ?? "").trim());
+  const titles = new Map(rows.map((r) => [r[sku]!.trim(), (title < 0 ? "" : r[title] ?? "").trim()]));
+  for (const r of rows) {
+    const [id, of] = [r[sku]!.trim().slice(0, 120), (r[parent] ?? "").trim().slice(0, 120)];
+    if (of && of !== id) out.set(id, { id: of, title: (titles.get(of) || of).slice(0, 200) });
+  }
+  return out;
+}
+
+/** "1 Year" is 12, "6 Months" is 6; a month or less, or anything else, is undefined. */
+function monthsOf(period: string): number | undefined {
+  const m = period.trim().match(/^(\d+)\s*(year|month)s?$/i);
+  if (!m) return undefined;
+  const n = Number(m[1]) * (m[2]!.toLowerCase() === "year" ? 12 : 1);
+  return n >= 2 && n <= 60 ? n : undefined;
+}
+
+/** For each subscription in a sales summary that runs longer than a month: its length in months. */
+export function readTerms(file: UploadedFile): Map<string, number> {
+  const lines = file.text.replace(/^\uFEFF/, "").split(/\r?\n/);
+  const at = lines.findIndex((l) => norm(l).includes("parentidentifier"));
+  const out = new Map<string, number>();
+  if (at < 0) return out;
+  const header = lines[at]!.split("\t").map(norm);
+  const [sku, period] = [header.indexOf("sku"), header.indexOf("period")];
+  if (sku < 0 || period < 0) return out;
+  for (const l of lines.slice(at + 1)) {
+    const r = l.split("\t");
+    const n = monthsOf(r[period] ?? "");
+    if ((r[sku] ?? "").trim() && n) out.set(r[sku]!.trim().slice(0, 120), n);
+  }
+  return out;
+}
+
+/** A sales summary cut down to what readParents and readTerms need, small enough to keep. */
+export function compactSummary(text: string): string {
+  const file = { name: "summary", text };
+  const lines = text.split(/\r?\n/);
+  const at = lines.findIndex((l) => norm(l).includes("parentidentifier"));
+  if (at < 0) return "";
+  const header = lines[at]!.split("\t").map(norm);
+  const [sku, title] = [header.indexOf("sku"), header.indexOf("title")];
+  const titles = new Map<string, string>();
+  for (const l of lines.slice(at + 1)) {
+    const r = l.split("\t");
+    if ((r[sku] ?? "").trim()) titles.set(r[sku]!.trim(), (title < 0 ? "" : r[title] ?? "").trim());
+  }
+  const parents = readParents(file);
+  const terms = readTerms(file);
+  const out = ["SKU\tTitle\tParent Identifier\tPeriod"];
+  for (const [id, t] of [...titles].sort()) out.push(`${id}\t${t}\t${parents.get(id)?.id ?? ""}\t${terms.has(id) ? `${terms.get(id)} Months` : ""}`);
+  return out.join("\n");
 }
 
 /** Rows of one financial report file. */
@@ -210,8 +285,9 @@ export function buildMonth(
   opts: { businessCurrency: string; commissionBps: number; depositOn: string; depositEstimated?: boolean },
 ): StoreMonth {
   const reports = files.filter((f) => isReportFile(f.text));
-  const payments = files.filter((f) => !isReportFile(f.text) && isPaymentsFile(f.text));
-  const unknown = files.filter((f) => !reports.includes(f) && !payments.includes(f));
+  const summaries = files.filter((f) => !isReportFile(f.text) && isSalesSummary(f.text));
+  const payments = files.filter((f) => !isReportFile(f.text) && !summaries.includes(f) && isPaymentsFile(f.text));
+  const unknown = files.filter((f) => !reports.includes(f) && !payments.includes(f) && !summaries.includes(f));
   if (unknown.length) throw new AdapterInputError(`${unknown.map((f) => f.name).join(", ")} isn't a financial report or the payments file.`);
   if (reports.length === 0) throw new AdapterInputError("Add the month's financial report files too, not only the payments file.");
   if (payments.length > 1) throw new AdapterInputError("Add one payments file per month.");
@@ -234,6 +310,18 @@ export function buildMonth(
       side.customer += r.customer;
       side.partnerSameCurrency += r.partner;
     } else side.partnerOtherCurrency += r.partner;
+  }
+
+  // An in-app purchase goes under its app when a sales summary came along.
+  for (const f of summaries) {
+    for (const [id, app] of readParents(f)) {
+      const p = products.get(id);
+      if (p && !p.app) p.app = app;
+    }
+    for (const [id, months] of readTerms(f)) {
+      const p = products.get(id);
+      if (p && p.kind === "subscription") p.termMonths = months;
+    }
   }
 
   const earnedByCurrency = new Map<string, number>();

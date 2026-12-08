@@ -1,7 +1,9 @@
 // Stripe balance movements and payouts as ledger records.
 //
-// A charge is a payment (one line, the whole amount) with its processing fee.
-// A refund goes against the charge's line, with any fee change. Anything else
+// A charge is a payment with its processing fee: one line for the sale, and
+// a sales tax line when Stripe added tax to it (the business is the seller
+// here, so the tax is its own to pay over). A refund goes against the charge's
+// lines, with any fee change. Anything else
 // that moved the balance (a dispute, a Stripe fee billed on its own, an
 // adjustment) becomes one fee for what it took (negative when it gave back),
 // with a note to look at it. A payout lists the movements it paid out; its
@@ -26,6 +28,14 @@ export const Movement = z.object({
   chargeId: z.string().max(255).optional(),
   /** Charges: true when an invoice (a subscription) made the charge. */
   invoice: z.boolean().optional(),
+  /** Sales tax inside this charge or refund, in the balance's currency, when Stripe added it. */
+  tax: int.min(0).optional(),
+  /** Charges: the product sold, when the key may read it. */
+  product: z.object({ key: z.string().min(1).max(200), title: z.string().min(1).max(200) }).optional(),
+  /** Charges: where the customer was ("US-TX", "DE"), when the key may read it. */
+  region: z.string().regex(/^[A-Z]{2}(-[A-Z0-9]{1,3})?$/).optional(),
+  /** Charges: how many months an invoice paid for, when more than one. */
+  termMonths: int.min(2).max(60).optional(),
   card: z.object({ brand: z.string().regex(/^[a-z_]{2,20}$/), last4: z.string().regex(/^\d{4}$/) }).optional(),
 });
 export type Movement = z.infer<typeof Movement>;
@@ -61,9 +71,14 @@ export function normalizeMovement(m: Movement, currency: string, businessType?: 
   sameCurrency(m.currency, currency);
   if (isCharge(m.type)) {
     if (m.amount <= 0) return [];
+    const tax = Math.min(m.tax ?? 0, m.amount - 1);
+    // A sale whose place is known was read with its tax: none added means it wasn't taxed.
+    const where = m.region ? { taxRegion: m.region } : {};
+    const lines: PaymentDraft["lines"] = [{ key: "sale", kind: saleKind(m, businessType), amountMinor: m.amount - tax, quantity: 1, ...(tax > 0 ? { taxable: true } : m.region ? { taxable: false } : {}), ...where, ...(m.termMonths ? { termMonths: m.termMonths } : {}) }];
+    if (tax > 0) lines.push({ key: "sales_tax", kind: "sales_tax", amountMinor: tax, quantity: 1, ...where });
     const payment: PaymentDraft = {
-      type: "payment", externalId: m.sourceId, occurredAt: at(m.created), status: "completed", grossMinor: m.amount,
-      lines: [{ key: "sale", kind: saleKind(m, businessType), amountMinor: m.amount, quantity: 1 }],
+      type: "payment", externalId: m.sourceId, occurredAt: at(m.created), status: "completed", grossMinor: m.amount, lines,
+      ...(m.product ? { product: m.product } : {}),
       tenders: [{ key: "card", tender: "card", amountMinor: m.amount, ...(m.card ? { cardBrand: m.card.brand, cardLastFour: m.card.last4 } : {}) }],
     };
     const out: CanonicalRecord[] = [payment];
@@ -75,11 +90,14 @@ export function normalizeMovement(m: Movement, currency: string, businessType?: 
     const amount = -m.amount;
     if (!m.chargeId) throw new AdapterInputError("This refund doesn't say which charge it was for.");
     const out: CanonicalRecord[] = [];
-    if (amount > 0)
+    if (amount > 0) {
+      const tax = Math.min(m.tax ?? 0, amount - 1);
+      const lines: RefundDraft["lines"] = [{ key: "sale", paymentLineKey: "sale", amountMinor: amount - tax }];
+      if (tax > 0) lines.push({ key: "sales_tax", paymentLineKey: "sales_tax", amountMinor: tax });
       out.push({
-        type: "refund", externalId: m.sourceId, paymentRef: m.chargeId, occurredAt: at(m.created), amountMinor: amount, tender: "card",
-        lines: [{ key: "sale", paymentLineKey: "sale", amountMinor: amount }],
+        type: "refund", externalId: m.sourceId, paymentRef: m.chargeId, occurredAt: at(m.created), amountMinor: amount, tender: "card", lines,
       } satisfies RefundDraft);
+    }
     if (m.fee !== 0)
       out.push({ type: "fee", externalId: `fee:${m.sourceId}`, occurredAt: at(m.created), paymentRef: m.chargeId, kind: "processor", amountMinor: m.fee } satisfies FeeDraft);
     return out;

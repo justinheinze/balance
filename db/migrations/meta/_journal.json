@@ -197,6 +197,27 @@
       "when": 1797388098103,
       "tag": "0027_apps",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1797474498103,
+      "tag": "0028_vendor_app",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1797560898103,
+      "tag": "0029_tax_region",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1797647298103,
+      "tag": "0030_term_months",
+      "breakpoints": true
     }
   ]
 }
