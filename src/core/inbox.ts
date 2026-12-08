@@ -5,6 +5,7 @@
 // Every function must run inside a transaction with the user's RLS context set.
 
 import type pg from "pg";
+import { STORE_WINDOW_DAYS } from "./reconcile";
 import { firstMatch, rowToRule, suggestPhrase, suggestVendorName, type Rule } from "./rules";
 import { categorySuggestionsFor, settleCategorySuggestion, type CategorySuggestion } from "./suggestions";
 
@@ -261,10 +262,10 @@ async function suggestMatch(
           `SELECT p.id, 'Deposit ' || p.external_id || ' on ' || to_char(p.arrival_on, 'Mon FMDD') AS label
              FROM payouts p
             WHERE p.business_id = $1 AND p.voided_at IS NULL AND p.net_minor = $2
-              AND p.arrival_on BETWEEN $3::date - $4::int AND $3::date + $4::int
+              AND abs(p.arrival_on - $3::date) <= CASE WHEN p.sold_for_you THEN $5::int ELSE $4::int END
               AND NOT EXISTS (SELECT 1 FROM bank_transactions o WHERE o.matched_payout_id = p.id AND o.voided_at IS NULL)
             LIMIT 2`,
-          [businessId, t.amountMinor, t.postedOn, WINDOW_DAYS],
+          [businessId, t.amountMinor, t.postedOn, WINDOW_DAYS, STORE_WINDOW_DAYS],
         )
       : await db.query(
           `SELECT e.id, coalesce(pa.display_name, 'Expense') || ' on ' || to_char(e.incurred_on, 'Mon FMDD') AS label

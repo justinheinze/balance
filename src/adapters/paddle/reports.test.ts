@@ -11,6 +11,7 @@ import { monthlyPnl, pnlEntries, rowKey } from "@/core/reports/pnl";
 import { salesTaxReport } from "@/core/reports/sales-tax";
 import { payoutReconciliation } from "@/core/reports/payouts";
 import { loadPreparerQuestions } from "@/core/preparer";
+import { listBankLines, matchBankLine } from "@/core/reconcile";
 import { appsPnl, listApps, moveProduct, renameApp, setExpenseApp, SHARED } from "@/core/reports/apps";
 import { manualAdapter } from "@/adapters/manual";
 import { manualConnection } from "@/core/ledger";
@@ -146,5 +147,29 @@ describe.skipIf(!hasDb)("reports for sales a reseller made", () => {
     const listed = await ledger.tx(actor, (db) => listApps(db, biz.businessId));
     expect(listed.find((a) => a.id === mac.id)!.archived).toBe(true);
     await expect(ledger.tx(actor, (db) => renameApp(db, biz.businessId, mac.id, "sample notes (FAKE)"))).rejects.toThrow(/already has that name/);
+  });
+
+  it("takes the payout's date from the bank line it is matched to", async () => {
+    const { biz, actor, ledger } = await seeded("cash");
+    const payout = (await owner().query("SELECT id, net_minor::int AS net FROM payouts WHERE business_id = $1", [biz.businessId])).rows[0];
+    const accountId = await ledger.createAccount(actor, { type: "checking", nickname: "Operating" });
+    // The bank shows the money 17 days after the date on the report.
+    await owner().query(
+      `INSERT INTO bank_transactions (business_id, account_id, posted_on, currency, amount_minor, description, source, external_id, raw_event_id)
+       SELECT $1, $2, '2026-12-02', 'USD', $3, 'Reseller payout (fake)', 'test', 'b1', id FROM raw_events WHERE business_id = $1 LIMIT 1`,
+      [biz.businessId, accountId, payout.net],
+    );
+    const [line] = await ledger.tx(actor, (db) => listBankLines(db, biz.businessId, "2026-12"));
+    expect(line!.suggestions).toMatchObject([{ type: "deposit", id: payout.id }]);
+    expect(await ledger.tx(actor, (db) => matchBankLine(db, biz.businessId, line!.id, { type: "deposit", id: payout.id }))).toBe(true);
+    const date = async () => (await owner().query("SELECT to_char(arrival_on, 'YYYY-MM-DD') AS d FROM payouts WHERE id = $1", [payout.id])).rows[0].d;
+    expect(await date()).toBe("2026-12-02");
+    expect((await ledger.tx(actor, (db) => monthlyPnl(db, biz.businessId, "2026-11"))).totals.incomeMinor).toBe(0);
+    expect((await ledger.tx(actor, (db) => monthlyPnl(db, biz.businessId, "2026-12"))).totals.incomeMinor).toBe(2000);
+    // Reading the same report again doesn't put the reported date back.
+    const conn = (await owner().query("SELECT id FROM connections WHERE business_id = $1 AND adapter_key = $2", [biz.businessId, paddleAdapter.key])).rows[0];
+    const again = await paddleAdapter.parseFiles!([REPORT], { id: conn.id, businessId: biz.businessId, settings: {} } as never, biz);
+    await ledger.ingest(actor, paddleAdapter, { id: conn.id, businessId: biz.businessId, settings: {} } as never, again);
+    expect(await date()).toBe("2026-12-02");
   });
 });

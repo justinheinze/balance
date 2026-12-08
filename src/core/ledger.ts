@@ -506,6 +506,13 @@ export class Ledger {
       currency: ccy.rows[0].currency, gross_minor: d.grossMinor, fees_minor: d.feesMinor,
       refunds_minor: d.refundsMinor, net_minor: d.netMinor, sold_for_you: d.soldForYou ?? false,
     });
+    // A deposit already matched to its bank line keeps the bank's date when the feed sends it again.
+    await db.query(
+      `UPDATE payouts p SET arrival_on = t.posted_on FROM bank_transactions t
+        WHERE p.id = $2 AND p.business_id = $1 AND p.sold_for_you AND t.matched_payout_id = p.id
+          AND t.voided_at IS NULL AND p.arrival_on <> t.posted_on`,
+      [raw.businessId, id],
+    );
     // Link payments and fees imported earlier that named this payout.
     await db.query(
       `INSERT INTO payout_items (business_id, payout_id, payment_id, fee_id)
