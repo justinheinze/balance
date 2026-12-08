@@ -59,9 +59,11 @@ export default async function Invoices({ params, searchParams }: { params: Promi
               ))}
             </tbody>
           </table>
-          {owed.byClient.length > 1 && (
-            <>
-              <h3>By client</h3>
+        </section>
+      )}
+      {owed.count > 0 && owed.byClient.length > 1 && (
+        <section className="card">
+              <h2>By client</h2>
               <table className="compare">
                 <tbody>
                   {owed.byClient.map((c) => (
@@ -73,8 +75,6 @@ export default async function Invoices({ params, searchParams }: { params: Promi
                   ))}
                 </tbody>
               </table>
-            </>
-          )}
         </section>
       )}
 
@@ -100,7 +100,7 @@ export default async function Invoices({ params, searchParams }: { params: Promi
                   <tr key={i.id}>
                     <td>
                       <Link href={`${base}/${i.id}`}>{i.number ?? "Draft"}</Link> · {i.client}
-                      <span className="block"><StatusBadge status={i.status} daysLate={i.daysLate} /></span>
+                      <span className="badge-line"><StatusBadge status={i.status} daysLate={i.daysLate} /></span>
                     </td>
                     <td className="nowrap wide-only">{day(i.issuedOn)}</td>
                     <td className="nowrap">{day(i.dueOn)}</td>

@@ -326,7 +326,7 @@ td:last-child, th:last-child { padding-right: var(--space-5); }
   td:first-child, th:first-child { padding-left: var(--space-4); }
   td:last-child, th:last-child { padding-right: var(--space-4); }
 }
-tbody tr:last-child td { border-bottom: 0; }
+tbody tr:last-child td, tbody tr:last-child th { border-bottom: 0; }
 tbody tr:not(.sum):hover td { background: color-mix(in srgb, var(--surface-sunk) 60%, transparent); }
 td.num, th.num { text-align: right; white-space: nowrap; }
 td a { font-weight: var(--w-ui); text-decoration: none; color: var(--ink); }
@@ -857,3 +857,4 @@ table.compare.months td, table.compare.months thead th { padding-left: var(--spa
 /* ---------- An invoice as the client sees it (no menu) ---------- */
 .client-invoice { max-width: 760px; margin: 0 auto; padding: var(--space-5) var(--space-4) var(--space-6); }
 .pre { white-space: pre-line; }
+.badge-line { display: block; margin-top: 4px; }

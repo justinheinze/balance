@@ -70,13 +70,13 @@ export default async function Invoice({ params, searchParams }: { params: Promis
       <section className="card">
         <div className="table-wrap">
           <table>
-            <thead><tr><th>Description</th><th className="num">Qty</th><th className="num wide-only">Price</th><th className="num">Amount</th></tr></thead>
+            <thead><tr><th>Description</th><th className="num">Qty</th><th className="num">Price</th><th className="num">Amount</th></tr></thead>
             <tbody>
               {d.lines.map((l) => (
                 <tr key={l.id}>
                   <td>{l.description}{d.salesTax && l.taxable ? " *" : ""}<span className="hint block">{l.category ?? "No category yet"}</span></td>
                   <td className="num">{formatQuantity(l.quantityMilli)}</td>
-                  <td className="num wide-only">{money(l.unitMinor)}</td>
+                  <td className="num">{money(l.unitMinor)}</td>
                   <td className="num">{money(l.amountMinor)}</td>
                 </tr>
               ))}

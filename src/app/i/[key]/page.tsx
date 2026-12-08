@@ -34,13 +34,13 @@ export default async function ClientInvoice({ params }: { params: Promise<{ key:
         <p className="hint">For {v.client} · {longDate(v.issuedOn)} · due {longDate(v.dueOn)}</p>
         <div className="table-wrap">
           <table>
-            <thead><tr><th>Description</th><th className="num">Qty</th><th className="num wide-only">Price</th><th className="num">Amount</th></tr></thead>
+            <thead><tr><th>Description</th><th className="num">Qty</th><th className="num">Price</th><th className="num">Amount</th></tr></thead>
             <tbody>
               {v.lines.map((l, i) => (
                 <tr key={i}>
                   <td>{l.description}{taxed && l.taxable ? " *" : ""}</td>
                   <td className="num">{formatQuantity(l.quantityMilli)}</td>
-                  <td className="num wide-only">{money(l.unitMinor)}</td>
+                  <td className="num">{money(l.unitMinor)}</td>
                   <td className="num">{money(l.amountMinor)}</td>
                 </tr>
               ))}
