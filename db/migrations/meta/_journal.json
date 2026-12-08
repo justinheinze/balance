@@ -253,6 +253,13 @@
       "when": 1798079298103,
       "tag": "0035_invoices",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1798165698103,
+      "tag": "0036_kinds_of_work",
+      "breakpoints": true
     }
   ]
 }

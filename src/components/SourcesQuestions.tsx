@@ -44,7 +44,7 @@ function Pick({ name, legend, help, options, current, otherLabel }: {
   );
 }
 
-export function SourcesQuestions({ choices, defaults, disabled, businessType = null }: {
+export function SourcesQuestions({ choices, defaults, disabled, businessType = null, alsoDoes = [] }: {
   choices: {
     cardProcessors: SourceOption[]; bookingPlatforms: SourceOption[]; bankFeeds: SourceOption[];
     appStores?: SourceOption[]; resellers?: SourceOption[]; historyPrograms?: HistoryProgramOption[];
@@ -52,10 +52,13 @@ export function SourcesQuestions({ choices, defaults, disabled, businessType = n
   defaults?: SourcesDefaults;
   disabled?: boolean;
   businessType?: string | null;
+  /** Other kinds of work the business also does; their ways to get paid are listed too. */
+  alsoDoes?: string[];
 }) {
   const apps = businessType === "software";
+  const ways = channelsFor(businessType, alsoDoes);
   // A channel saved earlier stays listed, so changing type never hides an answer.
-  const offered = [...channelsFor(businessType), ...(defaults?.paymentChannels ?? []).filter((c) => !channelsFor(businessType).includes(c as never))] as ReturnType<typeof channelsFor>;
+  const offered = [...ways, ...(defaults?.paymentChannels ?? []).filter((c) => !ways.includes(c as never))] as ReturnType<typeof channelsFor>;
   const [channels, setChannels] = useState<string[]>(defaults?.paymentChannels ?? []);
   const [booking, setBooking] = useState<string | null>(defaults?.bookingPlatform ?? null);
   const [reseller, setReseller] = useState<string | null>(defaults?.reseller ?? null);

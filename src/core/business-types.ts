@@ -3,7 +3,7 @@
 // app.category_template in migration 0020), the sample data, and the words
 // the screens use for the people who do the work and the space they rent.
 
-export const BUSINESS_TYPES = ["wellness", "hair", "beauty", "fitness", "other", "software"] as const;
+export const BUSINESS_TYPES = ["wellness", "hair", "beauty", "fitness", "creative", "other", "software"] as const;
 export type BusinessType = (typeof BUSINESS_TYPES)[number];
 
 export interface BusinessTerms {
@@ -49,6 +49,11 @@ export const BUSINESS_TYPE_INFO: Record<BusinessType, BusinessTypeInfo> = {
     label: "Fitness, yoga or pilates",
     hint: "Classes, private sessions and memberships.",
     terms: { person: "instructor", people: "instructors", work: "classes and sessions", space: "studio time", teamQuestion: "Who teaches the classes and sessions?", teamLabel: "Taught by", rentLabel: "Studio rent", retailExamples: "apparel, mats, water bottles" },
+  },
+  creative: {
+    label: "Photography, design or creative work",
+    hint: "Photo and video sessions, design and other creative work for clients.",
+    terms: { person: "assistant", people: "assistants", work: "sessions and projects", space: "studio", teamQuestion: "Who works on sessions and projects with you?", teamLabel: "Work done by", rentLabel: "Studio rent", retailExamples: "prints, albums, frames" },
   },
   other: {
     label: "Another personal service",

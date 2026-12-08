@@ -201,6 +201,47 @@ const FITNESS: DemoFlavor = {
   ],
 };
 
+const CREATIVE: DemoFlavor = {
+  services: [
+    { name: "Portrait session", priceMinor: 35000, template: "inc_shoots", weight: 26 },
+    { name: "Mini session", priceMinor: 15000, template: "inc_shoots", weight: 22 },
+    { name: "Family session", priceMinor: 45000, template: "inc_shoots", weight: 14 },
+    { name: "Headshots", priceMinor: 22500, template: "inc_shoots", weight: 12 },
+    { name: "Extra edited images", priceMinor: 7500, template: "inc_projects", weight: 8 },
+  ],
+  products: [
+    { name: "8x10 print", priceMinor: 4500 },
+    { name: "Canvas wrap", priceMinor: 18500 },
+    { name: "Keepsake album", priceMinor: 39500 },
+    { name: "Digital image set", priceMinor: 12500 },
+  ],
+  packages: [
+    { name: "3-session family plan", sessions: 3, priceMinor: 105000 },
+    { name: "Headshot day for 5", sessions: 5, priceMinor: 95000 },
+  ],
+  membership: { name: "Monthly content plan", sessions: 1, priceMinor: 30000 },
+  roomRentMinor: 40000,
+  vendors: {
+    linens: { name: "Sample Backdrop Co", bank: "SAMPLE BACKDROP CO" },
+    supplies: { name: "Sample Photo Supply", bank: "SAMPLE PHOTO SUPPLY" },
+    wholesale: { name: "Example Print Lab", bank: "EXAMPLE PRINT LAB" },
+    education: { name: "Example Photo Workshops", bank: "EXAMPLE PHOTO WORKSHOPS" },
+    tables: { name: "Example Camera Store", bank: "EXAMPLE CAMERA STORE" },
+  },
+  extraVendors: [],
+  memos: {
+    rent: "Studio rent", linens: "Backdrop cleaning", linensLabel: "Backdrops", cleaning: "Studio cleaning",
+    supplies: "Shoot supplies", suppliesLabel: "Props, batteries and memory cards", supplyRule: "Shoot supplies",
+    equipment: "New lens", equipmentLabel: "Portrait lens", education: "Lighting workshop",
+    lobby: "Water and snacks for clients",
+  },
+  equipmentMinor: 189000,
+  educationMinor: 45000,
+  extras: [
+    { month: 6, day: 9, vendor: "supplies", template: "exp_tools", amountMinor: 24900, label: "Speedlight flash", memo: "New flash" },
+  ],
+};
+
 const OTHER: DemoFlavor = {
   services: [
     { name: "Standard appointment", priceMinor: 8000, template: "inc_services", weight: 40 },
@@ -245,5 +286,5 @@ const OTHER: DemoFlavor = {
  * then it falls back to the general list.
  */
 export type AppointmentType = Exclude<BusinessType, "software">;
-export const DEMO_FLAVORS: Record<AppointmentType, DemoFlavor> = { wellness: WELLNESS, hair: HAIR, beauty: BEAUTY, fitness: FITNESS, other: OTHER };
+export const DEMO_FLAVORS: Record<AppointmentType, DemoFlavor> = { wellness: WELLNESS, hair: HAIR, beauty: BEAUTY, fitness: FITNESS, creative: CREATIVE, other: OTHER };
 

@@ -9,10 +9,10 @@ import { createContext, useActionState, useContext, useEffect, useRef, useState 
 import { ArrowLeft, ArrowRight, Check, ChevronRight } from "lucide-react";
 import { ASK, ESTIMATE_PERIOD_CHOICES, GIFT_CARD_TRACKING, SALES_TAX_FILING, TAX_QUESTIONS, TAXABLE_DEFAULTS, type TaxSettingKey } from "@/core/onboarding";
 import {
-  briefSection, countForPreparer, isApps, ONBOARDING_STEPS, TAX_LATER, teamChoices, termsFor, visibleSections, visibleSteps, type Answers, type OnboardingStep, type SectionId,
+  alsoDoes, briefSection, countForPreparer, isApps, onlyApps, ONBOARDING_STEPS, TAX_LATER, teamChoices, termsFor, visibleSections, visibleSteps, type Answers, type OnboardingStep, type SectionId,
 } from "@/core/onboarding-steps";
 import { BUSINESS_TYPE_INFO, OFFERED_BUSINESS_TYPES } from "@/core/business-types";
-import { WORK_LOCATION_LABELS, WORK_LOCATIONS } from "@/core/home-mileage";
+import { APP_WORK_LOCATIONS, WORK_LOCATION_LABELS, WORK_LOCATIONS } from "@/core/home-mileage";
 import { AI_FEATURE_KEYS, AI_FEATURES } from "@/core/assist";
 import { BANK_FEED_LABELS, BANK_FEED_MODES, channelLabel, channelsFor, NONE, OTHER, STORE_COMMISSION_CHOICES, UNSURE, type SourceOption } from "@/core/sources";
 import { BrandMark } from "@/components/ui";
@@ -68,13 +68,6 @@ function Options({ name, choices, checked, many = false, required = false }: {
     </div>
   );
 }
-
-/** Where an app business works. It has no clients' homes to drive to. */
-const APP_WORK_LOCATIONS: Choice[] = [
-  { value: "home", label: "At home" },
-  { value: "own_space", label: "An office of my own" },
-  { value: "rented_space", label: "Coworking or a shared office" },
-];
 
 const sourceChoices = (options: SourceOption[], otherLabel: string): Choice[] => [
   ...options.map((o) => ({ value: o.key, label: o.label })),
@@ -171,6 +164,8 @@ export function OnboardingForm({ defaultTimeZone, sources, demoMode = false }: {
 
   const terms = termsFor(answers);
   const apps = isApps(answers);
+  const appsOnly = onlyApps(answers);
+  const extras = alsoDoes(answers);
   const businessType = typeof answers.businessType === "string" ? answers.businessType : undefined;
   const forPreparer = countForPreparer(answers);
   const sectionIndex = step.section ? sections.findIndex((s) => s.id === step.section) : -1;
@@ -212,10 +207,16 @@ export function OnboardingForm({ defaultTimeZone, sources, demoMode = false }: {
           <Options name="businessType" required choices={OFFERED_BUSINESS_TYPES.map((t) => ({ value: t, label: BUSINESS_TYPE_INFO[t].label }))} />
         </Screen>
 
+        <Screen id="also_does">
+          {/* Keyed by the main type, so it never offers itself. Leave all unticked for "no". */}
+          <Options key={businessType ?? "none"} name="alsoDoes" many
+            choices={OFFERED_BUSINESS_TYPES.filter((t) => t !== businessType).map((t) => ({ value: t, label: BUSINESS_TYPE_INFO[t].label }))} />
+        </Screen>
+
         <Screen id="work_locations">
           {/* Keyed by kind of business, so switching types starts the list fresh. */}
-          <Options key={apps ? "apps" : "appointments"} name="workLocations" many
-            choices={apps ? APP_WORK_LOCATIONS : WORK_LOCATIONS.map((w) => ({ value: w, label: WORK_LOCATION_LABELS[w].label }))} />
+          <Options key={appsOnly ? "apps" : "appointments"} name="workLocations" many
+            choices={appsOnly ? APP_WORK_LOCATIONS : WORK_LOCATIONS.map((w) => ({ value: w, label: WORK_LOCATION_LABELS[w].label }))} />
         </Screen>
 
         <Screen id="retail"><Options name="profile.sells_retail" required checked="unsure" choices={YES_NO} /></Screen>
@@ -239,12 +240,12 @@ export function OnboardingForm({ defaultTimeZone, sources, demoMode = false }: {
         <Screen id="sales_tax_taxable"><Options name="taxableDefault" checked="none" choices={TAXABLE_DEFAULTS} /></Screen>
 
         <Screen id="team">
-          <Options name="profile.practitioner_arrangement" required checked="unsure" choices={teamChoices(terms, apps).map(([value, label]) => ({ value, label }))} />
+          <Options name="profile.practitioner_arrangement" required checked="unsure" choices={teamChoices(terms, appsOnly).map(([value, label]) => ({ value, label }))} />
         </Screen>
 
         <Screen id="channels">
-          <Options key={apps ? "apps" : "appointments"} name="sources.paymentChannels" many
-            choices={channelsFor(businessType).map((c) => ({ value: c, label: channelLabel(c, businessType) }))} />
+          <Options key={[businessType, ...extras].join()} name="sources.paymentChannels" many
+            choices={channelsFor(businessType, extras).map((c) => ({ value: c, label: channelLabel(c, businessType) }))} />
         </Screen>
         <Screen id="app_stores">
           <Options name="sources.appStores" many choices={[

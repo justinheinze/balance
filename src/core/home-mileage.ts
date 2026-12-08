@@ -17,6 +17,13 @@ export const WORK_LOCATION_LABELS: Record<WorkLocation, { label: string; hint: s
   clients: { label: "At clients' homes or on location", hint: "balance keeps a simple mileage log." },
 };
 
+/** The same answers worded for an app or software business, which has no clients' homes to drive to. */
+export const APP_WORK_LOCATIONS: { value: WorkLocation; label: string }[] = [
+  { value: "home", label: "At home" },
+  { value: "own_space", label: "An office of my own" },
+  { value: "rented_space", label: "Coworking or a shared office" },
+];
+
 /** Parses the onboarding checkboxes. An empty answer is "not sure yet" (NULL). */
 export function parseWorkLocations(values: unknown[]): WorkLocation[] | null {
   const picked = WORK_LOCATIONS.filter((w) => values.includes(w));
