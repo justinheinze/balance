@@ -1,3 +1,4 @@
+import { businessShape, MENU_PROFILE_COLUMNS } from "@/core/menu";
 import { loadTerms } from "@/core/business-types";
 import { notFound } from "next/navigation";
 import { can } from "@/core/roles";
@@ -15,11 +16,11 @@ export default async function Reports({ params }: { params: Promise<{ businessId
   const { businessId } = await params;
   const m = await requireMembership(businessId);
   if (!can(m.role, "viewReports")) notFound();
-  const { features, salesTax, practitioners, terms, apps } = await ledger.tx(m.actor, async (db) => {
-    const p = (await db.query(`SELECT ${PROFILE_SOURCE_COLUMNS}, collects_sales_tax, practitioner_arrangement, business_type::text AS business_type FROM business_profiles WHERE business_id = $1`, [businessId])).rows[0];
+  const { features, salesTax, shape, terms, apps } = await ledger.tx(m.actor, async (db) => {
+    const p = (await db.query(`SELECT ${PROFILE_SOURCE_COLUMNS}, collects_sales_tax, ${MENU_PROFILE_COLUMNS} FROM business_profiles WHERE business_id = $1`, [businessId])).rows[0];
     const hasApps = (await db.query("SELECT EXISTS (SELECT 1 FROM apps WHERE business_id = $1) AS yes", [businessId])).rows[0].yes as boolean;
     return {
-      ...planFor(p), salesTax: p?.collects_sales_tax !== false, practitioners: p?.practitioner_arrangement !== "owner_only", terms: await loadTerms(db, businessId),
+      ...planFor(p), salesTax: p?.collects_sales_tax !== false, shape: businessShape(p), terms: await loadTerms(db, businessId),
       apps: p?.business_type === "software" || hasApps,
     };
   });
@@ -40,7 +41,7 @@ export default async function Reports({ params }: { params: Promise<{ businessId
             { href: `${base}/forecast`, title: "Cash forecast", description: "What's safe to spend after the costs that are coming and the money held for taxes." },
             { href: `/b/${businessId}/expenses/recurring`, title: "Recurring costs", description: "What comes back every week, month or year, what it adds up to, and anything that changed or went missing." },
             { href: `${base}/receipts`, title: "Missing receipts", description: "Expenses with no receipt attached." },
-            ...(practitioners
+            ...(shape.tips
               ? [{ href: `${base}/tips`, title: `Tips by ${terms.person}`, description: `Tips collected, paid out and still owed to each ${terms.person}.` }]
               : []),
             ...(features.deposits
@@ -67,8 +68,13 @@ export default async function Reports({ params }: { params: Promise<{ businessId
             ...(salesTax
               ? [{ href: `${base}/sales-tax`, title: "Sales tax", description: "Taxable sales by rate, tax collected and paid, and what's owed, for each filing period." }]
               : []),
-            { href: `${base}/balances?asOf=${new Date().getFullYear() - 1}-12-31`, title: "Balances owed", description: "Unspent gift cards, unused packages and other money held for someone else, as of a date." },
-            ...(practitioners
+            {
+              href: `${base}/balances?asOf=${new Date().getFullYear() - 1}-12-31`, title: "Balances owed",
+              description: shape.packages || shape.giftCards
+                ? "Unspent gift cards, unused packages and other money held for someone else, as of a date."
+                : "Subscriptions paid ahead, deposits and other money held for someone else, as of a date.",
+            },
+            ...(shape.team
               ? [{ href: `${base}/contractors?period=${new Date().getFullYear() - 1}`, title: "Contractor payments", description: "What each contractor was paid in the year, with W-9 status, for the 1099-NEC." }]
               : []),
             { href: `${base}/estimates`, title: "Estimate worksheet", description: "Profit so far this year, the share you set aside for taxes, and estimated payments made." },

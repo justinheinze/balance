@@ -12,7 +12,7 @@ import {
   briefSection, countForPreparer, isApps, ONBOARDING_STEPS, TAX_LATER, teamChoices, termsFor, visibleSections, visibleSteps, type Answers, type OnboardingStep, type SectionId,
 } from "@/core/onboarding-steps";
 import { BUSINESS_TYPE_INFO, OFFERED_BUSINESS_TYPES } from "@/core/business-types";
-import { WORK_LOCATION_LABELS, WORK_LOCATIONS } from "@/core/home-mileage";
+import { APP_WORK_LOCATIONS, WORK_LOCATION_LABELS, WORK_LOCATIONS } from "@/core/home-mileage";
 import { AI_FEATURE_KEYS, AI_FEATURES } from "@/core/assist";
 import { BANK_FEED_LABELS, BANK_FEED_MODES, channelLabel, channelsFor, NONE, OTHER, STORE_COMMISSION_CHOICES, UNSURE, type SourceOption } from "@/core/sources";
 import { BrandMark } from "@/components/ui";
@@ -68,13 +68,6 @@ function Options({ name, choices, checked, many = false, required = false }: {
     </div>
   );
 }
-
-/** Where an app business works. It has no clients' homes to drive to. */
-const APP_WORK_LOCATIONS: Choice[] = [
-  { value: "home", label: "At home" },
-  { value: "own_space", label: "An office of my own" },
-  { value: "rented_space", label: "Coworking or a shared office" },
-];
 
 const sourceChoices = (options: SourceOption[], otherLabel: string): Choice[] => [
   ...options.map((o) => ({ value: o.key, label: o.label })),
