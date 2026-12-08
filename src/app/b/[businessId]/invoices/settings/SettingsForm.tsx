@@ -14,7 +14,7 @@ export function SettingsForm({ action, s, emailOn }: { action: (p: SettingsState
         <p className="hint">Printed under the business name.</p>
         <label htmlFor="paymentInstructions">How to pay</label>
         <textarea id="paymentInstructions" name="paymentInstructions" rows={4} maxLength={1000} defaultValue={s.paymentInstructions ?? ""}
-          placeholder={"e.g. Zelle or Venmo to hello@example.com\nChecks payable to Example LLC"} />
+          placeholder={"e.g. Bank transfer or a payment app to hello@example.com\nChecks payable to Example LLC"} />
         <p className="hint">Shown to the client on the invoice and in the email. Don&apos;t put full account numbers here.</p>
         {emailOn && (
           <>

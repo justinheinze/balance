@@ -69,7 +69,7 @@ describe("what the client sees", () => {
   const v = toView({
     business: "Lens & Light (fake)", currency: "USD", number: "INV-0007", issuedOn: "2026-12-01", dueOn: "2026-12-15", client: "Pat Example",
     note: "Thanks for the shoot!", subtotalMinor: "55000", taxMinor: "413", totalMinor: "55413", taxName: "Sales tax", taxMilliPct: 8250,
-    fromDetails: "12 Fake St\nAustin, TX", paymentInstructions: "Zelle to pay@example.test", writtenOff: false, paidMinor: "20000",
+    fromDetails: "12 Fake St\nAustin, TX", paymentInstructions: "Pay by bank transfer to pay@example.test", writtenOff: false, paidMinor: "20000",
     lines: [{ description: "Family session, 2 hours", quantityMilli: 1000, unitMinor: 50000, amountMinor: 50000, taxable: false },
       { description: "Prints", quantityMilli: 2000, unitMinor: 2500, amountMinor: 5000, taxable: true }],
   });
@@ -81,7 +81,7 @@ describe("what the client sees", () => {
     const e = invoiceEmail(v, "https://example.test/i/abc", { reminder: false, today: "2026-12-01" });
     expect(e.subject).toBe("Invoice INV-0007 from Lens & Light (fake): $554.13 due December 15, 2026");
     expect(e.text).toContain("https://example.test/i/abc");
-    expect(e.text).toContain("Zelle to pay@example.test");
+    expect(e.text).toContain("Pay by bank transfer to pay@example.test");
     expect(e.html).toContain("Lens &amp; Light (fake)");
     const r = invoiceEmail(v, "https://example.test/i/abc", { reminder: true, today: "2026-12-20" });
     expect(r.subject).toBe("Reminder: invoice INV-0007 from Lens & Light (fake), $354.13 was due December 15, 2026");
@@ -129,7 +129,7 @@ describe.skipIf(!hasDb)("invoices in the books", () => {
     expect(d.lines.map((l) => [l.amountMinor, l.taxable])).toEqual([[50000, false], [5000, true]]);
     await expect(pay(actor, id, "2026-11-21", 100)).rejects.toThrow("Only an issued invoice");
 
-    await ledger.tx(actor, async (db) => saveInvoiceSettings(db, biz.businessId, { ...(await loadInvoiceSettings(db, biz.businessId)), numberPrefix: "LL-", nextNumber: 41, paymentInstructions: "Zelle" }));
+    await ledger.tx(actor, async (db) => saveInvoiceSettings(db, biz.businessId, { ...(await loadInvoiceSettings(db, biz.businessId)), numberPrefix: "LL-", nextNumber: 41, paymentInstructions: "Bank transfer" }));
     expect(await ledger.tx(actor, (db) => issueInvoice(db, biz.businessId, id))).toBe("LL-0041");
     expect((await ledger.tx(actor, (db) => loadInvoiceSettings(db, biz.businessId))).nextNumber).toBe(42);
     // Issued: fixed.

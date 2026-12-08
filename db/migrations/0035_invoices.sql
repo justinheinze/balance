@@ -176,6 +176,8 @@ CREATE FUNCTION app.check_invoice_line_change() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 DECLARE inv invoices%ROWTYPE;
 BEGIN
+  -- Deleting a whole sample business (app.purge_demo_business).
+  IF TG_OP = 'DELETE' AND nullif(current_setting('app.purging_business', true), '') = OLD.business_id::text THEN RETURN OLD; END IF;
   SELECT * INTO inv FROM invoices WHERE id = coalesce(NEW.invoice_id, OLD.invoice_id);
   IF inv.issued_at IS NOT NULL OR inv.voided_at IS NOT NULL THEN
     RAISE EXCEPTION 'Invoice % is already issued. Void it and issue a new one to change it.', inv.number;
