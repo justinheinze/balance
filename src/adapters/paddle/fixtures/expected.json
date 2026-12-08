@@ -23,6 +23,10 @@
             "quantity": 1
           }
         ],
+        "product": {
+          "key": "pro_fake01",
+          "title": "Sample Notes Mac (fake)"
+        },
         "tenders": [
           {
             "key": "paid",
@@ -71,6 +75,10 @@
             "quantity": 1
           }
         ],
+        "product": {
+          "key": "pro_fake02",
+          "title": "Sample Notes Sync (fake)"
+        },
         "tenders": [
           {
             "key": "paid",
@@ -194,6 +202,10 @@
             "quantity": 1
           }
         ],
+        "product": {
+          "key": "pro_fake01",
+          "title": "Sample Notes Mac (fake)"
+        },
         "tenders": [
           {
             "key": "paid",

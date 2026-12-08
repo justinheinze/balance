@@ -190,6 +190,13 @@
       "when": 1797301698103,
       "tag": "0026_sold_for_you",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1797388098103,
+      "tag": "0027_apps",
+      "breakpoints": true
     }
   ]
 }

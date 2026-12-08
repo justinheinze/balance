@@ -5,7 +5,7 @@ import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
 import { RECEIPT_ACCEPT } from "@/lib/receipts";
 import { requireMembership } from "@/lib/session";
-import { decideReceiptCheck, removeReceipt } from "./actions";
+import { chooseApp, decideReceiptCheck, removeReceipt } from "./actions";
 import { CheckReceipt } from "./CheckReceipt";
 import { receiptCheck } from "@/core/receipt-reading";
 import { canReadReceipts } from "@/lib/receipt-reading";
@@ -23,7 +23,7 @@ export default async function Expense({ params }: { params: Promise<{ businessId
   const data = await ledger.tx(m.actor, async (db) => {
     const expense = (
       await db.query(
-        `SELECT to_char(e.incurred_on, 'FMMonth FMDD, YYYY') AS day, e.amount_minor, e.currency, e.memo,
+        `SELECT to_char(e.incurred_on, 'FMMonth FMDD, YYYY') AS day, e.amount_minor, e.currency, e.memo, e.app_id,
                 pa.display_name AS vendor, a.nickname AS account
            FROM expenses e
            LEFT JOIN parties pa ON pa.id = e.vendor_party_id
@@ -44,13 +44,17 @@ export default async function Expense({ params }: { params: Promise<{ businessId
          FROM receipts WHERE expense_id = $1 AND voided_at IS NULL ORDER BY uploaded_at`,
       [expenseId, businessId],
     );
+    const apps = (await db.query(
+      "SELECT id, name FROM apps WHERE business_id = $1 AND (archived_at IS NULL OR id = $2) ORDER BY lower(name)",
+      [businessId, expense.app_id],
+    )).rows as { id: string; name: string }[];
     return {
-      expense, lines: lines.rows, receipts: receipts.rows, categories: await listCategories(db, businessId),
+      expense, apps, lines: lines.rows, receipts: receipts.rows, categories: await listCategories(db, businessId),
       check: await receiptCheck(db, businessId, expenseId),
     };
   });
   if (!data) notFound();
-  const { expense, lines, receipts, categories, check } = data;
+  const { expense, apps, lines, receipts, categories, check } = data;
   const canRead = receipts.length > 0 && can(m.role, "recordExpense") && (await canReadReceipts(m.actor));
   const readable = (t: string) => ["image/jpeg", "image/png", "image/webp", "application/pdf"].includes(t);
   const day = (iso: string) => DateTime.fromISO(iso).toFormat("LLLL d, yyyy");
@@ -80,6 +84,24 @@ export default async function Expense({ params }: { params: Promise<{ businessId
           </div>
         ))}
       </section>
+      {apps.length > 0 && (
+        <section className="card">
+          <h2>App</h2>
+          {canFix ? (
+            <form action={chooseApp.bind(null, businessId, expenseId)} className="field-row">
+              <label htmlFor="expense-app" className="visually-hidden">App</label>
+              <select id="expense-app" name="app" defaultValue={expense.app_id ?? ""}>
+                <option value="">Shared, not tied to one app</option>
+                {apps.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+              </select>
+              <button type="submit">Save</button>
+            </form>
+          ) : (
+            <p>{apps.find((a) => a.id === expense.app_id)?.name ?? "Shared, not tied to one app"}</p>
+          )}
+          <p className="hint">Tie an expense to the app it was for, and it counts in that app&apos;s profit and loss.</p>
+        </section>
+      )}
       <section className="card">
         <h2>Receipts</h2>
         {receipts.length === 0 && <p className="hint">No receipt attached yet.</p>}
