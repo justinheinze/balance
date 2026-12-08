@@ -223,6 +223,7 @@ export function OnboardingForm({ defaultTimeZone, sources, demoMode = false }: {
         <Screen id="gift_card_tracking"><Options name="giftCardTracking" checked="total" choices={GIFT_CARD_TRACKING} /></Screen>
         <Screen id="packages"><Options name="profile.sells_packages" required checked="unsure" choices={YES_NO} /></Screen>
         <Screen id="hsa_fsa"><Options name="profile.accepts_hsa_fsa" required checked="unsure" choices={YES_NO} /></Screen>
+        <Screen id="invoices"><Options name="profile.sends_invoices" required checked="unsure" choices={YES_NO} /></Screen>
 
         <Screen id="collects_sales_tax"><Options name="profile.collects_sales_tax" required checked="unsure" choices={YES_NO} /></Screen>
         <Screen id="sales_tax_rate">
