@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { waitingCount } from "@/core/emailed-receipts";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
 import { requireMembership } from "@/lib/session";
@@ -25,12 +26,14 @@ export default async function Expenses({ params, searchParams }: { params: Promi
       )
     ).rows,
   );
+  const emailed = can(m.role, "viewReports") ? await ledger.tx(m.actor, (db) => waitingCount(db, businessId)) : 0;
   return (
     <>
       <PageHeader
         title="Expenses"
         actions={<>
           {can(m.role, "viewReports") && <Link className="button" href={`/b/${businessId}/expenses/recurring`}>Recurring costs</Link>}
+          {can(m.role, "viewReports") && <Link className="button" href={`/b/${businessId}/expenses/emailed`}>Receipts by email{emailed > 0 ? ` (${emailed})` : ""}</Link>}
           {missingOnly ? <Link className="button" href="?">Show all</Link> : <Link className="button" href="?missing=1">Missing a receipt</Link>}
           {can(m.role, "recordExpense") && <Link className="button primary" href={`/b/${businessId}/expenses/new`}><Plus size={18} aria-hidden />Record an expense</Link>}
         </>}

@@ -380,6 +380,28 @@ tips owed and your own tax set-aside. What is left at the lowest point is
 "safe to spend". It never guesses future sales, and the tax line is your own
 rate, not a tax calculation.
 
+**Receipts by email.** Under Expenses, Receipts by email, a business gets a
+private address. Forward a receipt to it, or give it to a vendor, and the
+attached PDF or photo (or the email itself, when it has no attachment) waits
+there. balance reads a total, date and vendor off the email's words where it
+can, offers an expense with the same amount and no receipt, and otherwise
+starts a new expense from it. Nothing is recorded until a person says so.
+
+It is off until whoever runs this copy sets it up, and it needs file storage
+(`BLOB_READ_WRITE_TOKEN` or `FILE_STORAGE_DIR`):
+
+1. In Resend, turn on receiving for a domain: one of your own with the MX
+   record Resend shows, or the `.resend.app` address Resend gives you.
+2. Add a webhook for the `email.received` event pointing at
+   `https://<your address>/api/inbound/email`.
+3. Set `RECEIPTS_EMAIL_DOMAIN` to that domain and `RECEIPTS_WEBHOOK_SECRET`
+   to the webhook's signing secret, and redeploy.
+4. `AUTH_RESEND_KEY` must be a full access key. A sending-only key can send
+   sign-in links but can't read received mail.
+
+A copy running on one computer with no public address (the Docker setup)
+can't receive mail, so the screen says it isn't set up.
+
 Icons and launch screens are drawn by
 `node scripts/make-app-icons.mjs` (needs Playwright installed globally).
 

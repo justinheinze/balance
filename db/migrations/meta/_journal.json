@@ -239,6 +239,13 @@
       "when": 1797906498103,
       "tag": "0033_account_balance",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1797992898103,
+      "tag": "0034_emailed_receipts",
+      "breakpoints": true
     }
   ]
 }
