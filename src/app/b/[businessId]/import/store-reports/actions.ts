@@ -74,9 +74,11 @@ async function read(businessId: string, form: FormData) {
   }
   if (files.length === 0) throw new UserError("Choose the month's report files first.");
   if (total > MAX_TOTAL_BYTES) throw new UserError("Upload up to 11 MB at a time.");
+  const asks = adapter.storeReports.asks ?? ["commission", "depositDate"];
+  if (asks.length === 0) return { m, adapter, files, answers: {} as Partial<z.infer<typeof Answers>> };
   const answers = Answers.safeParse({ commissionBps: form.get("commissionBps"), depositOn: form.get("depositOn") });
   if (!answers.success) throw new UserError(answers.error.issues[0]?.message ?? "Choose the commission rate and the deposit date.");
-  return { m, adapter, files, answers: answers.data };
+  return { m, adapter, files, answers: answers.data as Partial<z.infer<typeof Answers>> };
 }
 
 const StoredFiles = z.object({ files: z.array(z.object({ name: z.string(), text: z.string() })).min(1) });
@@ -94,18 +96,19 @@ async function waitingFiles(actor: Actor, source: string, rawEventId: string): P
 }
 
 /** The business's connection for this store, made on first use. Keeps the commission rate for next time. */
-async function storeConnection(actor: Actor, adapter: Adapter, commissionBps: number): Promise<Connection> {
+async function storeConnection(actor: Actor, adapter: Adapter, commissionBps: number | undefined): Promise<Connection> {
   const row = await ledger.tx(actor, async (db) => {
     const found = (await db.query(
       "SELECT id, settings, sync_cursor FROM connections WHERE business_id = $1 AND adapter_key = $2 AND status = 'active' ORDER BY created_at LIMIT 1",
       [actor.businessId, adapter.key],
     )).rows[0];
-    if (found && found.settings?.commissionBps !== commissionBps)
+    if (found && commissionBps !== undefined && found.settings?.commissionBps !== commissionBps)
       await db.query("UPDATE connections SET settings = settings || $3::jsonb WHERE id = $1 AND business_id = $2", [found.id, actor.businessId, { commissionBps }]);
     return found;
   });
-  if (!row) return ledger.createConnection(actor, adapter.key, adapter.displayName, { commissionBps });
-  return { id: row.id, businessId: actor.businessId, adapterKey: adapter.key, settings: { ...row.settings, commissionBps }, syncCursor: row.sync_cursor };
+  const extra = commissionBps === undefined ? {} : { commissionBps };
+  if (!row) return ledger.createConnection(actor, adapter.key, adapter.displayName, extra);
+  return { id: row.id, businessId: actor.businessId, adapterKey: adapter.key, settings: { ...row.settings, ...extra }, syncCursor: row.sync_cursor };
 }
 
 async function guarded(fn: () => Promise<StoreMonthState>): Promise<StoreMonthState> {

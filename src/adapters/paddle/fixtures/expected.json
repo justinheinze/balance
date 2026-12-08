@@ -1,0 +1,211 @@
+[
+  {
+    "externalId": "payout:REF-FAKE-0001",
+    "records": [
+      {
+        "type": "payment",
+        "externalId": "txn_fakesalea0000000000000000",
+        "occurredAt": "2026-10-03T15:00:05.000Z",
+        "status": "completed",
+        "grossMinor": 1200,
+        "lines": [
+          {
+            "key": "sale",
+            "kind": "digital_sale",
+            "amountMinor": 1100,
+            "quantity": 1
+          },
+          {
+            "key": "store_tax",
+            "kind": "store_tax",
+            "amountMinor": 100,
+            "quantity": 1
+          }
+        ],
+        "tenders": [
+          {
+            "key": "paid",
+            "tender": "card",
+            "amountMinor": 1200
+          }
+        ],
+        "payoutRef": "payout:REF-FAKE-0001"
+      },
+      {
+        "type": "fee",
+        "externalId": "txn_fakesalea0000000000000000:fee",
+        "occurredAt": "2026-10-03T15:00:05.000Z",
+        "paymentRef": "txn_fakesalea0000000000000000",
+        "payoutRef": "payout:REF-FAKE-0001",
+        "kind": "reseller",
+        "amountMinor": 105
+      },
+      {
+        "type": "fee",
+        "externalId": "txn_fakesalea0000000000000000:tax",
+        "occurredAt": "2026-10-03T15:00:05.000Z",
+        "paymentRef": "txn_fakesalea0000000000000000",
+        "payoutRef": "payout:REF-FAKE-0001",
+        "kind": "store_tax",
+        "amountMinor": 100
+      },
+      {
+        "type": "payment",
+        "externalId": "txn_fakesaleb0000000000000000",
+        "occurredAt": "2026-10-09T15:00:05.000Z",
+        "status": "completed",
+        "grossMinor": 2400,
+        "lines": [
+          {
+            "key": "sale",
+            "kind": "subscription",
+            "amountMinor": 2000,
+            "quantity": 1
+          },
+          {
+            "key": "store_tax",
+            "kind": "store_tax",
+            "amountMinor": 400,
+            "quantity": 1
+          }
+        ],
+        "tenders": [
+          {
+            "key": "paid",
+            "tender": "other",
+            "amountMinor": 2400
+          }
+        ],
+        "payoutRef": "payout:REF-FAKE-0001"
+      },
+      {
+        "type": "fee",
+        "externalId": "txn_fakesaleb0000000000000000:fee",
+        "occurredAt": "2026-10-09T15:00:05.000Z",
+        "paymentRef": "txn_fakesaleb0000000000000000",
+        "payoutRef": "payout:REF-FAKE-0001",
+        "kind": "reseller",
+        "amountMinor": 150
+      },
+      {
+        "type": "fee",
+        "externalId": "txn_fakesaleb0000000000000000:tax",
+        "occurredAt": "2026-10-09T15:00:05.000Z",
+        "paymentRef": "txn_fakesaleb0000000000000000",
+        "payoutRef": "payout:REF-FAKE-0001",
+        "kind": "store_tax",
+        "amountMinor": 400
+      },
+      {
+        "type": "refund",
+        "externalId": "adj_fakerefund0000000000000001",
+        "paymentRef": "txn_fakesalea0000000000000000",
+        "occurredAt": "2026-10-20T10:00:00.000Z",
+        "amountMinor": 1200,
+        "tender": "card",
+        "lines": [
+          {
+            "key": "sale",
+            "paymentLineKey": "sale",
+            "amountMinor": 1100
+          },
+          {
+            "key": "store_tax",
+            "paymentLineKey": "store_tax",
+            "amountMinor": 100
+          }
+        ]
+      },
+      {
+        "type": "fee",
+        "externalId": "adj_fakerefund0000000000000001:fee",
+        "occurredAt": "2026-10-20T10:00:00.000Z",
+        "paymentRef": "txn_fakesalea0000000000000000",
+        "payoutRef": "payout:REF-FAKE-0001",
+        "kind": "reseller",
+        "amountMinor": 30
+      },
+      {
+        "type": "fee",
+        "externalId": "adj_fakerefund0000000000000001:tax",
+        "occurredAt": "2026-10-20T10:00:00.000Z",
+        "paymentRef": "txn_fakesalea0000000000000000",
+        "payoutRef": "payout:REF-FAKE-0001",
+        "kind": "store_tax",
+        "amountMinor": -100
+      },
+      {
+        "type": "fee",
+        "externalId": "REF-FAKE-0001:swift_fee:3:other",
+        "occurredAt": "2026-11-01T06:00:00.000Z",
+        "payoutRef": "payout:REF-FAKE-0001",
+        "kind": "reseller",
+        "amountMinor": 100
+      },
+      {
+        "type": "payout",
+        "externalId": "payout:REF-FAKE-0001",
+        "arrivalOn": "2026-11-15",
+        "status": "paid",
+        "grossMinor": 3600,
+        "feesMinor": 785,
+        "refundsMinor": 1200,
+        "netMinor": 1615,
+        "itemRefs": {
+          "payments": [
+            "txn_fakesalea0000000000000000",
+            "txn_fakesaleb0000000000000000"
+          ],
+          "refunds": [
+            "adj_fakerefund0000000000000001"
+          ],
+          "fees": [
+            "txn_fakesalea0000000000000000:fee",
+            "txn_fakesalea0000000000000000:tax",
+            "txn_fakesaleb0000000000000000:fee",
+            "txn_fakesaleb0000000000000000:tax",
+            "adj_fakerefund0000000000000001:fee",
+            "adj_fakerefund0000000000000001:tax",
+            "REF-FAKE-0001:swift_fee:3:other"
+          ]
+        },
+        "review": "Paddle's report has a swift fee, recorded as a fee. Ask your preparer if it belongs elsewhere. Paddle pays by the 15th, so this date is a guess; match it to the bank line."
+      }
+    ]
+  },
+  {
+    "externalId": "movement:txn_fakesalec0000000000000000",
+    "records": [
+      {
+        "type": "payment",
+        "externalId": "txn_fakesalec0000000000000000",
+        "occurredAt": "2026-11-04T15:00:05.000Z",
+        "status": "completed",
+        "grossMinor": 600,
+        "lines": [
+          {
+            "key": "sale",
+            "kind": "digital_sale",
+            "amountMinor": 600,
+            "quantity": 1
+          }
+        ],
+        "tenders": [
+          {
+            "key": "paid",
+            "tender": "card",
+            "amountMinor": 600
+          }
+        ]
+      },
+      {
+        "type": "fee",
+        "externalId": "txn_fakesalec0000000000000000:fee",
+        "occurredAt": "2026-11-04T15:00:05.000Z",
+        "paymentRef": "txn_fakesalec0000000000000000",
+        "kind": "reseller",
+        "amountMinor": 80
+      }
+    ]
+  }
+]

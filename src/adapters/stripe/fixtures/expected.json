@@ -1,0 +1,175 @@
+[
+  {
+    "externalId": "charge:ch_A1",
+    "records": [
+      {
+        "type": "payment",
+        "externalId": "ch_A1",
+        "occurredAt": "2026-11-02T15:00:00.000Z",
+        "status": "completed",
+        "grossMinor": 4900,
+        "lines": [
+          {
+            "key": "sale",
+            "kind": "digital_sale",
+            "amountMinor": 4900,
+            "quantity": 1
+          }
+        ],
+        "tenders": [
+          {
+            "key": "card",
+            "tender": "card",
+            "amountMinor": 4900,
+            "cardBrand": "visa",
+            "cardLastFour": "4242"
+          }
+        ]
+      },
+      {
+        "type": "fee",
+        "externalId": "fee:ch_A1",
+        "occurredAt": "2026-11-02T15:00:00.000Z",
+        "paymentRef": "ch_A1",
+        "kind": "processor",
+        "amountMinor": 172
+      }
+    ]
+  },
+  {
+    "externalId": "charge:ch_A2",
+    "records": [
+      {
+        "type": "payment",
+        "externalId": "ch_A2",
+        "occurredAt": "2026-11-03T15:00:00.000Z",
+        "status": "completed",
+        "grossMinor": 1200,
+        "lines": [
+          {
+            "key": "sale",
+            "kind": "subscription",
+            "amountMinor": 1200,
+            "quantity": 1
+          }
+        ],
+        "tenders": [
+          {
+            "key": "card",
+            "tender": "card",
+            "amountMinor": 1200,
+            "cardBrand": "visa",
+            "cardLastFour": "4242"
+          }
+        ]
+      },
+      {
+        "type": "fee",
+        "externalId": "fee:ch_A2",
+        "occurredAt": "2026-11-03T15:00:00.000Z",
+        "paymentRef": "ch_A2",
+        "kind": "processor",
+        "amountMinor": 65
+      }
+    ]
+  },
+  {
+    "externalId": "refund:re_R1",
+    "records": [
+      {
+        "type": "refund",
+        "externalId": "re_R1",
+        "paymentRef": "ch_A2",
+        "occurredAt": "2026-11-04T15:00:00.000Z",
+        "amountMinor": 1200,
+        "tender": "card",
+        "lines": [
+          {
+            "key": "sale",
+            "paymentLineKey": "sale",
+            "amountMinor": 1200
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "externalId": "bt:txn_F1",
+    "records": [
+      {
+        "type": "fee",
+        "externalId": "fee:txn_F1",
+        "occurredAt": "2026-11-05T15:00:00.000Z",
+        "kind": "processor",
+        "amountMinor": 200
+      }
+    ]
+  },
+  {
+    "externalId": "charge:ch_A3",
+    "records": [
+      {
+        "type": "payment",
+        "externalId": "ch_A3",
+        "occurredAt": "2026-11-07T15:00:00.000Z",
+        "status": "completed",
+        "grossMinor": 3000,
+        "lines": [
+          {
+            "key": "sale",
+            "kind": "digital_sale",
+            "amountMinor": 3000,
+            "quantity": 1
+          }
+        ],
+        "tenders": [
+          {
+            "key": "card",
+            "tender": "card",
+            "amountMinor": 3000,
+            "cardBrand": "visa",
+            "cardLastFour": "4242"
+          }
+        ]
+      },
+      {
+        "type": "fee",
+        "externalId": "fee:ch_A3",
+        "occurredAt": "2026-11-07T15:00:00.000Z",
+        "paymentRef": "ch_A3",
+        "kind": "processor",
+        "amountMinor": 117
+      }
+    ]
+  },
+  {
+    "externalId": "payout:po_P1",
+    "records": [
+      {
+        "type": "payout",
+        "externalId": "po_P1",
+        "arrivalOn": "2026-11-08",
+        "status": "paid",
+        "grossMinor": 6100,
+        "feesMinor": 437,
+        "refundsMinor": 1200,
+        "netMinor": 4463,
+        "itemRefs": {
+          "payments": [
+            "ch_A1",
+            "ch_A2"
+          ],
+          "refunds": [
+            "re_R1"
+          ],
+          "fees": [
+            "fee:ch_A1",
+            "fee:ch_A2",
+            "fee:txn_F1"
+          ]
+        },
+        "review": "This payout includes a dispute, an adjustment or a fee billed on its own, recorded as a fee. Ask your preparer if it belongs elsewhere."
+      }
+    ]
+  }
+]

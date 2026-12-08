@@ -72,10 +72,14 @@ export async function connectKeys(businessId: string, adapterKey: string, form: 
         `SELECT coalesce(
             (SELECT (settings->>'commissionBps')::int FROM connections WHERE business_id = $1 AND adapter_key = $2 AND settings ? 'commissionBps'
               ORDER BY updated_at DESC NULLS LAST LIMIT 1),
-            (SELECT store_commission_bps FROM business_profiles WHERE business_id = $1)) AS bps`,
+            (SELECT store_commission_bps FROM business_profiles WHERE business_id = $1)) AS bps,
+          (SELECT business_type::text FROM business_profiles WHERE business_id = $1) AS business_type`,
         [businessId, adapter.key],
       );
-      const settings = adapter.setup?.kind === "app_store" ? { commissionBps: rows[0]?.bps ?? 1500 } : {};
+      // The commission rate for a store; the kind of business for a processor, so its sales land as the right kind.
+      const settings = adapter.setup?.kind === "app_store"
+        ? { commissionBps: rows[0]?.bps ?? 1500 }
+        : { businessType: rows[0]?.business_type ?? undefined };
       return connectWithKeys(db, secretKeys(), adapter, await ledger.businessContext(db, m.actor), values, settings);
     });
   } catch (e) {

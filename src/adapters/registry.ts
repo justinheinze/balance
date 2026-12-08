@@ -5,8 +5,10 @@ import { appleAdapter } from "./apple";
 import { csvAdapter } from "./csv";
 import { historyAdapter } from "./history";
 import { manualAdapter } from "./manual";
+import { paddleAdapter } from "./paddle";
 import { plaidAdapter } from "./plaid";
 import { squareAdapter } from "./square";
+import { stripeAdapter } from "./stripe";
 
 const ADAPTERS: Record<string, Adapter> = {
   [manualAdapter.key]: manualAdapter,
@@ -15,6 +17,8 @@ const ADAPTERS: Record<string, Adapter> = {
   [squareAdapter.key]: squareAdapter,
   [plaidAdapter.key]: plaidAdapter,
   [appleAdapter.key]: appleAdapter,
+  [stripeAdapter.key]: stripeAdapter,
+  [paddleAdapter.key]: paddleAdapter,
 };
 
 export function getAdapter(key: string): Adapter {

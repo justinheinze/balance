@@ -1,0 +1,108 @@
+// Stripe against a fake API: a restricted key, charges, a refund, a Stripe fee
+// and a payout that lists them. Fake data only.
+
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { runAdapterContract, type FixtureEnv } from "../../../tests/adapter-contract";
+import { API_BASE, createStripeAdapter } from "./index";
+import { normalizeMovement } from "./normalize";
+
+const NOW = new Date("2026-11-20T12:00:00Z");
+const T = (d: string) => Math.floor(new Date(d).getTime() / 1000);
+const KEY = "rk_test_FAKEFAKEFAKEFAKE0000";
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const charge = (id: string, amount: number, fee: number, created: string, invoice: string | null = null): any => ({
+  id: `txn_${id}`, object: "balance_transaction", type: "charge", amount, fee, net: amount - fee, currency: "usd", created: T(created),
+  source: { id: `ch_${id}`, object: "charge", invoice, billing_details: { email: "someone@example.test", name: "Fake Person" },
+    payment_method_details: { card: { brand: "visa", last4: "4242" } } },
+});
+const BTS: any[] = [
+  charge("A1", 4900, 172, "2026-11-02T15:00:00Z"),
+  charge("A2", 1200, 65, "2026-11-03T15:00:00Z", "in_FAKE1"),
+  { id: "txn_R1", type: "refund", amount: -1200, fee: 0, net: -1200, currency: "usd", created: T("2026-11-04T15:00:00Z"),
+    source: { id: "re_R1", object: "refund", charge: "ch_A2" } },
+  { id: "txn_F1", type: "stripe_fee", amount: -200, fee: 0, net: -200, currency: "usd", created: T("2026-11-05T15:00:00Z"), source: null },
+  { id: "txn_P1", type: "payout", amount: -4463, fee: 0, net: -4463, currency: "usd", created: T("2026-11-06T15:00:00Z"), source: "po_P1" },
+  charge("A3", 3000, 117, "2026-11-07T15:00:00Z"),
+];
+const PAYOUTS: any[] = [
+  { id: "po_P1", amount: 4463, currency: "usd", status: "paid", automatic: true, arrival_date: T("2026-11-08T00:00:00Z") },
+];
+const IN_P1 = ["txn_A1", "txn_A2", "txn_R1", "txn_F1", "txn_P1"];
+
+export function fakeStripe(opts: { status?: number } = {}) {
+  const calls: string[] = [];
+  const f: typeof fetch = async (input, init) => {
+    const url = new URL(String(input));
+    calls.push(url.pathname + url.search);
+    expect(url.origin).toBe(API_BASE);
+    expect((init?.headers as Record<string, string>).authorization).toBe(`Bearer ${KEY}`);
+    if (opts.status) return new Response("{}", { status: opts.status });
+    const json = (v: unknown) => new Response(JSON.stringify(v), { status: 200 });
+    if (url.pathname === "/v1/balance") return json({ object: "balance", available: [] });
+    if (url.pathname === "/v1/payouts") return json({ data: PAYOUTS, has_more: false });
+    if (url.pathname === "/v1/balance_transactions") {
+      const payout = url.searchParams.get("payout");
+      let rows = payout ? BTS.filter((b) => IN_P1.includes(b.id)).map((b) => ({ ...b, source: typeof b.source === "object" && b.source ? b.source.id : b.source })) : BTS;
+      // Two pages of two, to exercise starting_after.
+      const after = url.searchParams.get("starting_after");
+      const from = after ? rows.findIndex((b) => b.id === after) + 1 : 0;
+      rows = rows.slice(from, from + (payout ? 100 : 2));
+      return json({ data: rows, has_more: !payout && from + 2 < BTS.length });
+    }
+    return new Response("{}", { status: 404 });
+  };
+  return { fetch: f, calls };
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
+const adapter = createStripeAdapter({ fetch: fakeStripe().fetch, now: () => NOW });
+
+async function batches(env: FixtureEnv) {
+  const connection = await env.makeConnection("Stripe", { currency: "USD", businessType: "software" });
+  const { events } = await adapter.sync({ ...connection, credentials: { apiKey: KEY } }, null);
+  return [{ connection, inputs: events }];
+}
+
+runAdapterContract({
+  adapter,
+  businessType: "software",
+  fixture: batches,
+  snapshotFile: path.join(__dirname, "fixtures", "expected.json"),
+  refund: { fixture: batches, refundExternalId: "re_R1", expected: [{ paymentLineKey: "sale", amountMinor: 1200 }] },
+  payout: { fixture: batches, payoutExternalId: "po_P1" },
+});
+
+describe("Stripe feed", () => {
+  it("connects only with a key Stripe accepts", async () => {
+    const done = await adapter.connectWithKeys!({ apiKey: ` ${KEY} ` }, { businessId: "b", currency: "USD", timeZone: "UTC" });
+    expect(done).toMatchObject({ credentials: { apiKey: KEY }, externalAccountRef: expect.stringMatching(/^key:[0-9a-f]{24}$/), settings: { currency: "USD" } });
+    expect(JSON.stringify(done.externalAccountRef)).not.toContain("FAKE");
+    await expect(adapter.connectWithKeys!({ apiKey: "pk_live_nope" }, { businessId: "b", currency: "USD", timeZone: "UTC" })).rejects.toThrow(/rk_live_/);
+    const refused = createStripeAdapter({ fetch: fakeStripe({ status: 401 }).fetch, now: () => NOW });
+    await expect(refused.connectWithKeys!({ apiKey: KEY }, { businessId: "b", currency: "USD", timeZone: "UTC" })).rejects.toThrow(/didn't accept/);
+    const narrow = createStripeAdapter({ fetch: fakeStripe({ status: 403 }).fetch, now: () => NOW });
+    await expect(narrow.connectWithKeys!({ apiKey: KEY }, { businessId: "b", currency: "USD", timeZone: "UTC" })).rejects.toThrow(/Read access/);
+  });
+
+  it("reads pages, keeps no customer details, and moves the cursor", async () => {
+    const api = fakeStripe();
+    const s = createStripeAdapter({ fetch: api.fetch, now: () => NOW });
+    const r = await s.sync({ id: null, businessId: "b", adapterKey: "stripe", settings: { currency: "USD" }, syncCursor: null, credentials: { apiKey: KEY } }, null);
+    expect(r.events.map((e) => e.externalId)).toEqual(["charge:ch_A1", "charge:ch_A2", "refund:re_R1", "bt:txn_F1", "charge:ch_A3", "payout:po_P1"]);
+    expect(JSON.stringify(r.events)).not.toMatch(/someone@|Fake Person/);
+    expect(r.nextCursor).toEqual({ since: T("2026-11-20T12:00:00Z") });
+    expect(api.calls.filter((c) => c.includes("starting_after"))).toHaveLength(2);
+    // Next time: a week of overlap.
+    api.calls.length = 0;
+    await s.sync({ id: null, businessId: "b", adapterKey: "stripe", settings: { currency: "USD" }, syncCursor: r.nextCursor, credentials: { apiKey: KEY } }, r.nextCursor);
+    expect(new URLSearchParams(api.calls[0]!.split("?")[1]).get("created[gte]")).toBe(String(T("2026-11-13T12:00:00Z")));
+  });
+
+  it("records charges as services outside app businesses, and refuses another currency", () => {
+    const m = { id: "txn_X", type: "charge", amount: 1000, fee: 59, net: 941, currency: "USD", created: T("2026-11-02T00:00:00Z"), sourceId: "ch_X" };
+    expect(normalizeMovement(m, "USD")[0]).toMatchObject({ lines: [{ kind: "service", amountMinor: 1000 }], tenders: [{ tender: "card" }] });
+    expect(() => normalizeMovement({ ...m, currency: "EUR" }, "USD")).toThrow(/in EUR/);
+  });
+});

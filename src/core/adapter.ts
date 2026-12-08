@@ -187,6 +187,14 @@ export interface HistorySetup {
  * files make up one month, so they come in together through parseFiles.
  */
 export interface StoreReportSetup {
+  /** The job the reports are for: an app store (the default) or a reseller on the business's own site. */
+  kind?: "app_store" | "reseller";
+  /**
+   * What the person answers with each upload (default both): the store's
+   * commission rate, and the date the deposit reached the bank. A reseller
+   * whose report has its fees and payouts asks nothing.
+   */
+  asks?: readonly ("commission" | "depositDate")[];
   /** One sentence shown under the store's name in onboarding. */
   description: string;
   /** Plain steps for downloading one month's reports from the store. */
