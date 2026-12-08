@@ -107,6 +107,13 @@ export function generateAppBooks(input: DemoInput): DemoDataset {
     connected_by: userId, last_synced_at: now.toUTC().toISO(), created_at: start.toUTC().toISO(),
   });
   if (store) connection(storeConn, "App store reports (sample)");
+  // The app the store products belong to; its P&L is the app's report.
+  const appId = idFor(businessId, "app:notes");
+  if (store) {
+    rows.apps.push({ id: appId, business_id: businessId, name: "Sample Notes (fake app)", ...stamp(start) });
+    for (const prod of STORE_PRODUCTS)
+      rows.app_products.push({ business_id: businessId, source: DEMO_SOURCE, product_key: prod.id, title: prod.title, app_id: appId, created_at: start.toUTC().toISO() });
+  }
   if (site) connection(siteConn, "Payments on my site (sample)");
   if (bank) connection(bankConn, "Bank feed (sample)");
 
@@ -146,7 +153,7 @@ export function generateAppBooks(input: DemoInput): DemoDataset {
   interface PaymentRec { ext: string; id: string; at: DateTime; gross: number; lineIds: string[]; conn: string | null }
   let paymentSeq = 0;
   function payment(at: DateTime, client: { ext: string; id: string } | null, lines: { kind: string; amountMinor: number }[], tender: string,
-    conn: string | null, payoutRef?: string, soldForYou = false): PaymentRec {
+    conn: string | null, payoutRef?: string, soldForYou = false, product?: { key: string; title: string }): PaymentRec {
     const gross = lines.reduce((s, l) => s + l.amountMinor, 0);
     const ext = `pay-${String(++paymentSeq).padStart(5, "0")}`;
     const id = idFor(businessId, `payment:${ext}`);
@@ -157,12 +164,12 @@ export function generateAppBooks(input: DemoInput): DemoDataset {
       type: "payment", externalId: ext, occurredAt: at.toUTC().toISO()!, partyRef: client?.ext, status: "completed", grossMinor: gross,
       lines: lines.map((l, i) => ({ key: String(i + 1), kind: l.kind as never, amountMinor: l.amountMinor, quantity: 1 })),
       tenders: [{ key: "1", tender: tender as never, amountMinor: gross, ...(card ? { cardBrand: brand, cardLastFour: lastFour } : {}) }],
-      payoutRef, ...(soldForYou ? { soldForYou } : {}),
+      payoutRef, ...(soldForYou ? { soldForYou } : {}), ...(product ? { product } : {}),
     };
     const rawId = sourced("payments", id, draft, at, payoutRef ? { payoutRef } : {}, conn);
     rows.payments.push({
       id, business_id: businessId, occurred_at: at.toUTC().toISO(), party_id: client?.id ?? null, status: "completed", currency,
-      gross_minor: gross, source: DEMO_SOURCE, external_id: ext, raw_event_id: rawId, sold_for_you: soldForYou, ...stamp(at),
+      gross_minor: gross, source: DEMO_SOURCE, external_id: ext, raw_event_id: rawId, sold_for_you: soldForYou, product_key: product?.key ?? null, ...stamp(at),
     });
     const lineIds = lines.map((l, i) => {
       const lineId = idFor(businessId, `line:${ext}:${i + 1}`);
@@ -235,7 +242,7 @@ export function generateAppBooks(input: DemoInput): DemoDataset {
         const sold = units * prod.priceMinor;
         // Tax the store added for buyers abroad, inside what they paid.
         const tax = pct(sold, 450);
-        const pay = payment(at, null, [{ kind: prod.kind, amountMinor: sold - tax }, { kind: "store_tax", amountMinor: tax }], "other", storeConn, payoutExt, true);
+        const pay = payment(at, null, [{ kind: prod.kind, amountMinor: sold - tax }, { kind: "store_tax", amountMinor: tax }], "other", storeConn, payoutExt, true, { key: prod.id, title: prod.title });
         inPayout(payoutId, pay);
         refs.payments.push(pay.ext);
         gross += sold;
@@ -319,7 +326,7 @@ export function generateAppBooks(input: DemoInput): DemoDataset {
     .filter(([k]) => k.startsWith("exp_") || k.startsWith("cogs_") || k === "asset_equipment").map(([, v]) => v));
   let expenseSeq = 0;
   function expense(date: DateTime, vendorKey: string, lines: { category: string | null; amountMinor: number; useBps?: number; label?: string }[],
-    account: string | null, opts: { memo?: string; bankText?: string } = {}) {
+    account: string | null, opts: { memo?: string; bankText?: string; app?: boolean } = {}) {
     if (date > today) return;
     const ext = `exp-${String(++expenseSeq).padStart(4, "0")}`;
     const id = idFor(businessId, `expense:${ext}`);
@@ -334,7 +341,7 @@ export function generateAppBooks(input: DemoInput): DemoDataset {
     rows.expenses.push({
       id, business_id: businessId, incurred_on: isoDate(date), vendor_party_id: v.id, payment_account_id: account, currency,
       amount_minor: amount, memo: opts.memo ?? null, source: DEMO_SOURCE, external_id: ext,
-      raw_event_id: sourced("expenses", id, draft, at), ...stamp(at),
+      raw_event_id: sourced("expenses", id, draft, at), app_id: opts.app && store ? appId : null, ...stamp(at),
     });
     lines.forEach((l, i) => rows.expense_lines.push({
       id: idFor(businessId, `expline:${ext}:${i + 1}`), business_id: businessId, expense_id: id, line_key: String(i + 1),
@@ -362,7 +369,7 @@ export function generateAppBooks(input: DemoInput): DemoDataset {
     expense(onDay(m, 2), "hosting", [{ category: cat("exp_hosting"), amountMinor: cents(20, 65) }], creditCard, { memo: "Hosting and database" });
     expense(onDay(m, 4), "ai", [{ category: cat("exp_ai"), amountMinor: cents(20, 140) }], creditCard, { memo: "AI API usage" });
     expense(onDay(m, 6), "design", [{ category: cat("exp_software"), amountMinor: 2900 }], creditCard, { memo: "Design tool" });
-    expense(onDay(m, 9), "ads", [{ category: cat("exp_advertising"), amountMinor: cents(50, 200), label: "Search ads" }], creditCard, { memo: "App search ads" });
+    expense(onDay(m, 9), "ads", [{ category: cat("exp_advertising"), amountMinor: cents(50, 200), label: "Search ads" }], creditCard, { memo: "App search ads", app: true });
     expense(onDay(m, 18), "phone", [{ category: cat("exp_phone"), amountMinor: 9450, useBps: 7500 }], creditCard, { memo: "Phone and internet" });
     expense(m.endOf("month").startOf("day"), "bank", [{ category: cat("exp_bank_fees"), amountMinor: 1500 }], checking, { memo: "Monthly service fee" });
     expense(onDay(m, 25), "bank", [{ category: cat("eq_draws"), amountMinor: 150000 }], checking, { memo: "Owner draw", bankText: "TRANSFER TO OWNER SAVINGS" });

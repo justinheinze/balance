@@ -390,6 +390,7 @@ export class Ledger {
     const id = await this.upsert(db, "payments", raw, d.externalId, {
       occurred_at: d.occurredAt, party_id: await this.ref(db, "parties", raw, d.partyRef), status: d.status,
       currency: ccy.rows[0].currency, gross_minor: d.grossMinor, sold_for_you: d.soldForYou ?? false,
+      product_key: d.product ? await this.productApp(db, raw, d.product) : null,
     });
     for (const l of d.lines) {
       await this.upsertChild(db, "payment_lines", "payment_id", id, l.key, raw.businessId, {
@@ -417,6 +418,34 @@ export class Ledger {
       );
     }
     return id;
+  }
+
+  /**
+   * Registers a product the first time a sale names it: it joins the app with
+   * its name, or a new app of that name. Later sales keep whatever app the
+   * owner moved it to. Returns the product key to store on the sale.
+   */
+  private async productApp(db: Db, raw: RawEvent, product: { key: string; title: string }): Promise<string> {
+    const known = await db.query("SELECT 1 FROM app_products WHERE business_id = $1 AND source = $2 AND product_key = $3", [
+      raw.businessId, raw.source, product.key,
+    ]);
+    if (known.rows[0]) return product.key;
+    const name = product.title.trim().slice(0, 80) || product.key.slice(0, 80);
+    const app = await db.query(
+      `WITH found AS (
+         SELECT id FROM apps WHERE business_id = $1 AND lower(btrim(name)) = lower(btrim($2))
+       ), made AS (
+         INSERT INTO apps (business_id, name) SELECT $1, $2 WHERE NOT EXISTS (SELECT 1 FROM found) RETURNING id
+       )
+       SELECT id FROM found UNION ALL SELECT id FROM made`,
+      [raw.businessId, name],
+    );
+    await db.query(
+      `INSERT INTO app_products (business_id, source, product_key, title, app_id) VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT DO NOTHING`,
+      [raw.businessId, raw.source, product.key, product.title, app.rows[0].id],
+    );
+    return product.key;
   }
 
   /** One client package per package sale line; a re-import updates it in place. */

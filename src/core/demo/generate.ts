@@ -81,7 +81,7 @@ export interface DemoDataset {
 }
 
 export const DEMO_TABLES = [
-  "connections", "raw_events", "accounts", "parties", "gift_cards", "payouts", "payments", "payment_lines", "payment_tenders",
+  "connections", "raw_events", "accounts", "parties", "apps", "app_products", "gift_cards", "payouts", "payments", "payment_lines", "payment_tenders",
   "client_packages", "package_redemptions", "refunds", "refund_lines", "fees", "payout_items", "expenses",
   "expense_lines", "bank_transactions", "categorization_rules", "review_dismissals", "external_refs",
   "home_office_facts", "mileage_trips",

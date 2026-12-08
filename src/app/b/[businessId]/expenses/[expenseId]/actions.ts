@@ -8,6 +8,7 @@ import { AI_ERROR_MESSAGES, AiError } from "@/core/assist";
 import { AssistanceError } from "@/core/assistance";
 import { decide } from "@/core/receipt-reading";
 import { readStoredReceipt } from "@/lib/receipt-reading";
+import { setExpenseApp } from "@/core/reports/apps";
 
 export interface AttachState {
   error?: string;
@@ -68,5 +69,14 @@ export async function decideReceiptCheck(businessId: string, expenseId: string, 
   const m = await requireMembership(businessId);
   if (!can(m.role, "recordExpense")) return;
   await ledger.tx(m.actor, (db) => decide(db, m.actor, suggestionId, verdict));
+  revalidatePath(`/b/${businessId}/expenses/${expenseId}`);
+}
+
+/** Ties the expense to one app, or makes it shared. */
+export async function chooseApp(businessId: string, expenseId: string, form: FormData): Promise<void> {
+  const m = await requireMembership(businessId);
+  if (!can(m.role, "editCategories")) return;
+  const app = String(form.get("app") ?? "");
+  await ledger.tx(m.actor, (db) => setExpenseApp(db, businessId, expenseId, /^[0-9a-f-]{36}$/.test(app) ? app : null));
   revalidatePath(`/b/${businessId}/expenses/${expenseId}`);
 }

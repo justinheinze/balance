@@ -131,6 +131,9 @@ export const PaymentDraft = z
     // then count it on the payout date (cash basis) and leave it off the
     // sales tax report.
     soldForYou: z.boolean().optional(),
+    // The product sold, as the source names it. A business's P&L by app reads
+    // the app through the product, so a sale with no product is shared.
+    product: z.object({ key: z.string().min(1).max(200), title: z.string().min(1).max(200) }).optional(),
     review,
   })
   .superRefine((p, ctx) => {

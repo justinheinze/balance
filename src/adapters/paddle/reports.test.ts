@@ -11,6 +11,10 @@ import { monthlyPnl, pnlEntries, rowKey } from "@/core/reports/pnl";
 import { salesTaxReport } from "@/core/reports/sales-tax";
 import { payoutReconciliation } from "@/core/reports/payouts";
 import { loadPreparerQuestions } from "@/core/preparer";
+import { appsPnl, listApps, moveProduct, renameApp, setExpenseApp, SHARED } from "@/core/reports/apps";
+import { manualAdapter } from "@/adapters/manual";
+import { manualConnection } from "@/core/ledger";
+import entries from "@/adapters/manual/fixtures/entries.json";
 import { app, closePools, hasDb, newBusiness, owner } from "../../../tests/helpers/db";
 import { paddleAdapter } from "./index";
 
@@ -101,5 +105,46 @@ describe.skipIf(!hasDb)("reports for sales a reseller made", () => {
     expect(pnl.unconfirmedSettings).not.toContain("tips_in_gross_receipts");
     expect(pnl.unconfirmedSettings).not.toContain("sales_tax_in_gross_receipts");
     expect(pnl.heldNote).not.toMatch(/Tips|sales tax you collected/);
+  });
+
+  it("splits the P&L by app, and moving a product moves its sales", async () => {
+    const { biz, actor, ledger } = await seeded("accrual");
+    // A few expenses entered by hand, one of them tied to an app below.
+    const conn = manualConnection(biz.businessId);
+    const inputs = [];
+    for (const body of entries) inputs.push(...(await manualAdapter.handleWebhook!({ headers: {}, body, authenticatedUserId: actor.userId }, conn)));
+    expect((await ledger.ingest(actor, manualAdapter, conn, inputs)).failed).toEqual([]);
+
+    const apps = await ledger.tx(actor, (db) => listApps(db, biz.businessId));
+    expect(apps.map((a) => a.name).sort()).toEqual(["Sample Notes Mac (fake)", "Sample Notes Sync (fake)"]);
+    const mac = apps.find((a) => a.name.includes("Mac"))!;
+    const sync = apps.find((a) => a.name.includes("Sync"))!;
+
+    const range = { from: "2026-10-01", to: "2026-12-01" };
+    const pnl = await ledger.tx(actor, (db) => monthlyPnl(db, biz.businessId, "2026-10"));
+    const oct = await ledger.tx(actor, (db) => appsPnl(db, biz.businessId, { from: "2026-10-01", to: "2026-11-01" }));
+    expect(oct.totals).toEqual(pnl.totals);
+    expect(oct.apps.find((a) => a.appId === sync.id)!.totals.incomeMinor).toBe(2000);
+    // The Mac sale of 11.00 was refunded in full.
+    expect(oct.apps.find((a) => a.appId === mac.id)!.totals.incomeMinor).toBe(0);
+
+    const expenseId = (await owner().query("SELECT id FROM expenses WHERE business_id = $1 ORDER BY created_at LIMIT 1", [biz.businessId])).rows[0].id;
+    const amount = (await owner().query("SELECT sum(amount_minor)::int AS a FROM expense_lines WHERE expense_id = $1", [expenseId])).rows[0].a;
+    const before = await ledger.tx(actor, (db) => appsPnl(db, biz.businessId, range));
+    await ledger.tx(actor, (db) => setExpenseApp(db, biz.businessId, expenseId, sync.id));
+    await ledger.tx(actor, (db) => moveProduct(db, biz.businessId, mac.products[0]!, sync.id));
+    await ledger.tx(actor, (db) => renameApp(db, biz.businessId, sync.id, "Sample Notes (fake)"));
+    const after = await ledger.tx(actor, (db) => appsPnl(db, biz.businessId, range));
+    expect(after.totals).toEqual(before.totals);
+    const one = after.apps.find((a) => a.appId === sync.id)!;
+    expect(one.name).toBe("Sample Notes (fake)");
+    expect(one.totals.incomeMinor).toBe(before.apps.filter((a) => a.appId !== SHARED).reduce((t, a) => t + a.totals.incomeMinor, 0));
+    expect(after.apps.find((a) => a.appId === SHARED)!.totals.expensesMinor)
+      .toBeLessThan(before.apps.find((a) => a.appId === SHARED)!.totals.expensesMinor);
+    expect(amount).toBeGreaterThan(0);
+    // The emptied app is put away.
+    const listed = await ledger.tx(actor, (db) => listApps(db, biz.businessId));
+    expect(listed.find((a) => a.id === mac.id)!.archived).toBe(true);
+    await expect(ledger.tx(actor, (db) => renameApp(db, biz.businessId, mac.id, "sample notes (FAKE)"))).rejects.toThrow(/already has that name/);
   });
 });

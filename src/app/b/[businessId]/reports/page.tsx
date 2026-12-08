@@ -15,9 +15,13 @@ export default async function Reports({ params }: { params: Promise<{ businessId
   const { businessId } = await params;
   const m = await requireMembership(businessId);
   if (!can(m.role, "viewReports")) notFound();
-  const { features, salesTax, practitioners, terms } = await ledger.tx(m.actor, async (db) => {
-    const p = (await db.query(`SELECT ${PROFILE_SOURCE_COLUMNS}, collects_sales_tax, practitioner_arrangement FROM business_profiles WHERE business_id = $1`, [businessId])).rows[0];
-    return { ...planFor(p), salesTax: p?.collects_sales_tax !== false, practitioners: p?.practitioner_arrangement !== "owner_only", terms: await loadTerms(db, businessId) };
+  const { features, salesTax, practitioners, terms, apps } = await ledger.tx(m.actor, async (db) => {
+    const p = (await db.query(`SELECT ${PROFILE_SOURCE_COLUMNS}, collects_sales_tax, practitioner_arrangement, business_type::text AS business_type FROM business_profiles WHERE business_id = $1`, [businessId])).rows[0];
+    const hasApps = (await db.query("SELECT EXISTS (SELECT 1 FROM apps WHERE business_id = $1) AS yes", [businessId])).rows[0].yes as boolean;
+    return {
+      ...planFor(p), salesTax: p?.collects_sales_tax !== false, practitioners: p?.practitioner_arrangement !== "owner_only", terms: await loadTerms(db, businessId),
+      apps: p?.business_type === "software" || hasApps,
+    };
   });
   const base = `/b/${businessId}/reports`;
   const asking = await canAsk(aiDeps(), m.actor, m.role);
@@ -31,6 +35,7 @@ export default async function Reports({ params }: { params: Promise<{ businessId
         <LinkList
           items={[
             { href: `${base}/pnl`, title: "Profit and loss", description: "Income and expenses by category." },
+            ...(apps ? [{ href: `${base}/apps`, title: "Profit and loss by app", description: "What each app brought in and cost, and what's shared." }] : []),
             { href: `${base}/receipts`, title: "Missing receipts", description: "Expenses with no receipt attached." },
             ...(practitioners
               ? [{ href: `${base}/tips`, title: `Tips by ${terms.person}`, description: `Tips collected, paid out and still owed to each ${terms.person}.` }]

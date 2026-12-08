@@ -63,6 +63,7 @@ function readReport(file: UploadedFile, currency: string): Row[] {
       adjustmentId: cell(r, "adjustment_id").slice(0, 120) || null,
       subscription: cell(r, "subscription_id") !== "",
       products: cell(r, "product_name_list").slice(0, 200),
+      productIds: cell(r, "product_id_list").slice(0, 200),
       paymentMethod: cell(r, "payment_method").toLowerCase().slice(0, 40),
       movedAt: movedAt.toISOString(),
       gross: amount("total_gross_in_balance_currency"),

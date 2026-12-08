@@ -30,6 +30,8 @@ export const RowSchema = z.object({
   adjustmentId: z.string().max(120).nullable(),
   subscription: z.boolean(),
   products: z.string().max(200),
+  // Reports read before product ids were kept have none.
+  productIds: z.string().max(200).optional(),
   paymentMethod: z.string().max(40),
   movedAt: z.iso.datetime({ offset: true }),
   gross: int,
@@ -77,6 +79,7 @@ export function normalizeGroup(g: Group): CanonicalRecord[] {
       if (tax > 0) lines.push({ key: "store_tax", kind: "store_tax", amountMinor: tax, quantity: 1 });
       out.push({
         type: "payment", externalId: r.transactionId, occurredAt: r.movedAt, status: "completed", soldForYou: true, grossMinor: gr, lines,
+        ...(r.productIds ? { product: { key: r.productIds, title: r.products || r.productIds } } : {}),
         tenders: [{ key: "paid", tender: tenderOf(r.paymentMethod), amountMinor: gr }], payoutRef,
       } satisfies PaymentDraft);
       items.payments.push(r.transactionId);
