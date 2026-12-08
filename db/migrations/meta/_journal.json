@@ -197,6 +197,13 @@
       "when": 1797388098103,
       "tag": "0027_apps",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1797474498103,
+      "tag": "0028_vendor_app",
+      "breakpoints": true
     }
   ]
 }

@@ -8,7 +8,7 @@ import { AI_ERROR_MESSAGES, AiError } from "@/core/assist";
 import { AssistanceError } from "@/core/assistance";
 import { decide } from "@/core/receipt-reading";
 import { readStoredReceipt } from "@/lib/receipt-reading";
-import { setExpenseApp } from "@/core/reports/apps";
+import { setExpenseApp, setVendorApp } from "@/core/reports/apps";
 
 export interface AttachState {
   error?: string;
@@ -77,6 +77,16 @@ export async function chooseApp(businessId: string, expenseId: string, form: For
   const m = await requireMembership(businessId);
   if (!can(m.role, "editCategories")) return;
   const app = String(form.get("app") ?? "");
-  await ledger.tx(m.actor, (db) => setExpenseApp(db, businessId, expenseId, /^[0-9a-f-]{36}$/.test(app) ? app : null));
+  const appId = /^[0-9a-f-]{36}$/.test(app) ? app : null;
+  const always = form.get("always") === "on";
+  await ledger.tx(m.actor, async (db) => {
+    await setExpenseApp(db, businessId, expenseId, appId);
+    const vendor = (await db.query("SELECT vendor_party_id FROM expenses WHERE business_id = $1 AND id = $2", [businessId, expenseId])).rows[0]?.vendor_party_id;
+    // "Every expense from this vendor": checking it ties the vendor to the app, clearing it lets go.
+    if (!vendor) return;
+    if (always) await setVendorApp(db, businessId, vendor, appId);
+    else if (form.get("always_was") === "on") await setVendorApp(db, businessId, vendor, null);
+  });
+  revalidatePath(`/b/${businessId}/reports/apps`);
   revalidatePath(`/b/${businessId}/expenses/${expenseId}`);
 }

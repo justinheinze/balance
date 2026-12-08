@@ -14,6 +14,7 @@ import { loadPreparerQuestions } from "@/core/preparer";
 import { listBankLines, matchBankLine } from "@/core/reconcile";
 import { packageReports } from "@/core/yearend/reports";
 import { periodContext, yearPeriod } from "@/core/reports/period";
+import { setVendorApp } from "@/core/reports/apps";
 import { appEntries, appsPnl, listApps, moveProduct, renameApp, setExpenseApp, SHARED } from "@/core/reports/apps";
 import { manualAdapter } from "@/adapters/manual";
 import { manualConnection } from "@/core/ledger";
@@ -182,5 +183,29 @@ describe.skipIf(!hasDb)("reports for sales a reseller made", () => {
     const again = await paddleAdapter.parseFiles!([REPORT], { id: conn.id, businessId: biz.businessId, settings: {} } as never, biz);
     await ledger.ingest(actor, paddleAdapter, { id: conn.id, businessId: biz.businessId, settings: {} } as never, again);
     expect(await date()).toBe("2026-12-02");
+  });
+
+  it("ties a vendor's expenses to an app, new ones as they are recorded", async () => {
+    const { biz, actor, ledger } = await seeded();
+    const conn = manualConnection(biz.businessId);
+    const expense = async (day: string, vendorId?: string) => {
+      const body = { entryType: "expense", entryId: crypto.randomUUID(), incurredOn: day, ...(vendorId ? { vendorRef: `db:${vendorId}` } : { vendor: { name: "Sample Ads (fake)" } }), lines: [{ amountMinor: 700, businessUseBps: 10000 }] };
+      const res = await ledger.ingest(actor, manualAdapter, conn, await manualAdapter.handleWebhook!({ headers: {}, body, authenticatedUserId: actor.userId }, conn));
+      expect(res.failed).toEqual([]);
+      return res.records.find((r) => r.type === "expense")!.id;
+    };
+    const first = await expense("2026-10-03");
+    const app1 = (await ledger.tx(actor, (db) => listApps(db, biz.businessId)))[0]!;
+    const vendor = (await owner().query("SELECT vendor_party_id AS v FROM expenses WHERE id = $1", [first])).rows[0].v;
+    expect(await ledger.tx(actor, (db) => setVendorApp(db, biz.businessId, vendor, app1.id))).toBe(1);
+    const second = await expense("2026-10-09", vendor);
+    const tied = async (id: string) => (await owner().query("SELECT app_id FROM expenses WHERE id = $1", [id])).rows[0].app_id;
+    expect(await tied(first)).toBe(app1.id);
+    expect(await tied(second)).toBe(app1.id);
+    expect((await ledger.tx(actor, (db) => listApps(db, biz.businessId))).find((a) => a.id === app1.id)!.vendors).toMatchObject([{ name: "Sample Ads (fake)" }]);
+    // Letting go leaves what is already tied and stops tying new ones.
+    await ledger.tx(actor, (db) => setVendorApp(db, biz.businessId, vendor, null));
+    expect(await tied(await expense("2026-10-12", vendor))).toBeNull();
+    expect(await tied(second)).toBe(app1.id);
   });
 });

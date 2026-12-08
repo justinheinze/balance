@@ -6,7 +6,7 @@ import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
 import { reportPage, type ReportSearch } from "@/lib/reports";
 import { BackLink, PageHeader, PeriodNav } from "@/components/ui";
-import { move, rename } from "./actions";
+import { letGoOfVendor, move, rename } from "./actions";
 
 // Profit and loss for each app, plus what's shared. Below it, the apps
 // themselves: rename one, or move a product into another app to merge them.
@@ -76,6 +76,16 @@ export default async function AppsReport({ params, searchParams }: { params: Pro
                           {active.map((o) => <option key={o.id} value={o.id}>{o.id === a.id ? `In ${o.name}` : `Move to ${o.name}`}</option>)}
                         </select>
                         <button type="submit" className="link">Move</button>
+                      </form>
+                    )}
+                  </li>
+                ))}
+                {a.vendors.map((v) => (
+                  <li key={v.id} style={{ display: "flex", gap: 8, alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" }}>
+                    <span>Every expense from {v.name}</span>
+                    {editable && (
+                      <form action={letGoOfVendor.bind(null, businessId, v.id)}>
+                        <button type="submit" className="link">Stop</button>
                       </form>
                     )}
                   </li>
