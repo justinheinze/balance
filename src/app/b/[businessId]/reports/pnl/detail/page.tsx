@@ -9,7 +9,7 @@ import { reportPage, type ReportSearch } from "@/lib/reports";
 import { BackLink, PageHeader, PeriodNav } from "@/components/ui";
 
 const SECTIONS: Record<PnlSection, string> = { income: "Income", expenses: "Expenses", notOnPnl: "Held, not income or expense" };
-const KINDS = { payment: "Payment", refund: "Refund", fee: "Fee", expense: "Expense", redemption: "Session used", adjustment: "Adjustment" };
+const KINDS = { invoice: "Invoice", payment: "Payment", refund: "Refund", fee: "Fee", expense: "Expense", redemption: "Session used", adjustment: "Adjustment" };
 
 // The entries behind one line of the profit and loss.
 export default async function PnlDetail({ params, searchParams }: {
@@ -56,6 +56,7 @@ export default async function PnlDetail({ params, searchParams }: {
                 <td className="nowrap">{day(e.date)}</td>
                 <td>{e.source.type === "expense" ? <Link href={`/b/${businessId}/expenses/${e.source.id}`}>{e.description}</Link>
                   : e.source.type === "payment" ? <Link href={`/b/${businessId}/payments/${e.source.id}`}>{e.description}</Link>
+                  : e.source.type === "invoice" ? <Link href={`/b/${businessId}/invoices/${e.source.id}`}>{e.description}</Link>
                   : e.source.type === "redemption" ? <Link href={`/b/${businessId}/packages/${e.source.id}`}>{e.description}</Link> : e.description}</td>
                 <td>{KINDS[e.source.type]}</td>
                 {showFull && <td className="num hint">{e.fullAmountMinor !== undefined && e.fullAmountMinor !== e.amountMinor ? money(e.fullAmountMinor) : ""}</td>}

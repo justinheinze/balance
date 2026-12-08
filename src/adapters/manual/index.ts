@@ -88,12 +88,13 @@ const ExpenseEntry = z.strictObject({
     .max(20),
 });
 
-// A practitioner or vendor added by name (Practitioners screen). How they're
-// paid and whether a W-9 is on file are business settings, set separately.
+// A practitioner or vendor added by name (Practitioners screen), or a client
+// added for an invoice. How practitioners are paid and whether a W-9 is on
+// file are business settings, set separately.
 const PartyEntry = z.strictObject({
   entryType: z.literal("party"),
   entryId: z.uuid(),
-  partyType: z.enum(["practitioner", "vendor"]),
+  partyType: z.enum(["practitioner", "vendor", "client"]),
   party: newParty,
 });
 
