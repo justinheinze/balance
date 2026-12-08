@@ -832,3 +832,9 @@ table.compare.months td, table.compare.months thead th { padding-left: var(--spa
   .trend-label { font-size: 22px; }
   .trend-chart a:nth-of-type(even) .trend-label { display: none; }
 }
+
+/* ---------- Last week ---------- */
+.plain-list { list-style: none; margin: 0; padding: 0; }
+.plain-list li { padding: var(--space-3) 0; border-top: 1px solid var(--line); }
+.plain-list li:first-child { border-top: 0; padding-top: 0; }
+#summaries form button { margin-top: var(--space-3); }

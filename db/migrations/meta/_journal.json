@@ -225,6 +225,13 @@
       "when": 1797733698103,
       "tag": "0031_books_lock",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797820098103,
+      "tag": "0032_weekly_summary",
+      "breakpoints": true
     }
   ]
 }

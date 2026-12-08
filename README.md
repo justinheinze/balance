@@ -351,6 +351,22 @@ with only `DATABASE_URL_OWNER` works them out from it, or run
 off. They say what kind of thing is waiting, never amounts, clients or
 vendors. On an iPhone or iPad they work once balance is on the Home Screen.
 
+**Summaries and reminders.** On the same screen, a member who can see
+reports can ask for a summary of last week every Monday and a note when an
+estimate period, a sales tax filing period or the year has ended. With email
+set up (`AUTH_RESEND_KEY`), these arrive by email with the numbers; devices
+with notifications on get a short note without them. Reminders never state a
+due date. The same summary is always under Reports, Last week.
+
+**Comparing periods.** Profit and loss can sit beside the previous period or
+the same period a year earlier, or run month by month, and shows what was
+kept in each of the last twelve months.
+
+**Locking a finished year.** Under Export, an owner can lock the books
+through a date. The database then refuses anything new or changed that is
+dated on or before it, from a person, an import, a feed or an assistant,
+until an owner unlocks it.
+
 Icons and launch screens are drawn by
 `node scripts/make-app-icons.mjs` (needs Playwright installed globally).
 

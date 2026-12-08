@@ -1,4 +1,5 @@
 "use server";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
@@ -46,4 +47,18 @@ export async function sendTest(businessId: string): Promise<Result> {
   const m = await requireMembership(businessId);
   const sent = await notifyMember(m.actor, { title: "balance", body: "Notifications are on for this device.", url: `/b/${businessId}/settings/notifications`, tag: "test" });
   return sent ? { ok: true } : { ok: false, error: "No device took it. Turn notifications on again on this device." };
+}
+
+/** The weekly summary and period reminders, for the signed-in member in this business. */
+export async function saveSummaryPrefs(businessId: string, form: FormData): Promise<void> {
+  const m = await requireMembership(businessId);
+  if (!can(m.role, "viewReports")) return;
+  const weekly = form.get("weekly") === "on";
+  const periods = form.get("periods") === "on";
+  await ledger.tx(m.actor, (db) => db.query(
+    `INSERT INTO notification_prefs (business_id, user_id, weekly_summary, period_reminders) VALUES ($1, $2, $3, $4)
+     ON CONFLICT (business_id, user_id) DO UPDATE SET weekly_summary = EXCLUDED.weekly_summary, period_reminders = EXCLUDED.period_reminders, updated_at = now()`,
+    [businessId, m.actor.userId, weekly, periods],
+  ));
+  revalidatePath(`/b/${businessId}/settings/notifications`);
 }

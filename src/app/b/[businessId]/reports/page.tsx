@@ -34,7 +34,8 @@ export default async function Reports({ params }: { params: Promise<{ businessId
         <h2>Every month</h2>
         <LinkList
           items={[
-            { href: `${base}/pnl`, title: "Profit and loss", description: "Income and expenses by category." },
+            { href: `${base}/pnl`, title: "Profit and loss", description: "Income and expenses by category, on their own or beside an earlier period." },
+            { href: `${base}/week`, title: "Last week", description: "What came in, went out and was kept, against the week before." },
             ...(apps ? [{ href: `${base}/apps`, title: "Profit and loss by app", description: "What each app brought in and cost, and what's shared." }] : []),
             { href: `${base}/receipts`, title: "Missing receipts", description: "Expenses with no receipt attached." },
             ...(practitioners
