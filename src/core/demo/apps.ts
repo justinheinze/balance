@@ -146,7 +146,7 @@ export function generateAppBooks(input: DemoInput): DemoDataset {
   interface PaymentRec { ext: string; id: string; at: DateTime; gross: number; lineIds: string[]; conn: string | null }
   let paymentSeq = 0;
   function payment(at: DateTime, client: { ext: string; id: string } | null, lines: { kind: string; amountMinor: number }[], tender: string,
-    conn: string | null, payoutRef?: string): PaymentRec {
+    conn: string | null, payoutRef?: string, soldForYou = false): PaymentRec {
     const gross = lines.reduce((s, l) => s + l.amountMinor, 0);
     const ext = `pay-${String(++paymentSeq).padStart(5, "0")}`;
     const id = idFor(businessId, `payment:${ext}`);
@@ -157,12 +157,12 @@ export function generateAppBooks(input: DemoInput): DemoDataset {
       type: "payment", externalId: ext, occurredAt: at.toUTC().toISO()!, partyRef: client?.ext, status: "completed", grossMinor: gross,
       lines: lines.map((l, i) => ({ key: String(i + 1), kind: l.kind as never, amountMinor: l.amountMinor, quantity: 1 })),
       tenders: [{ key: "1", tender: tender as never, amountMinor: gross, ...(card ? { cardBrand: brand, cardLastFour: lastFour } : {}) }],
-      payoutRef,
+      payoutRef, ...(soldForYou ? { soldForYou } : {}),
     };
     const rawId = sourced("payments", id, draft, at, payoutRef ? { payoutRef } : {}, conn);
     rows.payments.push({
       id, business_id: businessId, occurred_at: at.toUTC().toISO(), party_id: client?.id ?? null, status: "completed", currency,
-      gross_minor: gross, source: DEMO_SOURCE, external_id: ext, raw_event_id: rawId, ...stamp(at),
+      gross_minor: gross, source: DEMO_SOURCE, external_id: ext, raw_event_id: rawId, sold_for_you: soldForYou, ...stamp(at),
     });
     const lineIds = lines.map((l, i) => {
       const lineId = idFor(businessId, `line:${ext}:${i + 1}`);
@@ -193,18 +193,18 @@ export function generateAppBooks(input: DemoInput): DemoDataset {
 
   interface PayoutRec { id: string; arrival: DateTime; net: number; label: string }
   const payouts: PayoutRec[] = [];
-  function payout(ext: string, at: DateTime, arrival: DateTime, gross: number, fees: number, refunds: number, refs: { payments: string[]; refunds: string[]; fees: string[] }, conn: string, label: string) {
+  function payout(ext: string, at: DateTime, arrival: DateTime, gross: number, fees: number, refunds: number, refs: { payments: string[]; refunds: string[]; fees: string[] }, conn: string, label: string, soldForYou = false) {
     const id = idFor(businessId, `payout:${ext}`);
     const net = gross - fees - refunds;
     const status = arrival <= today ? "paid" : "in_transit";
     const draft: CanonicalRecord = {
       type: "payout", externalId: ext, arrivalOn: isoDate(arrival), status, grossMinor: gross, feesMinor: fees, refundsMinor: refunds,
-      netMinor: net, destinationAccountId: checking, itemRefs: refs,
+      netMinor: net, destinationAccountId: checking, itemRefs: refs, ...(soldForYou ? { soldForYou } : {}),
     };
     rows.payouts.push({
       id, business_id: businessId, arrival_on: isoDate(arrival), initiated_at: at.toUTC().toISO(), status, destination_account_id: checking,
       currency, gross_minor: gross, fees_minor: fees, refunds_minor: refunds, net_minor: net, source: DEMO_SOURCE, external_id: ext,
-      raw_event_id: sourced("payouts", id, draft, at, { itemRefs: refs }, conn), ...stamp(at),
+      raw_event_id: sourced("payouts", id, draft, at, { itemRefs: refs }, conn), sold_for_you: soldForYou, ...stamp(at),
     });
     payouts.push({ id, arrival, net, label });
     return id;
@@ -235,7 +235,7 @@ export function generateAppBooks(input: DemoInput): DemoDataset {
         const sold = units * prod.priceMinor;
         // Tax the store added for buyers abroad, inside what they paid.
         const tax = pct(sold, 450);
-        const pay = payment(at, null, [{ kind: prod.kind, amountMinor: sold - tax }, { kind: "store_tax", amountMinor: tax }], "other", storeConn, payoutExt);
+        const pay = payment(at, null, [{ kind: prod.kind, amountMinor: sold - tax }, { kind: "store_tax", amountMinor: tax }], "other", storeConn, payoutExt, true);
         inPayout(payoutId, pay);
         refs.payments.push(pay.ext);
         gross += sold;
@@ -263,7 +263,7 @@ export function generateAppBooks(input: DemoInput): DemoDataset {
         refs.fees.push(fee(`${payoutExt}-${prod.id}-tax`, at, pay, payoutId, payoutExt, "store_tax", tax, storeConn));
         fees += commission + tax;
       }
-      payout(payoutExt, at, end.plus({ days: 33 }), gross, fees, refunded, refs, storeConn, "APP STORE PROCEEDS");
+      payout(payoutExt, at, end.plus({ days: 33 }), gross, fees, refunded, refs, storeConn, "APP STORE PROCEEDS", true);
     });
   }
 

@@ -183,6 +183,13 @@
       "when": 1797215298103,
       "tag": "0025_app_onboarding",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1797301698103,
+      "tag": "0026_sold_for_you",
+      "breakpoints": true
     }
   ]
 }

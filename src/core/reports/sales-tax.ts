@@ -12,6 +12,10 @@
 // in the period reduce the bucket of the line they reverse, the same way the
 // P&L counts them.
 //
+// Sales an app store or reseller made for the business are left out of every
+// bucket and shown apart: the store was the seller, so it collected and paid
+// that tax, and the business doesn't report those sales.
+//
 // Tax paid is any expense in the category sales tax lines post to (the
 // "Sales tax collected" liability by default).
 //
@@ -61,6 +65,8 @@ export interface SalesTaxReport {
   notRecordedMinor: number;
   /** Tips, gift card sales and package sales: not sales for this report. */
   otherMinor: number;
+  /** Sales (and the tax on them) that an app store or reseller made and reported itself. */
+  byStoreMinor: number;
   rates: RateRow[];
   collectedMinor: number;
   paidMinor: number;
@@ -69,7 +75,7 @@ export interface SalesTaxReport {
   /** Lines with tax recorded but none of the sale lines on the same payment marked taxable. */
   taxWithoutTaxableCount: number;
   salesTaxCategoryId: string | null;
-  keys: { sales: string; nonTaxable: string; notRecorded: string; other: string; paid: string; taxable: string; collected: string };
+  keys: { sales: string; nonTaxable: string; notRecorded: string; other: string; paid: string; taxable: string; collected: string; byStore: string };
 }
 
 const SALE_KINDS = new Set(["service", "product", "discount", "digital_sale", "in_app_purchase", "subscription"]);
@@ -80,7 +86,7 @@ const KIND_LABELS: Record<string, string> = {
 };
 
 export const KEYS = {
-  sales: "sales", nonTaxable: "nontaxable", notRecorded: "unrecorded", other: "other", paid: "paid",
+  sales: "sales", nonTaxable: "nontaxable", notRecorded: "unrecorded", other: "other", paid: "paid", byStore: "store",
   taxable: "taxable", collected: "collected",
   taxableAt: (rateId: string) => `taxable:${rateId}`,
   collectedAt: (rateId: string) => `collected:${rateId}`,
@@ -119,7 +125,7 @@ async function load(db: pg.ClientBase, businessId: string, range: DateRange): Pr
     `WITH period AS (SELECT ($2::date AT TIME ZONE $3) AS from_ts, ($4::date AT TIME ZONE $3) AS to_ts)
      SELECT 'payment' AS source_type, l.payment_id AS source_id, l.payment_id, l.kind, l.taxable, l.sales_tax_rate_id,
             l.amount_minor::bigint AS amount, to_char(l.occurred_at AT TIME ZONE $3, 'YYYY-MM-DD') AS date,
-            pa.display_name AS party, l.occurred_at AS at
+            pa.display_name AS party, l.occurred_at AS at, p.sold_for_you
        FROM effective_payment_lines l
        JOIN payments p ON p.id = l.payment_id
        LEFT JOIN parties pa ON pa.id = p.party_id, period
@@ -127,7 +133,7 @@ async function load(db: pg.ClientBase, businessId: string, range: DateRange): Pr
         AND l.occurred_at >= period.from_ts AND l.occurred_at < period.to_ts
      UNION ALL
      SELECT 'refund', r.id, l.payment_id, l.kind, l.taxable, l.sales_tax_rate_id,
-            -rl.amount_minor::bigint, to_char(r.occurred_at AT TIME ZONE $3, 'YYYY-MM-DD'), pa.display_name, r.occurred_at
+            -rl.amount_minor::bigint, to_char(r.occurred_at AT TIME ZONE $3, 'YYYY-MM-DD'), pa.display_name, r.occurred_at, p.sold_for_you
        FROM refund_lines rl
        JOIN refunds r ON r.id = rl.refund_id AND r.voided_at IS NULL
        JOIN effective_payment_lines l ON l.id = rl.payment_line_id
@@ -175,7 +181,9 @@ async function load(db: pg.ClientBase, businessId: string, range: DateRange): Pr
     const label = KIND_LABELS[r.kind] ?? r.kind;
     const rateKey = r.sales_tax_rate_id ?? NO_RATE;
     const keys: string[] = [];
-    if (SALE_KINDS.has(r.kind)) {
+    if (r.sold_for_you) {
+      keys.push(KEYS.byStore);
+    } else if (SALE_KINDS.has(r.kind)) {
       keys.push(KEYS.sales);
       if (r.taxable === true) {
         keys.push(KEYS.taxable, KEYS.taxableAt(rateKey));
@@ -188,7 +196,7 @@ async function load(db: pg.ClientBase, businessId: string, range: DateRange): Pr
     } else {
       keys.push(KEYS.other);
     }
-    const taxNote = SALE_KINDS.has(r.kind)
+    const taxNote = SALE_KINDS.has(r.kind) && !r.sold_for_you
       ? r.taxable === true ? (r.sales_tax_rate_id ? ` (taxable, ${rates.get(r.sales_tax_rate_id)?.name ?? "removed rate"})` : " (taxable)")
         : r.taxable === false ? " (not taxable)" : ""
       : "";
@@ -250,13 +258,14 @@ export async function salesTaxReport(db: pg.ClientBase, businessId: string, rang
     nonTaxableMinor: sum(KEYS.nonTaxable),
     notRecordedMinor: sum(KEYS.notRecorded),
     otherMinor: sum(KEYS.other),
+    byStoreMinor: sum(KEYS.byStore),
     rates,
     collectedMinor: sum(KEYS.collected),
     paidMinor: sum(KEYS.paid),
     owedAtEndMinor: l.owedAtEndMinor,
     taxWithoutTaxableCount: l.taxWithoutTaxableCount,
     salesTaxCategoryId: l.salesTaxCategoryId,
-    keys: { sales: KEYS.sales, nonTaxable: KEYS.nonTaxable, notRecorded: KEYS.notRecorded, other: KEYS.other, paid: KEYS.paid, taxable: KEYS.taxable, collected: KEYS.collected },
+    keys: { sales: KEYS.sales, nonTaxable: KEYS.nonTaxable, notRecorded: KEYS.notRecorded, other: KEYS.other, paid: KEYS.paid, taxable: KEYS.taxable, collected: KEYS.collected, byStore: KEYS.byStore },
   };
 }
 
@@ -268,7 +277,8 @@ export async function salesTaxEntries(db: pg.ClientBase, businessId: string, ran
   const title =
     m ? (m[1] === "taxable" ? `Taxable sales, ${rateName(m[2]!)}` : `Tax collected, ${rateName(m[2]!)}`)
       : ({ sales: "Sales", nontaxable: "Sales not taxable", unrecorded: "Sales with taxable not recorded", other: "Tips, gift cards, packages and room rent",
-           paid: "Tax paid to the state", taxable: "Taxable sales", collected: "Tax collected" } as Record<string, string>)[key] ?? "Entries";
+           paid: "Tax paid to the state", taxable: "Taxable sales", collected: "Tax collected",
+           store: "Sold by app stores and resellers" } as Record<string, string>)[key] ?? "Entries";
   return {
     currency: l.currency,
     title,

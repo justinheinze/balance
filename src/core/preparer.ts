@@ -36,6 +36,7 @@ export async function loadPreparerQuestions(db: pg.ClientBase, businessId: strin
     terms: businessTypeInfo(p.business_type).terms,
     home: p.work_locations ? await homeSummary(db, businessId, p.work_locations, t.time_zone) : undefined,
     estimates: { bps: t.estimate_set_aside_bps === null ? null : Number(t.estimate_set_aside_bps), periods: t.estimate_periods },
+    business: { type: p.business_type ?? null, paymentChannels: p.payment_channels ?? null },
   });
   return { questions, settings: t, profile: p, confirmed: t.confirmed_by_preparer ?? {} };
 }

@@ -1,0 +1,105 @@
+// How reports treat money a reseller collected for the business, using the
+// Paddle payout report fixture: one payout (arriving Nov 15) with two October
+// sales, a refund and a wire fee, plus an October sale not paid out yet.
+// Fake data only.
+
+import fs from "node:fs";
+import path from "node:path";
+import { afterAll, describe, expect, it } from "vitest";
+import { Ledger } from "@/core/ledger";
+import { monthlyPnl, pnlEntries, rowKey } from "@/core/reports/pnl";
+import { salesTaxReport } from "@/core/reports/sales-tax";
+import { payoutReconciliation } from "@/core/reports/payouts";
+import { loadPreparerQuestions } from "@/core/preparer";
+import { app, closePools, hasDb, newBusiness, owner } from "../../../tests/helpers/db";
+import { paddleAdapter } from "./index";
+
+const REPORT = { name: "payout_reconciliation.csv", text: fs.readFileSync(path.join(__dirname, "fixtures", "payout_reconciliation.csv"), "utf8") };
+
+describe.skipIf(!hasDb)("reports for sales a reseller made", () => {
+  afterAll(closePools);
+
+  async function seeded(basis: "cash" | "accrual" = "cash") {
+    const biz = await newBusiness("Sample Apps (fake)", "software");
+    const actor = { userId: biz.ownerUserId, businessId: biz.businessId };
+    const ledger = new Ledger(app());
+    const conn = await ledger.createConnection(actor, paddleAdapter.key, "Reseller", {});
+    const inputs = await paddleAdapter.parseFiles!([REPORT], conn, biz);
+    expect((await ledger.ingest(actor, paddleAdapter, conn, inputs)).failed).toEqual([]);
+    await owner().query("UPDATE business_tax_settings SET accounting_basis = $2 WHERE business_id = $1", [biz.businessId, basis]);
+    return { biz, actor, ledger };
+  }
+
+  it("marks the sales and the payout as sold for the business", async () => {
+    const { biz } = await seeded();
+    const p = await owner().query("SELECT count(*) FILTER (WHERE sold_for_you)::int AS yes, count(*)::int AS n FROM payments WHERE business_id = $1", [biz.businessId]);
+    expect(p.rows[0].yes).toBe(p.rows[0].n);
+    const o = await owner().query("SELECT bool_and(sold_for_you) AS all FROM payouts WHERE business_id = $1", [biz.businessId]);
+    expect(o.rows[0].all).toBe(true);
+  });
+
+  it("on a cash basis, counts the sales, refund and fees when the payout arrives", async () => {
+    const { biz, actor, ledger } = await seeded("cash");
+    const oct = await ledger.tx(actor, (db) => monthlyPnl(db, biz.businessId, "2026-10"));
+    expect(oct.totals).toEqual({ incomeMinor: 0, expensesMinor: 0, netMinor: 0 });
+    const nov = await ledger.tx(actor, (db) => monthlyPnl(db, biz.businessId, "2026-11"));
+    // Paid out: sales of 11.00 and 20.00 less the refunded 11.00. The 6.00
+    // November sale isn't paid out yet, so it isn't counted.
+    expect(nov.totals.incomeMinor).toBe(2000);
+    expect(nov.expenses.reduce((t, r) => t + r.amountMinor, 0)).toBeGreaterThan(0);
+    expect(nov.notes.join(" ")).toMatch(/when their payout arrives/);
+    for (const section of ["income", "expenses", "notOnPnl"] as const) {
+      for (const row of nov[section]) {
+        const entries = await ledger.tx(actor, (db) => pnlEntries(db, biz.businessId, "2026-11", section, rowKey(row)));
+        expect(entries.every((e) => e.date === "2026-11-15")).toBe(true);
+        expect(entries.reduce((t, e) => t + e.amountMinor, 0)).toBe(row.amountMinor);
+      }
+    }
+  });
+
+  it("on accrual, counts them when the sale was made", async () => {
+    const { biz, actor, ledger } = await seeded("accrual");
+    const oct = await ledger.tx(actor, (db) => monthlyPnl(db, biz.businessId, "2026-10"));
+    expect(oct.totals.incomeMinor).toBe(2000);
+    // The November sale counts in November, though it isn't paid out yet.
+    const nov = await ledger.tx(actor, (db) => monthlyPnl(db, biz.businessId, "2026-11"));
+    expect(nov.totals.incomeMinor).toBe(600);
+    expect(oct.notes.join(" ")).toMatch(/month the store reports them/);
+  });
+
+  it("leaves the sales off the sales tax report and shows them apart", async () => {
+    const { biz, actor, ledger } = await seeded();
+    const r = await ledger.tx(actor, (db) => salesTaxReport(db, biz.businessId, { from: "2026-10-01", to: "2026-11-01" }));
+    expect(r.salesMinor).toBe(0);
+    expect(r.collectedMinor).toBe(0);
+    expect(r.notRecordedMinor).toBe(0);
+    expect(r.byStoreMinor).toBeGreaterThan(0);
+  });
+
+  it("groups the reseller's sales at gross on the payouts report", async () => {
+    const { biz, actor, ledger } = await seeded();
+    const r = await ledger.tx(actor, (db) => payoutReconciliation(db, biz.businessId, { from: "2026-10-01", to: "2026-12-01" }));
+    expect(r.sources).toHaveLength(1);
+    const s = r.sources[0]!;
+    expect(s).toMatchObject({ name: "Reseller", soldForYou: true, depositsMinor: 1615, depositCount: 1 });
+    // Every sale, whatever the customer paid with, before the reseller's cut.
+    expect(s.cardPaymentCount).toBe(3);
+    expect(s.cardPaymentsMinor).toBeGreaterThan(3600);
+  });
+
+  it("asks the preparer app questions and drops tips and HSA", async () => {
+    const { biz, actor, ledger } = await seeded();
+    await owner().query("UPDATE business_profiles SET payment_channels = '{reseller}' WHERE business_id = $1", [biz.businessId]);
+    const { questions } = await ledger.tx(actor, (db) => loadPreparerQuestions(db, biz.businessId));
+    const topics = questions.map((q) => q.topic);
+    expect(topics).toEqual(expect.arrayContaining(["store_sales_gross", "store_foreign_tax", "reseller_forms", "app_development_costs", "app_equipment"]));
+    expect(topics).not.toContain("tips_in_gross_receipts");
+    expect(topics).not.toContain("hsa_fsa");
+    expect(topics).not.toContain("sales_tax_in_gross_receipts");
+    expect(topics).not.toContain("digital_sales_tax");
+    const pnl = await ledger.tx(actor, (db) => monthlyPnl(db, biz.businessId, "2026-11"));
+    expect(pnl.unconfirmedSettings).not.toContain("tips_in_gross_receipts");
+    expect(pnl.unconfirmedSettings).not.toContain("sales_tax_in_gross_receipts");
+    expect(pnl.heldNote).not.toMatch(/Tips|sales tax you collected/);
+  });
+});

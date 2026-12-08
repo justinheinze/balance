@@ -76,7 +76,7 @@ export function normalizeGroup(g: Group): CanonicalRecord[] {
       const lines: PaymentDraft["lines"] = [{ key: "sale", kind: r.subscription ? "subscription" : "digital_sale", amountMinor: gr - tax, quantity: 1 }];
       if (tax > 0) lines.push({ key: "store_tax", kind: "store_tax", amountMinor: tax, quantity: 1 });
       out.push({
-        type: "payment", externalId: r.transactionId, occurredAt: r.movedAt, status: "completed", grossMinor: gr, lines,
+        type: "payment", externalId: r.transactionId, occurredAt: r.movedAt, status: "completed", soldForYou: true, grossMinor: gr, lines,
         tenders: [{ key: "paid", tender: tenderOf(r.paymentMethod), amountMinor: gr }], payoutRef,
       } satisfies PaymentDraft);
       items.payments.push(r.transactionId);
@@ -118,7 +118,7 @@ export function normalizeGroup(g: Group): CanonicalRecord[] {
     const arrival = new Date(`${created}T12:00:00Z`);
     arrival.setUTCDate(arrival.getUTCDate() + PAYOUT_DAYS);
     out.push({
-      type: "payout", externalId: `payout:${g.reference}`, arrivalOn: arrival.toISOString().slice(0, 10), status: "paid",
+      type: "payout", externalId: `payout:${g.reference}`, arrivalOn: arrival.toISOString().slice(0, 10), status: "paid", soldForYou: true,
       grossMinor: gross, feesMinor: fees, refundsMinor: refunded, netMinor: net, itemRefs: items,
       review: [...reviews, "Paddle pays by the 15th, so this date is a guess; match it to the bank line."].join(" ").slice(0, 200),
     } satisfies PayoutDraft);

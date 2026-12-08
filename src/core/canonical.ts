@@ -126,6 +126,11 @@ export const PaymentDraft = z
     tenders: z.array(TenderDraft).min(1),
     // Set when the source says which payout settled this payment.
     payoutRef: externalId.optional(),
+    // True when a store or reseller sold this on the business's behalf: it
+    // collected the money and any tax and pays out the rest later. Reports
+    // then count it on the payout date (cash basis) and leave it off the
+    // sales tax report.
+    soldForYou: z.boolean().optional(),
     review,
   })
   .superRefine((p, ctx) => {
@@ -184,6 +189,8 @@ export const PayoutDraft = z
     refundsMinor: minor.refine((v) => v >= 0),
     netMinor: minor,
     destinationAccountId: uuid.optional(),
+    // True for a store's or reseller's payout (see PaymentDraft.soldForYou).
+    soldForYou: z.boolean().optional(),
     // Set when the source lists what a payout contains (external ids of
     // payments, refunds and fees from the same source). Records imported
     // later are linked as they arrive.

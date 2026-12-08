@@ -101,6 +101,7 @@ export async function packageReports(
             ["Not taxable", money(st.nonTaxableMinor)],
             ...(st.notRecordedMinor ? [["Taxable not recorded", money(st.notRecordedMinor)]] : []),
             ["Tips, gift cards, packages and room rent (not counted as sales)", money(st.otherMinor)],
+            ...(st.byStoreMinor ? [["Sold by app stores and resellers (they collected and paid the tax)", money(st.byStoreMinor)]] : []),
           ],
         },
         {
