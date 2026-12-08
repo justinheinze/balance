@@ -14,7 +14,7 @@ import { lastDay, type Period } from "../reports/period";
 import { pnlReport } from "../reports/pnl";
 import { appsPnl } from "../reports/apps";
 import { missingReceipts } from "../reports/receipts";
-import { NO_RATE, salesTaxReport } from "../reports/sales-tax";
+import { NO_RATE, placeName, salesTaxReport } from "../reports/sales-tax";
 import { taxLineSummary } from "../reports/tax-lines";
 import { formatRate } from "../sales-tax";
 import { money, type ReportTable, type Section } from "./table";
@@ -135,6 +135,10 @@ export async function packageReports(
             money(r.taxableMinor), money(r.collectedMinor), r.expectedMinor === null ? null : money(r.expectedMinor),
           ]),
         },
+        ...(st.places.length ? [{
+          heading: "By where the customer was", columns: [{ label: "Place" }, { label: "Sales", num: true }, { label: "Taxable", num: true }, { label: "Tax collected", num: true }],
+          rows: st.places.map((p) => [placeName(p.place), money(p.salesMinor), money(p.taxableMinor), money(p.collectedMinor)]),
+        }] : []),
         {
           heading: "Owed to the state", columns: [{ label: "" }, { label: "Amount", num: true }],
           rows: [["Tax collected in the year", money(st.collectedMinor)], ["Paid to the state in the year", money(st.paidMinor)]],

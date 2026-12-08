@@ -30,6 +30,27 @@ import { taxAt } from "../sales-tax";
 
 export const NO_RATE = "none";
 
+const US_STATES: Record<string, string> = {
+  AL: "Alabama", AK: "Alaska", AZ: "Arizona", AR: "Arkansas", CA: "California", CO: "Colorado", CT: "Connecticut", DE: "Delaware",
+  DC: "District of Columbia", FL: "Florida", GA: "Georgia", HI: "Hawaii", ID: "Idaho", IL: "Illinois", IN: "Indiana", IA: "Iowa",
+  KS: "Kansas", KY: "Kentucky", LA: "Louisiana", ME: "Maine", MD: "Maryland", MA: "Massachusetts", MI: "Michigan", MN: "Minnesota",
+  MS: "Mississippi", MO: "Missouri", MT: "Montana", NE: "Nebraska", NV: "Nevada", NH: "New Hampshire", NJ: "New Jersey",
+  NM: "New Mexico", NY: "New York", NC: "North Carolina", ND: "North Dakota", OH: "Ohio", OK: "Oklahoma", OR: "Oregon",
+  PA: "Pennsylvania", PR: "Puerto Rico", RI: "Rhode Island", SC: "South Carolina", SD: "South Dakota", TN: "Tennessee", TX: "Texas",
+  UT: "Utah", VT: "Vermont", VA: "Virginia", WA: "Washington", WV: "West Virginia", WI: "Wisconsin", WY: "Wyoming",
+};
+
+/** A place code in words: "US-TX" is Texas, "CA-ON" is "ON, Canada", "DE" is Germany. */
+export function placeName(code: string): string {
+  const [country, region] = code.split("-") as [string, string | undefined];
+  if (country === "US" && region) return US_STATES[region] ?? `${region}, United States`;
+  let name = country;
+  try {
+    name = new Intl.DisplayNames(["en"], { type: "region" }).of(country) ?? country;
+  } catch { /* an unknown code is shown as it is */ }
+  return region ? `${region}, ${name}` : name;
+}
+
 export interface SalesTaxEntry {
   key: string;
   /** Calendar date in the business's time zone. */
@@ -55,6 +76,17 @@ export interface RateRow {
   collectedKey: string;
 }
 
+export interface PlaceRow {
+  /** Country, with the state or province where there is one: "US-TX", "CA-ON", "DE". */
+  place: string;
+  salesMinor: number;
+  taxableMinor: number;
+  collectedMinor: number;
+  salesKey: string;
+  taxableKey: string;
+  collectedKey: string;
+}
+
 export interface SalesTaxReport {
   from: string;
   to: string;
@@ -68,6 +100,11 @@ export interface SalesTaxReport {
   /** Sales (and the tax on them) that an app store or reseller made and reported itself. */
   byStoreMinor: number;
   rates: RateRow[];
+  /**
+   * Sales by where the customer was, for the lines whose source said
+   * ("US-TX", "DE"). Empty when no line in the period has a place.
+   */
+  places: PlaceRow[];
   collectedMinor: number;
   paidMinor: number;
   /** All tax collected through the end of the period, less all tax paid through then. */
@@ -90,6 +127,9 @@ export const KEYS = {
   taxable: "taxable", collected: "collected",
   taxableAt: (rateId: string) => `taxable:${rateId}`,
   collectedAt: (rateId: string) => `collected:${rateId}`,
+  placeSales: (place: string) => `place:${place}:sales`,
+  placeTaxable: (place: string) => `place:${place}:taxable`,
+  placeCollected: (place: string) => `place:${place}:collected`,
 };
 
 interface Loaded {
@@ -123,7 +163,7 @@ async function load(db: pg.ClientBase, businessId: string, range: DateRange): Pr
   // negative amounts against the line they reverse.
   const lines = await db.query(
     `WITH period AS (SELECT ($2::date AT TIME ZONE $3) AS from_ts, ($4::date AT TIME ZONE $3) AS to_ts)
-     SELECT 'payment' AS source_type, l.payment_id AS source_id, l.payment_id, l.kind, l.taxable, l.sales_tax_rate_id,
+     SELECT 'payment' AS source_type, l.payment_id AS source_id, l.payment_id, l.kind, l.taxable, l.sales_tax_rate_id, l.tax_region,
             l.amount_minor::bigint AS amount, to_char(l.occurred_at AT TIME ZONE $3, 'YYYY-MM-DD') AS date,
             pa.display_name AS party, l.occurred_at AS at, p.sold_for_you
        FROM effective_payment_lines l
@@ -132,7 +172,7 @@ async function load(db: pg.ClientBase, businessId: string, range: DateRange): Pr
       WHERE l.business_id = $1 AND l.status = 'completed'
         AND l.occurred_at >= period.from_ts AND l.occurred_at < period.to_ts
      UNION ALL
-     SELECT 'refund', r.id, l.payment_id, l.kind, l.taxable, l.sales_tax_rate_id,
+     SELECT 'refund', r.id, l.payment_id, l.kind, l.taxable, l.sales_tax_rate_id, l.tax_region,
             -rl.amount_minor::bigint, to_char(r.occurred_at AT TIME ZONE $3, 'YYYY-MM-DD'), pa.display_name, r.occurred_at, p.sold_for_you
        FROM refund_lines rl
        JOIN refunds r ON r.id = rl.refund_id AND r.voided_at IS NULL
@@ -185,13 +225,16 @@ async function load(db: pg.ClientBase, businessId: string, range: DateRange): Pr
       keys.push(KEYS.byStore);
     } else if (SALE_KINDS.has(r.kind)) {
       keys.push(KEYS.sales);
+      if (r.tax_region) keys.push(KEYS.placeSales(r.tax_region));
       if (r.taxable === true) {
         keys.push(KEYS.taxable, KEYS.taxableAt(rateKey));
+        if (r.tax_region) keys.push(KEYS.placeTaxable(r.tax_region));
         taxablePayments.add(r.payment_id);
       } else if (r.taxable === false) keys.push(KEYS.nonTaxable);
       else keys.push(KEYS.notRecorded);
     } else if (r.kind === "sales_tax") {
       keys.push(KEYS.collected, KEYS.collectedAt(rateKey));
+      if (r.tax_region) keys.push(KEYS.placeCollected(r.tax_region));
       if (r.source_type === "payment" && amount > 0) taxedPayments.add(r.payment_id);
     } else {
       keys.push(KEYS.other);
@@ -249,10 +292,22 @@ export async function salesTaxReport(db: pg.ClientBase, businessId: string, rang
     };
   }).sort((a, b) => (a.rateId === NO_RATE ? 1 : 0) - (b.rateId === NO_RATE ? 1 : 0) || (a.milliPct ?? 0) - (b.milliPct ?? 0) || a.name.localeCompare(b.name));
 
+  const placeCodes = new Set<string>();
+  for (const e of l.entries) for (const k of e.keys) {
+    const m = k.match(/^place:([^:]+):/);
+    if (m) placeCodes.add(m[1]!);
+  }
+  const places: PlaceRow[] = [...placeCodes].sort().map((place) => ({
+    place,
+    salesMinor: sum(KEYS.placeSales(place)), taxableMinor: sum(KEYS.placeTaxable(place)), collectedMinor: sum(KEYS.placeCollected(place)),
+    salesKey: KEYS.placeSales(place), taxableKey: KEYS.placeTaxable(place), collectedKey: KEYS.placeCollected(place),
+  }));
+
   return {
     from: range.from,
     to: range.to,
     currency: l.currency,
+    places,
     salesMinor: sum(KEYS.sales),
     taxableMinor: sum(KEYS.taxable),
     nonTaxableMinor: sum(KEYS.nonTaxable),
@@ -274,8 +329,10 @@ export async function salesTaxEntries(db: pg.ClientBase, businessId: string, ran
   const l = await load(db, businessId, range);
   const rateName = (id: string) => (id === NO_RATE ? "no rate recorded" : l.rates.get(id)?.name ?? "removed rate");
   const m = key.match(/^(taxable|collected):(.+)$/);
+  const pl = key.match(/^place:([^:]+):(sales|taxable|collected)$/);
   const title =
-    m ? (m[1] === "taxable" ? `Taxable sales, ${rateName(m[2]!)}` : `Tax collected, ${rateName(m[2]!)}`)
+    pl ? `${{ sales: "Sales", taxable: "Taxable sales", collected: "Tax collected" }[pl[2] as "sales" | "taxable" | "collected"]}, ${placeName(pl[1]!)}`
+    : m ? (m[1] === "taxable" ? `Taxable sales, ${rateName(m[2]!)}` : `Tax collected, ${rateName(m[2]!)}`)
       : ({ sales: "Sales", nontaxable: "Sales not taxable", unrecorded: "Sales with taxable not recorded", other: "Tips, gift cards, packages and room rent",
            paid: "Tax paid to the state", taxable: "Taxable sales", collected: "Tax collected",
            store: "Sold by app stores and resellers" } as Record<string, string>)[key] ?? "Entries";

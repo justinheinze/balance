@@ -32,6 +32,8 @@ export const Movement = z.object({
   tax: int.min(0).optional(),
   /** Charges: the product sold, when the key may read it. */
   product: z.object({ key: z.string().min(1).max(200), title: z.string().min(1).max(200) }).optional(),
+  /** Charges: where the customer was ("US-TX", "DE"), when the key may read it. */
+  region: z.string().regex(/^[A-Z]{2}(-[A-Z0-9]{1,3})?$/).optional(),
   card: z.object({ brand: z.string().regex(/^[a-z_]{2,20}$/), last4: z.string().regex(/^\d{4}$/) }).optional(),
 });
 export type Movement = z.infer<typeof Movement>;
@@ -68,8 +70,10 @@ export function normalizeMovement(m: Movement, currency: string, businessType?: 
   if (isCharge(m.type)) {
     if (m.amount <= 0) return [];
     const tax = Math.min(m.tax ?? 0, m.amount - 1);
-    const lines: PaymentDraft["lines"] = [{ key: "sale", kind: saleKind(m, businessType), amountMinor: m.amount - tax, quantity: 1, ...(tax > 0 ? { taxable: true } : {}) }];
-    if (tax > 0) lines.push({ key: "sales_tax", kind: "sales_tax", amountMinor: tax, quantity: 1 });
+    // A sale whose place is known was read with its tax: none added means it wasn't taxed.
+    const where = m.region ? { taxRegion: m.region } : {};
+    const lines: PaymentDraft["lines"] = [{ key: "sale", kind: saleKind(m, businessType), amountMinor: m.amount - tax, quantity: 1, ...(tax > 0 ? { taxable: true } : m.region ? { taxable: false } : {}), ...where }];
+    if (tax > 0) lines.push({ key: "sales_tax", kind: "sales_tax", amountMinor: tax, quantity: 1, ...where });
     const payment: PaymentDraft = {
       type: "payment", externalId: m.sourceId, occurredAt: at(m.created), status: "completed", grossMinor: m.amount, lines,
       ...(m.product ? { product: m.product } : {}),

@@ -2,7 +2,10 @@
 // and a payout that lists them. Fake data only.
 
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
+import { Ledger } from "@/core/ledger";
+import { placeName, salesTaxEntries, salesTaxReport } from "@/core/reports/sales-tax";
+import { app, closePools, hasDb, newBusiness } from "../../../tests/helpers/db";
 import { runAdapterContract, type FixtureEnv } from "../../../tests/adapter-contract";
 import { API_BASE, createStripeAdapter } from "./index";
 import { normalizeMovement } from "./normalize";
@@ -30,12 +33,12 @@ const BTS: any[] = [
 ];
 // What the charges were for. A1 and A3 went through checkout with tax added; A2 is a subscription invoice.
 const session = (id: string, total: number, tax: number, product: string, name: string): any => ({
-  id: `cs_${id}`, payment_intent: `pi_${id}`, amount_total: total, total_details: { amount_tax: tax }, customer_details: { email: "someone@example.test" },
+  id: `cs_${id}`, payment_intent: `pi_${id}`, amount_total: total, total_details: { amount_tax: tax }, customer_details: { email: "someone@example.test", address: { country: "US", state: "TX", postal_code: "00000" } },
   line_items: { data: [{ description: name, amount_total: total, price: { product } }] },
 });
 const SESSIONS: any[] = [session("A1", 4900, 400, "prod_NOTES", "Sample Notes (fake)"), session("A3", 3000, 250, "prod_NOTES", "Sample Notes (fake)")];
 const INVOICES: any[] = [{
-  id: "in_FAKE1", total: 1200, total_taxes: [], customer_email: "someone@example.test",
+  id: "in_FAKE1", total: 1200, total_taxes: [], customer_email: "someone@example.test", customer_address: { country: "DE", state: null },
   payments: { data: [{ payment: { type: "payment_intent", payment_intent: "pi_A2" } }] },
   lines: { data: [{ description: "1 × Plus (at $12.00 / month)", amount: 1200, pricing: { price_details: { product: "prod_PLUS" } } }] },
 }];
@@ -126,11 +129,11 @@ describe("Stripe feed", () => {
     const records = (id: string) => normalizeMovement(events.find((e) => e.externalId === id)!.payload as never, "USD", "software");
     expect(records("charge:ch_A1")[0]).toMatchObject({
       grossMinor: 4900, product: { key: "prod_NOTES", title: "Sample Notes (fake)" },
-      lines: [{ key: "sale", kind: "digital_sale", amountMinor: 4500, taxable: true }, { key: "sales_tax", kind: "sales_tax", amountMinor: 400 }],
+      lines: [{ key: "sale", kind: "digital_sale", amountMinor: 4500, taxable: true, taxRegion: "US-TX" }, { key: "sales_tax", kind: "sales_tax", amountMinor: 400, taxRegion: "US-TX" }],
     });
     // A subscription invoice with no tax: the product's own name, not the invoice line's wording.
     expect(records("charge:ch_A2")[0]).toMatchObject({
-      product: { key: "prod_PLUS", title: "Sample Notes Plus (fake)" }, lines: [{ key: "sale", kind: "subscription", amountMinor: 1200 }],
+      product: { key: "prod_PLUS", title: "Sample Notes Plus (fake)" }, lines: [{ key: "sale", kind: "subscription", amountMinor: 1200, taxable: false, taxRegion: "DE" }],
     });
     // Half of A3 refunded: half its tax goes back too.
     expect(records("refund:re_R2")[0]).toMatchObject({
@@ -151,5 +154,33 @@ describe("Stripe feed", () => {
     const m = { id: "txn_X", type: "charge", amount: 1000, fee: 59, net: 941, currency: "USD", created: T("2026-11-02T00:00:00Z"), sourceId: "ch_X" };
     expect(normalizeMovement(m, "USD")[0]).toMatchObject({ lines: [{ kind: "service", amountMinor: 1000 }], tenders: [{ tender: "card" }] });
     expect(() => normalizeMovement({ ...m, currency: "EUR" }, "USD")).toThrow(/in EUR/);
+  });
+});
+
+describe.skipIf(!hasDb)("sales tax by place", () => {
+  afterAll(closePools);
+
+  it("adds up sales, taxable sales and tax by where the customer was", async () => {
+    const biz = await newBusiness("Sample Apps (fake)", "software");
+    const actor = { userId: biz.ownerUserId, businessId: biz.businessId };
+    const ledger = new Ledger(app());
+    const s = createStripeAdapter({ fetch: fakeStripe().fetch, now: () => NOW });
+    const settings = { currency: "USD", businessType: "software" };
+    const conn = await ledger.createConnection(actor, s.key, "Card processor", settings);
+    const { events } = await s.sync({ ...conn, settings, syncCursor: null, credentials: { apiKey: KEY } }, null);
+    expect((await ledger.ingest(actor, s, { ...conn, settings }, events)).failed).toEqual([]);
+    const r = await ledger.tx(actor, (db) => salesTaxReport(db, biz.businessId, { from: "2026-11-01", to: "2026-12-01" }));
+    // Texas: 45.00 and 27.50 sold with tax, half of the second refunded.
+    expect(r.places).toMatchObject([
+      // Germany: a 12.00 subscription, sold without tax and refunded in full.
+      { place: "DE", salesMinor: 0, taxableMinor: 0, collectedMinor: 0 },
+      { place: "US-TX", salesMinor: 5875, taxableMinor: 5875, collectedMinor: 525 },
+    ]);
+    expect(placeName("US-TX")).toBe("Texas");
+    expect(placeName("DE")).toBe("Germany");
+    expect(placeName("CA-ON")).toBe("ON, Canada");
+    const behind = await ledger.tx(actor, (db) => salesTaxEntries(db, biz.businessId, { from: "2026-11-01", to: "2026-12-01" }, r.places[1]!.collectedKey));
+    expect(behind.title).toBe("Tax collected, Texas");
+    expect(behind.entries.reduce((t, e) => t + e.amountMinor, 0)).toBe(525);
   });
 });

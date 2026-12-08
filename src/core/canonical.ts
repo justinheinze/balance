@@ -87,6 +87,9 @@ export const PaymentLineDraft = z
     // A rate the business named: what a taxable line was taxed at, or what a
     // sales tax line collected. Only hand entries know the business's rates.
     salesTaxRateId: uuid.optional(),
+    // Where the customer was, when the source says: a country code, with the
+    // state or province where sales tax follows one ("US-TX", "CA-ON", "DE").
+    taxRegion: z.string().regex(/^[A-Z]{2}(-[A-Z0-9]{1,3})?$/).optional(),
     // Gift card sale lines: the card that was loaded.
     giftCardRef: externalId.optional(),
     // Package sale lines: what the client bought.

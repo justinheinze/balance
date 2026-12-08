@@ -82,7 +82,15 @@ class StripeClient {
 const idOf = (x: unknown): string | undefined => (typeof x === "string" ? x : typeof (x as any)?.id === "string" ? (x as any).id : undefined);
 
 /** What a payment was for, from its checkout session or invoice. Amounts are in the customer's currency. */
-interface Sold { total: number; tax: number; invoice: boolean; product?: { key: string; title: string } }
+interface Sold { total: number; tax: number; invoice: boolean; product?: { key: string; title: string }; region?: string }
+
+/** Where the customer was, from an address: "US-TX", "CA-ON", or just the country. */
+function regionOf(address: any): string | undefined {
+  const country = String(address?.country ?? "").toUpperCase();
+  if (!/^[A-Z]{2}$/.test(country)) return undefined;
+  const state = String(address?.state ?? "").toUpperCase().replace(/^[A-Z]{2}-/, "");
+  return (country === "US" || country === "CA") && /^[A-Z]{2}$/.test(state) ? `${country}-${state}` : country;
+}
 
 const sum = (xs: any[] | undefined, f: (x: any) => number) => (Array.isArray(xs) ? xs.reduce((t, x) => t + (Number(f(x)) || 0), 0) : 0);
 
@@ -114,6 +122,7 @@ async function soldByIntent(api: StripeClient, begin: number): Promise<{ sold: M
     out.set(intent, {
       total: s.amount_total, tax: Number(s.total_details?.amount_tax) || 0, invoice: false,
       product: mainProduct(s.line_items?.data, (l) => l.price?.product, names),
+      region: regionOf(s.customer_details?.address),
     });
   }
   for (const inv of invoices ?? []) {
@@ -123,6 +132,7 @@ async function soldByIntent(api: StripeClient, begin: number): Promise<{ sold: M
     const sold: Sold = {
       total: inv.total, tax, invoice: true,
       product: mainProduct(inv.lines?.data, (l) => l.pricing?.price_details?.product ?? l.price?.product, names),
+      region: regionOf(inv.customer_address ?? inv.customer_shipping?.address),
     };
     for (const intent of intents) out.set(intent, sold);
   }
@@ -141,6 +151,7 @@ function movementOf(bt: any, sold?: Map<string, Sold>, splitRefund: (chargeId: s
   return Movement.parse({
     ...(tax > 0 ? { tax } : {}),
     ...(s?.product && src?.object === "charge" ? { product: s.product } : {}),
+    ...(s?.region && src?.object === "charge" ? { region: s.region } : {}),
     id: bt.id, type: String(bt.type), amount: bt.amount, fee: bt.fee ?? 0, net: bt.net, currency: String(bt.currency).toUpperCase(),
     created: bt.created, sourceId: idOf(src) ?? bt.id,
     chargeId: typeof src === "object" && src?.object === "refund" ? idOf(src.charge) : undefined,

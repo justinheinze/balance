@@ -2,7 +2,7 @@ import Link from "next/link";
 import { DateTime } from "luxon";
 import { formatMoney } from "@/core/money";
 import { adjacent, currentPeriod, lastDay } from "@/core/reports/period";
-import { NO_RATE, salesTaxReport, type RateRow } from "@/core/reports/sales-tax";
+import { NO_RATE, placeName, salesTaxReport, type RateRow } from "@/core/reports/sales-tax";
 import { formatRate } from "@/core/sales-tax";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
@@ -127,6 +127,29 @@ export default async function SalesTax({ params, searchParams }: { params: Promi
       </section>
 
       {r.rates.map(rateCard)}
+
+      {r.places.length > 0 && (
+        <section className="card">
+          <h2>By where the customer was</h2>
+          <table>
+            <thead><tr><th>Place</th><th className="num">Sales</th><th className="num">Taxable</th><th className="num">Tax collected</th></tr></thead>
+            <tbody>
+              {r.places.map((p) => (
+                <tr key={p.place}>
+                  <td>{placeName(p.place)}</td>
+                  <td className="num"><Link href={detail(p.salesKey)}>{money(p.salesMinor)}</Link></td>
+                  <td className="num">{p.taxableMinor !== 0 ? <Link href={detail(p.taxableKey)}>{money(p.taxableMinor)}</Link> : money(0)}</td>
+                  <td className="num">{p.collectedMinor !== 0 ? <Link href={detail(p.collectedKey)}>{money(p.collectedMinor)}</Link> : money(0)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="hint">
+            Only sales whose source says where the customer was. Each state sets its own point at which a seller from elsewhere must register and
+            collect; these totals are what your preparer needs to check that.
+          </p>
+        </section>
+      )}
 
       <section className="card">
         <h2>Owed to the state</h2>

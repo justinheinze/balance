@@ -14,13 +14,15 @@
             "kind": "digital_sale",
             "amountMinor": 4500,
             "quantity": 1,
-            "taxable": true
+            "taxable": true,
+            "taxRegion": "US-TX"
           },
           {
             "key": "sales_tax",
             "kind": "sales_tax",
             "amountMinor": 400,
-            "quantity": 1
+            "quantity": 1,
+            "taxRegion": "US-TX"
           }
         ],
         "product": {
@@ -61,7 +63,9 @@
             "key": "sale",
             "kind": "subscription",
             "amountMinor": 1200,
-            "quantity": 1
+            "quantity": 1,
+            "taxable": false,
+            "taxRegion": "DE"
           }
         ],
         "product": {
@@ -135,13 +139,15 @@
             "kind": "digital_sale",
             "amountMinor": 2750,
             "quantity": 1,
-            "taxable": true
+            "taxable": true,
+            "taxRegion": "US-TX"
           },
           {
             "key": "sales_tax",
             "kind": "sales_tax",
             "amountMinor": 250,
-            "quantity": 1
+            "quantity": 1,
+            "taxRegion": "US-TX"
           }
         ],
         "product": {
