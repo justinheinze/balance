@@ -7,6 +7,7 @@
         "externalId": "txn_fakesalea0000000000000000",
         "occurredAt": "2026-10-03T15:00:05.000Z",
         "status": "completed",
+        "soldForYou": true,
         "grossMinor": 1200,
         "lines": [
           {
@@ -54,6 +55,7 @@
         "externalId": "txn_fakesaleb0000000000000000",
         "occurredAt": "2026-10-09T15:00:05.000Z",
         "status": "completed",
+        "soldForYou": true,
         "grossMinor": 2400,
         "lines": [
           {
@@ -147,6 +149,7 @@
         "externalId": "payout:REF-FAKE-0001",
         "arrivalOn": "2026-11-15",
         "status": "paid",
+        "soldForYou": true,
         "grossMinor": 3600,
         "feesMinor": 785,
         "refundsMinor": 1200,
@@ -181,6 +184,7 @@
         "externalId": "txn_fakesalec0000000000000000",
         "occurredAt": "2026-11-04T15:00:05.000Z",
         "status": "completed",
+        "soldForYou": true,
         "grossMinor": 600,
         "lines": [
           {

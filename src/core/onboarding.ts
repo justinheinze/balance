@@ -5,6 +5,7 @@
 
 import { z } from "zod";
 import { BUSINESS_TYPES, BUSINESS_TYPE_INFO, type BusinessTerms } from "./business-types";
+import { onlyThroughStores } from "./sources";
 
 export const ASK = "ask_preparer" as const;
 
@@ -222,15 +223,23 @@ export function preparerQuestions(opts: {
   terms?: BusinessTerms;
   /** Where the work happens (onboarding), and this year's home and mileage facts in plain words. */
   home?: { workLocations: string[] | null; facts: string; miles: number };
+  /** The business type and how customers pay (onboarding); questions that can't apply are left out. */
+  business?: { type: string | null; paymentChannels: string[] | null };
 }): PreparerQuestion[] {
   const out: PreparerQuestion[] = [];
   const t = opts.terms ?? BUSINESS_TYPE_INFO.wellness.terms;
+  const apps = opts.business?.type === "software";
+  const channels = opts.business?.paymentChannels ?? [];
+  // Stores and resellers collect and pay the tax on what they sell.
+  const storesOnly = apps && onlyThroughStores(channels);
   for (const q of TAX_QUESTIONS) {
+    if (apps && q.key === "tips_in_gross_receipts") continue;
+    if (storesOnly && q.key === "sales_tax_in_gross_receipts") continue;
     const current = q.choices.find((c) => c.value === opts.values[q.key])?.label;
     out.push({ topic: q.key, question: q.question, currentSetting: current ? `${current}${opts.askPreparer.includes(q.key) ? " (placeholder)" : ""}` : undefined });
   }
   const p = opts.profile;
-  if (p.collects_sales_tax !== false) {
+  if (p.collects_sales_tax !== false && !storesOnly) {
     out.push({ topic: "sales_tax_taxable_items", question: "Which services and products are taxable, and at what rate?" });
     if (opts.askPreparer.includes("sales_tax_filing_frequency") || !opts.salesTaxFiling)
       out.push({
@@ -257,7 +266,7 @@ export function preparerQuestions(opts: {
     out.push({ topic: "room_rent", question: `How should ${t.rentLabel.toLowerCase()} from ${t.people} be reported, and does it carry sales or rental tax?` });
   if (p.practitioner_arrangement === null || ["employees", "mixed"].includes(p.practitioner_arrangement))
     out.push({ topic: "tip_payouts", question: "Do tips paid out to employees have to go through payroll?" });
-  if (p.accepts_hsa_fsa !== false)
+  if (p.accepts_hsa_fsa !== false && !apps)
     out.push({ topic: "hsa_fsa", question: "Do HSA or FSA card payments need any special handling or documentation?" });
   if (opts.askPreparer.includes("receipt_threshold") || opts.receiptThreshold?.minor === null)
     out.push({
@@ -280,6 +289,7 @@ export function preparerQuestions(opts: {
         currentSetting: `${ESTIMATE_PERIOD_CHOICES.find((c) => c.value === e.periods)?.label ?? e.periods} (placeholder)`,
       });
   }
+  if (apps) out.push(...appQuestions(channels));
   const where = opts.home?.workLocations ?? null;
   if (where?.includes("home"))
     out.push({
@@ -294,5 +304,51 @@ export function preparerQuestions(opts: {
       currentSetting: `${opts.home!.miles.toLocaleString("en-US")} business miles logged this year.`,
     });
   out.push({ topic: "category_tax_lines", question: "Please review the tax form line assigned to each category (all are placeholders)." });
+  return out;
+}
+
+/**
+ * Questions for a business that sells apps, software or digital products.
+ * They ask; balance never decides how any of this is reported.
+ */
+function appQuestions(channels: readonly string[]): PreparerQuestion[] {
+  const out: PreparerQuestion[] = [];
+  const stores = channels.includes("app_store") || channels.includes("reseller");
+  // A card processor on the business's own site, or channels not answered yet.
+  const direct = channels.length === 0 || channels.includes("card_processor");
+  if (stores || channels.length === 0) {
+    out.push({
+      topic: "store_sales_gross",
+      question: "Should app store and reseller sales be reported at what customers paid, with the store's commission as an expense, or at what the store paid out? Where does tax the store collected go?",
+      currentSetting: "Recorded at what customers paid, with the commission as an expense. Tax the store collected and kept stays off the profit and loss. On a cash basis these sales count when the payout arrives.",
+    });
+    out.push({
+      topic: "store_foreign_tax",
+      question: "Did a store or reseller withhold any foreign tax from our payouts, and can we claim it?",
+      currentSetting: "Anything a store kept beyond its commission is flagged on that month for review.",
+    });
+  }
+  if (direct)
+    out.push({
+      topic: "digital_sales_tax",
+      question: "Where are sales on our own site (downloads, licences, subscriptions) taxable, and do we need to register to collect tax anywhere?",
+      currentSetting: "Mark each sale taxable or not when it's recorded; the sales tax report adds them up.",
+    });
+  if (channels.length === 0 || channels.includes("reseller"))
+    out.push({
+      topic: "reseller_forms",
+      question: "Does our reseller send us a 1099-K or another form, and how should its payouts tie to the income we report?",
+      currentSetting: "The payouts report shows each reseller's sales before its fees next to what it paid out.",
+    });
+  out.push({
+    topic: "app_development_costs",
+    question: "Are this year's app development costs (our own work, contractors, software and services) deducted now, or capitalized as research and development?",
+    currentSetting: "Recorded as expenses in their categories. Nothing is capitalized on its own.",
+  });
+  out.push({
+    topic: "app_equipment",
+    question: "Should computers and test devices bought this year be deducted in full or depreciated?",
+    currentSetting: "Recorded as expenses in their category.",
+  });
   return out;
 }

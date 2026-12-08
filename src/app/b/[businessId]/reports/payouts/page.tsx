@@ -46,9 +46,9 @@ export default async function Payouts({ params, searchParams }: {
       <h2>{s.name}</h2>
       <table>
         <tbody>
-          <tr><td>Card payments <span className="hint">{plural(s.cardPaymentCount, "payment", "payments")}</span></td><td className="num">{money(s.cardPaymentsMinor)}</td></tr>
-          <tr><td>Less card refunds</td><td className="num">{less(s.cardRefundsMinor)}</td></tr>
-          <tr><td>Less processing fees</td><td className="num">{less(s.feesMinor)}</td></tr>
+          <tr><td>{s.soldForYou ? "Sales, before what the store kept" : "Card payments"} <span className="hint">{plural(s.cardPaymentCount, "payment", "payments")}</span></td><td className="num">{money(s.cardPaymentsMinor)}</td></tr>
+          <tr><td>{s.soldForYou ? "Less refunds" : "Less card refunds"}</td><td className="num">{less(s.cardRefundsMinor)}</td></tr>
+          <tr><td>{s.soldForYou ? "Less commission and tax the store kept" : "Less processing fees"}</td><td className="num">{less(s.feesMinor)}</td></tr>
           <tr className="sum"><td>Expected in deposits</td><td className="num">{money(s.expectedNetMinor)}</td></tr>
           {s.tracksDeposits && <><tr>
             <td>
@@ -70,7 +70,7 @@ export default async function Payouts({ params, searchParams }: {
           <h3>Compared with the {year} 1099-K</h3>
           <table>
             <tbody>
-              <tr><td>Card payments in the books for {year}</td><td className="num">{money(s.cardPaymentsMinor)}</td></tr>
+              <tr><td>{s.soldForYou ? "Sales" : "Card payments"} in the books for {year}</td><td className="num">{money(s.cardPaymentsMinor)}</td></tr>
               <tr><td>Gross reported on the form</td><td className="num">{s.reported.grossMinor === null ? <span className="badge">Not entered</span> : money(s.reported.grossMinor)}</td></tr>
               {s.reported.differenceMinor !== null && (
                 <tr className="sum">
@@ -80,6 +80,12 @@ export default async function Payouts({ params, searchParams }: {
               )}
             </tbody>
           </table>
+          {s.soldForYou && (
+            <p className="hint">
+              A store or reseller reports the full amount customers paid, before its commission and the tax it kept. Not every store sends a 1099-K;
+              if this one didn&apos;t, leave it blank and ask your preparer how to report these sales.
+            </p>
+          )}
           {editable && (
             <form action={saveReported} className="reported-form no-print">
               <input type="hidden" name="year" value={year} />

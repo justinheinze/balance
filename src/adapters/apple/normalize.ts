@@ -82,7 +82,7 @@ export function normalizeStoreMonth(m: StoreMonth, label: string): CanonicalReco
     const lines: PaymentDraft["lines"] = [{ key: "sale", kind: p.kind, amountMinor: s.gross - s.tax, quantity: 1 }];
     if (s.tax > 0) lines.push({ key: "store_tax", kind: "store_tax", amountMinor: s.tax, quantity: 1 });
     payments.push({
-      type: "payment", externalId: `${key}:sales:${p.id}`, occurredAt: at(m.periodEnd), status: "completed",
+      type: "payment", externalId: `${key}:sales:${p.id}`, occurredAt: at(m.periodEnd), status: "completed", soldForYou: true,
       grossMinor: s.gross, lines, tenders: [{ key: "store", tender: "other", amountMinor: s.gross }], payoutRef: `${key}:deposit`,
     });
   }
@@ -138,7 +138,7 @@ export function normalizeStoreMonth(m: StoreMonth, label: string): CanonicalReco
   const refunded = items.reduce((t, { r }) => t + Math.max(0, r.gross), 0);
   const feeTotal = fees.reduce((t, f) => t + f.amountMinor, 0);
   const payout: PayoutDraft = {
-    type: "payout", externalId: `${key}:deposit`, arrivalOn: m.depositOn, status: "paid",
+    type: "payout", externalId: `${key}:deposit`, arrivalOn: m.depositOn, status: "paid", soldForYou: true,
     grossMinor: gross, feesMinor: feeTotal, refundsMinor: refunded, netMinor: gross - feeTotal - refunded,
     itemRefs: { payments: payments.map((p) => p.externalId), refunds: refunds.map((r) => r.externalId), fees: fees.map((f) => f.externalId) },
     review: reviews.length ? reviews.join(" ").slice(0, 200) : undefined,

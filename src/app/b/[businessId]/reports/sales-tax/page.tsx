@@ -118,6 +118,12 @@ export default async function SalesTax({ params, searchParams }: { params: Promi
             Whether any of them is taxable is a question for your preparer.
           </p>
         )}
+        {r.byStoreMinor !== 0 && (
+          <p className="hint">
+            <Link href={detail(r.keys.byStore)}>Sales by app stores and resellers</Link> of {money(r.byStoreMinor)} aren&apos;t here either.
+            The store or reseller was the seller, so it collected and paid that tax.
+          </p>
+        )}
       </section>
 
       {r.rates.map(rateCard)}

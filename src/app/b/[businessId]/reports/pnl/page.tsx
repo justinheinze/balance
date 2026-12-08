@@ -67,7 +67,7 @@ export default async function Pnl({ params, searchParams }: { params: Promise<{ 
       </section>
       <section className="card">
         <h2>Held, not income or expense</h2>
-        <p className="hint">Tips owed, sales tax collected, gift cards, transfers and owner draws, under your current settings.</p>
+        <p className="hint">{r.heldNote}</p>
         {table("notOnPnl", r.notOnPnl)}
       </section>
     </>

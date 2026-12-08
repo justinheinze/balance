@@ -8,6 +8,11 @@
 // bookkeeper types in from the form. That figure is gross card payments
 // before refunds and fees, so the comparison uses gross card payments too.
 //
+// An app store or reseller sells for the business, so its customers don't pay
+// by card as far as the ledger knows. Its sales count in full, whatever the
+// tender, and its group is marked soldForYou: the store's 1099-K reports the
+// same gross, before its commission and the tax it kept.
+//
 // Sources are grouped by the connection the payments came through, labelled
 // by the connection's own name; a deposit joins the group of the payments it
 // settled. Payments entered by hand form one group. No platform is named here.
@@ -41,6 +46,8 @@ export interface PayoutSourceRow {
    * compare and they stay out of the totals' difference.
    */
   tracksDeposits: boolean;
+  /** An app store's or reseller's group: its "card payments" are every sale it made for the business. */
+  soldForYou: boolean;
   /** Calendar-year periods only. */
   reported?: { grossMinor: number | null; differenceMinor: number | null };
 }
@@ -53,7 +60,7 @@ export interface PayoutReconciliation {
   calendarYear: number | null;
   sources: PayoutSourceRow[];
   /** Over the sources that track deposits. */
-  totals: Omit<PayoutSourceRow, "connectionId" | "name" | "reported" | "tracksDeposits">;
+  totals: Omit<PayoutSourceRow, "connectionId" | "name" | "reported" | "tracksDeposits" | "soldForYou">;
 }
 
 /** Calendar year when [from, to) is exactly Jan 1 to Jan 1. */
@@ -72,14 +79,16 @@ export async function payoutReconciliation(db: pg.ClientBase, businessId: string
 
   const { rows } = await db.query(
     `WITH card AS (
-       SELECT ${conn("p")} AS connection_id, sum(t.amount_minor)::bigint AS amount, count(DISTINCT p.id)::int AS n
-         FROM payments p JOIN payment_tenders t ON t.payment_id = p.id AND t.voided_at IS NULL AND t.tender = 'card'
+       SELECT ${conn("p")} AS connection_id, sum(t.amount_minor)::bigint AS amount, count(DISTINCT p.id)::int AS n,
+              bool_or(p.sold_for_you) AS sold_for_you
+         FROM payments p JOIN payment_tenders t ON t.payment_id = p.id AND t.voided_at IS NULL AND (t.tender = 'card' OR p.sold_for_you)
         WHERE p.business_id = $1 AND p.voided_at IS NULL AND p.status = 'completed' AND ${inPeriod("p.occurred_at")}
         GROUP BY 1
      ), refunded AS (
        SELECT ${conn("r")} AS connection_id, sum(r.amount_minor)::bigint AS amount
          FROM refunds r
-        WHERE r.business_id = $1 AND r.voided_at IS NULL AND r.tender = 'card' AND ${inPeriod("r.occurred_at")}
+        WHERE r.business_id = $1 AND r.voided_at IS NULL AND ${inPeriod("r.occurred_at")}
+          AND (r.tender = 'card' OR EXISTS (SELECT 1 FROM payments sp WHERE sp.id = r.payment_id AND sp.sold_for_you))
         GROUP BY 1
      ), fee AS (
        SELECT ${conn("f")} AS connection_id, sum(f.amount_minor)::bigint AS amount
@@ -93,7 +102,7 @@ export async function payoutReconciliation(db: pg.ClientBase, businessId: string
                           JOIN raw_events re ON re.id = pm.raw_event_id
                          WHERE i.payout_id = po.id AND re.connection_id IS NOT NULL
                          ORDER BY i.id LIMIT 1), ${conn("po")}) AS connection_id,
-              sum(po.net_minor)::bigint AS amount, count(*)::int AS n,
+              sum(po.net_minor)::bigint AS amount, count(*)::int AS n, bool_or(po.sold_for_you) AS sold_for_you,
               count(*) FILTER (WHERE EXISTS (SELECT 1 FROM bank_transactions bt
                                               WHERE bt.matched_payout_id = po.id AND bt.voided_at IS NULL))::int AS at_bank
          FROM payouts po
@@ -107,7 +116,8 @@ export async function payoutReconciliation(db: pg.ClientBase, businessId: string
      SELECT k.connection_id, c.display_name,
             coalesce(card.amount, 0)::bigint AS card, coalesce(card.n, 0) AS card_n,
             coalesce(refunded.amount, 0)::bigint AS refunds, coalesce(fee.amount, 0)::bigint AS fees,
-            coalesce(deposit.amount, 0)::bigint AS deposits, coalesce(deposit.n, 0) AS deposit_n, coalesce(deposit.at_bank, 0) AS at_bank
+            coalesce(deposit.amount, 0)::bigint AS deposits, coalesce(deposit.n, 0) AS deposit_n, coalesce(deposit.at_bank, 0) AS at_bank,
+            coalesce(card.sold_for_you, false) OR coalesce(deposit.sold_for_you, false) AS sold_for_you
        FROM keys k
        LEFT JOIN connections c ON c.id = k.connection_id
        LEFT JOIN card ON card.connection_id IS NOT DISTINCT FROM k.connection_id
@@ -134,8 +144,9 @@ export async function payoutReconciliation(db: pg.ClientBase, businessId: string
     const row = merged.get(key) ?? {
       connectionId: byHand ? null : r.connection_id, name: byHand ? BY_HAND : r.display_name,
       cardPaymentsMinor: 0, cardPaymentCount: 0, cardRefundsMinor: 0, feesMinor: 0, expectedNetMinor: 0,
-      depositsMinor: 0, depositCount: 0, depositsAtBankCount: 0, differenceMinor: 0, tracksDeposits: true,
+      depositsMinor: 0, depositCount: 0, depositsAtBankCount: 0, differenceMinor: 0, tracksDeposits: true, soldForYou: false,
     };
+    row.soldForYou ||= !byHand && r.sold_for_you;
     row.cardPaymentsMinor += Number(r.card);
     row.cardPaymentCount += r.card_n;
     row.cardRefundsMinor += Number(r.refunds);
@@ -153,7 +164,7 @@ export async function payoutReconciliation(db: pg.ClientBase, businessId: string
       merged.set(k, {
         connectionId: k || null, name: k ? c?.display_name ?? "Removed source" : BY_HAND,
         cardPaymentsMinor: 0, cardPaymentCount: 0, cardRefundsMinor: 0, feesMinor: 0, expectedNetMinor: 0,
-        depositsMinor: 0, depositCount: 0, depositsAtBankCount: 0, differenceMinor: 0, tracksDeposits: true,
+        depositsMinor: 0, depositCount: 0, depositsAtBankCount: 0, differenceMinor: 0, tracksDeposits: true, soldForYou: false,
       });
     }
   }

@@ -389,7 +389,7 @@ export class Ledger {
     const ccy = await db.query("SELECT currency FROM businesses WHERE id = $1", [raw.businessId]);
     const id = await this.upsert(db, "payments", raw, d.externalId, {
       occurred_at: d.occurredAt, party_id: await this.ref(db, "parties", raw, d.partyRef), status: d.status,
-      currency: ccy.rows[0].currency, gross_minor: d.grossMinor,
+      currency: ccy.rows[0].currency, gross_minor: d.grossMinor, sold_for_you: d.soldForYou ?? false,
     });
     for (const l of d.lines) {
       await this.upsertChild(db, "payment_lines", "payment_id", id, l.key, raw.businessId, {
@@ -475,7 +475,7 @@ export class Ledger {
     const id = await this.upsert(db, "payouts", raw, d.externalId, {
       arrival_on: d.arrivalOn, status: d.status, destination_account_id: d.destinationAccountId ?? null,
       currency: ccy.rows[0].currency, gross_minor: d.grossMinor, fees_minor: d.feesMinor,
-      refunds_minor: d.refundsMinor, net_minor: d.netMinor,
+      refunds_minor: d.refundsMinor, net_minor: d.netMinor, sold_for_you: d.soldForYou ?? false,
     });
     // Link payments and fees imported earlier that named this payout.
     await db.query(

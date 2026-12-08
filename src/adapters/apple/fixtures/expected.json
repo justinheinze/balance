@@ -7,6 +7,7 @@
         "externalId": "2026-11-29:sales:SAMPLEAPP1",
         "occurredAt": "2026-11-29T12:00:00Z",
         "status": "completed",
+        "soldForYou": true,
         "grossMinor": 15036,
         "lines": [
           {
@@ -36,6 +37,7 @@
         "externalId": "2026-11-29:sales:SAMPLEPRO",
         "occurredAt": "2026-11-29T12:00:00Z",
         "status": "completed",
+        "soldForYou": true,
         "grossMinor": 2000,
         "lines": [
           {
@@ -59,6 +61,7 @@
         "externalId": "2026-11-29:sales:SAMPLESUB",
         "occurredAt": "2026-11-29T12:00:00Z",
         "status": "completed",
+        "soldForYou": true,
         "grossMinor": 600,
         "lines": [
           {
@@ -133,6 +136,7 @@
         "externalId": "2026-11-29:deposit",
         "arrivalOn": "2026-12-31",
         "status": "paid",
+        "soldForYou": true,
         "grossMinor": 17636,
         "feesMinor": 3210,
         "refundsMinor": 1000,

@@ -6,7 +6,10 @@
 // shows which settings are still unconfirmed with the preparer.
 //
 // Payments count in the period they were received, refunds in the period
-// they were given, expenses on their date. Any period works (see
+// they were given, expenses on their date. Money an app store or reseller
+// collected for the business is the exception on a cash basis: the sales,
+// refunds and what the store kept all count on the date their payout
+// arrives, because that's when the business received anything. Any period works (see
 // period.ts); monthlyPnl is the one-month shorthand.
 //
 // Cash or accrual follows the business's setting, and changes one thing:
@@ -19,6 +22,7 @@
 //            owner records as expired counts when it's recorded.
 
 import type pg from "pg";
+import { onlyThroughStores } from "../sources";
 
 export interface PnlRow {
   categoryId: string | null;
@@ -47,6 +51,8 @@ export interface PnlReport {
   totals: { incomeMinor: number; expensesMinor: number; netMinor: number };
   notes: string[];
   unconfirmedSettings: string[];
+  /** What the "held, not income or expense" section can hold for this business, in plain words. */
+  heldNote: string;
 }
 
 interface Settings {
@@ -61,6 +67,9 @@ interface Settings {
   time_zone: string;
   sells_gift_cards: boolean | null;
   sells_packages: boolean | null;
+  business_type: string | null;
+  payment_channels: string[] | null;
+  collects_sales_tax: boolean | null;
 }
 
 export type PnlSection = "income" | "expenses" | "notOnPnl";
@@ -92,7 +101,7 @@ const LINE_LABELS: Record<string, string> = {
 };
 
 export interface Loaded {
-  s: Settings;
+  s: Settings & { has_store_sales: boolean };
   cats: Map<string, { name: string; type: string; on_pnl: boolean; sort_order: number; tax_line_code: string | null; tax_line_label: string | null; tax_line_is_placeholder: boolean }>;
   entries: PnlEntry[];
 }
@@ -111,9 +120,10 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 async function load(db: pg.ClientBase, businessId: string, range: DateRange): Promise<Loaded> {
   if (!ISO_DATE.test(range.from) || !ISO_DATE.test(range.to) || range.to <= range.from) throw new Error("range must be YYYY-MM-DD with to after from");
 
-  const s: Settings = (
+  const s: Settings & { has_store_sales: boolean } = (
     await db.query(
-      `SELECT t.*, b.currency, b.time_zone, p.sells_gift_cards, p.sells_packages
+      `SELECT t.*, b.currency, b.time_zone, p.sells_gift_cards, p.sells_packages, p.business_type::text, p.payment_channels, p.collects_sales_tax,
+                EXISTS (SELECT 1 FROM payments x WHERE x.business_id = t.business_id AND x.sold_for_you AND x.voided_at IS NULL) AS has_store_sales
          FROM business_tax_settings t JOIN businesses b ON b.id = t.business_id
          LEFT JOIN business_profiles p ON p.business_id = t.business_id
         WHERE t.business_id = $1`,
@@ -123,39 +133,72 @@ async function load(db: pg.ClientBase, businessId: string, range: DateRange): Pr
   if (!s) throw new Error("Business not found");
 
   // Lines received in the period (local time), plus refunds given in the period
-  // as negative amounts against the original line's category.
+  // as negative amounts against the original line's category. On a cash basis,
+  // money a store or reseller collected for the business counts when its payout
+  // arrives (and not at all until then), so it's dated by that payout instead.
+  const cashDeposit = s.accounting_basis === "cash";
   const lines = await db.query(
     `WITH period AS (
        SELECT ($2::date AT TIME ZONE $3) AS from_ts, ($4::date AT TIME ZONE $3) AS to_ts
+     ),
+     paid AS (
+       SELECT i.payment_id, i.refund_id, min(o.arrival_on) AS arrival_on
+         FROM payout_items i JOIN payouts o ON o.id = i.payout_id
+        WHERE i.business_id = $1 AND o.voided_at IS NULL AND o.status <> 'failed'
+        GROUP BY i.payment_id, i.refund_id
+     ),
+     dated AS (
+       SELECT 'payment' AS source_type, l.payment_id AS source_id, l.kind, l.category_id, l.amount_minor::bigint AS amount,
+              CASE WHEN $5 AND p.sold_for_you
+                   THEN (SELECT min(x.arrival_on) FROM paid x WHERE x.payment_id = p.id)
+                   ELSE (l.occurred_at AT TIME ZONE $3)::date END AS day,
+              pa.display_name AS party, l.occurred_at AS at
+         FROM effective_payment_lines l
+         JOIN payments p ON p.id = l.payment_id
+         LEFT JOIN parties pa ON pa.id = p.party_id, period
+        WHERE l.business_id = $1 AND l.status = 'completed'
+          AND (($5 AND p.sold_for_you) OR (l.occurred_at >= period.from_ts AND l.occurred_at < period.to_ts))
+       UNION ALL
+       SELECT 'refund', r.id, l.kind, l.category_id, -rl.amount_minor::bigint,
+              CASE WHEN $5 AND p.sold_for_you
+                   THEN coalesce((SELECT min(x.arrival_on) FROM paid x WHERE x.refund_id = r.id),
+                                 (SELECT min(x.arrival_on) FROM paid x WHERE x.payment_id = p.id))
+                   ELSE (r.occurred_at AT TIME ZONE $3)::date END,
+              pa.display_name, r.occurred_at
+         FROM refund_lines rl
+         JOIN refunds r ON r.id = rl.refund_id AND r.voided_at IS NULL
+         JOIN effective_payment_lines l ON l.id = rl.payment_line_id
+         JOIN payments p ON p.id = l.payment_id
+         LEFT JOIN parties pa ON pa.id = p.party_id, period
+        WHERE r.business_id = $1 AND rl.voided_at IS NULL
+          AND (($5 AND p.sold_for_you) OR (r.occurred_at >= period.from_ts AND r.occurred_at < period.to_ts))
      )
-     SELECT 'payment' AS source_type, l.payment_id AS source_id, l.kind, l.category_id, l.amount_minor::bigint AS amount,
-            to_char(l.occurred_at AT TIME ZONE $3, 'YYYY-MM-DD') AS date, pa.display_name AS party, l.occurred_at AS at
-       FROM effective_payment_lines l
-       JOIN payments p ON p.id = l.payment_id
-       LEFT JOIN parties pa ON pa.id = p.party_id, period
-      WHERE l.business_id = $1 AND l.status = 'completed'
-        AND l.occurred_at >= period.from_ts AND l.occurred_at < period.to_ts
-     UNION ALL
-     SELECT 'refund', r.id, l.kind, l.category_id, -rl.amount_minor::bigint,
-            to_char(r.occurred_at AT TIME ZONE $3, 'YYYY-MM-DD'), pa.display_name, r.occurred_at
-       FROM refund_lines rl
-       JOIN refunds r ON r.id = rl.refund_id AND r.voided_at IS NULL
-       JOIN effective_payment_lines l ON l.id = rl.payment_line_id
-       JOIN payments p ON p.id = l.payment_id
-       LEFT JOIN parties pa ON pa.id = p.party_id, period
-      WHERE r.business_id = $1 AND rl.voided_at IS NULL
-        AND r.occurred_at >= period.from_ts AND r.occurred_at < period.to_ts
-      ORDER BY at`,
-    [businessId, range.from, s.time_zone, range.to],
+     SELECT source_type, source_id, kind, category_id, amount, to_char(day, 'YYYY-MM-DD') AS date, party, at
+       FROM dated
+      WHERE day >= $2::date AND day < $4::date
+      ORDER BY day, at`,
+    [businessId, range.from, s.time_zone, range.to, cashDeposit],
   );
 
   const fees = await db.query(
-    `SELECT f.id, f.category_id, f.amount_minor::bigint AS amount, to_char(f.occurred_at AT TIME ZONE $3, 'YYYY-MM-DD') AS date
-       FROM effective_fees f
-      WHERE f.business_id = $1
-        AND f.occurred_at >= ($2::date AT TIME ZONE $3) AND f.occurred_at < ($4::date AT TIME ZONE $3)
-      ORDER BY f.occurred_at`,
-    [businessId, range.from, s.time_zone, range.to],
+    `WITH dated AS (
+       SELECT f.id, f.category_id, f.amount_minor::bigint AS amount, f.occurred_at,
+              coalesce(p.sold_for_you, false) OR coalesce(o.sold_for_you, false) AS sold_for_you,
+              CASE WHEN $5 AND (coalesce(p.sold_for_you, false) OR coalesce(o.sold_for_you, false))
+                   THEN CASE WHEN o.voided_at IS NULL AND o.status <> 'failed' THEN o.arrival_on END
+                   ELSE (f.occurred_at AT TIME ZONE $3)::date END AS day
+         FROM effective_fees f
+         LEFT JOIN payments p ON p.id = f.payment_id
+         LEFT JOIN payouts o ON o.id = f.payout_id
+        WHERE f.business_id = $1
+          AND (($5 AND (coalesce(p.sold_for_you, false) OR coalesce(o.sold_for_you, false)))
+               OR (f.occurred_at >= ($2::date AT TIME ZONE $3) AND f.occurred_at < ($4::date AT TIME ZONE $3)))
+     )
+     SELECT id, category_id, amount, sold_for_you, to_char(day, 'YYYY-MM-DD') AS date
+       FROM dated
+      WHERE day >= $2::date AND day < $4::date
+      ORDER BY day, occurred_at`,
+    [businessId, range.from, s.time_zone, range.to, cashDeposit],
   );
 
   // Business share rounds to the nearest cent per line.
@@ -273,8 +316,12 @@ async function load(db: pg.ClientBase, businessId: string, range: DateRange): Pr
 
   for (const r of fees.rows) {
     const amount = Number(r.amount);
-    const rest = { date: r.date, description: "Processing fee", source: { type: "fee" as const, id: r.id } };
-    if (s.revenue_presentation === "net_of_fees") add("income", null, "Less: processing fees", -amount, rest);
+    const rest = { date: r.date, description: r.sold_for_you ? "Kept by the store or reseller" : "Processing fee", source: { type: "fee" as const, id: r.id } };
+    const cat = r.category_id ? cats.get(r.category_id) : undefined;
+    // Tax a store kept to pay itself clears the tax it collected on the sale,
+    // which is held off the P&L, so it's held off too.
+    if (cat && !cat.on_pnl) add("notOnPnl", r.category_id, cat.name, -amount, rest);
+    else if (s.revenue_presentation === "net_of_fees") add("income", null, "Less: processing fees", -amount, rest);
     else add("expenses", r.category_id, catName(r.category_id), amount, { ...rest, fullAmountMinor: amount });
   }
   for (const r of expenses.rows) {
@@ -331,9 +378,12 @@ export async function pnlReport(db: pg.ClientBase, businessId: string, range: Da
   notes.push(s.accounting_basis === "accrual"
     ? prepaid ? "Accrual basis: gift cards and packages count as income when they're used." : "Accrual basis."
     : prepaid ? "Cash basis: gift cards and packages count as income when they're sold." : "Cash basis: income counts when it's received.");
+  if (s.has_store_sales)
+    notes.push(s.accounting_basis === "accrual"
+      ? "Sales through app stores and resellers count in the month the store reports them."
+      : "Sales through app stores and resellers count when their payout arrives, along with what the store kept. A month the store hasn't paid out yet isn't counted.");
   if (s.apply_business_use_pct) notes.push("Expenses show the business-use share; the full amount is shown alongside.");
-  const unconfirmed = ["accounting_basis", "tips_in_gross_receipts", "revenue_presentation", "sales_tax_in_gross_receipts", "apply_business_use_pct"]
-    .filter((k) => s.ask_preparer.includes(k) || !s.confirmed_by_preparer[k]);
+  const unconfirmed = pnlSettingKeys(s).filter((k) => s.ask_preparer.includes(k) || !s.confirmed_by_preparer[k]);
 
   return {
     from: range.from,
@@ -346,7 +396,29 @@ export async function pnlReport(db: pg.ClientBase, businessId: string, range: Da
     totals: { incomeMinor, expensesMinor, netMinor: incomeMinor - expensesMinor },
     notes,
     unconfirmedSettings: unconfirmed,
+    heldNote: heldNote(s),
   };
+}
+
+/**
+ * The settings that shape this report, leaving out ones that can't matter to
+ * this business: tips for an app business, and sales tax for one that sells
+ * only through stores and resellers (they collect and pay it) or said it
+ * collects none.
+ */
+function pnlSettingKeys(s: Pick<Settings, "business_type" | "payment_channels" | "collects_sales_tax">): string[] {
+  const apps = s.business_type === "software";
+  return ["accounting_basis", "tips_in_gross_receipts", "revenue_presentation", "sales_tax_in_gross_receipts", "apply_business_use_pct"].filter((k) => {
+    if (k === "tips_in_gross_receipts") return !apps;
+    if (k === "sales_tax_in_gross_receipts") return !(apps && onlyThroughStores(s.payment_channels)) && s.collects_sales_tax !== false;
+    return true;
+  });
+}
+
+function heldNote(s: Pick<Settings, "business_type" | "payment_channels" | "collects_sales_tax">): string {
+  if (s.business_type !== "software") return "Tips owed, sales tax collected, gift cards, transfers and owner draws, under your current settings.";
+  const salesTax = !onlyThroughStores(s.payment_channels) && s.collects_sales_tax !== false;
+  return `Tax the stores collected${salesTax ? ", sales tax you collected" : ""}, transfers and owner draws, under your current settings.`;
 }
 
 class Bucket {
