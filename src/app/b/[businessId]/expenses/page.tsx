@@ -30,6 +30,7 @@ export default async function Expenses({ params, searchParams }: { params: Promi
       <PageHeader
         title="Expenses"
         actions={<>
+          {can(m.role, "viewReports") && <Link className="button" href={`/b/${businessId}/expenses/recurring`}>Recurring costs</Link>}
           {missingOnly ? <Link className="button" href="?">Show all</Link> : <Link className="button" href="?missing=1">Missing a receipt</Link>}
           {can(m.role, "recordExpense") && <Link className="button primary" href={`/b/${businessId}/expenses/new`}><Plus size={18} aria-hidden />Record an expense</Link>}
         </>}
