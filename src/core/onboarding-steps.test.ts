@@ -54,7 +54,7 @@ describe("onboarding steps", () => {
       "profile.collects_sales_tax": "yes", salesTaxRatePercent: "8.25", salesTaxFiling: "quarterly", "sources.paymentChannels": ["card_processor", "cash"],
       "answer.entity_type": "s_corp" };
     expect(briefSection("business", a, names)).toBe("Quiet Pine Wellness · Hair salon or barber");
-    expect(briefSection("offers", a, names)).toBe("Retail products, gift cards · 1 not sure yet");
+    expect(briefSection("offers", a, names)).toBe("Retail products, gift cards · 2 not sure yet");
     expect(briefSection("sales_tax", a, names)).toBe("Collects it · 8.25% · files quarterly");
     expect(briefSection("money", a, names)).toBe("Cards, cash");
     expect(briefSection("tax_setup", a, names)).toBe("2 of 3 for your preparer");

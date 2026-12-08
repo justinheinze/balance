@@ -20,10 +20,21 @@
 //            service paid with a gift card counts then, a package session
 //            counts its share of the price when it's used, and a balance the
 //            owner records as expired counts when it's recorded.
+//
+// Invoices follow the same setting. On cash they add nothing of their own:
+// the payments against them count when they come in. On accrual an issued
+// invoice counts on the day it was issued, the payments against it are held
+// off the P&L (they settle what the client owed), and a balance the owner
+// writes off as never coming is listed as an expense on that day.
 
 import type pg from "pg";
 import { onlyThroughStores } from "../sources";
 import { spreadSteps, type SpreadStep } from "./spread";
+
+/** On accrual, the held row for payments against invoices: the invoice was counted when it was issued. */
+export const INVOICE_PAYMENTS = "Paid on invoices (counted when invoiced)";
+/** On accrual, the expense row for invoices written off as never to be paid. */
+export const WRITTEN_OFF = "Unpaid invoices written off";
 
 /** The held row for sales counted a month at a time: what isn't counted yet. */
 export const PAID_AHEAD = "Paid ahead by subscribers";
@@ -90,7 +101,7 @@ export interface PnlEntry {
   /** Calendar date in the business's time zone, YYYY-MM-DD. */
   date: string;
   description: string;
-  source: { type: "payment" | "refund" | "fee" | "expense" | "redemption" | "adjustment"; id: string };
+  source: { type: "payment" | "refund" | "fee" | "expense" | "redemption" | "adjustment" | "invoice"; id: string };
 }
 
 /** Identifies a report row within its section; use it to ask for the row's entries. */
@@ -107,6 +118,8 @@ const LINE_LABELS: Record<string, string> = {
 export interface Loaded {
   /** True when a sale in the period is being counted a month at a time. */
   spread: boolean;
+  /** True when an invoice in the period counts on its issue date (accrual). */
+  invoices?: boolean;
   s: Settings & { has_store_sales: boolean };
   cats: Map<string, { name: string; type: string; on_pnl: boolean; sort_order: number; tax_line_code: string | null; tax_line_label: string | null; tax_line_is_placeholder: boolean }>;
   entries: PnlEntry[];
@@ -158,7 +171,8 @@ async function load(db: pg.ClientBase, businessId: string, range: DateRange): Pr
               CASE WHEN $5 AND p.sold_for_you
                    THEN (SELECT min(x.arrival_on) FROM paid x WHERE x.payment_id = p.id)
                    ELSE (l.occurred_at AT TIME ZONE $3)::date END AS day,
-              pa.display_name AS party, l.occurred_at AS at
+              pa.display_name AS party, l.occurred_at AS at,
+              EXISTS (SELECT 1 FROM invoice_payments ip WHERE ip.payment_id = p.id AND ip.voided_at IS NULL) AS invoiced
          FROM effective_payment_lines l
          JOIN payments p ON p.id = l.payment_id
          LEFT JOIN parties pa ON pa.id = p.party_id, period
@@ -170,7 +184,8 @@ async function load(db: pg.ClientBase, businessId: string, range: DateRange): Pr
                    THEN coalesce((SELECT min(x.arrival_on) FROM paid x WHERE x.refund_id = r.id),
                                  (SELECT min(x.arrival_on) FROM paid x WHERE x.payment_id = p.id))
                    ELSE (r.occurred_at AT TIME ZONE $3)::date END,
-              pa.display_name, r.occurred_at
+              pa.display_name, r.occurred_at,
+              EXISTS (SELECT 1 FROM invoice_payments ip WHERE ip.payment_id = p.id AND ip.voided_at IS NULL)
          FROM refund_lines rl
          JOIN refunds r ON r.id = rl.refund_id AND r.voided_at IS NULL
          JOIN effective_payment_lines l ON l.id = rl.payment_line_id
@@ -179,7 +194,7 @@ async function load(db: pg.ClientBase, businessId: string, range: DateRange): Pr
         WHERE r.business_id = $1 AND rl.voided_at IS NULL
           AND (($5 AND p.sold_for_you) OR (r.occurred_at >= period.from_ts AND r.occurred_at < period.to_ts))
      )
-     SELECT source_type, source_id, kind, category_id, amount, term_months, to_char(day, 'YYYY-MM-DD') AS date, party, at
+     SELECT source_type, source_id, kind, category_id, amount, term_months, to_char(day, 'YYYY-MM-DD') AS date, party, at, invoiced
        FROM dated
       WHERE day >= $2::date AND day < $4::date
       ORDER BY day, at`,
@@ -266,14 +281,24 @@ async function load(db: pg.ClientBase, businessId: string, range: DateRange): Pr
   for (const r of lines.rows) {
     const amount = Number(r.amount);
     const cat = r.category_id ? cats.get(r.category_id) : undefined;
-    // Counted a month at a time below, not on the day it was sold.
-    if (spreads(r.term_months, cat)) continue;
     const label = LINE_LABELS[r.kind] ?? r.kind;
     const rest = {
       date: r.date,
       description: `${r.source_type === "refund" ? `Refund: ${label.toLowerCase()}` : label}, ${r.party ?? "walk-in"}`,
       source: { type: r.source_type, id: r.source_id },
     };
+    // On accrual the invoice was counted when it was issued; its payments settle what was owed.
+    if (s.accounting_basis === "accrual" && r.invoiced) {
+      add("notOnPnl", null, INVOICE_PAYMENTS, amount, rest);
+      continue;
+    }
+    // Counted a month at a time below, not on the day it was sold.
+    if (spreads(r.term_months, cat)) continue;
+    saleLine(r.kind, r.category_id, amount, rest);
+  }
+  function saleLine(kind: string, categoryId: string | null, amount: number, rest: Pick<PnlEntry, "date" | "description" | "source">) {
+    const r = { kind, category_id: categoryId };
+    const cat = categoryId ? cats.get(categoryId) : undefined;
     const deferred = (r.kind === "gift_card_sale" || r.kind === "package_sale") && (!cat || cat.type === "liability");
     if (deferred && s.accounting_basis === "cash")
       add("income", null, r.kind === "gift_card_sale" ? "Gift cards sold" : "Packages and memberships sold", amount, rest);
@@ -282,6 +307,44 @@ async function load(db: pg.ClientBase, businessId: string, range: DateRange): Pr
     else if (cat?.on_pnl && cat.type === "income") add("income", r.category_id, cat.name, amount, rest);
     else if (!cat) add("income", null, "Uncategorized income", amount, rest);
     else add("notOnPnl", r.category_id, cat.name, amount, rest);
+  }
+  let invoiced = false;
+  if (s.accounting_basis === "accrual") {
+    // Issued invoices count on the day they were issued: each line, and the sales tax.
+    const inv = await db.query(
+      `SELECT i.id, i.number, to_char(i.issued_on, 'YYYY-MM-DD') AS date, pa.display_name AS party, l.kind::text AS kind, l.category_id,
+              l.amount_minor::bigint AS amount, l.position
+         FROM invoices i JOIN invoice_lines l ON l.invoice_id = i.id JOIN parties pa ON pa.id = i.party_id
+        WHERE i.business_id = $1 AND i.issued_at IS NOT NULL AND i.voided_at IS NULL AND i.issued_on >= $2::date AND i.issued_on < $3::date
+       UNION ALL
+       SELECT i.id, i.number, to_char(i.issued_on, 'YYYY-MM-DD'), pa.display_name, 'sales_tax', NULL, i.tax_minor::bigint, 10000
+         FROM invoices i JOIN parties pa ON pa.id = i.party_id
+        WHERE i.business_id = $1 AND i.issued_at IS NOT NULL AND i.voided_at IS NULL AND i.tax_minor > 0 AND i.issued_on >= $2::date AND i.issued_on < $3::date
+        ORDER BY date, number, position`,
+      [businessId, range.from, range.to],
+    );
+    for (const r of inv.rows) {
+      invoiced = true;
+      const amount = Number(r.amount);
+      if (amount === 0) continue;
+      const rest = { date: r.date, description: `Invoice ${r.number}: ${(LINE_LABELS[r.kind] ?? r.kind).toLowerCase()}, ${r.party}`, source: { type: "invoice" as const, id: r.id } };
+      saleLine(r.kind, r.kind === "sales_tax" ? salesTaxCategory : r.category_id, amount, rest);
+    }
+    const off = await db.query(
+      `SELECT i.id, i.number, to_char(i.written_off_on, 'YYYY-MM-DD') AS date, pa.display_name AS party, i.written_off_minor::bigint AS amount, i.write_off_note
+         FROM invoices i JOIN parties pa ON pa.id = i.party_id
+        WHERE i.business_id = $1 AND i.issued_at IS NOT NULL AND i.voided_at IS NULL AND i.written_off_on >= $2::date AND i.written_off_on < $3::date
+        ORDER BY i.written_off_on, i.number`,
+      [businessId, range.from, range.to],
+    );
+    for (const r of off.rows) {
+      invoiced = true;
+      const amount = Number(r.amount);
+      add("expenses", null, WRITTEN_OFF, amount, {
+        date: r.date, description: [`Invoice ${r.number}, ${r.party}`, r.write_off_note].filter(Boolean).join(", "),
+        source: { type: "invoice", id: r.id }, fullAmountMinor: amount,
+      });
+    }
   }
   if (s.accounting_basis === "cash") {
     // Counted when the card was sold, so not again when it's spent. Money
@@ -367,7 +430,7 @@ async function load(db: pg.ClientBase, businessId: string, range: DateRange): Pr
     else if (cat && !cat.on_pnl) add("notOnPnl", r.category_id, cat.name, full, rest);
     else add("expenses", r.category_id, catName(r.category_id), shown, { ...rest, fullAmountMinor: full });
   }
-  return { s, cats, entries, spread };
+  return { s, cats, entries, spread, invoices: invoiced };
 }
 
 interface SpreadLoaded {
@@ -462,7 +525,7 @@ export async function pnlSeries(db: pg.ClientBase, businessId: string, ranges: D
   return ranges.map((r) => build({ ...loaded, entries: loaded.entries.filter((e) => e.date >= r.from && e.date < r.to) }, r));
 }
 
-function build({ s, cats, entries, spread }: Loaded, range: DateRange): PnlReport {
+function build({ s, cats, entries, spread, invoices }: Loaded, range: DateRange): PnlReport {
   const income = new Bucket();
   const expense = new Bucket();
   const memo = new Bucket();
@@ -485,6 +548,8 @@ function build({ s, cats, entries, spread }: Loaded, range: DateRange): PnlRepor
     notes.push(s.accounting_basis === "accrual"
       ? "Sales through app stores and resellers count in the month the store reports them."
       : "Sales through app stores and resellers count when their payout arrives, along with what the store kept. A month the store hasn't paid out yet isn't counted.");
+  if (invoices || entries.some((e) => e.name === INVOICE_PAYMENTS))
+    notes.push("Invoices count as income on the day they're issued; payments against them aren't counted again. Ask your preparer about any you wrote off.");
   if (spread) notes.push("A subscription paid for several months at once counts a month at a time. What isn't counted yet is held as paid ahead.");
   if (s.apply_business_use_pct) notes.push("Expenses show the business-use share; the full amount is shown alongside.");
   const unconfirmed = pnlSettingKeys(s).filter((k) => s.ask_preparer.includes(k) || !s.confirmed_by_preparer[k]);

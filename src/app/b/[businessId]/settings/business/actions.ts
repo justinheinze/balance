@@ -16,6 +16,7 @@ const AboutInput = z.object({
   sellsPackages: yesNo,
   sellsGiftCards: yesNo,
   sellsRetail: yesNo,
+  sendsInvoices: yesNo,
 });
 
 const page = (b: string, q = "") => `/b/${b}/settings/business${q ? `?${q}` : ""}`;
@@ -35,6 +36,7 @@ export async function saveAboutBusiness(businessId: string, form: FormData) {
     sellsPackages: form.get("sellsPackages") ?? "unsure",
     sellsGiftCards: form.get("sellsGiftCards") ?? "unsure",
     sellsRetail: form.get("sellsRetail") ?? "unsure",
+    sendsInvoices: form.get("sendsInvoices") ?? "unsure",
   });
   if (!parsed.success) redirect(page(businessId, "error=" + encodeURIComponent("Please pick an answer for each question.")));
   const a = parsed.data;
@@ -46,8 +48,8 @@ export async function saveAboutBusiness(businessId: string, form: FormData) {
   await ledger.tx(m.actor, async (db) => {
     await db.query(
       `UPDATE business_profiles SET business_type = $2::business_type, practitioner_arrangement = $3, sells_packages = $4,
-         sells_gift_cards = $5, sells_retail = $6, work_locations = $7, updated_by = $8, also_does = $9::business_type[] WHERE business_id = $1`,
-      [businessId, a.businessType, team, a.sellsPackages, a.sellsGiftCards, a.sellsRetail, workLocations, m.actor.userId, alsoDoes],
+         sells_gift_cards = $5, sells_retail = $6, work_locations = $7, updated_by = $8, also_does = $9::business_type[], sends_invoices = $10 WHERE business_id = $1`,
+      [businessId, a.businessType, team, a.sellsPackages, a.sellsGiftCards, a.sellsRetail, workLocations, m.actor.userId, alsoDoes, a.sendsInvoices],
     );
     // A new type or kind of work brings its own starting categories; the ones already there stay.
     await db.query("SELECT app.seed_default_categories($1)", [businessId]);

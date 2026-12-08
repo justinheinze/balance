@@ -18,6 +18,7 @@ export const EXPORTS = {
   bank_lines: "Bank and card statement lines",
   categories: "Categories and their tax-line mapping",
   people: "Clients, vendors and practitioners",
+  invoices: "Invoices, with what was paid and what's still owed",
 } as const;
 export type ExportName = keyof typeof EXPORTS;
 
@@ -28,6 +29,16 @@ const yesNo = (expr: string) => `CASE WHEN ${expr} THEN 'yes' ELSE 'no' END`;
 
 // Columns whose name ends in _amount are minor units and are written as decimals.
 const QUERIES: Record<ExportName, string> = {
+  invoices: `
+    SELECT i.number AS invoice, to_char(i.issued_on, 'YYYY-MM-DD') AS date, to_char(i.due_on, 'YYYY-MM-DD') AS due, pa.display_name AS client,
+           i.subtotal_minor AS subtotal_amount, i.tax_minor AS sales_tax_amount, i.total_minor AS total_amount,
+           coalesce((SELECT sum(x.gross_minor - coalesce((SELECT sum(r.amount_minor) FROM refunds r WHERE r.payment_id = x.id AND r.voided_at IS NULL), 0))
+                       FROM invoice_payments ip JOIN payments x ON x.id = ip.payment_id
+                      WHERE ip.invoice_id = i.id AND ip.voided_at IS NULL AND x.voided_at IS NULL), 0) AS paid_amount,
+           coalesce(i.written_off_minor, 0) AS written_off_amount, to_char(i.written_off_on, 'YYYY-MM-DD') AS written_off_on,
+           i.currency, ${yesNo("i.voided_at IS NOT NULL")} AS voided, i.void_reason
+      FROM invoices i JOIN parties pa ON pa.id = i.party_id
+     WHERE i.business_id = $1 AND i.issued_at IS NOT NULL ORDER BY i.issued_on, i.number`,
   payments: `
     SELECT p.id AS payment_id, to_char(p.occurred_at AT TIME ZONE ${tz}, 'YYYY-MM-DD') AS date,
            to_char(p.occurred_at AT TIME ZONE ${tz}, 'HH24:MI') AS time, pa.display_name AS client,

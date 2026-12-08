@@ -62,8 +62,8 @@ export async function createBusiness(_prev: OnboardingState, form: FormData): Pr
     setAsidePercent: form.get("setAsidePercent") || undefined,
     estimatePeriods: form.get("estimatePeriods") || undefined,
     profile: Object.fromEntries(
-      ["sells_retail", "collects_sales_tax", "sells_gift_cards", "sells_packages", "accepts_hsa_fsa", "practitioner_arrangement"].map(
-        (k) => [k, form.get(`profile.${k}`) ?? skippedForApps(form, k)],
+      ["sells_retail", "collects_sales_tax", "sells_gift_cards", "sells_packages", "accepts_hsa_fsa", "sends_invoices", "practitioner_arrangement"].map(
+        (k) => [k, form.get(`profile.${k}`) ?? skippedForApps(form, k) ?? (k === "sends_invoices" ? undefined : null)],
       ),
     ),
   });
@@ -128,14 +128,14 @@ export async function createBusiness(_prev: OnboardingState, form: FormData): Pr
          bank_feed_mode = $13::bank_feed_mode,
          ai_receipts = $14, ai_categories = $15, ai_import_mapping = $16, ai_questions = $17, work_locations = $18,
          previous_software = $19, app_store_keys = $20, reseller_key = $21, reseller_name = $22, store_commission_bps = $23,
-         also_does = $24::business_type[]
+         also_does = $24::business_type[], sends_invoices = $25
        WHERE business_id = $1`,
       [
         businessId, p.sells_retail, p.collects_sales_tax, p.sells_gift_cards, p.sells_packages, p.accepts_hsa_fsa,
         p.practitioner_arrangement === "unsure" ? null : p.practitioner_arrangement, userId,
         s.payment_channels, s.card_processor_key, s.booking_platform_key, s.booking_platform_name, s.bank_feed_mode,
         ...AI_FEATURE_KEYS.map((f) => form.get(`ai.${f}`) === "on"), workLocations, s.previous_software,
-        s.app_store_keys, s.reseller_key, s.reseller_name, s.store_commission_bps, otherWork(form),
+        s.app_store_keys, s.reseller_key, s.reseller_name, s.store_commission_bps, otherWork(form), p.sends_invoices,
       ],
     );
     // Categories for the other kinds of work, beside the main type's (seeded when the business was made).

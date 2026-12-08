@@ -2,6 +2,7 @@ import Link from "next/link";
 import { DateTime } from "luxon";
 import { notFound } from "next/navigation";
 import { liabilityBalances } from "@/core/liabilities";
+import { owedAt } from "@/core/invoices";
 import { formatMoney } from "@/core/money";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
@@ -21,11 +22,13 @@ export default async function Balances({ params, searchParams }: {
   const m = await requireMembership(businessId);
   if (!can(m.role, "viewReports")) notFound();
   const q = await searchParams;
-  const { b, end, today } = await ledger.tx(m.actor, async (db) => {
+  const { b, end, today, receivable } = await ledger.tx(m.actor, async (db) => {
     const tz = (await db.query("SELECT time_zone FROM businesses WHERE id = $1", [businessId])).rows[0].time_zone as string;
     const today = DateTime.now().setZone(tz).toISODate()!;
     const end = q.asOf && ISO.test(q.asOf) && DateTime.fromISO(q.asOf).isValid ? q.asOf : today;
-    return { b: await liabilityBalances(db, businessId, DateTime.fromISO(end).plus({ days: 1 }).toISODate()!), end, today };
+    const after = DateTime.fromISO(end).plus({ days: 1 }).toISODate()!;
+    const invoices = Boolean((await db.query("SELECT 1 FROM invoices WHERE business_id = $1 AND issued_at IS NOT NULL LIMIT 1", [businessId])).rows[0]);
+    return { b: await liabilityBalances(db, businessId, after), end, today, receivable: invoices ? await owedAt(db, businessId, after) : null };
   });
   const money = (v: number) => formatMoney(v, b.currency);
   const label = DateTime.fromISO(end).toFormat("LLL d, yyyy");
@@ -114,6 +117,18 @@ export default async function Balances({ params, searchParams }: {
           reported to the state, is a question for your preparer. Record one as expired from its gift card or package page.
         </p>
       </section>
+
+      {receivable !== null && (
+        <section className="card">
+          <h2>Owed to you</h2>
+          <table>
+            <tbody>
+              <tr className="sum"><td>Unpaid on invoices issued by {label}</td><td className="num">{money(receivable)}</td></tr>
+            </tbody>
+          </table>
+          <p className="hint">The other way round: money clients owe the business. <Link href={`/b/${businessId}/invoices`}>See who owes what</Link>.</p>
+        </section>
+      )}
     </>
   );
 }

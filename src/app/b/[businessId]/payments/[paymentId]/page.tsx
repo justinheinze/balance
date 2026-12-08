@@ -29,10 +29,13 @@ export default async function Payment({ params }: { params: Promise<{ businessId
     const p = await paymentDetail(db, businessId, paymentId);
     if (!p) return null;
     const tz = (await db.query("SELECT time_zone FROM businesses WHERE id = $1", [businessId])).rows[0].time_zone as string;
-    return { p, tz, categories: await listCategories(db, businessId), terms: await loadTerms(db, businessId) };
+    const invoice = (await db.query(
+      `SELECT i.id, i.number FROM invoice_payments ip JOIN invoices i ON i.id = ip.invoice_id WHERE ip.payment_id = $1 AND ip.voided_at IS NULL`, [paymentId],
+    )).rows[0] as { id: string; number: string } | undefined;
+    return { p, tz, categories: await listCategories(db, businessId), terms: await loadTerms(db, businessId), invoice };
   });
   if (!data) notFound();
-  const { p, tz, categories, terms } = data;
+  const { p, tz, categories, terms, invoice } = data;
   const KINDS: Record<string, string> = { ...KIND_NAMES, room_rent: terms.rentLabel };
   const money = (v: number) => formatMoney(v, p.currency);
   const canFix = can(m.role, "editCategories") && !p.voided;
@@ -45,6 +48,7 @@ export default async function Payment({ params }: { params: Promise<{ businessId
         title={`${p.client ?? "Walk-in"} · ${money(p.grossMinor)}`}
         description={<>{DateTime.fromISO(p.date).toFormat("LLLL d, yyyy")} at {p.time} · {p.enteredHere ? "entered here" : "imported"}{p.inDeposit && " · part of a deposit"}</>}
       />
+      {invoice && <p className="notice" role="note">Pays invoice <Link href={`/b/${businessId}/invoices/${invoice.id}`}>{invoice.number}</Link>.</p>}
       {p.voided && <p className="error" role="status">Voided{p.voided.reason && `: ${p.voided.reason}`}. This payment is not counted in any report.</p>}
 
       <section className="card">

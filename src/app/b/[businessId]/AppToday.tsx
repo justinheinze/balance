@@ -4,16 +4,20 @@ import { ChevronRight } from "lucide-react";
 import type { AppTodayView } from "@/core/app-today";
 import { SHARED } from "@/core/reports/apps";
 import { Money, Stat } from "@/components/ui";
+import type { MoneyOwed } from "@/core/invoices";
+import { OwedLink } from "./invoices/OwedLink";
 
 // Home for a business that sells apps: the month so far, each app's part of
 // it, the store deposits on their way, and the latest sales.
-export function AppToday({ businessId, v, waiting, sourceName, justFilled }: {
+export function AppToday({ businessId, v, waiting, sourceName, justFilled, owed }: {
   businessId: string;
   v: AppTodayView;
   /** Things in the inbox. */
   waiting: number;
   sourceName: (key: string) => string;
   justFilled: boolean;
+  /** What clients owe on invoices, when anything is. */
+  owed?: MoneyOwed | null;
 }) {
   const base = `/b/${businessId}`;
   const month = v.month.from.slice(0, 7);
@@ -37,7 +41,7 @@ export function AppToday({ businessId, v, waiting, sourceName, justFilled }: {
           <Link href={`${base}/reports/apps`}>Profit and loss by app</Link>.
         </p>
       )}
-      {(waiting > 0 || v.waitingMonths > 0) && (
+      {(waiting > 0 || v.waitingMonths > 0 || owed) && (
         <nav className="today-next" aria-label="Waiting for you">
           {waiting > 0 && (
             <Link href={`${base}/inbox`}>
@@ -45,6 +49,7 @@ export function AppToday({ businessId, v, waiting, sourceName, justFilled }: {
               <span className="badge warn">{waiting}</span><ChevronRight size={18} aria-hidden />
             </Link>
           )}
+          {owed && <OwedLink base={base} owed={owed} />}
           {v.waitingMonths > 0 && (
             <Link href={`${base}/import/store-reports`}>
               <span><strong>{v.waitingMonths === 1 ? "A store month is" : "Store months are"} waiting for a file</strong>

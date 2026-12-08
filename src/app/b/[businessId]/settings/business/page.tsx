@@ -25,7 +25,7 @@ export default async function AboutBusiness({ params, searchParams }: {
   if (!can(m.role, "viewReports")) notFound();
   const owner = can(m.role, "editTaxSettings");
   const p = await ledger.tx(m.actor, async (db) =>
-    (await db.query(`SELECT ${MENU_PROFILE_COLUMNS}, sells_retail FROM business_profiles WHERE business_id = $1`, [businessId])).rows[0],
+    (await db.query(`SELECT ${MENU_PROFILE_COLUMNS}, sells_retail, sends_invoices FROM business_profiles WHERE business_id = $1`, [businessId])).rows[0],
   );
   const shape = businessShape(p);
   const terms = businessTypeInfo(shape.type).terms;
@@ -91,6 +91,7 @@ export default async function AboutBusiness({ params, searchParams }: {
           <h2>What you sell</h2>
           {yesNo("sellsPackages", "Do you sell packages or memberships?", "Prepaid bundles of sessions or monthly memberships. Adds Packages to the menu.", p?.sells_packages)}
           {yesNo("sellsGiftCards", "Do you sell gift cards?", "Adds Gift cards to the menu.", p?.sells_gift_cards)}
+          {yesNo("sendsInvoices", "Do you send clients invoices?", "Bills paid later, like a deposit and balance for a shoot or a project. Adds Invoices to the menu.", p?.sends_invoices)}
           {yesNo("sellsRetail", "Do you sell products too?", `Like ${terms.retailExamples}.`, p?.sells_retail)}
         </section>
         <section className="card">

@@ -17,6 +17,7 @@ import { BUSINESS_TYPES } from "../business-types";
 import { loadHomeAndMileage } from "../home-mileage";
 import { loadPreparerQuestions } from "../preparer";
 import { DemoError, seedDemoBusiness } from "./index";
+import { listInvoices, moneyOwed } from "../invoices";
 
 const NOW = new Date("2026-11-27T21:30:00Z"); // a Friday afternoon in Chicago
 
@@ -317,6 +318,13 @@ describe.skipIf(!hasDb)("sample business in the database", () => {
       expect(Number(tax.rows[0].left)).toBe(0);
       const people = await practitionerSummary(db, biz.businessId, year);
       expect(people.rows.filter((x) => x.id).length).toBe(1);
+      // An app business bills clients too: every invoice state has one to show.
+      const today = DateTime.fromJSDate(NOW).setZone("America/Chicago").toISODate()!;
+      const all = await listInvoices(db, biz.businessId, "all", today);
+      expect(new Set(all.map((i) => i.status))).toEqual(new Set(["paid", "partly_paid", "late", "open", "draft"]));
+      const owed = await moneyOwed(db, biz.businessId, today);
+      expect(owed.count).toBe(3);
+      expect(owed.lateCount).toBe(1);
     });
   }, 120_000);
 

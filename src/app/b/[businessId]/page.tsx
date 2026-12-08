@@ -11,6 +11,8 @@ import { DateTime } from "luxon";
 import { appToday } from "@/core/app-today";
 import { getAdapter } from "@/adapters/registry";
 import { AppToday } from "./AppToday";
+import { moneyOwed } from "@/core/invoices";
+import { OwedLink } from "./invoices/OwedLink";
 
 export default async function Today({ params, searchParams }: {
   params: Promise<{ businessId: string }>;
@@ -28,13 +30,13 @@ export default async function Today({ params, searchParams }: {
       if (p?.business_type !== "software") return null;
       const { features } = planFor(p);
       const inbox = can(m.role, "reviewInbox") ? (await loadInbox(db, businessId, { bank: features.bank, deposits: features.deposits })).items.length : 0;
-      return { v: await appToday(db, businessId), inbox };
+      return { v: await appToday(db, businessId), inbox, owed: await owedNow(db, businessId) };
     });
     if (app) {
       const sourceName = (key: string) => {
         try { return getAdapter(key).displayName; } catch { return "Store"; }
       };
-      return <AppToday businessId={businessId} v={app.v} waiting={app.inbox} sourceName={sourceName} justFilled={justFilled} />;
+      return <AppToday businessId={businessId} v={app.v} waiting={app.inbox} sourceName={sourceName} justFilled={justFilled} owed={app.owed} />;
     }
   }
   // Staff see only what they entered today (enforced by RLS); others see everyone's.
@@ -79,6 +81,7 @@ export default async function Today({ params, searchParams }: {
         };
       })
     : { waiting: 0, history: null };
+  const owed = can(m.role, "viewReports") ? await ledger.tx(m.actor, (db) => owedNow(db, businessId)) : null;
   const total = rows.reduce((s, r) => s + Number(r.gross_minor), 0);
   const currency = rows[0]?.currency ?? "USD";
   const time = (r: (typeof rows)[number]) => DateTime.fromJSDate(new Date(r.occurred_at)).setZone(now.zone).toFormat("h:mm a");
@@ -109,7 +112,7 @@ export default async function Today({ params, searchParams }: {
           <Link href={`${base}/payments`}>Payments</Link>.
         </p>
       )}
-      {(waiting > 0 || history) && (
+      {(waiting > 0 || history || owed) && (
         <nav className="today-next" aria-label="Waiting for you">
           {waiting > 0 && (
             <Link href={`${base}/inbox`}>
@@ -117,6 +120,7 @@ export default async function Today({ params, searchParams }: {
               <span className="badge warn">{waiting}</span><ChevronRight size={18} aria-hidden />
             </Link>
           )}
+          {owed && <OwedLink base={base} owed={owed} />}
           {history && (
             <Link href={`${base}/import/history`}>
               <span><strong>Bring in your history</strong><span className="hint block">{history}, whenever you're ready</span></span>
@@ -160,6 +164,13 @@ export default async function Today({ params, searchParams }: {
       </section>
     </>
   );
+}
+
+/** What clients owe on invoices today, or null when nothing is. */
+async function owedNow(db: Parameters<typeof moneyOwed>[0], businessId: string) {
+  const tz = (await db.query("SELECT time_zone FROM businesses WHERE id = $1", [businessId])).rows[0]?.time_zone ?? "UTC";
+  const owed = await moneyOwed(db, businessId, DateTime.now().setZone(tz).toISODate()!);
+  return owed.count > 0 ? owed : null;
 }
 
 const KIND_WORDS: Record<string, string> = {
