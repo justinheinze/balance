@@ -83,7 +83,7 @@ export function normalizeStoreMonth(m: StoreMonth, label: string): CanonicalReco
     if (s.tax > 0) lines.push({ key: "store_tax", kind: "store_tax", amountMinor: s.tax, quantity: 1 });
     payments.push({
       type: "payment", externalId: `${key}:sales:${p.id}`, occurredAt: at(m.periodEnd), status: "completed", soldForYou: true,
-      product: { key: p.id, title: p.title },
+      product: { key: p.id, title: p.title, ...(p.app ? { app: { key: p.app.id, title: p.app.title } } : {}) },
       grossMinor: s.gross, lines, tenders: [{ key: "store", tender: "other", amountMinor: s.gross }], payoutRef: `${key}:deposit`,
     });
   }

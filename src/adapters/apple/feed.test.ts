@@ -11,6 +11,7 @@ import type { Connection } from "@/core/adapter";
 import { connectWithKeys, syncConnection, type SecretKey } from "@/core/connections";
 import { Ledger, manualConnection, type Actor } from "@/core/ledger";
 import { manualAdapter } from "../manual";
+import { listApps, moveProduct, renameApp } from "@/core/reports/apps";
 import { app, closePools, hasDb, newBusiness, owner } from "../../../tests/helpers/db";
 import { API_BASE, checkKeys, token } from "./api";
 import { createAppleAdapter, WaitingMonth } from "./index";
@@ -31,7 +32,14 @@ const NOV: [string, string] = ["11/02/2026", "11/29/2026"];
 const OCT: [string, string] = ["10/05/2026", "10/31/2026"];
 
 /** A fake API: October has US sales only, November has euro sales too, other months have no report. */
-function fakeApi(opts: { status?: number } = {}) {
+const SUMMARY = [
+  "Provider\tSKU\tTitle\tProduct Type Identifier\tUnits\tParent Identifier",
+  "APPLE\tSAMPLEAPP1\tSample Notes (fake)\t1F\t10\t ",
+  "APPLE\tSAMPLEPRO\tSample Notes Pro (fake)\tIA1\t5\tSAMPLEAPP1",
+  "APPLE\tSAMPLESUB\tSample Notes Plus (fake)\tIAY\t3\tSAMPLEAPP1",
+].join("\n");
+
+function fakeApi(opts: { status?: number; summary?: boolean } = {}) {
   const calls: { month: string; auth: string }[] = [];
   const reports: Record<string, string> = {
     "2026-10": shift(fixture("report_US.txt"), NOV, OCT),
@@ -39,6 +47,12 @@ function fakeApi(opts: { status?: number } = {}) {
   };
   const f: typeof fetch = async (input, init) => {
     const url = new URL(String(input));
+    if (url.pathname === "/v1/salesReports") {
+      expect(url.searchParams.get("filter[frequency]")).toBe("MONTHLY");
+      expect(url.searchParams.get("filter[reportSubType]")).toBe("SUMMARY");
+      if (!opts.summary) return new Response("{}", { status: 403 });
+      return new Response(Buffer.from(gzipSync(strToU8(SUMMARY))), { status: 200 });
+    }
     expect(url.origin + url.pathname).toBe(`${API_BASE}/v1/financeReports`);
     expect(url.searchParams.get("filter[reportType]")).toBe("FINANCIAL");
     expect(url.searchParams.get("filter[regionCode]")).toBe("ZZ");
@@ -191,5 +205,46 @@ describe.skipIf(!hasDb)("App Store feed in the books", () => {
     api.calls.length = 0;
     expect(await syncConnection(deps, actor, id)).toMatchObject({ ok: true, ingest: { inserted: 0 } });
     expect(api.calls).toEqual([]);
+  });
+
+  it("puts in-app purchases under their app once the sales summary names it", async () => {
+    const b = await newBusiness("Sample Apps (fake)", "software");
+    const ledger = new Ledger(app());
+    const actor: Actor = { userId: b.ownerUserId, businessId: b.businessId };
+    const ctx = { businessId: b.businessId, currency: "USD", timeZone: "America/Chicago" };
+    const apple = createAppleAdapter({ fetch: fakeApi({ summary: true }).fetch, now: () => NOW });
+    const upload = await ledger.createConnection(actor, apple.key, apple.displayName, { commissionBps: 1500 });
+    const apps = async () => (await ledger.tx(actor, (db) => listApps(db, b.businessId))).filter((a) => !a.archived);
+    const month = async (period: [string, string], depositOn: string, summary: boolean) => {
+      const files = [{ name: "m.txt", text: shift(fixture("report_US.txt"), NOV, period) }, ...(summary ? [{ name: "summary.txt", text: SUMMARY }] : [])];
+      const res = await ledger.ingest(actor, apple, upload, await apple.parseFiles!(files, { ...upload, settings: { commissionBps: 1500, depositOn } }, ctx));
+      expect(res.failed).toEqual([]);
+    };
+
+    // Without the summary each product is its own app.
+    await month(["09/01/2026", "09/30/2026"], "2026-11-01", false);
+    expect((await apps()).map((a) => a.name).sort()).toEqual(["Sample Notes (fake)", "Sample Notes Plus (fake)", "Sample Notes Pro (fake)"]);
+    // The owner renamed one: it is theirs now and stays put.
+    const plus = (await apps()).find((a) => a.name.includes("Plus"))!;
+    await ledger.tx(actor, (db) => renameApp(db, b.businessId, plus.id, "Plus plan (fake)"));
+
+    await month(OCT, "2026-12-01", true);
+    const after = await apps();
+    expect(after.map((a) => a.name).sort()).toEqual(["Plus plan (fake)", "Sample Notes (fake)"]);
+    expect(after.find((a) => a.name === "Sample Notes (fake)")!.products.map((p) => p.productKey).sort()).toEqual(["SAMPLEAPP1", "SAMPLEPRO"]);
+    // A product the owner moved out isn't pulled back by later months.
+    const notes = after.find((a) => a.name === "Sample Notes (fake)")!;
+    await ledger.tx(actor, (db) => moveProduct(db, b.businessId, { source: apple.key, productKey: "SAMPLEPRO" }, plus.id));
+    await month(NOV, "2027-01-02", true);
+    expect((await apps()).find((a) => a.id === notes.id)!.products.map((p) => p.productKey)).toEqual(["SAMPLEAPP1"]);
+  });
+
+  it("the feed keeps the summary with each month it downloads", async () => {
+    const apple = createAppleAdapter({ fetch: fakeApi({ summary: true }).fetch, now: () => NOW });
+    const r = await apple.sync(conn(), null);
+    const oct = apple.normalize({ ...r.events[0]!, id: randomUUID(), businessId: biz.businessId, connectionId: null, receivedAt: NOW.toISOString() }, { ...biz, connection: conn() });
+    const pro = oct.find((x) => x.type === "payment" && x.externalId.endsWith(":SAMPLEPRO")) as { product?: unknown };
+    expect(pro.product).toEqual({ key: "SAMPLEPRO", title: "Sample Notes Pro (fake)", app: { key: "SAMPLEAPP1", title: "Sample Notes (fake)" } });
+    expect(WaitingMonth.parse(r.events[1]!.payload).files.map((f) => f.name)).toEqual(["2026-11 all regions.txt", "2026-11 sales summary.txt"]);
   });
 });

@@ -9,7 +9,7 @@
 // The API has no payments file, so it doesn't give the exchange rates.
 
 import { createPrivateKey, sign, type KeyObject } from "node:crypto";
-import { gunzipSync, strFromU8 } from "fflate";
+import { gunzipSync, strFromU8, unzipSync } from "fflate";
 import { AdapterInputError, NeedsReauthError } from "@/core/adapter";
 
 export const API_BASE = "https://api.appstoreconnect.apple.com";
@@ -79,5 +79,33 @@ export async function financialReport(f: typeof fetch, keys: AppleKeys, month: s
     return bytes[0] === 0x1f && bytes[1] === 0x8b ? strFromU8(gunzipSync(bytes)) : strFromU8(bytes);
   } catch {
     throw new Error("The App Store sent a report that couldn't be unpacked. Try again later.");
+  }
+}
+
+/**
+ * One calendar month's sales summary (YYYY-MM) as text: it names the app each
+ * in-app purchase belongs to. Null when there's none or the key can't read
+ * it; grouping purchases under their app is a help, never a reason to fail.
+ */
+export async function salesSummary(f: typeof fetch, keys: AppleKeys, month: string, now: Date): Promise<string | null> {
+  const q = new URLSearchParams({
+    "filter[frequency]": "MONTHLY", "filter[reportType]": "SALES", "filter[reportSubType]": "SUMMARY",
+    "filter[version]": "1_1", "filter[reportDate]": month, "filter[vendorNumber]": keys.vendorNumber,
+  });
+  try {
+    const res = await f(`${API_BASE}/v1/salesReports?${q}`, {
+      headers: { authorization: `Bearer ${token(keys, now)}`, accept: "application/a-gzip" },
+    });
+    if (!res.ok) return null;
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    const unpack = (b: Uint8Array) => (b[0] === 0x1f && b[1] === 0x8b ? strFromU8(gunzipSync(b)) : strFromU8(b));
+    // Usually one gzipped file; a zip of them when the month has several.
+    if (bytes[0] === 0x50 && bytes[1] === 0x4b) {
+      const texts = Object.values(unzipSync(bytes)).map(unpack);
+      return [texts[0] ?? "", ...texts.slice(1).map((t) => t.split(/\r?\n/).slice(1).join("\n"))].join("\n");
+    }
+    return unpack(bytes);
+  } catch {
+    return null;
   }
 }

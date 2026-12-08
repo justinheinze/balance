@@ -133,7 +133,12 @@ export const PaymentDraft = z
     soldForYou: z.boolean().optional(),
     // The product sold, as the source names it. A business's P&L by app reads
     // the app through the product, so a sale with no product is shared.
-    product: z.object({ key: z.string().min(1).max(200), title: z.string().min(1).max(200) }).optional(),
+    // app: the product this one is sold inside (an in-app purchase's app), when
+    // the source says. The purchase then joins that app instead of its own.
+    product: z.object({
+      key: z.string().min(1).max(200), title: z.string().min(1).max(200),
+      app: z.object({ key: z.string().min(1).max(200), title: z.string().min(1).max(200) }).optional(),
+    }).optional(),
     review,
   })
   .superRefine((p, ctx) => {

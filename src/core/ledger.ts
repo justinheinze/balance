@@ -421,17 +421,36 @@ export class Ledger {
   }
 
   /**
-   * Registers a product the first time a sale names it: it joins the app with
-   * its name, or a new app of that name. Later sales keep whatever app the
-   * owner moved it to. Returns the product key to store on the sale.
+   * Registers a product the first time a sale names it: it joins the app the
+   * source says it is sold inside, else the app with its name, else a new app
+   * of that name. Later sales keep whatever app the owner moved it to. A
+   * product still alone in the app made for it moves under its app once the
+   * source names one. Returns the product key to store on the sale.
    */
-  private async productApp(db: Db, raw: RawEvent, product: { key: string; title: string }): Promise<string> {
-    const known = await db.query("SELECT 1 FROM app_products WHERE business_id = $1 AND source = $2 AND product_key = $3", [
-      raw.businessId, raw.source, product.key,
-    ]);
-    if (known.rows[0]) return product.key;
-    const name = product.title.trim().slice(0, 80) || product.key.slice(0, 80);
-    const app = await db.query(
+  private async productApp(
+    db: Db, raw: RawEvent, product: { key: string; title: string; app?: { key: string; title: string } },
+  ): Promise<string> {
+    const known = (await db.query(
+      `SELECT ap.app_id,
+              (lower(btrim(a.name)) = lower(btrim(ap.title))
+               AND NOT EXISTS (SELECT 1 FROM app_products o WHERE o.app_id = a.id AND (o.source, o.product_key) <> (ap.source, ap.product_key))
+               AND NOT EXISTS (SELECT 1 FROM expenses e WHERE e.app_id = a.id AND e.voided_at IS NULL)
+               AND NOT EXISTS (SELECT 1 FROM parties v WHERE v.default_app_id = a.id)) AS untouched
+         FROM app_products ap JOIN apps a ON a.id = ap.app_id
+        WHERE ap.business_id = $1 AND ap.source = $2 AND ap.product_key = $3`,
+      [raw.businessId, raw.source, product.key],
+    )).rows[0];
+    if (known && !(product.app && known.untouched)) return product.key;
+
+    // The app it is sold inside: where that product already is, else by name.
+    const parent = product.app
+      ? (await db.query("SELECT app_id FROM app_products WHERE business_id = $1 AND source = $2 AND product_key = $3", [
+          raw.businessId, raw.source, product.app.key,
+        ])).rows[0]?.app_id as string | undefined
+      : undefined;
+    const title = product.app?.title ?? product.title;
+    const name = title.trim().slice(0, 80) || (product.app?.key ?? product.key).slice(0, 80);
+    const appId = parent ?? (await db.query(
       `WITH found AS (
          SELECT id FROM apps WHERE business_id = $1 AND lower(btrim(name)) = lower(btrim($2))
        ), made AS (
@@ -439,12 +458,20 @@ export class Ledger {
        )
        SELECT id FROM found UNION ALL SELECT id FROM made`,
       [raw.businessId, name],
-    );
-    await db.query(
-      `INSERT INTO app_products (business_id, source, product_key, title, app_id) VALUES ($1, $2, $3, $4, $5)
-       ON CONFLICT DO NOTHING`,
-      [raw.businessId, raw.source, product.key, product.title, app.rows[0].id],
-    );
+    )).rows[0].id as string;
+
+    if (!known) {
+      await db.query(
+        `INSERT INTO app_products (business_id, source, product_key, title, app_id) VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT DO NOTHING`,
+        [raw.businessId, raw.source, product.key, product.title, appId],
+      );
+    } else if (known.app_id !== appId) {
+      await db.query("UPDATE app_products SET app_id = $4 WHERE business_id = $1 AND source = $2 AND product_key = $3", [
+        raw.businessId, raw.source, product.key, appId,
+      ]);
+      await db.query("UPDATE apps SET archived_at = now() WHERE business_id = $1 AND id = $2 AND archived_at IS NULL", [raw.businessId, known.app_id]);
+    }
     return product.key;
   }
 
