@@ -12,7 +12,7 @@
 // Must run inside a transaction with the user's RLS context set.
 
 import type pg from "pg";
-import { pnlLedger, type DateRange, type PnlEntry, type PnlRow } from "./pnl";
+import { pnlLedger, type DateRange, type PnlEntry, type PnlRow, type PnlSection } from "./pnl";
 
 export const SHARED = "shared";
 
@@ -59,6 +59,18 @@ async function appOf(db: pg.ClientBase, businessId: string): Promise<Map<string,
     [businessId],
   );
   return new Map(rows.map((r) => [r.key as string, r.app_id as string]));
+}
+
+/**
+ * The entries behind one row of one app's column (appId, or SHARED). Together
+ * the apps' entries for a row are the profit and loss's entries for it.
+ */
+export async function appEntries(
+  db: pg.ClientBase, businessId: string, range: DateRange, appId: string, section: PnlSection, key: string,
+): Promise<PnlEntry[]> {
+  const { entries } = await pnlLedger(db, businessId, range);
+  const owner = await appOf(db, businessId);
+  return entries.filter((e) => e.section === section && e.key === key && (owner.get(`${e.source.type}:${e.source.id}`) ?? SHARED) === appId);
 }
 
 export async function appsPnl(db: pg.ClientBase, businessId: string, range: DateRange): Promise<AppsPnlReport> {

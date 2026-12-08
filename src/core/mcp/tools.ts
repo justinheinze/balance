@@ -18,6 +18,7 @@ import { minorDigits } from "../money";
 import { clientCode, redactValue, type RedactContext } from "../redact";
 import { parsePeriod, periodContext, type Period } from "../reports/period";
 import { pnlEntries, pnlReport } from "../reports/pnl";
+import { appEntries, appsPnl } from "../reports/apps";
 import { missingReceipts } from "../reports/receipts";
 import { salesTaxReport } from "../reports/sales-tax";
 import { taxLineSummary } from "../reports/tax-lines";
@@ -127,18 +128,35 @@ export const READ_TOOLS: Tool<McpCtx>[] = [
   }),
 
   tool({
+    name: "get_profit_and_loss_by_app",
+    title: "Profit and loss by app",
+    description: "Income, expenses and net for each app the business sells, plus what is shared between them, for a period. The apps add up to get_profit_and_loss. Each app has an id and each row a key for get_report_entries.",
+    input: z.object(PERIOD),
+    available: reads,
+    run: async (c, a) => {
+      const { p, currency } = await period(c, a);
+      const r = await appsPnl(db(c), c.businessId, range(p));
+      const rows = (xs: typeof r.apps[number]["income"]) => xs.map((x) => ({ ...x, key: x.categoryId ?? `name:${x.name}` }));
+      return out(c, { period: p.label, ...r, apps: r.apps.map((x) => ({ ...x, income: rows(x.income), expenses: rows(x.expenses) })) }, currency);
+    },
+  }),
+
+  tool({
     name: "get_report_entries",
     title: "Entries behind a report row",
-    description: "The individual payments, refunds, fees and expenses behind one row of get_profit_and_loss, with dates and descriptions.",
+    description: "The individual payments, refunds, fees and expenses behind one row of get_profit_and_loss, with dates and descriptions. Give app to see only one app's part of the row.",
     input: z.object({
       ...PERIOD,
       section: z.enum(["income", "expenses", "notOnPnl"]),
       key: z.string().min(1).max(200).describe("The row's key from get_profit_and_loss."),
+      app: z.string().min(1).max(40).optional().describe("An appId from get_profit_and_loss_by_app (\"shared\" for what isn't tied to one app)."),
     }),
     available: reads,
     run: async (c, a) => {
       const { p, currency } = await period(c, a);
-      const entries = await pnlEntries(db(c), c.businessId, range(p), a.section, a.key);
+      const entries = a.app && a.section !== "notOnPnl"
+        ? await appEntries(db(c), c.businessId, range(p), a.app, a.section, a.key)
+        : await pnlEntries(db(c), c.businessId, range(p), a.section, a.key);
       const shown = entries.slice(0, 200);
       return out(c, { period: p.label, count: entries.length, truncated: entries.length > shown.length, entries: shown }, currency);
     },

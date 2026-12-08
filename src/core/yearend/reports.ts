@@ -12,6 +12,7 @@ import { estimateWorksheet } from "../reports/estimates";
 import { payoutReconciliation } from "../reports/payouts";
 import { lastDay, type Period } from "../reports/period";
 import { pnlReport } from "../reports/pnl";
+import { appsPnl } from "../reports/apps";
 import { missingReceipts } from "../reports/receipts";
 import { NO_RATE, salesTaxReport } from "../reports/sales-tax";
 import { taxLineSummary } from "../reports/tax-lines";
@@ -71,6 +72,29 @@ export async function packageReports(
         : []),
     ],
   });
+
+  // Profit and loss by app, for a business that has apps.
+  const byApp = await appsPnl(db, businessId, range);
+  if (byApp.apps.length > 1) {
+    add({
+      name: "Profit and loss by app", title: "Profit and loss by app",
+      subtitle: `${through}. ${byApp.basis === "accrual" ? "Accrual" : "Cash"} basis. The columns add up to the profit and loss.`,
+      sections: [
+        ...byApp.apps.map((a) => ({
+          heading: a.name, columns: [{ label: "" }, { label: "Category" }, { label: "Amount", num: true }],
+          rows: [
+            ...a.income.map((r) => ["Income", r.name, money(r.amountMinor)]),
+            ["Total income", null, money(a.totals.incomeMinor)],
+            ...a.expenses.map((r) => ["Expense", r.name, money(r.amountMinor)]),
+            ["Total expenses", null, money(a.totals.expensesMinor)],
+          ],
+          total: ["Net profit", null, money(a.totals.netMinor)],
+        })),
+        { columns: [{ label: "" }, { label: "" }, { label: "", num: true }], rows: [], total: ["All apps and shared: net profit", null, money(byApp.totals.netMinor)] },
+      ],
+      notes: byApp.notes,
+    });
+  }
 
   // Tax category summary.
   const tl = await taxLineSummary(db, businessId, range);

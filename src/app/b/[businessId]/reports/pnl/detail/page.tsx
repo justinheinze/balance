@@ -3,6 +3,7 @@ import { DateTime } from "luxon";
 import { notFound } from "next/navigation";
 import { formatMoney } from "@/core/money";
 import { pnlEntries, type PnlSection } from "@/core/reports/pnl";
+import { appEntries, SHARED } from "@/core/reports/apps";
 import { ledger } from "@/lib/db";
 import { reportPage, type ReportSearch } from "@/lib/reports";
 import { BackLink, PageHeader, PeriodNav } from "@/components/ui";
@@ -13,20 +14,29 @@ const KINDS = { payment: "Payment", refund: "Refund", fee: "Fee", expense: "Expe
 // The entries behind one line of the profit and loss.
 export default async function PnlDetail({ params, searchParams }: {
   params: Promise<{ businessId: string }>;
-  searchParams: Promise<ReportSearch & { section?: string; row?: string; from_report?: string }>;
+  searchParams: Promise<ReportSearch & { section?: string; row?: string; from_report?: string; app?: string }>;
 }) {
   const { businessId } = await params;
   const q = await searchParams;
   if (!q.row || !q.section || !(q.section in SECTIONS)) notFound();
   const { m, ctx, period, range } = await reportPage(businessId, q);
   const section = q.section as PnlSection;
-  const entries = await ledger.tx(m.actor, (db) => pnlEntries(db, businessId, range, section, q.row!));
+  // Opened from one app's column of the by-app report: only that app's entries.
+  const appId = q.from_report === "apps" && q.app && (q.app === SHARED || /^[0-9a-f-]{36}$/.test(q.app)) ? q.app : null;
+  const { entries, appName } = await ledger.tx(m.actor, async (db) => ({
+    entries: appId ? await appEntries(db, businessId, range, appId, section, q.row!) : await pnlEntries(db, businessId, range, section, q.row!),
+    appName: !appId ? null : appId === SHARED ? "Shared, not tied to one app"
+      : ((await db.query("SELECT name FROM apps WHERE business_id = $1 AND id = $2", [businessId, appId])).rows[0]?.name as string | undefined) ?? null,
+  }));
+  if (appId && !appName) notFound();
   const money = (v: number) => formatMoney(v, ctx.currency);
   // Opened from the tax category summary: go back there.
-  const back = q.from_report === "tax-lines"
+  const back = appId
+    ? { href: `/b/${businessId}/reports/apps?${period.query}`, label: "Profit and loss by app" }
+    : q.from_report === "tax-lines"
     ? { href: `/b/${businessId}/reports/tax-lines?${period.query}`, label: "Tax category summary" }
     : { href: `/b/${businessId}/reports/pnl?${period.query}`, label: "Profit and loss" };
-  const keep = `section=${q.section}&row=${encodeURIComponent(q.row)}${q.from_report === "tax-lines" ? "&from_report=tax-lines" : ""}`;
+  const keep = `section=${q.section}&row=${encodeURIComponent(q.row)}${appId ? `&from_report=apps&app=${appId}` : q.from_report === "tax-lines" ? "&from_report=tax-lines" : ""}`;
   const total = entries.reduce((t, e) => t + e.amountMinor, 0);
   const showFull = entries.some((e) => e.fullAmountMinor !== undefined && e.fullAmountMinor !== e.amountMinor);
   const day = (d: string) => DateTime.fromISO(d).toFormat(period.kind === "month" ? "LLL d" : "LLL d, yyyy");
@@ -34,7 +44,7 @@ export default async function PnlDetail({ params, searchParams }: {
   return (
     <>
       <BackLink href={back.href}>{back.label}</BackLink>
-      <PageHeader title={entries[0]?.name ?? "No entries"} description={`${SECTIONS[section]} · ${period.label}`} />
+      <PageHeader title={entries[0]?.name ?? "No entries"} description={`${appName ? `${appName} · ` : ""}${SECTIONS[section]} · ${period.label}`} />
       <PeriodNav period={period} ctx={ctx} keep={keep} />
       <div className="card">
         <table>

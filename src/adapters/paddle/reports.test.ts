@@ -12,7 +12,9 @@ import { salesTaxReport } from "@/core/reports/sales-tax";
 import { payoutReconciliation } from "@/core/reports/payouts";
 import { loadPreparerQuestions } from "@/core/preparer";
 import { listBankLines, matchBankLine } from "@/core/reconcile";
-import { appsPnl, listApps, moveProduct, renameApp, setExpenseApp, SHARED } from "@/core/reports/apps";
+import { packageReports } from "@/core/yearend/reports";
+import { periodContext, yearPeriod } from "@/core/reports/period";
+import { appEntries, appsPnl, listApps, moveProduct, renameApp, setExpenseApp, SHARED } from "@/core/reports/apps";
 import { manualAdapter } from "@/adapters/manual";
 import { manualConnection } from "@/core/ledger";
 import entries from "@/adapters/manual/fixtures/entries.json";
@@ -126,6 +128,15 @@ describe.skipIf(!hasDb)("reports for sales a reseller made", () => {
     const oct = await ledger.tx(actor, (db) => appsPnl(db, biz.businessId, { from: "2026-10-01", to: "2026-11-01" }));
     expect(oct.totals).toEqual(pnl.totals);
     expect(oct.apps.find((a) => a.appId === sync.id)!.totals.incomeMinor).toBe(2000);
+    // Each row of an app's column opens to its own entries, and the year-end package carries the report.
+    for (const a of oct.apps) for (const section of ["income", "expenses"] as const) for (const row of a[section]) {
+      const es = await ledger.tx(actor, (db) => appEntries(db, biz.businessId, { from: "2026-10-01", to: "2026-11-01" }, a.appId, section, rowKey(row)));
+      expect(es.reduce((t, e) => t + e.amountMinor, 0)).toBe(row.amountMinor);
+    }
+    const tables = await ledger.tx(actor, async (db) =>
+      packageReports(db, biz.businessId, 2026, yearPeriod(2026, await periodContext(db, biz.businessId)), { salesTax: false, practitioners: false, deposits: true }));
+    const table = tables.find((t) => t.title === "Profit and loss by app")!;
+    expect(table.sections.map((x) => x.heading)).toEqual(expect.arrayContaining([mac.name, sync.name, "Shared, not tied to one app"]));
     // The Mac sale of 11.00 was refunded in full.
     expect(oct.apps.find((a) => a.appId === mac.id)!.totals.incomeMinor).toBe(0);
 
