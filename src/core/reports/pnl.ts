@@ -445,7 +445,24 @@ export async function monthlyPnl(db: pg.ClientBase, businessId: string, month: s
 
 /** Any period. Must run inside a transaction with the user's RLS context set. */
 export async function pnlReport(db: pg.ClientBase, businessId: string, range: DateRange): Promise<PnlReport> {
-  const { s, cats, entries, spread } = await load(db, businessId, range);
+  return build(await load(db, businessId, range), range);
+}
+
+/**
+ * Several periods from one read of the books, for comparing them side by side:
+ * the entries from the earliest start to the latest end are loaded once, and
+ * each period keeps the ones dated inside it. Each report has the same rows
+ * and totals as `pnlReport` for that period alone.
+ */
+export async function pnlSeries(db: pg.ClientBase, businessId: string, ranges: DateRange[]): Promise<PnlReport[]> {
+  if (ranges.length === 0) return [];
+  const from = ranges.reduce((a, r) => (r.from < a ? r.from : a), ranges[0]!.from);
+  const to = ranges.reduce((a, r) => (r.to > a ? r.to : a), ranges[0]!.to);
+  const loaded = await load(db, businessId, { from, to });
+  return ranges.map((r) => build({ ...loaded, entries: loaded.entries.filter((e) => e.date >= r.from && e.date < r.to) }, r));
+}
+
+function build({ s, cats, entries, spread }: Loaded, range: DateRange): PnlReport {
   const income = new Bucket();
   const expense = new Bucket();
   const memo = new Bucket();

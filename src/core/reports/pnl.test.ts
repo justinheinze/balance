@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { Ledger, manualConnection } from "@/core/ledger";
-import { monthlyPnl, pnlEntries, rowKey } from "./pnl";
+import { monthlyPnl, pnlEntries, pnlReport, pnlSeries, rowKey } from "./pnl";
 import { manualAdapter } from "@/adapters/manual";
 import entries from "@/adapters/manual/fixtures/entries.json";
 import { app, closePools, hasDb, newBusiness, owner } from "../../../tests/helpers/db";
@@ -19,6 +19,25 @@ describe.skipIf(!hasDb)("monthly P&L", () => {
     return { biz, actor, ledger };
   }
   const row = (rows: { name: string; amountMinor: number }[], name: string) => rows.find((r) => r.name === name)?.amountMinor;
+
+  it("reads several periods at once with the same rows and totals as one at a time", async () => {
+    const { biz, actor, ledger } = await seeded();
+    const ranges = [
+      { from: "2026-11-01", to: "2026-12-01" }, { from: "2026-10-01", to: "2026-11-01" },
+      { from: "2025-11-01", to: "2025-12-01" }, { from: "2026-01-01", to: "2027-01-01" }, { from: "2026-11-10", to: "2026-11-20" },
+    ];
+    await ledger.tx(actor, async (db) => {
+      const together = await pnlSeries(db, biz.businessId, ranges);
+      for (const [i, range] of ranges.entries()) {
+        const alone = await pnlReport(db, biz.businessId, range);
+        expect(together[i]!.totals, range.from).toEqual(alone.totals);
+        expect(together[i]!.income).toEqual(alone.income);
+        expect(together[i]!.expenses).toEqual(alone.expenses);
+        expect(together[i]!.notOnPnl).toEqual(alone.notOnPnl);
+      }
+      expect(await pnlSeries(db, biz.businessId, [])).toEqual([]);
+    });
+  });
 
   it("totals the fixture month with the default (placeholder) settings", async () => {
     const { biz, actor, ledger } = await seeded();

@@ -8,7 +8,7 @@ import { liabilityBalances } from "../liabilities";
 import { practitionerSummary } from "../practitioners";
 import { estimateWorksheet } from "../reports/estimates";
 import { payoutReconciliation } from "../reports/payouts";
-import { pnlReport } from "../reports/pnl";
+import { pnlReport, pnlSeries } from "../reports/pnl";
 import { missingReceipts } from "../reports/receipts";
 import { salesTaxReport } from "../reports/sales-tax";
 import { app, closePools, hasDb, newBusiness, owner } from "../../../tests/helpers/db";
@@ -188,6 +188,11 @@ describe.skipIf(!hasDb)("sample business in the database", () => {
       const pnl = await pnlReport(db, biz.businessId, year);
       expect(pnl.totals.incomeMinor).toBeGreaterThan(10_000_000);
       expect(pnl.totals.netMinor).toBeGreaterThan(0);
+      // Month by month from one read adds up to the year, and each month matches its own report.
+      const monthRanges = Array.from({ length: 12 }, (_, i) => ({ from: `2026-${String(i + 1).padStart(2, "0")}-01`, to: i === 11 ? "2027-01-01" : `2026-${String(i + 2).padStart(2, "0")}-01` }));
+      const byMonth = await pnlSeries(db, biz.businessId, monthRanges);
+      expect(byMonth.reduce((t, x) => t + x.totals.netMinor, 0)).toBe(pnl.totals.netMinor);
+      expect(byMonth[5]!.expenses).toEqual((await pnlReport(db, biz.businessId, monthRanges[5]!)).expenses);
 
       const deposits = await payoutReconciliation(db, biz.businessId, year);
       expect(deposits.sources.map((x) => x.name)).toContain("Card payments (sample)");

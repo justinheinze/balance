@@ -1,75 +1,209 @@
 import Link from "next/link";
 import { formatMoney } from "@/core/money";
-import { pnlReport, rowKey, type PnlRow, type PnlSection } from "@/core/reports/pnl";
+import { pnlSeries, type PnlReport, type PnlRow, type PnlSection } from "@/core/reports/pnl";
+import { alignRows, change, monthsFor, otherPeriod, parseCompare, trailingMonths, trendGeometry, type CompareWith } from "@/core/reports/compare";
+import type { Period } from "@/core/reports/period";
 import { TAX_QUESTIONS } from "@/core/onboarding";
 import { ledger } from "@/lib/db";
 import { reportPage, type ReportSearch } from "@/lib/reports";
 import { BackLink, PageHeader, PeriodNav, Stat } from "@/components/ui";
 
-export default async function Pnl({ params, searchParams }: { params: Promise<{ businessId: string }>; searchParams: Promise<ReportSearch> }) {
-  const { businessId } = await params;
-  const { m, ctx, period, range } = await reportPage(businessId, await searchParams);
-  const r = await ledger.tx(m.actor, (db) => pnlReport(db, businessId, range));
-  const money = (v: number) => formatMoney(v, r.currency);
-  const showFull = r.expenses.some((e) => e.fullAmountMinor !== undefined && e.fullAmountMinor !== e.amountMinor);
+const range = (p: Period) => ({ from: p.from, to: p.to });
 
-  const table = (section: PnlSection, rows: PnlRow[], total?: number, label?: string, full = false) => (
-    <table>
-      <tbody>
-        {rows.length === 0 && <tr><td className="hint">None in this period.</td></tr>}
-        {rows.map((row) => (
-          <tr key={(row.categoryId ?? "") + row.name}>
-            <td><Link href={`/b/${businessId}/reports/pnl/detail?${period.query}&section=${section}&row=${encodeURIComponent(rowKey(row))}`}>{row.name}</Link></td>
-            {full && <td className="num hint">{row.fullAmountMinor !== undefined && row.fullAmountMinor !== row.amountMinor ? `of ${money(row.fullAmountMinor)}` : ""}</td>}
-            <td className="num">{money(row.amountMinor)}</td>
-          </tr>
+export default async function Pnl({ params, searchParams }: { params: Promise<{ businessId: string }>; searchParams: Promise<ReportSearch & { compare?: string }> }) {
+  const { businessId } = await params;
+  const q = await searchParams;
+  const { m, ctx, period } = await reportPage(businessId, q);
+  const compare = parseCompare(q.compare);
+
+  // The columns after the period itself: one other period, or its months.
+  const others: Period[] = compare === "months" ? monthsFor(period) : compare ? [otherPeriod(period, ctx, compare)] : [];
+  const trend = trailingMonths(period);
+  const reports = await ledger.tx(m.actor, (db) => pnlSeries(db, businessId, [period, ...others, ...trend].map(range)));
+  const r = reports[0]!;
+  const otherReports = reports.slice(1, 1 + others.length);
+  const trendPoints = trend.map((p, i) => ({ period: p, totals: reports[1 + others.length + i]!.totals }));
+
+  const money = (v: number) => formatMoney(v, r.currency);
+  const base = `/b/${businessId}/reports/pnl`;
+  const detail = (p: Period, section: PnlSection, key: string) => `${base}/detail?${p.query}&section=${section}&row=${encodeURIComponent(key)}`;
+  const showFull = !compare && r.expenses.some((e) => e.fullAmountMinor !== undefined && e.fullAmountMinor !== e.amountMinor);
+
+  // Columns, left to right. Side by side: the earlier period, then this one, then the change.
+  // Month by month: each month, then the period's total.
+  const months = compare === "months";
+  const columns: { period: Period; report: PnlReport; label: string }[] = months
+    ? others.map((p, i) => ({ period: p, report: otherReports[i]!, label: p.label.replace(/^(\w{3})\w* (\d{4})$/, "$1 $2") }))
+    : compare
+      ? [{ period: others[0]!, report: otherReports[0]!, label: others[0]!.label }, { period, report: r, label: period.label }]
+      : [{ period, report: r, label: period.label }];
+  // A single month shown month by month has no total of its own to add: the months run before it.
+  const monthsTotal = months && others.length > 1 && others[0]!.from === period.from;
+
+  const delta = (now: number, before: number) => {
+    const c = change(now, before);
+    if (c.minor === 0) return <span className="hint">No change</span>;
+    return <>{c.minor > 0 ? "+" : "−"}{money(Math.abs(c.minor))}{c.pct !== null && <span className="hint"> {c.pct > 0 ? "+" : "−"}{Math.abs(c.pct)}%</span>}</>;
+  };
+
+  const table = (section: PnlSection, pick: (x: PnlReport) => PnlRow[], total?: (x: PnlReport) => number, label?: string) => {
+    const rows = alignRows(columns.map((c) => pick(c.report)));
+    const cells = (amounts: number[], link?: (i: number) => string) => (
+      <>
+        {amounts.map((a, i) => (
+          <td className="num" key={i}>{a === 0 && months ? <span className="hint" aria-label="Nothing">–</span> : link && a !== 0 ? <Link href={link(i)}>{money(a)}</Link> : money(a)}</td>
         ))}
-        {total !== undefined && <tr className="sum"><td colSpan={full ? 2 : 1}>{label}</td><td className="num">{money(total)}</td></tr>}
-      </tbody>
-    </table>
-  );
+        {monthsTotal && <td className="num total">{money(amounts.reduce((t, a) => t + a, 0))}</td>}
+        {compare && !months && <td className="num">{delta(amounts[1]!, amounts[0]!)}</td>}
+      </>
+    );
+    return (
+      <div className="table-wrap">
+        <table className={compare ? `compare${months ? " months" : ""}` : undefined}>
+          {compare && (
+            <thead>
+              <tr>
+                <td />
+                {columns.map((c) => <th scope="col" className="num" key={c.period.from}>{c.label}</th>)}
+                {monthsTotal && <th scope="col" className="num">Total</th>}
+                {!months && <th scope="col" className="num">Change</th>}
+              </tr>
+            </thead>
+          )}
+          <tbody>
+            {rows.length === 0 && <tr><td className="hint" colSpan={columns.length + 2}>None in {compare ? "these periods" : "this period"}.</td></tr>}
+            {rows.map((row) => {
+              const own = pick(r).find((x) => x.name === row.name && x.categoryId === row.categoryId);
+              return (
+                <tr key={row.key}>
+                  {compare
+                    ? <th scope="row">{row.name}</th>
+                    : <td><Link href={detail(period, section, row.key)}>{row.name}</Link></td>}
+                  {showFull && section === "expenses" && <td className="num hint">{own?.fullAmountMinor !== undefined && own.fullAmountMinor !== own.amountMinor ? `of ${money(own.fullAmountMinor)}` : ""}</td>}
+                  {compare ? cells(row.amounts, (i) => detail(columns[i]!.period, section, row.key)) : <td className="num">{money(row.amounts[0]!)}</td>}
+                </tr>
+              );
+            })}
+            {total && (
+              <tr className="sum">
+                {compare ? <th scope="row">{label}</th> : <td colSpan={showFull && section === "expenses" ? 2 : 1}>{label}</td>}
+                {cells(columns.map((c) => total(c.report)))}
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    );
+  };
 
   const { incomeMinor, expensesMinor, netMinor } = r.totals;
   const keptShare = incomeMinor > 0 && netMinor > 0 ? Math.round((netMinor / incomeMinor) * 100) : 0;
+  const before = compare && !months ? otherReports[0]!.totals : null;
+  const prevWord = period.kind === "custom" ? "The range before" : `Previous ${period.kind}`;
+  const choices: { key: CompareWith | null; label: string }[] = [
+    { key: null, label: "On its own" },
+    { key: "prev", label: prevWord },
+    { key: "year", label: "A year earlier" },
+    { key: "months", label: "Month by month" },
+  ];
+  const keep = compare ? `compare=${compare}` : "";
+
+  // The trend: what was kept in each of the twelve months ending with this period.
+  const W = 720, H = 120;
+  const g = trendGeometry(trendPoints, W, H);
+  const hasTrend = trendPoints.some((p) => p.totals.incomeMinor !== 0 || p.totals.expensesMinor !== 0);
+  // Best and lowest among months with anything in them; an empty month isn't a bad month.
+  const active = trendPoints.filter((p) => p.totals.incomeMinor !== 0 || p.totals.expensesMinor !== 0);
+  const best = active.reduce<(typeof active)[number] | null>((a, b) => (!a || b.totals.netMinor > a.totals.netMinor ? b : a), null);
+  const worst = active.reduce<(typeof active)[number] | null>((a, b) => (!a || b.totals.netMinor < a.totals.netMinor ? b : a), null);
 
   return (
     <>
       <BackLink href={`/b/${businessId}/reports`}>Reports</BackLink>
-      <PageHeader title="Profit and loss" description={<span className="no-print">Select any line to see the entries behind it.</span>} />
-      <h2 className="print-only">{period.label}</h2>
-      <PeriodNav period={period} ctx={ctx} />
+      <PageHeader title="Profit and loss" description={<span className="no-print">Select any {compare ? "amount" : "line"} to see the entries behind it.</span>} />
+      <h2 className="print-only">{period.label}{compare === "months" ? ", month by month" : before ? `, beside ${others[0]!.label}` : ""}</h2>
+      <PeriodNav period={period} ctx={ctx} keep={keep} />
+      <div className="compare-nav no-print">
+        <span id="compare-label" className="hint">Compare</span>
+        <nav className="period-kinds" aria-labelledby="compare-label">
+          {choices.map((c) => (
+            <Link key={c.label} href={`?${period.query}${c.key ? `&compare=${c.key}` : ""}`} aria-current={compare === c.key ? "page" : undefined}>{c.label}</Link>
+          ))}
+        </nav>
+      </div>
       <section className="kept" aria-label="Bottom line">
         <p className="today-label">{netMinor >= 0 ? "You kept" : "You spent more than came in by"}</p>
         <Stat amount={Math.abs(netMinor)} currency={r.currency} />
-        {incomeMinor > 0 && netMinor >= 0 && (
+        {before && <p className="today-sub">{delta(netMinor, before.netMinor)} against {others[0]!.label}</p>}
+        {!before && incomeMinor > 0 && netMinor >= 0 && (
           <>
             <p className="today-sub">{keptShare}% of the {money(incomeMinor)} that came in</p>
             <div className="meter" aria-hidden><i style={{ width: `${Math.min(100, keptShare)}%` }} /></div>
           </>
         )}
         <div className="tiles">
-          <div><span>Came in</span><strong className="num">{money(incomeMinor)}</strong></div>
-          <div><span>Went out</span><strong className="num">{money(expensesMinor)}</strong></div>
+          <div><span>Came in</span><strong className="num">{money(incomeMinor)}</strong>{before && <span className="num">{delta(incomeMinor, before.incomeMinor)}</span>}</div>
+          <div><span>Went out</span><strong className="num">{money(expensesMinor)}</strong>{before && <span className="num">{delta(expensesMinor, before.expensesMinor)}</span>}</div>
         </div>
       </section>
       {r.unconfirmedSettings.length > 0 && (
         <p className="notice">
           Not yet confirmed with your preparer:{" "}
-          {r.unconfirmedSettings.map((k) => TAX_QUESTIONS.find((q) => q.key === k)?.question ?? k).join(" ")}{" "}
+          {r.unconfirmedSettings.map((k) => TAX_QUESTIONS.find((x) => x.key === k)?.question ?? k).join(" ")}{" "}
           <Link href={`/b/${businessId}/settings/tax`}>Review</Link>
         </p>
       )}
       {r.notes.map((n) => <p className="hint" key={n}>{n}</p>)}
-      <section className="card"><h2>Income</h2>{table("income", r.income, r.totals.incomeMinor, "Total income")}</section>
-      <section className="card"><h2>Expenses</h2>{table("expenses", r.expenses, r.totals.expensesMinor, "Total expenses", showFull)}</section>
+      {compare === "months" && others.length === 6 && !monthsTotal && <p className="hint">The six months ending with {period.label}.</p>}
+      <section className="card"><h2>Income</h2>{table("income", (x) => x.income, (x) => x.totals.incomeMinor, "Total income")}</section>
+      <section className="card"><h2>Expenses</h2>{table("expenses", (x) => x.expenses, (x) => x.totals.expensesMinor, "Total expenses")}</section>
       <section className="card">
-        <table><tbody><tr className="sum net"><td>Net profit</td><td className="num">{money(r.totals.netMinor)}</td></tr></tbody></table>
+        <div className="table-wrap">
+          <table className={compare ? "compare" : undefined}>
+            <tbody>
+              <tr className="sum net">
+                {compare ? <th scope="row">Net profit</th> : <td>Net profit</td>}
+                {columns.map((c) => <td className="num" key={c.period.from}>{money(c.report.totals.netMinor)}</td>)}
+                {monthsTotal && <td className="num total">{money(columns.reduce((t, c) => t + c.report.totals.netMinor, 0))}</td>}
+                {before && <td className="num">{delta(netMinor, before.netMinor)}</td>}
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </section>
-      <section className="card">
-        <h2>Held, not income or expense</h2>
-        <p className="hint">{r.heldNote}</p>
-        {table("notOnPnl", r.notOnPnl)}
-      </section>
+      {!compare && (
+        <section className="card">
+          <h2>Held, not income or expense</h2>
+          <p className="hint">{r.heldNote}</p>
+          {table("notOnPnl", (x) => x.notOnPnl)}
+        </section>
+      )}
+      {hasTrend && best && worst && (
+        <section className="card trend no-print">
+          <h2>Kept each month</h2>
+          <p className="hint">
+            The twelve months ending {trend[11]!.label}. Best: {best.period.label}, {money(best.totals.netMinor)}.
+            {worst.period.from !== best.period.from && <> Lowest: {worst.period.label}, {money(worst.totals.netMinor)}.</>}
+          </p>
+          <svg className="trend-chart" viewBox={`0 0 ${W} ${H + 24}`} role="img" aria-label={`Net profit for each of the twelve months ending ${trend[11]!.label}`}>
+            <line x1="0" x2={W} y1={g.zeroY} y2={g.zeroY} className="trend-zero" />
+            {g.bars.map((b) => {
+              const current = b.point.period.from >= period.from && b.point.period.from < period.to;
+              const loss = b.point.totals.netMinor < 0;
+              return (
+                <a key={b.point.period.from} href={`?${b.point.period.query}`} aria-label={`${b.point.period.label}: ${loss ? "lost" : "kept"} ${money(Math.abs(b.point.totals.netMinor))}`}>
+                  <title>{`${b.point.period.label}: ${loss ? "−" : ""}${money(Math.abs(b.point.totals.netMinor))}`}</title>
+                  {/* The whole column is the target, so a short bar is as easy to hit as a tall one. */}
+                  <rect x={b.x - 3} y="0" width={b.width + 6} height={H + 24} className="trend-hit" />
+                  {b.height > 0 && <rect x={b.x} y={b.y} width={b.width} height={Math.max(2, b.height)} rx="3" className={`trend-bar${current ? " current" : ""}${loss ? " loss" : ""}`} />}
+                  <text x={b.x + b.width / 2} y={H + 18} textAnchor="middle" className="trend-label">{b.point.period.short.slice(0, 3)}</text>
+                </a>
+              );
+            })}
+          </svg>
+          <p className="hint"><Link href={`?${period.query}&compare=months`}>See these as a table</Link></p>
+        </section>
+      )}
     </>
   );
 }
