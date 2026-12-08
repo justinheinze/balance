@@ -33,10 +33,10 @@ const OCT: [string, string] = ["10/05/2026", "10/31/2026"];
 
 /** A fake API: October has US sales only, November has euro sales too, other months have no report. */
 const SUMMARY = [
-  "Provider\tSKU\tTitle\tProduct Type Identifier\tUnits\tParent Identifier",
-  "APPLE\tSAMPLEAPP1\tSample Notes (fake)\t1F\t10\t ",
-  "APPLE\tSAMPLEPRO\tSample Notes Pro (fake)\tIA1\t5\tSAMPLEAPP1",
-  "APPLE\tSAMPLESUB\tSample Notes Plus (fake)\tIAY\t3\tSAMPLEAPP1",
+  "Provider\tSKU\tTitle\tProduct Type Identifier\tUnits\tParent Identifier\tSubscription\tPeriod",
+  "APPLE\tSAMPLEAPP1\tSample Notes (fake)\t1F\t10\t \t \t ",
+  "APPLE\tSAMPLEPRO\tSample Notes Pro (fake)\tIA1\t5\tSAMPLEAPP1\t \t ",
+  "APPLE\tSAMPLESUB\tSample Notes Plus (fake)\tIAY\t3\tSAMPLEAPP1\tNew\t1 Year",
 ].join("\n");
 
 function fakeApi(opts: { status?: number; summary?: boolean } = {}) {
@@ -243,8 +243,12 @@ describe.skipIf(!hasDb)("App Store feed in the books", () => {
     const apple = createAppleAdapter({ fetch: fakeApi({ summary: true }).fetch, now: () => NOW });
     const r = await apple.sync(conn(), null);
     const oct = apple.normalize({ ...r.events[0]!, id: randomUUID(), businessId: biz.businessId, connectionId: null, receivedAt: NOW.toISOString() }, { ...biz, connection: conn() });
-    const pro = oct.find((x) => x.type === "payment" && x.externalId.endsWith(":SAMPLEPRO")) as { product?: unknown };
+    const pro = oct.find((x) => x.type === "payment" && x.externalId.endsWith(":SAMPLEPRO")) as { product?: unknown; lines: unknown[] };
     expect(pro.product).toEqual({ key: "SAMPLEPRO", title: "Sample Notes Pro (fake)", app: { key: "SAMPLEAPP1", title: "Sample Notes (fake)" } });
+    // A yearly subscription says how many months it pays for.
+    const plus = oct.find((x) => x.type === "payment" && x.externalId.endsWith(":SAMPLESUB")) as { lines: { termMonths?: number }[] };
+    expect(plus.lines[0]!.termMonths).toBe(12);
+    expect((pro as { lines: { termMonths?: number }[] }).lines[0]!.termMonths).toBeUndefined();
     expect(WaitingMonth.parse(r.events[1]!.payload).files.map((f) => f.name)).toEqual(["2026-11 all regions.txt", "2026-11 sales summary.txt"]);
   });
 });

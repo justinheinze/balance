@@ -90,6 +90,9 @@ export const PaymentLineDraft = z
     // Where the customer was, when the source says: a country code, with the
     // state or province where sales tax follows one ("US-TX", "CA-ON", "DE").
     taxRegion: z.string().regex(/^[A-Z]{2}(-[A-Z0-9]{1,3})?$/).optional(),
+    // How many months the line pays for, when it's more than one (a yearly
+    // subscription is 12). Accrual reports count it a month at a time.
+    termMonths: z.number().int().min(2).max(60).optional(),
     // Gift card sale lines: the card that was loaded.
     giftCardRef: externalId.optional(),
     // Package sale lines: what the client bought.

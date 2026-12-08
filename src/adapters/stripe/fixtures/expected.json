@@ -65,7 +65,8 @@
             "amountMinor": 1200,
             "quantity": 1,
             "taxable": false,
-            "taxRegion": "DE"
+            "taxRegion": "DE",
+            "termMonths": 12
           }
         ],
         "product": {

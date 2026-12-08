@@ -168,6 +168,10 @@ export async function packageReports(
         heading: "Other money held", columns: [{ label: "Category" }, { label: "In", num: true }, { label: "Out", num: true }, { label: "balance", num: true }],
         rows: bal.other.map((c) => [c.name, money(c.inMinor), money(c.outMinor), money(c.balanceMinor)]),
       },
+      ...(bal.paidAheadMinor !== 0 ? [{
+        heading: "Paid ahead by subscribers", columns: [{ label: "" }, { label: "balance", num: true }],
+        rows: [["Subscriptions paid for several months at once, not yet counted as income", money(bal.paidAheadMinor)]],
+      }] : []),
     ],
     notes: ["balance never writes off unused balances on its own. When they can count as income is a question for the preparer."],
   });

@@ -341,6 +341,11 @@ function appQuestions(channels: readonly string[]): PreparerQuestion[] {
       currentSetting: "The payouts report shows each reseller's sales before its fees next to what it paid out.",
     });
   out.push({
+    topic: "subscription_revenue",
+    question: "When a customer pays for a year's subscription at once, do we report it all when it's paid, or over the year?",
+    currentSetting: "On a cash basis it counts when the money comes in. On an accrual basis a subscription whose source gives its length counts a month at a time, and the rest is held as paid ahead.",
+  });
+  out.push({
     topic: "app_development_costs",
     question: "Are this year's app development costs (our own work, contractors, software and services) deducted now, or capitalized as research and development?",
     currentSetting: "Recorded as expenses in their categories. Nothing is capitalized on its own.",

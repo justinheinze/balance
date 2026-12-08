@@ -82,7 +82,17 @@ class StripeClient {
 const idOf = (x: unknown): string | undefined => (typeof x === "string" ? x : typeof (x as any)?.id === "string" ? (x as any).id : undefined);
 
 /** What a payment was for, from its checkout session or invoice. Amounts are in the customer's currency. */
-interface Sold { total: number; tax: number; invoice: boolean; product?: { key: string; title: string }; region?: string }
+interface Sold { total: number; tax: number; invoice: boolean; product?: { key: string; title: string }; region?: string; termMonths?: number }
+
+/** How many months an invoice's main line pays for, when it's more than one (a yearly plan is 12). */
+function termOf(lines: any[] | undefined): number | undefined {
+  if (!Array.isArray(lines) || lines.length === 0) return undefined;
+  const top = [...lines].sort((a, b) => (Number(b.amount) || 0) - (Number(a.amount) || 0))[0];
+  const [start, end] = [Number(top?.period?.start), Number(top?.period?.end)];
+  if (!(end > start)) return undefined;
+  const months = Math.round((end - start) / (30.44 * DAY));
+  return months >= 2 && months <= 60 ? months : undefined;
+}
 
 /** Where the customer was, from an address: "US-TX", "CA-ON", or just the country. */
 function regionOf(address: any): string | undefined {
@@ -133,6 +143,7 @@ async function soldByIntent(api: StripeClient, begin: number): Promise<{ sold: M
       total: inv.total, tax, invoice: true,
       product: mainProduct(inv.lines?.data, (l) => l.pricing?.price_details?.product ?? l.price?.product, names),
       region: regionOf(inv.customer_address ?? inv.customer_shipping?.address),
+      termMonths: termOf(inv.lines?.data),
     };
     for (const intent of intents) out.set(intent, sold);
   }
@@ -152,6 +163,7 @@ function movementOf(bt: any, sold?: Map<string, Sold>, splitRefund: (chargeId: s
     ...(tax > 0 ? { tax } : {}),
     ...(s?.product && src?.object === "charge" ? { product: s.product } : {}),
     ...(s?.region && src?.object === "charge" ? { region: s.region } : {}),
+    ...(s?.termMonths && src?.object === "charge" ? { termMonths: s.termMonths } : {}),
     id: bt.id, type: String(bt.type), amount: bt.amount, fee: bt.fee ?? 0, net: bt.net, currency: String(bt.currency).toUpperCase(),
     created: bt.created, sourceId: idOf(src) ?? bt.id,
     chargeId: typeof src === "object" && src?.object === "refund" ? idOf(src.charge) : undefined,

@@ -397,7 +397,7 @@ export class Ledger {
         kind: l.kind, amount_minor: l.amountMinor, quantity: l.quantity, catalog_item_id: null,
         practitioner_party_id: await this.ref(db, "parties", raw, l.practitionerRef),
         category_id: l.categoryId ?? (await this.defaultCategory(db, raw, `payment_line:${l.kind}`)),
-        taxable: l.taxable ?? null, sales_tax_rate_id: l.salesTaxRateId ?? null, tax_region: l.taxRegion ?? null,
+        taxable: l.taxable ?? null, sales_tax_rate_id: l.salesTaxRateId ?? null, tax_region: l.taxRegion ?? null, term_months: l.termMonths ?? null,
         gift_card_id: await this.ref(db, "gift_cards", raw, l.giftCardRef),
       });
       if (l.package) await this.writeClientPackage(db, raw, id, d, l);

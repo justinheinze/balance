@@ -79,7 +79,7 @@ export function normalizeStoreMonth(m: StoreMonth, label: string): CanonicalReco
   const fees: FeeDraft[] = [];
   for (const { p, s } of items) {
     if (s.gross <= 0) continue;
-    const lines: PaymentDraft["lines"] = [{ key: "sale", kind: p.kind, amountMinor: s.gross - s.tax, quantity: 1 }];
+    const lines: PaymentDraft["lines"] = [{ key: "sale", kind: p.kind, amountMinor: s.gross - s.tax, quantity: 1, ...(p.termMonths ? { termMonths: p.termMonths } : {}) }];
     if (s.tax > 0) lines.push({ key: "store_tax", kind: "store_tax", amountMinor: s.tax, quantity: 1 });
     payments.push({
       type: "payment", externalId: `${key}:sales:${p.id}`, occurredAt: at(m.periodEnd), status: "completed", soldForYou: true,

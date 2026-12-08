@@ -55,6 +55,8 @@ export const StoreMonth = z.object({
     kind: ProductKind,
     /** The app an in-app purchase or subscription belongs to, when a sales summary named it. */
     app: z.object({ id: z.string().min(1).max(120), title: z.string().min(1).max(200) }).optional(),
+    /** A subscription's length in months, when a sales summary gave it and it's more than one. */
+    termMonths: z.number().int().min(2).max(60).optional(),
     byCurrency: z.array(z.object({ currency, sales: Side, returns: Side })).min(1),
   })),
   /** Per currency: what the store owes (local), and the proceeds it paid (deposit currency). */
@@ -143,7 +145,32 @@ export function readParents(file: UploadedFile): Parents {
   return out;
 }
 
-/** A sales summary cut down to what readParents needs, small enough to keep. */
+/** "1 Year" is 12, "6 Months" is 6; a month or less, or anything else, is undefined. */
+function monthsOf(period: string): number | undefined {
+  const m = period.trim().match(/^(\d+)\s*(year|month)s?$/i);
+  if (!m) return undefined;
+  const n = Number(m[1]) * (m[2]!.toLowerCase() === "year" ? 12 : 1);
+  return n >= 2 && n <= 60 ? n : undefined;
+}
+
+/** For each subscription in a sales summary that runs longer than a month: its length in months. */
+export function readTerms(file: UploadedFile): Map<string, number> {
+  const lines = file.text.replace(/^\uFEFF/, "").split(/\r?\n/);
+  const at = lines.findIndex((l) => norm(l).includes("parentidentifier"));
+  const out = new Map<string, number>();
+  if (at < 0) return out;
+  const header = lines[at]!.split("\t").map(norm);
+  const [sku, period] = [header.indexOf("sku"), header.indexOf("period")];
+  if (sku < 0 || period < 0) return out;
+  for (const l of lines.slice(at + 1)) {
+    const r = l.split("\t");
+    const n = monthsOf(r[period] ?? "");
+    if ((r[sku] ?? "").trim() && n) out.set(r[sku]!.trim().slice(0, 120), n);
+  }
+  return out;
+}
+
+/** A sales summary cut down to what readParents and readTerms need, small enough to keep. */
 export function compactSummary(text: string): string {
   const file = { name: "summary", text };
   const lines = text.split(/\r?\n/);
@@ -157,8 +184,9 @@ export function compactSummary(text: string): string {
     if ((r[sku] ?? "").trim()) titles.set(r[sku]!.trim(), (title < 0 ? "" : r[title] ?? "").trim());
   }
   const parents = readParents(file);
-  const out = ["SKU\tTitle\tParent Identifier"];
-  for (const [id, t] of [...titles].sort()) out.push(`${id}\t${t}\t${parents.get(id)?.id ?? ""}`);
+  const terms = readTerms(file);
+  const out = ["SKU\tTitle\tParent Identifier\tPeriod"];
+  for (const [id, t] of [...titles].sort()) out.push(`${id}\t${t}\t${parents.get(id)?.id ?? ""}\t${terms.has(id) ? `${terms.get(id)} Months` : ""}`);
   return out.join("\n");
 }
 
@@ -289,6 +317,10 @@ export function buildMonth(
     for (const [id, app] of readParents(f)) {
       const p = products.get(id);
       if (p && !p.app) p.app = app;
+    }
+    for (const [id, months] of readTerms(f)) {
+      const p = products.get(id);
+      if (p && p.kind === "subscription") p.termMonths = months;
     }
   }
 
