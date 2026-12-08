@@ -12,12 +12,12 @@ import type pg from "pg";
 import { randomBytes } from "node:crypto";
 import { DateTime } from "luxon";
 import { allocate } from "./money";
+import { INVOICE_LINE_KINDS, totals, type InvoiceLineKind } from "./invoice-math";
 import type { Adapter } from "./adapter";
 import { TENDERS } from "./canonical";
 import { manualConnection, type Actor, type Ledger } from "./ledger";
 
-export const INVOICE_LINE_KINDS = ["service", "product"] as const;
-export type InvoiceLineKind = (typeof INVOICE_LINE_KINDS)[number];
+export { lineAmount, taxOn, totals, parseQuantity, formatQuantity, INVOICE_LINE_KINDS, type InvoiceLineKind } from "./invoice-math";
 
 /** A problem the person can fix, in words they can act on. */
 export class InvoiceError extends Error {}
@@ -48,36 +48,6 @@ export const STATUS_LABELS: Record<InvoiceStatus, string> = {
 };
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
-
-/** Price times quantity, to the nearest cent (half up). Integer arithmetic only. */
-export function lineAmount(quantityMilli: number, unitMinor: number): number {
-  return Number((BigInt(quantityMilli) * BigInt(unitMinor) * 2n + 1000n) / 2000n);
-}
-
-/** Sales tax on the taxable part, at a rate in thousandths of a percent (8.25% = 8250), to the nearest cent. */
-export function taxOn(taxableMinor: number, rateMilliPct: number): number {
-  return Number((BigInt(taxableMinor) * BigInt(rateMilliPct) * 2n + 100000n) / 200000n);
-}
-
-export function totals(lines: Pick<InvoiceLineInput, "quantityMilli" | "unitMinor" | "taxable">[], rateMilliPct: number | null) {
-  const amounts = lines.map((l) => lineAmount(l.quantityMilli, l.unitMinor));
-  const subtotalMinor = amounts.reduce((s, a) => s + a, 0);
-  const taxable = lines.reduce((s, l, i) => s + (l.taxable ? amounts[i]! : 0), 0);
-  const taxMinor = rateMilliPct === null ? 0 : taxOn(taxable, rateMilliPct);
-  return { amounts, subtotalMinor, taxMinor, totalMinor: subtotalMinor + taxMinor };
-}
-
-/** "1.5" or "2" as thousandths. Null when it isn't a quantity. */
-export function parseQuantity(s: string): number | null {
-  const m = /^\s*(\d{1,6})(?:\.(\d{1,3}))?\s*$/.exec(s);
-  if (!m) return null;
-  const v = Number(m[1]) * 1000 + Number((m[2] ?? "").padEnd(3, "0"));
-  return v > 0 ? v : null;
-}
-
-export function formatQuantity(milli: number): string {
-  return String(Number((milli / 1000).toFixed(3)));
-}
 
 /** An unguessable key for the client's link. */
 export function newLinkKey(): string {
@@ -585,9 +555,15 @@ export async function owedAt(db: pg.ClientBase, businessId: string, asOf: string
   return Math.max(0, Number(rows[0]?.owed ?? 0));
 }
 
-/** True when the menu should offer Invoices: onboarding said so, or the business has some already. */
-export function sendsInvoices(p: { sends_invoices?: boolean | null; business_type?: string | null; payment_channels?: string[] | null } | undefined, hasInvoices = false): boolean {
+/**
+ * True when the menu should offer Invoices: onboarding said so, or the
+ * business has some already. Not asked (or not sure): yes for kinds of work
+ * usually billed by invoice (software and client work, photography and other
+ * creative work) and for a business paid by bank transfer.
+ */
+export function sendsInvoices(p: { sends_invoices?: boolean | null; business_type?: string | null; also_does?: string[] | null; payment_channels?: string[] | null } | undefined, hasInvoices = false): boolean {
   if (hasInvoices) return true;
   if (p?.sends_invoices != null) return p.sends_invoices;
-  return p?.business_type === "software" || p?.business_type === "creative" || (p?.payment_channels ?? []).includes("transfer");
+  const kinds = [p?.business_type, ...(p?.also_does ?? [])];
+  return kinds.includes("software") || kinds.includes("creative") || (p?.payment_channels ?? []).includes("transfer");
 }

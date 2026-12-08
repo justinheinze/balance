@@ -59,6 +59,7 @@ describe("invoice arithmetic", () => {
     expect(sendsInvoices({ sends_invoices: false }, true)).toBe(true);
     expect(sendsInvoices({ sends_invoices: null, business_type: "software" })).toBe(true);
     expect(sendsInvoices({ sends_invoices: null, business_type: "creative" })).toBe(true);
+    expect(sendsInvoices({ sends_invoices: null, business_type: "hair", also_does: ["creative"] })).toBe(true);
     expect(sendsInvoices({ sends_invoices: null, business_type: "hair", payment_channels: ["card_processor"] })).toBe(false);
     expect(sendsInvoices({ sends_invoices: null, business_type: "hair", payment_channels: ["transfer"] })).toBe(true);
   });

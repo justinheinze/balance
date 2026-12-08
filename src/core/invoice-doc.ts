@@ -6,7 +6,7 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import { DateTime } from "luxon";
 import { formatMoney } from "./money";
-import { formatQuantity } from "./invoices";
+import { formatQuantity } from "./invoice-math";
 
 export interface InvoiceView {
   business: string;

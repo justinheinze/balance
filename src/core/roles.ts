@@ -26,6 +26,8 @@ const ABILITIES = {
   adjustBalances: ["owner", "bookkeeper"],
   /** Add practitioners, set how they're paid and whether a W-9 is on file, pay out tips. */
   managePayees: ["owner", "bookkeeper"],
+  /** Make, send and void invoices, and record or match what's paid on them. */
+  manageInvoices: ["owner", "bookkeeper"],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Ability = keyof typeof ABILITIES;
