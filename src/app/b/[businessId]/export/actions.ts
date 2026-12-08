@@ -2,6 +2,8 @@
 import { after } from "next/server";
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { LockError, setLock } from "@/core/books-lock";
 import { can } from "@/core/roles";
 import { requestPackage, retryPackage, sharePackage, unsharePackage } from "@/core/yearend/build";
 import { ledger } from "@/lib/db";
@@ -48,4 +50,30 @@ export async function unshareYearEnd(businessId: string, packageId: string) {
   const m = await exporter(businessId);
   await unsharePackage(ledger, m.actor, packageId);
   revalidatePath(`/b/${businessId}/export`);
+}
+
+async function changeLock(businessId: string, through: string | null) {
+  const m = await requireMembership(businessId);
+  const path = `/b/${businessId}/export`;
+  let problem: string | null = m.role === "owner" ? null : "Only an owner can lock or unlock the books.";
+  if (!problem) {
+    try {
+      await ledger.tx(m.actor, (db) => setLock(db, businessId, through));
+    } catch (e) {
+      if (!(e instanceof LockError)) throw e;
+      problem = e.message;
+    }
+  }
+  revalidatePath(`/b/${businessId}`, "layout");
+  redirect(problem ? `${path}?lockError=${encodeURIComponent(problem)}#lock` : `${path}?lock=${through ? "on" : "off"}#lock`);
+}
+
+/** Locks every entry dated on or before the chosen day. */
+export async function lockBooks(businessId: string, form: FormData) {
+  await changeLock(businessId, String(form.get("through") ?? ""));
+}
+
+/** Lets every date be changed again. */
+export async function unlockBooks(businessId: string) {
+  await changeLock(businessId, null);
 }

@@ -1,14 +1,15 @@
 import { notFound } from "next/navigation";
 import { DateTime } from "luxon";
-import { Download, RotateCw } from "lucide-react";
+import { Download, Lock, RotateCw } from "lucide-react";
 import { EXPORTS, type ExportName } from "@/core/export";
-import { currentPeriod, periodContext, yearPeriod } from "@/core/reports/period";
+import { lockedThrough, lockLabel } from "@/core/books-lock";
+import { currentPeriod, lastDay, periodContext, yearPeriod } from "@/core/reports/period";
 import { can } from "@/core/roles";
 import { listPackages } from "@/core/yearend/build";
 import { ledger } from "@/lib/db";
 import { requireMembership } from "@/lib/session";
 import { PageHeader } from "@/components/ui";
-import { buildYearEnd, retryYearEnd, shareYearEnd, unshareYearEnd } from "./actions";
+import { buildYearEnd, lockBooks, retryYearEnd, shareYearEnd, unlockBooks, unshareYearEnd } from "./actions";
 import { AutoRefresh } from "./_yearend/AutoRefresh";
 import { ShareLink } from "./_yearend/ShareLink";
 
@@ -20,11 +21,13 @@ function size(bytes: number | null) {
   return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
-export default async function Export({ params }: { params: Promise<{ businessId: string }> }) {
+export default async function Export({ params, searchParams }: { params: Promise<{ businessId: string }>; searchParams: Promise<{ lock?: string; lockError?: string }> }) {
   const { businessId } = await params;
+  const q = await searchParams;
   const m = await requireMembership(businessId);
   if (!can(m.role, "exportData")) notFound();
-  const ctx = await ledger.tx(m.actor, (db) => periodContext(db, businessId));
+  const { ctx, locked } = await ledger.tx(m.actor, async (db) => ({ ctx: await periodContext(db, businessId), locked: await lockedThrough(db, businessId) }));
+  const today = DateTime.now().setZone(ctx.timeZone);
   const packages = await listPackages(ledger, m.actor);
   const thisYear = Number(currentPeriod("year", ctx).short.replace(/^FY/, ""));
   const years = [thisYear - 1, thisYear, thisYear - 2];
@@ -93,6 +96,35 @@ export default async function Export({ params }: { params: Promise<{ businessId:
           </ul>
         )}
         <p className="hint">A share link works for 7 days without signing in. Building a new package for the same year replaces the old one and its link.</p>
+      </section>
+
+      <section className="card" id="lock">
+        <h2>Lock a finished year</h2>
+        <p className="hint">
+          Once a year has gone to your preparer, lock it so the numbers they filed can&apos;t drift. Nothing dated on or before the lock
+          date can be added or changed, by anyone or by an import, until an owner unlocks it. Receipts can still be attached.
+        </p>
+        {q.lockError && <p className="error" role="alert">{q.lockError}</p>}
+        {q.lock === "on" && locked && <p className="notice ok" role="status">Locked through {lockLabel(locked)}.</p>}
+        {q.lock === "off" && !locked && <p className="notice ok" role="status">Unlocked. Every date can be changed again.</p>}
+        {locked ? (
+          <>
+            <p><span className="badge ok"><Lock size={14} aria-hidden />Locked through {lockLabel(locked)}</span></p>
+            {m.role === "owner" && (
+              <form action={unlockBooks.bind(null, businessId)} className="inline">
+                <button type="submit" className="small">Unlock</button>
+              </form>
+            )}
+          </>
+        ) : m.role === "owner" ? (
+          <form action={lockBooks.bind(null, businessId)} className="filter-row">
+            <label htmlFor="through">Lock through</label>
+            <input id="through" name="through" type="date" required defaultValue={lastDay(yearPeriod(thisYear - 1, ctx))} max={today.minus({ days: 1 }).toISODate()!} />
+            <button type="submit">Lock</button>
+          </form>
+        ) : (
+          <p className="hint">Nothing is locked. Only an owner can lock the books.</p>
+        )}
       </section>
 
       <section className="card">

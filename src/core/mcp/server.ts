@@ -3,6 +3,7 @@
 // serverless functions with no session to keep. Offers tools and prompts.
 // https://modelcontextprotocol.io/specification
 
+import { BooksLockedError } from "../books-lock";
 import { z } from "zod";
 
 export const PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"] as const;
@@ -119,7 +120,7 @@ export async function handleRpc<Ctx>(
           structuredContent: data && typeof data === "object" && !Array.isArray(data) ? data : { result: data },
         });
       } catch (e) {
-        if (e instanceof ToolError) return ok(id, errorResult(e.message));
+        if (e instanceof ToolError || e instanceof BooksLockedError) return ok(id, errorResult(e.message));
         throw e;
       }
     }
