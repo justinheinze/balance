@@ -367,6 +367,19 @@ through a date. The database then refuses anything new or changed that is
 dated on or before it, from a person, an import, a feed or an assistant,
 until an owner unlocks it.
 
+**Recurring costs.** Expenses, Recurring costs lists what comes back on a
+schedule: paying the same vendor about the same amount at a steady gap puts
+it there, with nothing to set up. It shows what they add up to a month, when
+each is next expected, and anything worth a look: a price that changed, one
+that didn't arrive, two charges close together.
+
+**Cash forecast.** Reports, Cash forecast starts from the bank balance you
+type in, adds payouts already on their way, takes off the recurring costs
+expected over the next 30, 60 or 90 days, and keeps back sales tax collected,
+tips owed and your own tax set-aside. What is left at the lowest point is
+"safe to spend". It never guesses future sales, and the tax line is your own
+rate, not a tax calculation.
+
 Icons and launch screens are drawn by
 `node scripts/make-app-icons.mjs` (needs Playwright installed globally).
 

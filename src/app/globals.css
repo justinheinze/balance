@@ -604,6 +604,8 @@ td > .badge, td > a + .badge, td > .badge + .badge { margin-left: var(--space-2)
 
 /* A column the phone layout drops because the same figure is shown elsewhere on the page. */
 @media (max-width: 520px) { .wide-only { display: none; } }
+.phone-only { display: none; }
+@media (max-width: 520px) { .phone-only { display: inline; } .phone-only.block { display: block; } }
 
 /* ---------- Step-by-step flow (onboarding) ---------- */
 /* One question per screen in a narrow, quiet column. The page is a column as
@@ -838,3 +840,10 @@ table.compare.months td, table.compare.months thead th { padding-left: var(--spa
 .plain-list li { padding: var(--space-3) 0; border-top: 1px solid var(--line); }
 .plain-list li:first-child { border-top: 0; padding-top: 0; }
 #summaries form button { margin-top: var(--space-3); }
+
+/* Cash forecast: one row per bank account, with the balance typed beside it. */
+.balance-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3); padding: var(--space-3) 0; border-top: 1px solid var(--line); }
+.balance-row .grow { flex: 1 1 14rem; align-self: center; }
+.balance-row label { margin: 0; }
+.balance-row input { width: 9.5rem; }
+@media (max-width: 520px) { .balance-row label, .balance-row input, .balance-row button { width: 100%; } }

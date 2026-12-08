@@ -232,6 +232,13 @@
       "when": 1797820098103,
       "tag": "0032_weekly_summary",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1797906498103,
+      "tag": "0033_account_balance",
+      "breakpoints": true
     }
   ]
 }

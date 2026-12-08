@@ -37,6 +37,8 @@ export default async function Reports({ params }: { params: Promise<{ businessId
             { href: `${base}/pnl`, title: "Profit and loss", description: "Income and expenses by category, on their own or beside an earlier period." },
             { href: `${base}/week`, title: "Last week", description: "What came in, went out and was kept, against the week before." },
             ...(apps ? [{ href: `${base}/apps`, title: "Profit and loss by app", description: "What each app brought in and cost, and what's shared." }] : []),
+            { href: `${base}/forecast`, title: "Cash forecast", description: "What's safe to spend after the costs that are coming and the money held for taxes." },
+            { href: `/b/${businessId}/expenses/recurring`, title: "Recurring costs", description: "What comes back every week, month or year, what it adds up to, and anything that changed or went missing." },
             { href: `${base}/receipts`, title: "Missing receipts", description: "Expenses with no receipt attached." },
             ...(practitioners
               ? [{ href: `${base}/tips`, title: `Tips by ${terms.person}`, description: `Tips collected, paid out and still owed to each ${terms.person}.` }]
