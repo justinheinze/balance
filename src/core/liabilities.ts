@@ -86,7 +86,7 @@ export async function liabilityBalances(db: pg.ClientBase, businessId: string, a
   if (!ISO_DATE.test(asOf)) throw new Error("asOf must be YYYY-MM-DD");
   const s = await settings(db, businessId);
   const params = [businessId, asOf, s.tz];
-  const before = (col: string) => `${col} < ($2::date AT TIME ZONE $3)`;
+  const before = (col: string) => `${col} < ($2::date::timestamp AT TIME ZONE $3)`;
 
   // Gift cards, per card (null = not linked).
   const gc = await db.query(
@@ -162,7 +162,7 @@ async function packageRows(db: pg.ClientBase, businessId: string, tz: string, as
   // asOf null = everything recorded so far. The sale, its refunds and the
   // sessions' value come through app.package_value, which front desk staff
   // can read for every package (they can't read other people's payments).
-  const before = asOf ? "($2::date AT TIME ZONE $3)" : "NULL::timestamptz";
+  const before = asOf ? "($2::date::timestamp AT TIME ZONE $3)" : "NULL::timestamptz";
   const cutDate = (col: string) => (asOf ? `${col} < $2::date` : "true");
   const { rows } = await db.query(
     `SELECT cp.id, cp.kind, cp.name, cp.party_id, pa.display_name AS client, cp.sessions_total,
@@ -201,14 +201,14 @@ async function categoryBalances(db: pg.ClientBase, businessId: string, tz: strin
      ), inflow AS (
        SELECT l.category_id, sum(l.amount_minor)::bigint AS amt FROM effective_payment_lines l
         WHERE l.business_id = $1 AND l.status = 'completed' AND l.kind NOT IN ('gift_card_sale', 'package_sale')
-          AND l.occurred_at < ($2::date AT TIME ZONE $3)
+          AND l.occurred_at < ($2::date::timestamp AT TIME ZONE $3)
         GROUP BY 1
      ), refunded AS (
        SELECT l.category_id, sum(rl.amount_minor)::bigint AS amt
          FROM refund_lines rl JOIN refunds r ON r.id = rl.refund_id AND r.voided_at IS NULL
          JOIN effective_payment_lines l ON l.id = rl.payment_line_id
         WHERE r.business_id = $1 AND rl.voided_at IS NULL AND l.kind NOT IN ('gift_card_sale', 'package_sale')
-          AND r.occurred_at < ($2::date AT TIME ZONE $3)
+          AND r.occurred_at < ($2::date::timestamp AT TIME ZONE $3)
         GROUP BY 1
      ), outflow AS (
        SELECT e.category_id, sum(e.amount_minor)::bigint AS amt FROM effective_expense_lines e

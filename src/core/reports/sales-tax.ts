@@ -162,7 +162,7 @@ async function load(db: pg.ClientBase, businessId: string, range: DateRange): Pr
   // Payment lines received in the period, and refunds given in the period as
   // negative amounts against the line they reverse.
   const lines = await db.query(
-    `WITH period AS (SELECT ($2::date AT TIME ZONE $3) AS from_ts, ($4::date AT TIME ZONE $3) AS to_ts)
+    `WITH period AS (SELECT ($2::date::timestamp AT TIME ZONE $3) AS from_ts, ($4::date::timestamp AT TIME ZONE $3) AS to_ts)
      SELECT 'payment' AS source_type, l.payment_id AS source_id, l.payment_id, l.kind, l.taxable, l.sales_tax_rate_id, l.tax_region,
             l.amount_minor::bigint AS amount, to_char(l.occurred_at AT TIME ZONE $3, 'YYYY-MM-DD') AS date,
             pa.display_name AS party, l.occurred_at AS at, p.sold_for_you
@@ -202,12 +202,12 @@ async function load(db: pg.ClientBase, businessId: string, range: DateRange): Pr
     `SELECT
        coalesce((SELECT sum(l.amount_minor) FROM effective_payment_lines l
                   WHERE l.business_id = $1 AND l.kind = 'sales_tax' AND l.status = 'completed'
-                    AND l.occurred_at < ($2::date AT TIME ZONE $3)), 0)
+                    AND l.occurred_at < ($2::date::timestamp AT TIME ZONE $3)), 0)
      - coalesce((SELECT sum(rl.amount_minor) FROM refund_lines rl
                    JOIN refunds r ON r.id = rl.refund_id AND r.voided_at IS NULL
                    JOIN effective_payment_lines l ON l.id = rl.payment_line_id
                   WHERE r.business_id = $1 AND rl.voided_at IS NULL AND l.kind = 'sales_tax'
-                    AND r.occurred_at < ($2::date AT TIME ZONE $3)), 0)
+                    AND r.occurred_at < ($2::date::timestamp AT TIME ZONE $3)), 0)
      - coalesce((SELECT sum(e.amount_minor) FROM effective_expense_lines e
                   WHERE e.business_id = $1 AND e.category_id = $4 AND e.incurred_on < $2::date), 0) AS owed`,
     [businessId, range.to, tz, salesTaxCategoryId],

@@ -39,6 +39,23 @@ describe.skipIf(!hasDb)("monthly P&L", () => {
     });
   });
 
+  it("counts the evening of a period's last day in that period", async () => {
+    const { biz, actor, ledger } = await seeded();
+    const conn = manualConnection(biz.businessId);
+    // 8 pm on Nov 30 in Chicago is already Dec 1 in UTC; the business's day decides.
+    const late = { ...(entries[1] as object), entryId: "0b6f2a8e-5c1d-4f7a-9e3b-1a2c3d4e5f77", occurredAt: "2026-11-30T20:00:00-06:00" };
+    const inputs = await manualAdapter.handleWebhook!({ headers: {}, body: late, authenticatedUserId: actor.userId }, conn);
+    expect((await ledger.ingest(actor, manualAdapter, conn, inputs)).failed).toEqual([]);
+    await ledger.tx(actor, async (db) => {
+      const nov = await monthlyPnl(db, biz.businessId, "2026-11");
+      const dec = await monthlyPnl(db, biz.businessId, "2026-12");
+      expect(row(nov.income, "Massage services")).toBe(20000 + 9000);
+      expect(dec.totals.incomeMinor).toBe(0);
+      const year = await pnlReport(db, biz.businessId, { from: "2026-01-01", to: "2027-01-01" });
+      expect(year.totals.incomeMinor).toBe(nov.totals.incomeMinor);
+    });
+  });
+
   it("totals the fixture month with the default (placeholder) settings", async () => {
     const { biz, actor, ledger } = await seeded();
     const r = await ledger.tx(actor, (db) => monthlyPnl(db, biz.businessId, "2026-11"));

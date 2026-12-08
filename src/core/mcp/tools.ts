@@ -180,7 +180,7 @@ export const READ_TOOLS: Tool<McpCtx>[] = [
                 coalesce((SELECT sum(r.amount_minor) FROM refunds r WHERE r.payment_id = p.id AND r.voided_at IS NULL), 0)::bigint AS refunded
            FROM payments p JOIN businesses b ON b.id = p.business_id
           WHERE p.business_id = $1 AND p.voided_at IS NULL
-            AND p.occurred_at >= ($2::date AT TIME ZONE b.time_zone) AND p.occurred_at < ($3::date AT TIME ZONE b.time_zone)
+            AND p.occurred_at >= ($2::date::timestamp AT TIME ZONE b.time_zone) AND p.occurred_at < ($3::date::timestamp AT TIME ZONE b.time_zone)
             AND ($4::uuid[] IS NULL OR p.party_id = ANY ($4))
           ORDER BY p.occurred_at DESC LIMIT 201`,
         [c.businessId, p.from, p.to, partyIds],
