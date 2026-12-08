@@ -14,7 +14,7 @@ const KEY = "rk_test_FAKEFAKEFAKEFAKE0000";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const charge = (id: string, amount: number, fee: number, created: string, invoice: string | null = null): any => ({
   id: `txn_${id}`, object: "balance_transaction", type: "charge", amount, fee, net: amount - fee, currency: "usd", created: T(created),
-  source: { id: `ch_${id}`, object: "charge", invoice, billing_details: { email: "someone@example.test", name: "Fake Person" },
+  source: { id: `ch_${id}`, object: "charge", invoice, payment_intent: `pi_${id}`, created: T(created), billing_details: { email: "someone@example.test", name: "Fake Person" },
     payment_method_details: { card: { brand: "visa", last4: "4242" } } },
 });
 const BTS: any[] = [
@@ -25,13 +25,27 @@ const BTS: any[] = [
   { id: "txn_F1", type: "stripe_fee", amount: -200, fee: 0, net: -200, currency: "usd", created: T("2026-11-05T15:00:00Z"), source: null },
   { id: "txn_P1", type: "payout", amount: -4463, fee: 0, net: -4463, currency: "usd", created: T("2026-11-06T15:00:00Z"), source: "po_P1" },
   charge("A3", 3000, 117, "2026-11-07T15:00:00Z"),
+  { id: "txn_R2", type: "refund", amount: -1500, fee: 0, net: -1500, currency: "usd", created: T("2026-11-09T15:00:00Z"),
+    source: { id: "re_R2", object: "refund", charge: "ch_A3", payment_intent: "pi_A3" } },
 ];
+// What the charges were for. A1 and A3 went through checkout with tax added; A2 is a subscription invoice.
+const session = (id: string, total: number, tax: number, product: string, name: string): any => ({
+  id: `cs_${id}`, payment_intent: `pi_${id}`, amount_total: total, total_details: { amount_tax: tax }, customer_details: { email: "someone@example.test" },
+  line_items: { data: [{ description: name, amount_total: total, price: { product } }] },
+});
+const SESSIONS: any[] = [session("A1", 4900, 400, "prod_NOTES", "Sample Notes (fake)"), session("A3", 3000, 250, "prod_NOTES", "Sample Notes (fake)")];
+const INVOICES: any[] = [{
+  id: "in_FAKE1", total: 1200, total_taxes: [], customer_email: "someone@example.test",
+  payments: { data: [{ payment: { type: "payment_intent", payment_intent: "pi_A2" } }] },
+  lines: { data: [{ description: "1 × Plus (at $12.00 / month)", amount: 1200, pricing: { price_details: { product: "prod_PLUS" } } }] },
+}];
+const PRODUCTS: any[] = [{ id: "prod_NOTES", name: "Sample Notes (fake)" }, { id: "prod_PLUS", name: "Sample Notes Plus (fake)" }];
 const PAYOUTS: any[] = [
   { id: "po_P1", amount: 4463, currency: "usd", status: "paid", automatic: true, arrival_date: T("2026-11-08T00:00:00Z") },
 ];
 const IN_P1 = ["txn_A1", "txn_A2", "txn_R1", "txn_F1", "txn_P1"];
 
-export function fakeStripe(opts: { status?: number } = {}) {
+export function fakeStripe(opts: { status?: number; narrowKey?: boolean } = {}) {
   const calls: string[] = [];
   const f: typeof fetch = async (input, init) => {
     const url = new URL(String(input));
@@ -42,6 +56,10 @@ export function fakeStripe(opts: { status?: number } = {}) {
     const json = (v: unknown) => new Response(JSON.stringify(v), { status: 200 });
     if (url.pathname === "/v1/balance") return json({ object: "balance", available: [] });
     if (url.pathname === "/v1/payouts") return json({ data: PAYOUTS, has_more: false });
+    if (["/v1/checkout/sessions", "/v1/invoices", "/v1/products"].includes(url.pathname)) {
+      if (opts.narrowKey) return new Response("{}", { status: 403 });
+      return json({ data: url.pathname === "/v1/products" ? PRODUCTS : url.pathname === "/v1/invoices" ? INVOICES : SESSIONS, has_more: false });
+    }
     if (url.pathname === "/v1/balance_transactions") {
       const payout = url.searchParams.get("payout");
       let rows = payout ? BTS.filter((b) => IN_P1.includes(b.id)).map((b) => ({ ...b, source: typeof b.source === "object" && b.source ? b.source.id : b.source })) : BTS;
@@ -90,14 +108,43 @@ describe("Stripe feed", () => {
     const api = fakeStripe();
     const s = createStripeAdapter({ fetch: api.fetch, now: () => NOW });
     const r = await s.sync({ id: null, businessId: "b", adapterKey: "stripe", settings: { currency: "USD" }, syncCursor: null, credentials: { apiKey: KEY } }, null);
-    expect(r.events.map((e) => e.externalId)).toEqual(["charge:ch_A1", "charge:ch_A2", "refund:re_R1", "bt:txn_F1", "charge:ch_A3", "payout:po_P1"]);
+    expect(r.events.map((e) => e.externalId)).toEqual(["charge:ch_A1", "charge:ch_A2", "refund:re_R1", "bt:txn_F1", "charge:ch_A3", "refund:re_R2", "payout:po_P1"]);
     expect(JSON.stringify(r.events)).not.toMatch(/someone@|Fake Person/);
-    expect(r.nextCursor).toEqual({ since: T("2026-11-20T12:00:00Z") });
-    expect(api.calls.filter((c) => c.includes("starting_after"))).toHaveLength(2);
+    expect(r.nextCursor).toEqual({ since: T("2026-11-20T12:00:00Z"), taxFrom: T("2026-01-01T00:00:00Z") });
+    expect(api.calls.filter((c) => c.includes("starting_after"))).toHaveLength(3);
     // Next time: a week of overlap.
     api.calls.length = 0;
     await s.sync({ id: null, businessId: "b", adapterKey: "stripe", settings: { currency: "USD" }, syncCursor: r.nextCursor, credentials: { apiKey: KEY } }, r.nextCursor);
-    expect(new URLSearchParams(api.calls[0]!.split("?")[1]).get("created[gte]")).toBe(String(T("2026-11-13T12:00:00Z")));
+    const bts = api.calls.find((c) => c.startsWith("/v1/balance_transactions"))!;
+    expect(new URLSearchParams(bts.split("?")[1]).get("created[gte]")).toBe(String(T("2026-11-13T12:00:00Z")));
+  });
+
+  it("names the product and splits out sales tax when the key may read them", async () => {
+    const s = createStripeAdapter({ fetch: fakeStripe().fetch, now: () => NOW });
+    const conn = { id: null, businessId: "b", adapterKey: "stripe", settings: { currency: "USD", businessType: "software" }, syncCursor: null, credentials: { apiKey: KEY } };
+    const { events } = await s.sync(conn, null);
+    const records = (id: string) => normalizeMovement(events.find((e) => e.externalId === id)!.payload as never, "USD", "software");
+    expect(records("charge:ch_A1")[0]).toMatchObject({
+      grossMinor: 4900, product: { key: "prod_NOTES", title: "Sample Notes (fake)" },
+      lines: [{ key: "sale", kind: "digital_sale", amountMinor: 4500, taxable: true }, { key: "sales_tax", kind: "sales_tax", amountMinor: 400 }],
+    });
+    // A subscription invoice with no tax: the product's own name, not the invoice line's wording.
+    expect(records("charge:ch_A2")[0]).toMatchObject({
+      product: { key: "prod_PLUS", title: "Sample Notes Plus (fake)" }, lines: [{ key: "sale", kind: "subscription", amountMinor: 1200 }],
+    });
+    // Half of A3 refunded: half its tax goes back too.
+    expect(records("refund:re_R2")[0]).toMatchObject({
+      amountMinor: 1500, lines: [{ paymentLineKey: "sale", amountMinor: 1375 }, { paymentLineKey: "sales_tax", amountMinor: 125 }],
+    });
+  });
+
+  it("still works with a key that can't read sessions, invoices or products", async () => {
+    const s = createStripeAdapter({ fetch: fakeStripe({ narrowKey: true }).fetch, now: () => NOW });
+    const r = await s.sync({ id: null, businessId: "b", adapterKey: "stripe", settings: { currency: "USD" }, syncCursor: null, credentials: { apiKey: KEY } }, null);
+    expect(r.nextCursor).toEqual({ since: T("2026-11-20T12:00:00Z") });
+    const a1 = normalizeMovement(r.events.find((e) => e.externalId === "charge:ch_A1")!.payload as never, "USD", "software")[0];
+    expect(a1).toMatchObject({ lines: [{ key: "sale", amountMinor: 4900 }] });
+    expect(a1).not.toHaveProperty("product");
   });
 
   it("records charges as services outside app businesses, and refuses another currency", () => {
