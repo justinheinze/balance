@@ -1,0 +1,15 @@
+Description,Transaction Date,Transaction Time,Tax Type,Transaction Type,Refund Type,Product Title,Package ID,Product Type,SKU ID,Hardware,Buyer Country,Buyer State,Buyer Postcode,Buyer Currency,Amount (Buyer Currency),Currency Conversion Rate,Merchant Currency,Amount (Merchant Currency)
+GPA.0000-0000-0000-00001,"Nov 3, 2026",10:00:00 AM PST,,Charge,,Sample Notes (fake),com.example.samplenotes,Paid app,com.example.samplenotes,fakephone,US,TX,00000,USD,5.41,1.000000,USD,5.41
+GPA.0000-0000-0000-00001,"Nov 3, 2026",10:00:00 AM PST,Third-party tax,Tax,,Sample Notes (fake),com.example.samplenotes,Paid app,com.example.samplenotes,fakephone,US,TX,00000,USD,-0.42,1.000000,USD,-0.42
+GPA.0000-0000-0000-00001,"Nov 3, 2026",10:00:00 AM PST,,Google fee,,Sample Notes (fake),com.example.samplenotes,Paid app,com.example.samplenotes,fakephone,US,TX,00000,USD,-0.75,1.000000,USD,-0.75
+GPA.0000-0000-0000-00002,"Nov 9, 2026",11:00:00 AM PST,,Charge,,Pro upgrade (fake),com.example.samplenotes,One-time product,pro_upgrade,fakephone,DE,,00000,EUR,9.19,1.087000,USD,9.99
+GPA.0000-0000-0000-00002,"Nov 9, 2026",11:00:00 AM PST,,Google fee,,Pro upgrade (fake),com.example.samplenotes,One-time product,pro_upgrade,fakephone,DE,,00000,EUR,-1.38,1.087000,USD,-1.50
+GPA.0000-0000-0000-00003,"Nov 12, 2026",09:30:00 AM PST,,Charge,,Plus yearly (fake),com.example.samplenotes,Subscription,plus,fakephone,US,TX,00000,USD,21.64,1.000000,USD,21.64
+GPA.0000-0000-0000-00003,"Nov 12, 2026",09:30:00 AM PST,Third-party tax,Tax,,Plus yearly (fake),com.example.samplenotes,Subscription,plus,fakephone,US,TX,00000,USD,-1.65,1.000000,USD,-1.65
+GPA.0000-0000-0000-00003,"Nov 12, 2026",09:30:00 AM PST,,Google fee,,Plus yearly (fake),com.example.samplenotes,Subscription,plus,fakephone,US,TX,00000,USD,-3.00,1.000000,USD,-3.00
+GPA.0000-0000-0000-00001,"Nov 14, 2026",02:00:00 PM PST,,Charge refund,Full,Sample Notes (fake),com.example.samplenotes,Paid app,com.example.samplenotes,fakephone,US,TX,00000,USD,-5.41,1.000000,USD,-5.41
+GPA.0000-0000-0000-00001,"Nov 14, 2026",02:00:00 PM PST,Third-party tax,Tax,Full,Sample Notes (fake),com.example.samplenotes,Paid app,com.example.samplenotes,fakephone,US,TX,00000,USD,0.42,1.000000,USD,0.42
+GPA.0000-0000-0000-00001,"Nov 14, 2026",02:00:00 PM PST,,Google fee refund,Full,Sample Notes (fake),com.example.samplenotes,Paid app,com.example.samplenotes,fakephone,US,TX,00000,USD,0.75,1.000000,USD,0.75
+GPA.0000-0000-0000-00004,"Nov 20, 2026",04:00:00 PM PST,,Charge,,Sample Notes (fake),com.example.samplenotes,Paid app,com.example.samplenotes,fakephone,US,OR,00000,USD,4.99,1.000000,USD,4.99
+GPA.0000-0000-0000-00004,"Nov 20, 2026",04:00:00 PM PST,,Google fee,,Sample Notes (fake),com.example.samplenotes,Paid app,com.example.samplenotes,fakephone,US,OR,00000,USD,-0.75,1.000000,USD,-0.75
+Chargeback fee (fake),"Dec 1, 2026",12:00:00 AM PST,,Adjustment,,,,,,,,,,USD,-1.00,1.000000,USD,-1.00
