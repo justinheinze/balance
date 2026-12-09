@@ -432,7 +432,8 @@ button.nav-link:hover { background: var(--surface-sunk); color: var(--ink); }
 
 .go-sheet { position: fixed; inset: auto 0 0 0; margin: 0; width: 100%; max-width: 560px; margin-inline: auto; max-height: 88dvh; padding: 0; border: 0;
   border-radius: 24px 24px 0 0; background: var(--surface); color: var(--ink); overflow: hidden; }
-.go-sheet[open] { display: flex; animation: sheet-in 200ms var(--ease); }
+/* touch-action: no double-tap zoom inside the sheet. The transition is for settling back after a short swipe. */
+.go-sheet[open] { display: flex; animation: sheet-in 200ms var(--ease); transition: transform 200ms var(--ease); touch-action: manipulation; }
 /* The full sheet keeps its height while you type, so the field stays above a phone keyboard. */
 .go-sheet.full { height: 88dvh; }
 .go-sheet::backdrop { background: rgb(18 27 36 / 0.32); }
@@ -445,7 +446,9 @@ button.nav-link:hover { background: var(--surface-sunk); color: var(--ink); }
 .go-field { display: flex; align-items: center; gap: 10px; min-height: 48px; margin: 0 0 var(--space-3); padding: 0 var(--space-4);
   border-radius: var(--pill); background: var(--surface-sunk); color: var(--ink-faint); }
 .go-field:focus-within { box-shadow: 0 0 0 2px var(--focus); }
-.go-field input { flex: 1; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; outline: none; color: var(--ink); font: inherit; }
+/* 16 px, never smaller: iPhone zooms the whole page when a smaller field takes focus. */
+.go-field { font-size: 1rem; font-weight: var(--w-body); }
+.go-field input { font-size: 1rem; flex: 1; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; outline: none; color: var(--ink); font: inherit; }
 .go-field input::-webkit-search-cancel-button { display: none; }
 .go-actions { display: flex; gap: var(--space-2); margin: 0 0 var(--space-2); }
 .go-action { flex: 1; display: flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: 48px; padding: 0 var(--space-2);
