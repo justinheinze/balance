@@ -3,8 +3,8 @@ import { rememberScroll, useKeepScroll } from "./SettingSheet";
 
 /**
  * An on/off setting as one row: its name and a line on what it does, and a switch.
- * On phones, flipping it saves right away (the whole form is sent, so the other
- * settings in it go unchanged); on a computer the form's Save button saves, as before.
+ * Flipping it saves right away (the whole form is sent, so the other settings in
+ * it go unchanged).
  */
 export function SettingToggle({ name, label, hint, defaultChecked, disabled }: {
   name: string; label: string; hint?: React.ReactNode; defaultChecked: boolean; disabled?: boolean;
@@ -12,7 +12,7 @@ export function SettingToggle({ name, label, hint, defaultChecked, disabled }: {
   useKeepScroll();
   const onChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const form = e.currentTarget.form;
-    if (!form || !window.matchMedia("(max-width: 959px)").matches) return;
+    if (!form) return;
     rememberScroll();
     form.requestSubmit();
   };

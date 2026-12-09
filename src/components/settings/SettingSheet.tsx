@@ -41,11 +41,11 @@ function readValue(box: HTMLElement | null, empty: string): { text: string; unsu
 }
 
 /**
- * One setting as a row on phones: the question and its current answer, and a tap
+ * One setting as a row: the question and its current answer, and a tap
  * opens a sheet with the choices. Picking a single answer saves right away (the
  * whole form is sent, so the other answers are sent unchanged); a sheet with
  * several ticks or a typed value saves with its Done button. On a computer the
- * choices sit inline as before and the page's Save button saves them.
+ * sheet opens as a small window in the middle of the screen.
  *
  * Put it inside the page's <form>: the choices stay in that form wherever the sheet is.
  */
@@ -72,7 +72,7 @@ export function SettingSheet({ label, hint, empty = "Not set", multi = false, ch
   const close = () => { sheet.current?.close(); };
   const onChange = (e: React.FormEvent) => {
     setValue(readValue(body.current, empty));
-    if (!sheet.current?.open) return; // inline on a computer: the page's Save button saves
+    if (!sheet.current?.open) return;
     dirty.current = true;
     const t = e.target as HTMLInputElement;
     if (!multi && t.type === "radio") { close(); }

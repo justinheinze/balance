@@ -10,7 +10,7 @@ import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
 import { requireMembership } from "@/lib/session";
 import { SettingGroup, SettingSheet } from "@/components/settings/SettingSheet";
-import { OpenFoldsOnWide } from "@/components/settings/OpenFoldsOnWide";
+import { OpenFoldsForPrint } from "@/components/settings/OpenFoldsForPrint";
 import { PageHeader } from "@/components/ui";
 
 async function load(actor: { userId: string; businessId: string }) {
@@ -256,8 +256,8 @@ export default async function TaxSettings({ params, searchParams }: { params: Pr
 
       <section className="card">
         <h2>Questions for your tax preparer</h2>
-        <p className="hint q-tally">{questions.filter((q) => t.confirmed_by_preparer?.[q.topic]).length} of {questions.length} confirmed. Tap a question to confirm it or add a note.</p>
-        <OpenFoldsOnWide selector="details.q-fold" />
+        <p className="hint q-tally">{questions.filter((q) => t.confirmed_by_preparer?.[q.topic]).length} of {questions.length} confirmed. Open a question to confirm it or add a note.</p>
+        <OpenFoldsForPrint selector="details.q-fold" />
         <ol className="preparer-questions">
           {questions.map((q) => {
             const done = t.confirmed_by_preparer?.[q.topic] as string | undefined;

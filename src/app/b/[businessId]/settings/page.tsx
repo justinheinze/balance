@@ -1,22 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Bell, ChevronRight, Coins, FileText, KeyRound, Palette, Sparkles, Store, Tags, Users, type LucideIcon } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { requireMembership } from "@/lib/session";
 import { PageHeader } from "@/components/ui";
+import { FALLBACK_ICON, SETTINGS_ICONS } from "./icons";
 import { SETTINGS_GROUP_LABELS, settingsSections, type SettingsGroup } from "./sections";
 
-// One icon and tint per screen, so the list can be scanned on a phone without reading.
-const ICONS: Record<string, { icon: LucideIcon; tint: string }> = {
-  business: { icon: Store, tint: "blue" },
-  sources: { icon: Coins, tint: "green" },
-  tax: { icon: FileText, tint: "amber" },
-  categories: { icon: Tags, tint: "violet" },
-  members: { icon: Users, tint: "slate" },
-  signin: { icon: KeyRound, tint: "slate" },
-  appearance: { icon: Palette, tint: "gold" },
-  notifications: { icon: Bell, tint: "red" },
-  ai: { icon: Sparkles, tint: "blue" },
-};
 
 // The Settings hub: one entry in the side rail, every settings screen here in a few short groups.
 export default async function Settings({ params }: { params: Promise<{ businessId: string }> }) {
@@ -35,7 +24,7 @@ export default async function Settings({ params }: { params: Promise<{ businessI
           <h2 id={`sg-${g}`} className="settings-group-label">{SETTINGS_GROUP_LABELS[g]}</h2>
           <ul className="card settings-list">
             {items.map((s) => {
-              const { icon: Icon, tint } = ICONS[s.key] ?? { icon: Sparkles, tint: "slate" };
+              const { icon: Icon, tint } = SETTINGS_ICONS[s.key] ?? FALLBACK_ICON;
               return (
                 <li key={s.key}>
                   <Link href={s.href}>
