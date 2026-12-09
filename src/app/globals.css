@@ -520,7 +520,8 @@ button.nav-link:hover { background: var(--surface-sunk); color: var(--ink); }
   /* The mark, with the wordmark small beneath. */
   .rail-brand { flex-direction: column; gap: 6px; font-size: 0.8125rem; letter-spacing: -0.02em; color: var(--ink); text-decoration: none; }
   .rail-brand:hover { color: var(--ink); text-decoration: none; }
-  .rail-brand .brand-mark { height: 40px; }
+  /* 50 px puts the straight edges of both halves on whole pixels (1x and 2x), so the mark stays sharp. */
+  .rail-brand .brand-mark { height: 50px; }
   .rail-items { flex: 1; min-height: 0; width: 100%; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; align-items: center; }
   .rail-items::-webkit-scrollbar { display: none; }
   .rail-group { display: flex; flex-direction: column; align-items: center; gap: 2px; }
@@ -549,7 +550,8 @@ button.nav-link:hover { background: var(--surface-sunk); color: var(--ink); }
   .rail-pop-biz span { color: var(--ink-muted); font-size: var(--text-xs); }
   .rail-pop .theme-toggle { margin: var(--space-2) 0; }
 
-  .topbar { grid-column: 2; padding: var(--space-4) var(--space-7) 0; max-width: calc(1040px + var(--space-7) * 2); }
+  /* The top bar and the page share one column, centred in the space right of the rail. */
+  .topbar { grid-column: 2; padding: var(--space-4) var(--space-7) 0; width: 100%; max-width: calc(1040px + var(--space-7) * 2); margin-inline: auto; box-sizing: border-box; }
   .topbar .biz { min-height: 38px; }
   .topbar-tools { display: flex; align-items: center; gap: var(--space-2); margin-left: auto; }
   .topbar-tools .button.small { min-height: 38px; padding: 0 16px; }
@@ -565,7 +567,7 @@ button.nav-link:hover { background: var(--surface-sunk); color: var(--ink); }
   .go-sheet .go-grab { visibility: hidden; min-height: var(--space-5); }
   .go-sheet .go-theme { display: none; }
   .app-main { grid-column: 2; padding-bottom: var(--space-7); }
-  .app-main > main { max-width: calc(1040px + var(--space-7) * 2); padding: var(--space-5) var(--space-7) var(--space-7); margin: 0; }
+  .app-main > main { max-width: calc(1040px + var(--space-7) * 2); padding: var(--space-5) var(--space-7) var(--space-7); margin: 0 auto; }
 }
 
 @media (prefers-reduced-motion: reduce) {

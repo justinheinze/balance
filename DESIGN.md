@@ -213,7 +213,9 @@ it, a dome resting up and to the left and a bowl down and to the right, so
 the ground shows through. The tile takes the text colour: near black in
 light, white in dark. The word is set in Inter 600, tracked -0.035em; the
 mark is 1.35em tall. Size the lockup with `font-size` on `.brand`, never the
-mark. App icons and launch screens are drawn from the same paths by
+mark. In the rail the mark is 50 px, which puts the straight edges of both
+halves on whole pixels; keep rail sizes to multiples of 25 px so it stays
+sharp. App icons and launch screens are drawn from the same paths by
 `scripts/make-app-icons.mjs`; run it after any change to the mark.
 
 **Space.** `--space-1` to `--space-7`: 4, 8, 12, 16, 24, 32, 48. Panels pad 24
@@ -231,7 +233,9 @@ sheet opening. Reduced motion turns it off.
 
 ## Layout
 
-- `src/app/b/[businessId]/layout.tsx` + `AppNav.tsx` build the shell. Desktop
+- `src/app/b/[businessId]/layout.tsx` + `AppNav.tsx` build the shell. On
+  desktop the top bar and the page share one 1040 px column, centred in the
+  space right of the rail, so wide screens don't leave the page hugging the left. Desktop
   (960 px and up): an 88 px icon rail straight on the glow. Top to bottom: the
   logo tile with "balance" beneath, the daily loop (Today, Inbox,
   Payments, Expenses, Reports), after a short line only what onboarding
