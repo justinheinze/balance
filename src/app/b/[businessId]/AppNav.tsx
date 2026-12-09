@@ -7,6 +7,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { BrandMark } from "@/components/ui";
+import type { FoundEntry } from "./find-action";
 
 const ICONS: Record<string, LucideIcon> = {
   today: CalendarDays, payment: HandCoins, expense: ReceiptText, expenses: Receipt, import: Upload, deposits: PiggyBank,
@@ -18,7 +19,7 @@ export interface NavItem { key: string; href: string; label: string }
 /** A run of menu entries. The first group has no label: it is the daily loop. */
 export interface NavGroup { label?: string; items: NavItem[] }
 
-export function AppNav({ base, business, role, actions, groups, utility, sheetFoot, signOut, others = [] }: {
+export function AppNav({ base, business, role, actions, groups, utility, sheetFoot, signOut, find, others = [] }: {
   base: string; business: string; role: string;
   /** "New payment" and "New expense": buttons above the menu on desktop. */
   actions: NavItem[];
@@ -28,6 +29,8 @@ export function AppNav({ base, business, role, actions, groups, utility, sheetFo
   /** Shown at the foot of the phone sheet (the sample-business note). */
   sheetFoot?: React.ReactNode;
   signOut: () => Promise<void>;
+  /** Looks up payments and expenses by name or amount, for the phone's "Go to" field. */
+  find?: (typed: string) => Promise<FoundEntry[]>;
   /** The member's other businesses, for the switcher. */
   others?: { href: string; name: string }[];
 }) {
@@ -74,6 +77,19 @@ export function AppNav({ base, business, role, actions, groups, utility, sheetFo
   const pages = [...groups.flatMap((g) => g.items), ...utility];
   const q = query.trim().toLowerCase();
   const found = q ? pages.filter((i) => i.label.toLowerCase().includes(q)) : pages;
+  // Entries in the books that match, looked up a moment after typing stops.
+  const [entries, setEntries] = useState<{ for: string; rows: FoundEntry[] } | null>(null);
+  useEffect(() => {
+    if (!find || (q.length < 2 && !/^\$?\d/.test(q))) { setEntries(null); return; }
+    let stale = false;
+    const t = setTimeout(() => {
+      find(q).then((rows) => { if (!stale) setEntries({ for: q, rows }); }).catch(() => { if (!stale) setEntries({ for: q, rows: [] }); });
+    }, 250);
+    return () => { stale = true; clearTimeout(t); };
+  }, [q, find]);
+  const looking = Boolean(find) && q.length > 0 && (q.length >= 2 || /^\$?\d/.test(q)) && entries?.for !== q;
+  const rows = entries?.for === q ? entries.rows : [];
+  const firstHref = found[0]?.href ?? rows[0]?.href;
 
   const link = (i: NavItem, className = "nav-link", size = 20) => {
     const Icon = ICONS[i.key];
@@ -145,8 +161,8 @@ export function AppNav({ base, business, role, actions, groups, utility, sheetFo
             <label className="go-field">
               <Search size={20} aria-hidden />
               <span className="visually-hidden">Go to</span>
-              <input type="search" placeholder="Go to" value={query} onChange={(e) => setQuery(e.target.value)} autoComplete="off" autoCorrect="off" enterKeyHint="go"
-                onKeyDown={(e) => { if (e.key === "Enter" && found[0]) { e.preventDefault(); router.push(found[0].href); } }} />
+              <input type="search" placeholder={find ? "Go to, or find a name or amount" : "Go to"} value={query} onChange={(e) => setQuery(e.target.value)} autoComplete="off" autoCorrect="off" enterKeyHint="go"
+                onKeyDown={(e) => { if (e.key === "Enter" && firstHref) { e.preventDefault(); router.push(firstHref); } }} />
             </label>
           )}
           {!query && actions.length > 0 && (
@@ -165,8 +181,23 @@ export function AppNav({ base, business, role, actions, groups, utility, sheetFo
                     {i.label}<ChevronRight size={18} aria-hidden />
                   </Link>
                 ))}
-                {found.length === 0 && <p className="hint">No page by that name.</p>}
+                {found.length === 0 && rows.length === 0 && !looking && <p className="hint">{find ? "Nothing by that name or amount." : "No page by that name."}</p>}
               </div>
+              {rows.length > 0 && (
+                <div className="go-found" aria-label="In your books">
+                  <p className="day-head"><span>In your books</span></p>
+                  {rows.map((r) => (
+                    <Link key={r.key} href={r.href} className="day-row">
+                      <span className="day-main">
+                        <span className="day-title">{r.title}</span>
+                        <span className="day-sub"><span className="day-sub-text">{r.sub}</span>{r.flag && <span className="badge warn">{r.flag}</span>}</span>
+                      </span>
+                      <span className="day-right">{r.amount}</span>
+                    </Link>
+                  ))}
+                </div>
+              )}
+              {looking && found.length === 0 && <p className="hint go-looking" role="status">Looking…</p>}
               {!query && (
                 <div className="go-foot">
                   {others.map((o) => <Link key={o.href} href={o.href} className="go-row quiet">Switch to {o.name}<ChevronRight size={18} aria-hidden /></Link>)}
