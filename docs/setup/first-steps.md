@@ -98,8 +98,9 @@ any other app. Open it in a browser, then:
 - **Chrome or Edge on a computer:** the install button at the right end of
   the address bar.
 
-On an installed app, the sign-in email's short code is easier than its link:
-type the code into the app. Once installed, balance can also save a payment
+On an installed app, a passkey is the easiest way in: add one under
+**Settings**, **Sign-in and passkeys**, then use Face ID or Touch ID. The
+sign-in email's short code works too: type the code into the app. Once installed, balance can also save a payment
 or expense when you're offline and send it when you're back, and send
 notifications (Settings, Notifications).
 

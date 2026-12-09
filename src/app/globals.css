@@ -522,6 +522,13 @@ main.signin h1 { margin-bottom: var(--space-1); }
 main.signin .hint { margin-bottom: var(--space-5); }
 main.signin form.card label { margin-top: 0; }
 main.signin button.primary { width: 100%; margin-top: var(--space-3); }
+main.signin .methods { display: grid; gap: var(--space-3); margin-bottom: var(--space-4); }
+main.signin .methods form { margin: 0; }
+main.signin button.signin-method { width: 100%; display: inline-flex; border: 1px solid var(--line-strong); align-items: center; justify-content: center; gap: 10px;
+  background: var(--surface); border-color: var(--line-strong); color: var(--ink); }
+main.signin button.signin-method:hover { background: var(--surface-sunk); color: var(--ink); }
+main.signin .or { display: flex; align-items: center; gap: var(--space-3); color: var(--ink-muted); font-size: 0.875rem; margin: var(--space-2) 0 var(--space-4); }
+main.signin .or::before, main.signin .or::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
 
 /* ---------- Item rows and disclosures ---------- */
 /* A row in a panel's list: line items, categories. */

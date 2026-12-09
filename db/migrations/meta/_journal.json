@@ -260,6 +260,13 @@
       "when": 1798165698103,
       "tag": "0036_kinds_of_work",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1798252098103,
+      "tag": "0037_sign_in_methods",
+      "breakpoints": true
     }
   ]
 }
