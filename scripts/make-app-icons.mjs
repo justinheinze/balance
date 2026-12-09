@@ -1,6 +1,6 @@
-// `node scripts/make-app-icons.mjs` draws the installed-app icons and the
-// iPhone launch screens into public/app/ from the three-stones mark, using
-// the Playwright browser. Run it again after changing the mark or the colors;
+// `node scripts/make-app-icons.mjs` draws the installed-app icons, the Apple
+// touch icon and the iPhone launch screens from the balance mark, using the
+// Playwright browser. Run it again after changing the mark or the colors;
 // the PNGs it writes are committed, so a normal build never needs it.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -11,22 +11,28 @@ const { chromium } = createRequire(import.meta.url)("playwright");
 const OUT = "public/app";
 mkdirSync(`${OUT}/splash`, { recursive: true });
 
-// The same path as BrandMark in src/components/ui.tsx and src/app/icon.svg.
-const STONES =
-  "M11.00 47.00a21.00 8.80 0 1 0 42.00 0a21.00 8.80 0 1 0 -42.00 0ZM14.20 46.02a18.20 6.28 0 1 0 36.40 0a18.20 6.28 0 1 0 -36.40 0ZM15.60 31.20a15.20 7.00 0 1 0 30.40 0a15.20 7.00 0 1 0 -30.40 0ZM18.60 30.29a12.60 4.66 0 1 0 25.20 0a12.60 4.66 0 1 0 -25.20 0ZM23.20 18.40a10.00 5.40 0 1 0 20.00 0a10.00 5.40 0 1 0 -20.00 0ZM25.90 17.59a7.70 3.33 0 1 0 15.40 0a7.70 3.33 0 1 0 -15.40 0Z";
+// The same shapes as BrandMark in src/components/ui.tsx and src/app/icon.svg, on a 100 x 100 tile:
+// the tile, and the two half circles cut out of it.
+const TILE = "M23 0H77A23 23 0 0 1 100 23V77A23 23 0 0 1 77 100H23A23 23 0 0 1 0 77V23A23 23 0 0 1 23 0Z";
+const HALVES = "M15.84 48.04A28 28 0 0 1 71.84 48.04ZM28.16 51.96A28 28 0 0 0 84.16 51.96Z";
+/** The tile with the halves as holes. */
 const mark = (color, size) =>
-  `<svg viewBox="10.5 12.5 43 43.8" width="${size}" height="${size}" fill="${color}"><path fill-rule="evenodd" d="${STONES}"/></svg>`;
+  `<svg viewBox="0 0 100 100" width="${size}" height="${size}" fill="${color}" style="display:block"><path fill-rule="evenodd" d="${TILE}${HALVES}"/></svg>`;
+/** The halves alone, for icons whose square is the tile. */
+const halves = (color, size) =>
+  `<svg viewBox="0 0 100 100" width="${size}" height="${size}" fill="${color}" style="display:block"><path d="${HALVES}"/></svg>`;
 
-// Harbor palette (globals.css): accent and canvas, light and dark.
-const ACCENT = "#2b5f8e";
-const LIGHT = { ground: "#fbfcfd", ink: "#1b2a38", mark: "#2b5f8e" };
-const DARK = { ground: "#10171f", ink: "#e8edf2", mark: "#7fb0dc" };
+// The logo's own ink and paper, and the app's ground in light and dark (globals.css).
+const INK = "#0b0d12";
+const PAPER = "#ffffff";
+const LIGHT = { ground: "#f3f6f9", ink: "#121c26" };
+const DARK = { ground: "#0a0f15", ink: "#eef2f6" };
 
-const font = readFileSync("src/app/fonts/NunitoSans-latin.woff2").toString("base64");
+const font = readFileSync("src/app/fonts/Inter-latin.woff2").toString("base64");
 const page0 = (body, w, h) => `<!doctype html><html><head><style>
-  @font-face { font-family: "Nunito Sans"; src: url(data:font/woff2;base64,${font}) format("woff2"); font-weight: 200 1000; }
+  @font-face { font-family: "Inter"; src: url(data:font/woff2;base64,${font}) format("woff2"); font-weight: 100 900; }
   html, body { margin: 0; width: ${w}px; height: ${h}px; overflow: hidden; }
-  body { display: grid; place-items: center; font-family: "Nunito Sans", sans-serif; }
+  body { display: grid; place-items: center; font-family: "Inter", sans-serif; }
 </style></head><body>${body}</body></html>`;
 
 const browser = await chromium.launch();
@@ -38,15 +44,16 @@ const shot = async (file, w, h, body, scale = 1) => {
   await page.close();
 };
 
-// "any" icons: the rounded square from icon.svg, stones at the same size as apple-icon.png.
+// "any" icons: the white tile with the halves cut out in ink, corners clear.
 for (const size of [192, 512]) {
   await shot(`icon-${size}.png`, size, size,
-    `<div style="width:${size}px;height:${size}px;border-radius:${size * 0.22}px;background:${ACCENT};display:grid;place-items:center">${mark("#fff", size * 0.56)}</div>`);
+    `<div style="width:${size}px;height:${size}px;border-radius:${size * 0.23}px;background:${PAPER}">${halves(INK, size)}</div>`);
 }
-// Maskable: full bleed, stones inside the 80% safe circle.
-await shot("maskable-512.png", 512, 512, `<div style="width:512px;height:512px;background:${ACCENT};display:grid;place-items:center">${mark("#fff", 250)}</div>`);
+// Maskable and the Apple touch icon: the square is the tile (the device rounds it), so only the halves are drawn.
+await shot("maskable-512.png", 512, 512, `<div style="width:512px;height:512px;background:${PAPER}">${halves(INK, 512)}</div>`);
+await shot("../../src/app/apple-icon.png", 180, 180, `<div style="width:180px;height:180px;background:${PAPER}">${halves(INK, 180)}</div>`);
 // Android's themed (monochrome) icon: the shape only.
-await shot("monochrome-512.png", 512, 512, `<div style="display:grid;place-items:center">${mark("#000", 250)}</div>`);
+await shot("monochrome-512.png", 512, 512, `<div>${halves("#000", 512)}</div>`);
 
 // iPhone launch screens, portrait: CSS width x height at the device's pixel ratio.
 const SPLASH = [
@@ -57,8 +64,8 @@ for (const [w, h, r] of SPLASH) {
   for (const [name, c] of [["light", LIGHT], ["dark", DARK]]) {
     await shot(`splash/${w}x${h}@${r}-${name}.png`, w, h,
       `<div style="background:${c.ground};width:${w}px;height:${h}px;display:grid;place-items:center">
-        <div style="display:flex;align-items:baseline;gap:.3em;color:${c.ink};font-size:34px;font-weight:500;letter-spacing:.01em;line-height:1">
-          <span style="display:block;height:1.25em;margin-bottom:-.1em">${mark(c.mark, 42)}</span>balance</div></div>`, r);
+        <div style="display:flex;align-items:center;gap:.31em;color:${c.ink};font-size:32px;font-weight:600;letter-spacing:-.035em;line-height:1">
+          ${mark(c.ink, 43)}balance</div></div>`, r);
   }
 }
 await browser.close();

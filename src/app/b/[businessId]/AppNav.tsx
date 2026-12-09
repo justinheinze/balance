@@ -148,7 +148,7 @@ export function AppNav({ base, business, role, actions, groups, utility, sheetFo
 
       <nav className="rail" aria-label="Main">
         <Link href={groups[0]?.items[0]?.href ?? base} className="rail-brand brand" aria-label="balance">
-          <span className="rail-mark"><BrandMark /></span>balance
+          <BrandMark />balance
         </Link>
         <div className="rail-items">
           {groups.map((g, n) => (

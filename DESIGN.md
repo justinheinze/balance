@@ -207,10 +207,14 @@ tracked -0.01em, titles and the big number -0.02em. Running text stops at 60ch. 
 stay at 16 px so phones don't zoom; from 960 px up, tables and lists drop to
 15 px. Amounts use tabular figures, right-aligned.
 
-**Logo.** `<BrandMark />` (three outlined stones) followed by the word
-"balance", always lowercase, inside `.brand`. The word is set in Quicksand 500
-(self-hosted, OFL) and only there; the mark is 1.25em tall and the word is
-centred on it. Size the lockup with `font-size` on `.brand`, never the mark.
+**Logo.** `<BrandMark />` followed by the word "balance", always lowercase,
+inside `.brand`. The mark is a rounded tile with two half circles cut out of
+it, a dome resting up and to the left and a bowl down and to the right, so
+the ground shows through. The tile takes the text colour: near black in
+light, white in dark. The word is set in Inter 600, tracked -0.035em; the
+mark is 1.35em tall. Size the lockup with `font-size` on `.brand`, never the
+mark. App icons and launch screens are drawn from the same paths by
+`scripts/make-app-icons.mjs`; run it after any change to the mark.
 
 **Space.** `--space-1` to `--space-7`: 4, 8, 12, 16, 24, 32, 48. Panels pad 24
 (16 on phones). 32 between blocks on a page, 48 before a new group, 8 to 12
@@ -229,7 +233,7 @@ sheet opening. Reduced motion turns it off.
 
 - `src/app/b/[businessId]/layout.tsx` + `AppNav.tsx` build the shell. Desktop
   (960 px and up): an 88 px icon rail straight on the glow. Top to bottom: the
-  stones on a dark tile with "balance" beneath, the daily loop (Today, Inbox,
+  logo tile with "balance" beneath, the daily loop (Today, Inbox,
   Payments, Expenses, Reports), after a short line only what onboarding
   turned on (Invoices, Practitioners, Packages, Gift cards, Deposits, Bank…),
   and at the foot Settings and "More". Each entry is an icon in a pill with

@@ -123,14 +123,6 @@
   font-display: swap;
 }
 
-/* The wordmark only: rounded letters that echo the oval stones (OFL, see fonts/OFL-Quicksand.txt). */
-@font-face {
-  font-family: "Quicksand";
-  src: url("./fonts/Quicksand-latin.woff2") format("woff2");
-  font-weight: 300 700;
-  font-display: swap;
-}
-
 /* ---------- Base ---------- */
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; scrollbar-color: var(--line-strong) transparent; background: var(--ground); }
@@ -436,10 +428,10 @@ td a:hover { text-decoration: underline; }
 .topbar-tools { display: none; }
 
 .rail { display: none; }
-/* Lockup: the mark scales with the wordmark (sized in em) and the word
-   sits centred on the stones, so the two read as one logo. */
-.brand { display: flex; align-items: center; gap: 0.3em; font-family: "Quicksand", var(--font); font-weight: 500; font-size: var(--text-lg); letter-spacing: 0.01em; line-height: 1; }
-.brand-mark { display: block; height: 1.25em; width: auto; flex: none; color: var(--accent); }
+/* Lockup: the tile is 1.35 times the word's size and the word sits centred on it,
+   so the two read as one logo. Size the lockup with font-size. */
+.brand { display: flex; align-items: center; gap: 0.31em; font-family: var(--font); font-weight: 600; font-size: var(--text-lg); letter-spacing: -0.035em; line-height: 1; color: var(--ink); }
+.brand-mark { display: block; height: 1.35em; width: auto; flex: none; color: inherit; }
 
 /* Menu rows: the "More" list on the rail. */
 .nav-link { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0 10px; border-radius: var(--radius-sm);
@@ -525,11 +517,10 @@ button.nav-link:hover { background: var(--surface-sunk); color: var(--ink); }
   .gobar { display: none !important; }
   .rail { grid-row: 1 / -1; display: flex; flex-direction: column; align-items: center; gap: var(--space-4);
     position: sticky; top: 0; height: 100dvh; padding: var(--space-4) 0 var(--space-3); }
-  /* The stones on a dark tile, the wordmark small beneath. */
-  .rail-brand { flex-direction: column; gap: 6px; font-size: 0.8125rem; color: var(--ink); text-decoration: none; }
+  /* The mark, with the wordmark small beneath. */
+  .rail-brand { flex-direction: column; gap: 6px; font-size: 0.8125rem; letter-spacing: -0.02em; color: var(--ink); text-decoration: none; }
   .rail-brand:hover { color: var(--ink); text-decoration: none; }
-  .rail-mark { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--ink); color: var(--ground); }
-  .rail-mark .brand-mark { height: 24px; color: inherit; }
+  .rail-brand .brand-mark { height: 40px; }
   .rail-items { flex: 1; min-height: 0; width: 100%; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; align-items: center; }
   .rail-items::-webkit-scrollbar { display: none; }
   .rail-group { display: flex; flex-direction: column; align-items: center; gap: 2px; }
