@@ -16,6 +16,8 @@ import {
 import { whyUnavailable } from "@/core/assistance";
 import { linesWaitingForSuggestions } from "@/core/category-suggestions";
 import { aiDeps } from "@/lib/assistance";
+import { ANSWER_ORDER, questionFor } from "@/core/needs-you";
+import { InboxDeck } from "./InboxDeck";
 
 const DONE: Record<string, string> = {
   expense: "Expense added and matched to its bank line.",
@@ -80,7 +82,8 @@ export default async function Inbox({ params, searchParams }: {
     </form>
   );
 
-  const body = (i: InboxItem) => {
+  // `at` keeps field ids apart: the desktop list and the phone deck each render every form.
+  const body = (i: InboxItem, at: "list" | "deck" = "list") => {
     switch (i.kind) {
       case "connection_problem":
         return <Link className="button small primary" href={`${base}/settings/sources`}><PlugZap size={16} aria-hidden />Open money sources</Link>;
@@ -100,9 +103,9 @@ export default async function Inbox({ params, searchParams }: {
       case "match_suggestion":
         return (
           <div className="item-actions">
-            <span className="hint"><Link2 size={14} aria-hidden /> {i.target.label}</span>
-            {act && <form action={confirmSuggestedMatch.bind(null, businessId, i.id, i.target.type, i.target.id, "inbox")}><button className="small primary" type="submit"><Check size={16} aria-hidden />Confirm</button></form>}
-            <Link className="button small" href={`${base}/bank?month=${i.when.slice(0, 7)}`}>Not this</Link>
+            {at === "list" && <span className="hint"><Link2 size={14} aria-hidden /> {i.target.label}</span>}
+            {act && <form action={confirmSuggestedMatch.bind(null, businessId, i.id, i.target.type, i.target.id, "inbox")}><button className="small primary" type="submit">{at === "deck" ? "Yes, same one" : <><Check size={16} aria-hidden />Confirm</>}</button></form>}
+            <Link className="button small" href={`${base}/bank?month=${i.when.slice(0, 7)}`}>{at === "deck" ? "No" : "Not this"}</Link>
           </div>
         );
       case "money_out":
@@ -113,8 +116,8 @@ export default async function Inbox({ params, searchParams }: {
               key={i.suggestion?.categoryId ?? i.aiSuggestion?.categoryId ?? "none"}>
               <div className="row">
                 <div>
-                  <label htmlFor={`cat-${i.id}`}>Category</label>
-                  <select id={`cat-${i.id}`} name="categoryId" required defaultValue={i.suggestion?.categoryId ?? i.aiSuggestion?.categoryId ?? ""}>
+                  <label htmlFor={`${at}-cat-${i.id}`}>Category</label>
+                  <select id={`${at}-cat-${i.id}`} name="categoryId" required defaultValue={i.suggestion?.categoryId ?? i.aiSuggestion?.categoryId ?? ""}>
                     <option value="" disabled>Choose…</option>
                     {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                   </select>
@@ -124,8 +127,8 @@ export default async function Inbox({ params, searchParams }: {
                   )}
                 </div>
                 <div>
-                  <label htmlFor={`vendor-${i.id}`}>Vendor</label>
-                  <input id={`vendor-${i.id}`} name="vendorName" defaultValue={i.vendorName} maxLength={120} />
+                  <label htmlFor={`${at}-vendor-${i.id}`}>Vendor</label>
+                  <input id={`${at}-vendor-${i.id}`} name="vendorName" defaultValue={i.vendorName} maxLength={120} />
                   {i.suggestion?.vendorPartyId && <input type="hidden" name="vendorPartyId" value={i.suggestion.vendorPartyId} />}
                 </div>
               </div>
@@ -158,6 +161,18 @@ export default async function Inbox({ params, searchParams }: {
   const icon = (i: InboxItem) =>
     i.kind === "money_out" ? <ArrowUpRight size={18} aria-hidden /> : i.kind === "money_in" ? <ArrowDownLeft size={18} aria-hidden /> : <CircleAlert size={18} aria-hidden />;
 
+  // Phones and tablets: every item in answering order, each put as a question with its own form.
+  const deck = ANSWER_ORDER.flatMap((k) => inbox.items.filter((i) => i.kind === k)).map((i) => ({
+    key: `${i.kind}:${i.id}`,
+    node: (
+      <article className="deck-card">
+        <h2 className="say">{questionFor(i, (v) => money(Math.abs(v)))}</h2>
+        <p className="hint">{"when" in i && `${day(i.when)}, `}{i.detail}</p>
+        {body(i, "deck")}
+      </article>
+    ),
+  }));
+
   const emailed = can(m.role, "viewReports") ? await ledger.tx(m.actor, (db) => waitingCount(db, businessId)) : 0;
   return (
     <>
@@ -169,7 +184,7 @@ export default async function Inbox({ params, searchParams }: {
         title="Inbox"
         description="Everything that needs a person: matches to confirm, spending to sort, and anything a source couldn't add."
         actions={act && matchCount > 1 && (
-          <form action={confirmAllMatches.bind(null, businessId)}><button className="primary" type="submit"><CheckCheck size={18} aria-hidden />Confirm all {matchCount} matches</button></form>
+          <form action={confirmAllMatches.bind(null, businessId)}><button className="primary inbox-all" type="submit"><CheckCheck size={18} aria-hidden />Confirm all {matchCount} matches</button></form>
         )}
       />
       {emailed > 0 && (
@@ -178,11 +193,12 @@ export default async function Inbox({ params, searchParams }: {
       {inbox.items.length === 0 && emailed === 0 && (
         <section className="card"><p className="empty"><Check size={20} aria-hidden /> Nothing needs you right now.</p></section>
       )}
+      <InboxDeck items={deck} />
       {GROUPS.map((g) => {
         const items = inbox.items.filter((i) => g.kinds.includes(i.kind));
         if (items.length === 0) return null;
         return (
-          <section className="card inbox-group" key={g.title}>
+          <section className="card inbox-group wide-shell-only" key={g.title}>
             <h2>{g.title} <span className="badge">{items.length}</span></h2>
             {g.kinds.includes("money_out") && canSuggest > 0 && (
               <form action={suggestCategoriesAction.bind(null, businessId)} className="item-actions">
@@ -211,7 +227,21 @@ export default async function Inbox({ params, searchParams }: {
         );
       })}
       {dismissed.length > 0 && (
-        <section className="card">
+        <details className="deck-aside phone-shell-only">
+          <summary>Recently set aside ({dismissed.length})</summary>
+          {dismissed.map((d) => (
+            <div className="day-row" key={d.id}>
+              <span className="day-main">
+                <span className="day-title">{d.label}</span>
+                <span className="day-sub"><span className="day-sub-text">{day(d.day)}, {DISMISS_REASONS[d.reason]}{d.amountMinor !== null && `, ${money(d.amountMinor)}`}</span></span>
+              </span>
+              {act && <form action={undoSetAside.bind(null, businessId, d.id)}><button className="link" type="submit">Undo</button></form>}
+            </div>
+          ))}
+        </details>
+      )}
+      {dismissed.length > 0 && (
+        <section className="card wide-shell-only">
           <h2>Recently set aside</h2>
           <table>
             <tbody>
