@@ -13,6 +13,7 @@ export function settingsSections(base: string, role: Role): SettingsSection[] {
       { key: "categories", href: `${s}/categories`, title: "Categories", description: "Income and expense categories, and the tax line each one goes to." },
     ] : []),
     ...(can(role, "manageMembers") ? [{ key: "members", href: `${s}/members`, title: "Members", description: "Who can sign in to this business and what each person can do." }] : []),
+    { key: "signin", href: `${s}/signin`, title: "Sign-in and passkeys", description: "Sign in with Face ID, Touch ID or Windows Hello instead of waiting for an email." },
     { key: "notifications", href: `${s}/notifications`, title: "Notifications", description: "A note on your phone or computer when the Inbox has something new or a year-end package is ready." },
     ...(can(role, "viewAssistance") || can(role, "connectAssistants") ? [{ key: "ai", href: `${s}/ai`, title: "AI (optional)", description: "Helpers, your own AI keys, and connecting an AI assistant. All of it is off unless you turn it on." }] : []),
   ];

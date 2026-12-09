@@ -1,22 +1,37 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
 import NextAuth from "next-auth";
+import Credentials from "next-auth/providers/credentials";
+import Google from "next-auth/providers/google";
 import Resend from "next-auth/providers/resend";
+import type { Provider } from "next-auth/providers";
 import type { Adapter, AdapterUser, VerificationToken } from "next-auth/adapters";
 import { pool } from "./db";
+import { verifyPasskeySignIn } from "./passkeys";
 import { allowedToSignIn } from "./signup";
+import { signInMethods } from "./signin-methods";
 
-// Email magic links through Resend. Users and one-time tokens live in the
-// `auth` schema; sessions are signed JWT cookies, so there is no session table.
-// Env: AUTH_SECRET, AUTH_RESEND_KEY, AUTH_EMAIL_FROM, and SIGNUP /
-// SIGNUP_ALLOWED_EMAILS for who may create an account.
+// Three ways to sign in, each optional, chosen by whoever hosts this copy:
 //
-// Without an email key, the sign-in link is printed in the server's log
-// instead of being emailed: always under `pnpm dev`, and in a production build
-// only when SIGNIN_LINK_IN_LOGS is "on" (the Docker setup, where you read it
-// with `docker compose logs app`). Anyone who can read the log can sign in.
-const linksInLogs = ["on", "true", "1", "yes"].includes((process.env.SIGNIN_LINK_IN_LOGS ?? "").trim().toLowerCase());
-const printLinkLocally = !process.env.AUTH_RESEND_KEY && (process.env.NODE_ENV !== "production" || linksInLogs);
+//   Google      on when AUTH_GOOGLE_ID and AUTH_GOOGLE_SECRET are set (free,
+//               from Google Cloud Console; see docs/setup).
+//   Email link  on when AUTH_RESEND_KEY is set: a link and a short code,
+//               emailed through Resend.
+//   Passkey     always on: someone adds one after their first sign-in, then
+//               uses Face ID, Touch ID or Windows Hello (src/lib/passkeys.ts).
+//
+// With neither Google nor an email key, the email link is printed in the
+// server's log instead of being emailed: always under `pnpm dev`, and in a
+// production build only when SIGNIN_LINK_IN_LOGS is "on" (the Docker setup,
+// where you read it with `docker compose logs app`). Anyone who can read the
+// log can sign in. See src/lib/signin-methods.ts.
+//
+// Whichever way someone signs in, who may get in is decided by their email
+// address (SIGNUP / SIGNUP_ALLOWED_EMAILS, src/core/signup.ts). Users, linked
+// Google accounts, passkeys and one-time tokens live in the `auth` schema;
+// sessions are signed JWT cookies, so there is no session table.
+const methods = signInMethods();
+const printLinkLocally = methods.emailInLogs;
 
 // Every sign-in email carries a link and the same token as a short code. An
 // app installed on an iPhone or Mac keeps its own sign-in, apart from Safari,
@@ -63,8 +78,13 @@ const adapter: Adapter = {
     const { rows } = await pool.query("SELECT * FROM auth.users WHERE email = $1", [email]);
     return rows[0] ? toUser(rows[0]) : null;
   },
-  async getUserByAccount() {
-    return null; // email sign-in only
+  async getUserByAccount({ provider, providerAccountId }) {
+    const { rows } = await pool.query(
+      `SELECT u.* FROM auth.accounts a JOIN auth.users u ON u.id = a.user_id
+        WHERE a.provider = $1 AND a.provider_account_id = $2`,
+      [provider, providerAccountId],
+    );
+    return rows[0] ? toUser(rows[0]) : null;
   },
   async updateUser(u) {
     const { rows } = await pool.query(
@@ -74,7 +94,13 @@ const adapter: Adapter = {
     );
     return toUser(rows[0]);
   },
-  async linkAccount() {
+  // Only which Google account it is. Google's tokens aren't kept: balance
+  // never calls Google on anyone's behalf.
+  async linkAccount(a) {
+    await pool.query(
+      "INSERT INTO auth.accounts (provider, provider_account_id, user_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING",
+      [a.provider, a.providerAccountId, a.userId],
+    );
     return undefined;
   },
   async createVerificationToken(t: VerificationToken) {
@@ -92,40 +118,74 @@ const adapter: Adapter = {
   },
 };
 
+function providers(): Provider[] {
+  const list: Provider[] = [];
+  if (methods.google) {
+    // Google only hands over addresses it has checked, so an existing account
+    // with the same address is the same person: link it rather than refuse.
+    list.push(Google({ allowDangerousEmailAccountLinking: true }));
+  }
+  if (methods.email) {
+    list.push(
+      Resend({
+        from: process.env.AUTH_EMAIL_FROM || "balance <onboarding@resend.dev>",
+        generateVerificationToken: newCode,
+        ...(printLinkLocally
+          ? {
+              apiKey: "local-dev-no-email",
+              async sendVerificationRequest({ identifier, url, token }: { identifier: string; url: string; token: string }) {
+                console.log(`\n[balance] Sign-in link for ${identifier} (no AUTH_RESEND_KEY, so it isn't emailed). Open it in your browser:\n${url}\nor type this code in the installed app: ${showCode(token)}\n`);
+              },
+            }
+          : {
+              async sendVerificationRequest({ identifier, url, token, provider }: { identifier: string; url: string; token: string; provider: { apiKey?: string; from?: string } }) {
+                const res = await fetch("https://api.resend.com/emails", {
+                  method: "POST",
+                  headers: { Authorization: `Bearer ${provider.apiKey}`, "Content-Type": "application/json" },
+                  body: JSON.stringify({ from: provider.from, to: identifier, subject: "Sign in to balance", ...signinEmail(url, token) }),
+                });
+                if (!res.ok) throw new Error("Resend error: " + JSON.stringify(await res.json().catch(() => res.status)));
+              },
+            }),
+      }),
+    );
+  }
+  list.push(
+    Credentials({
+      id: "passkey",
+      name: "Passkey",
+      credentials: { response: {} },
+      authorize: (c) => verifyPasskeySignIn(c?.response),
+    }),
+  );
+  return list;
+}
+
 export const { handlers, auth, signIn, signOut } = NextAuth({
   adapter,
   session: { strategy: "jwt", maxAge: 30 * 24 * 3600 },
-  providers: [
-    Resend({
-      from: process.env.AUTH_EMAIL_FROM || "balance <onboarding@resend.dev>",
-      generateVerificationToken: newCode,
-      ...(printLinkLocally
-        ? {
-            apiKey: "local-dev-no-email",
-            async sendVerificationRequest({ identifier, url, token }: { identifier: string; url: string; token: string }) {
-              console.log(`\n[balance] Sign-in link for ${identifier} (no AUTH_RESEND_KEY, so it isn't emailed). Open it in your browser:\n${url}\nor type this code in the installed app: ${showCode(token)}\n`);
-            },
-          }
-        : {
-            async sendVerificationRequest({ identifier, url, token, provider }: { identifier: string; url: string; token: string; provider: { apiKey?: string; from?: string } }) {
-              const res = await fetch("https://api.resend.com/emails", {
-                method: "POST",
-                headers: { Authorization: `Bearer ${provider.apiKey}`, "Content-Type": "application/json" },
-                body: JSON.stringify({ from: provider.from, to: identifier, subject: "Sign in to balance", ...signinEmail(url, token) }),
-              });
-              if (!res.ok) throw new Error("Resend error: " + JSON.stringify(await res.json().catch(() => res.status)));
-            },
-          }),
-    }),
-  ],
+  providers: providers(),
   // A used, expired or mistyped link or code lands back on the sign-in page with ?error=Verification.
   pages: { signIn: "/signin", verifyRequest: "/signin?sent=1", error: "/signin" },
+  events: {
+    // "Has signed in" on Settings, Members, whichever way it was.
+    async signIn({ user }) {
+      if (user.id) await pool.query("UPDATE auth.users SET email_verified = now() WHERE id = $1 AND email_verified IS NULL", [user.id]);
+    },
+  },
   callbacks: {
     // Who may get a link is the host's choice (SIGNUP, src/core/signup.ts).
     // Anyone refused sees the same "check your email" page as everyone else,
     // so the form never reveals which addresses have accounts.
-    async signIn({ user }) {
+    //
+    // Google has already shown who someone is, so a refused Google account is
+    // told plainly that it isn't invited here.
+    async signIn({ user, account, profile }) {
       if (!user.email) return false;
+      if (account?.provider === "google") {
+        if (profile?.email_verified !== true) return "/signin?error=GoogleUnverified";
+        return (await allowedToSignIn(user.email)) ? true : "/signin?error=NotInvited";
+      }
       return (await allowedToSignIn(user.email)) ? true : "/signin?sent=1";
     },
     jwt({ token, user }) {

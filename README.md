@@ -44,6 +44,7 @@ accounts to make, where to click, and what you should see when a step worked.
 | Optional | | A domain name you own, so sign-in emails can go to staff too |
 | Time the first time | About an hour, mostly downloads | 15 to 30 minutes |
 | Sign-in links | Shown in balance's log, not emailed | Emailed, with a short code |
+| Also | Passkeys (Face ID, Touch ID); Google if you add it | Passkeys; Google if you add it (free, about 10 minutes) |
 | Opens from | That computer only, while it's on | Anywhere, on any device, and installs as an app |
 | Square and Plaid feeds | Once a day or on "Sync now" | Within minutes |
 | Backups | Up to you (the guide shows how) | Your database provider keeps a recent history |

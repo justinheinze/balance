@@ -267,8 +267,12 @@ on your copy is always let in, and it's the owner. Now go through setup: see
 [Your first steps in balance](first-steps.md), including how to bring in your
 Microsoft Money history.
 
-You stay signed in for 30 days at a time. When you're asked to sign in again,
-repeat this step.
+You stay signed in for 30 days at a time. To skip the log next time, add a
+passkey: **Settings**, **Sign-in and passkeys**, **Add a passkey**. Then
+**Sign in with a passkey** uses your computer's fingerprint reader, face
+unlock or password. Passkeys work at `http://localhost:3000` on this
+computer; other computers on your network can't use them, because passkeys
+need a secure (`https`) address.
 
 ## Everyday use
 
@@ -338,6 +342,7 @@ then run `docker compose up -d` again.
 | --- | --- |
 | `DEMO_MODE=on` | Offers a year of made-up sample books at the end of setup. Remove the line before you start real books. |
 | `AUTH_RESEND_KEY=...` and `AUTH_EMAIL_FROM=balance <onboarding@resend.dev>` | Emails sign-in links instead of putting them in the log. Get a key at [resend.com](https://resend.com): sign up, then **API Keys**, **Create API Key**, with sending access. This test sender only reaches your Resend sign-up address. |
+| `AUTH_GOOGLE_ID=...` and `AUTH_GOOGLE_SECRET=...` | Adds **Continue with Google** to the sign-in page. Make them as in [Sign in with Google](host-it-online.md#sign-in-with-google-optional), using `http://localhost:3000/api/auth/callback/google` as the redirect address. With Google set up (and no Resend key), sign-in links are no longer put in the log. |
 | `BALANCE_PORT=3001` | Use a different port if something else on your computer already uses 3000. Then open http://localhost:3001 and also set `APP_URL=http://localhost:3001`. |
 | `SIGNUP=open` | Let anyone who can reach this computer create an account. Leave it out for invite-only. |
 | `POSTGRES_PASSWORD=...` | The database's own password. Only set it before the very first start. |

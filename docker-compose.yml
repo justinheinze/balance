@@ -49,8 +49,12 @@ services:
       APP_URL: ${APP_URL:-http://localhost:3000}
       AUTH_TRUST_HOST: "true"
       # No email service needed: sign-in links go to the log. Set
-      # AUTH_RESEND_KEY and AUTH_EMAIL_FROM to email them instead.
+      # AUTH_RESEND_KEY and AUTH_EMAIL_FROM to email them instead, or
+      # AUTH_GOOGLE_ID and AUTH_GOOGLE_SECRET for Google sign-in (either one
+      # stops links going to the log). Passkeys need no settings.
       SIGNIN_LINK_IN_LOGS: "on"
+      AUTH_GOOGLE_ID: ${AUTH_GOOGLE_ID:-}
+      AUTH_GOOGLE_SECRET: ${AUTH_GOOGLE_SECRET:-}
       AUTH_RESEND_KEY: ${AUTH_RESEND_KEY:-}
       AUTH_EMAIL_FROM: ${AUTH_EMAIL_FROM:-balance <onboarding@resend.dev>}
       # The first account on this copy is yours; "open" lets anyone sign up.

@@ -35,6 +35,8 @@ Check each service's pricing page for current limits.
 - [Step 4: Sign in](#step-4-sign-in)
 - [Who can sign up](#who-can-sign-up)
 - [Send sign-in emails to other people](#send-sign-in-emails-to-other-people)
+- [Sign in with a passkey](#sign-in-with-a-passkey)
+- [Sign in with Google (optional)](#sign-in-with-google-optional)
 - [Get a newer version](#get-a-newer-version)
 - [Extras](#extras)
 - [Keep this safe](#keep-this-safe)
@@ -115,16 +117,20 @@ becomes the owner. Then carry on with
 [Your first steps in balance](first-steps.md).
 
 Bookmark the address, and on your phone add it to your home screen (see
-[Install it as an app](first-steps.md#install-it-as-an-app)).
+[Install it as an app](first-steps.md#install-it-as-an-app)). Then add a
+passkey, so next time you sign in with Face ID or Touch ID instead of waiting
+for an email: see [Sign in with a passkey](#sign-in-with-a-passkey).
 
 ## Who can sign up
 
-Signing in by email also creates an account. By default your copy is
+Signing in by email (or with Google) also creates an account. By default your copy is
 **invite-only**: only the first account (you), people an owner adds under
 **Settings, Members**, and addresses you list in `SIGNUP_ALLOWED_EMAILS` (for
 example `@yoursalon.com` for everyone at a domain) get in. Anyone else who
 asks for a link sees the usual "a link is on its way" page, but no email is
-sent.
+sent. Someone who isn't invited and tries **Continue with Google** is told
+their Google account doesn't have access. The check is on the email address,
+so it's the same whichever way someone signs in.
 
 To let any business sign up and set up its own books on your copy, set
 `SIGNUP` to `open` (see [Extras](#extras) for how to change a setting) and
@@ -149,6 +155,72 @@ their own email, give balance a sender on a domain you own:
 3. In Vercel, add the setting `AUTH_EMAIL_FROM` with a sender on that domain,
    such as `balance <signin@yoursalon.com>` (see [Extras](#extras) for how),
    and redeploy.
+
+## Sign in with a passkey
+
+A passkey lets you sign in with Face ID, Touch ID, Windows Hello or your
+phone's screen lock: nothing to type and no email to wait for. It's the most
+secure way in, because it only works on your own site and can't be phished or
+guessed. Passkeys are built in and free; there's nothing to set up.
+
+1. Sign in once the usual way.
+2. Open **Settings**, **Sign-in and passkeys**, and click **Add a passkey**.
+   Your phone or computer asks for your face, fingerprint or screen lock.
+3. Next time, click **Sign in with a passkey** on the sign-in page.
+
+With iCloud Keychain, Google Password Manager or a password manager such as
+1Password, a passkey made on one device works on your others too. Each person
+adds their own. Email (or Google) stays as the way back in if a device is
+lost.
+
+## Sign in with Google (optional)
+
+You can add a **Continue with Google** button, for you and anyone with a
+Google or Gmail address. It's free. It takes about 10 minutes in Google's
+console, and you'll copy two values into Vercel. You can keep email links as
+well, or use Google instead of Resend: with Google set up and no Resend key,
+the sign-in page shows Google and passkeys only.
+
+**Make the Google sign-in client:**
+
+1. Go to [console.cloud.google.com](https://console.cloud.google.com) and sign
+   in with your Google account. Accept the terms if asked.
+2. At the top left, click the project picker, then **New project**. Name it
+   `balance` and click **Create**. Make sure it's selected at the top.
+3. Open [Google Auth Platform](https://console.cloud.google.com/auth/overview)
+   and click **Get started**.
+   - **App name:** `balance` (or your business's name). **User support
+     email:** your address. Click **Next**.
+   - **Audience:** choose **External**. Click **Next**.
+   - **Contact information:** your address. Click **Next**, tick the
+     agreement, and click **Create**.
+4. Click **Audience** on the left, then **Publish app** and **Confirm**, so
+   staff can sign in too, not only you. balance only asks Google for a
+   person's name and email address, so Google doesn't need to review it.
+5. Click **Clients** on the left, then **Create client**.
+   - **Application type:** Web application. **Name:** `balance`.
+   - Under **Authorized redirect URIs**, click **Add URI** and paste your
+     site's address followed by `/api/auth/callback/google`, for example
+     `https://balance-yourname.vercel.app/api/auth/callback/google`. If you
+     use your own domain, add one for that address too.
+   - Click **Create**.
+6. A box shows the **Client ID** and **Client secret**. Copy both now: Google
+   won't show the secret again (you can make a new one later if you lose it).
+
+**Add them to Vercel** (see [Extras](#extras) for where settings live):
+
+| Setting | Value |
+| --- | --- |
+| `AUTH_GOOGLE_ID` | The Client ID (ends in `.apps.googleusercontent.com`) |
+| `AUTH_GOOGLE_SECRET` | The Client secret |
+
+Redeploy. The sign-in page now has **Continue with Google**. Invite-only
+still applies: add staff under **Settings, Members** with the Google address
+they'll use.
+
+**If Google says "redirect_uri_mismatch":** the address in step 5 doesn't
+match your site exactly. Check `https`, the spelling, and that there's no
+extra `/` at the end, then try again a few minutes after saving.
 
 ## Get a newer version
 
@@ -186,6 +258,7 @@ go to **Deployments**, click the **⋯** next to the newest one, and choose
 | `SIGNUP` = `open` | Anyone can create an account. Leave it out for invite-only. |
 | `SIGNUP_ALLOWED_EMAILS` | More people allowed in while invite-only, comma-separated: `ana@example.com, @yoursalon.com`. |
 | `AUTH_EMAIL_FROM` | Change the sender, for example once your domain is verified in Resend. |
+| `AUTH_GOOGLE_ID` and `AUTH_GOOGLE_SECRET` | Adds **Continue with Google**. See [Sign in with Google](#sign-in-with-google-optional). |
 | `APP_URL` | Your site's full address, such as `https://books.yoursalon.com`. Set it if you add your own domain, before connecting Square or Plaid. |
 
 **Your own web address.** In Vercel, **Settings**, **Domains**, add a domain
