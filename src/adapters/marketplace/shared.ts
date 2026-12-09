@@ -76,12 +76,27 @@ export const MarketPayout = z.object({
 });
 export type MarketPayout = z.infer<typeof MarketPayout>;
 
-export const MarketEvent = z.discriminatedUnion("kind", [MarketOrder, MarketRefund, MarketCharge, MarketPayout]);
+/** Royalties paid for a period (books, audiobooks, print-on-demand designs). They count on the day they're paid. */
+export const MarketRoyalty = z.object({
+  version: z.literal(1),
+  kind: z.literal("royalty"),
+  id: z.string().min(1).max(160),
+  on: day,
+  /** What was paid for, such as "eBook royalties, Oct 2026, Amazon.de". No buyer details exist in these reports. */
+  title: z.string().min(1).max(200),
+  amountMinor: int.min(1),
+  /** Tax the platform withheld before paying, in the payout currency, for the preparer. */
+  withheldMinor: int.min(0).default(0),
+  payout: z.string().min(1).max(120).optional(),
+});
+export type MarketRoyalty = z.infer<typeof MarketRoyalty>;
+
+export const MarketEvent = z.discriminatedUnion("kind", [MarketOrder, MarketRefund, MarketCharge, MarketPayout, MarketRoyalty]);
 export type MarketEvent = z.infer<typeof MarketEvent>;
 
 /** Raw events in the order the ledger needs them: orders before their refunds, payouts last. */
 export function eventOrder(a: MarketEvent, b: MarketEvent): number {
-  const rank = { order: 0, refund: 1, charge: 2, payout: 3 } as const;
+  const rank = { order: 0, royalty: 0, refund: 1, charge: 2, payout: 3 } as const;
   return rank[a.kind] - rank[b.kind] || a.on.localeCompare(b.on) || a.id.localeCompare(b.id);
 }
 
@@ -142,6 +157,8 @@ const DATE_FORMATS = ["yyyy-MM-dd", "M/d/yyyy", "M/d/yy", "LLL d, yyyy", "LLLL d
 /** A date in any of the forms these reports use, as YYYY-MM-DD. Times and zones after the date are dropped. */
 export function dateOf(file: UploadedFile, t: Table, i: number, raw: string): string {
   const s = raw.trim();
+  // A spreadsheet date stored as Excel's day number (1 = Jan 1, 1900, with its leap-year quirk).
+  if (/^\d{5}(\.\d+)?$/.test(s)) return DateTime.fromISO("1899-12-30", { zone: "utc" }).plus({ days: Math.floor(Number(s)) }).toISODate()!;
   const iso = /^(\d{4}-\d{2}-\d{2})/.exec(s);
   if (iso) return iso[1]!;
   const head = s.replace(/\s+(\d{1,2}:\d{2}.*)$/, "").replace(/\s+[A-Z]{2,4}$/, "");
@@ -205,6 +222,16 @@ export function normalizeMarketEvent(e: MarketEvent): CanonicalRecord[] {
     return [refund, ...fees];
   }
 
+  if (e.kind === "royalty") {
+    const withheld = e.withheldMinor > 0 ? ` Tax withheld before paying: ${(e.withheldMinor / 100).toFixed(2)}. Your preparer may count it.` : "";
+    const royalty: PaymentDraft = {
+      type: "payment", externalId: `royalty:${e.id}`, occurredAt: noon(e.on), status: "completed", grossMinor: e.amountMinor,
+      lines: [{ key: "royalty", kind: "royalty", amountMinor: e.amountMinor, quantity: 1 }],
+      tenders: [{ key: "marketplace", tender: "other", amountMinor: e.amountMinor }],
+      payoutRef, listing: { title: e.title }, review: withheld ? `${e.title}.${withheld}`.slice(0, 200) : undefined,
+    };
+    return [royalty];
+  }
   if (e.kind === "charge") return e.fee.amount === 0 ? [] : [fee(`charge:${e.id}`, e.fee)];
 
   const payout: PayoutDraft = {
@@ -221,12 +248,13 @@ export function marketplaceAdapter(o: {
   description: string;
   howToDownload: string;
   read(file: UploadedFile, currency: string): MarketEvent[];
+  fileTypes?: readonly string[];
 }): Adapter {
   return {
     key: o.key,
     displayName: o.label,
     capabilities: ["payments", "refunds", "fees", "payouts"],
-    storeReports: { kind: "marketplace", asks: [], description: o.description, howToDownload: o.howToDownload, fileTypes: [".csv"] },
+    storeReports: { kind: "marketplace", asks: [], description: o.description, howToDownload: o.howToDownload, fileTypes: o.fileTypes ?? [".csv"] },
     async connect() {
       throw new AdapterInputError(`${o.label} is brought in from its reports, on the Store reports page.`);
     },

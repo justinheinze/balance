@@ -1,0 +1,126 @@
+[
+  {
+    "externalId": "royalty:P-0001:eBook Royalty:Sep 2026",
+    "records": [
+      {
+        "type": "payment",
+        "externalId": "royalty:P-0001:eBook Royalty:Sep 2026",
+        "occurredAt": "2026-11-29T12:00:00Z",
+        "status": "completed",
+        "grossMinor": 4120,
+        "lines": [
+          {
+            "key": "royalty",
+            "kind": "royalty",
+            "amountMinor": 4120,
+            "quantity": 1
+          }
+        ],
+        "tenders": [
+          {
+            "key": "marketplace",
+            "tender": "other",
+            "amountMinor": 4120
+          }
+        ],
+        "payoutRef": "payout:P-0001",
+        "listing": {
+          "title": "eBook Royalty, Sep 2026, Amazon.com"
+        }
+      }
+    ]
+  },
+  {
+    "externalId": "royalty:P-0001:KENP Royalty:Sep 2026",
+    "records": [
+      {
+        "type": "payment",
+        "externalId": "royalty:P-0001:KENP Royalty:Sep 2026",
+        "occurredAt": "2026-11-29T12:00:00Z",
+        "status": "completed",
+        "grossMinor": 1205,
+        "lines": [
+          {
+            "key": "royalty",
+            "kind": "royalty",
+            "amountMinor": 1205,
+            "quantity": 1
+          }
+        ],
+        "tenders": [
+          {
+            "key": "marketplace",
+            "tender": "other",
+            "amountMinor": 1205
+          }
+        ],
+        "payoutRef": "payout:P-0001",
+        "listing": {
+          "title": "KENP Royalty, Sep 2026, Amazon.com"
+        }
+      }
+    ]
+  },
+  {
+    "externalId": "royalty:P-0002:eBook Royalty:Sep 2026",
+    "records": [
+      {
+        "type": "payment",
+        "externalId": "royalty:P-0002:eBook Royalty:Sep 2026",
+        "occurredAt": "2026-11-29T12:00:00Z",
+        "status": "completed",
+        "grossMinor": 1000,
+        "lines": [
+          {
+            "key": "royalty",
+            "kind": "royalty",
+            "amountMinor": 1000,
+            "quantity": 1
+          }
+        ],
+        "tenders": [
+          {
+            "key": "marketplace",
+            "tender": "other",
+            "amountMinor": 1000
+          }
+        ],
+        "payoutRef": "payout:P-0002",
+        "listing": {
+          "title": "eBook Royalty, Sep 2026, Amazon.de"
+        },
+        "review": "eBook Royalty, Sep 2026, Amazon.de. Tax withheld before paying: 0.53. Your preparer may count it."
+      }
+    ]
+  },
+  {
+    "externalId": "payout:P-0001",
+    "records": [
+      {
+        "type": "payout",
+        "externalId": "payout:P-0001",
+        "arrivalOn": "2026-11-29",
+        "status": "paid",
+        "grossMinor": 5325,
+        "feesMinor": 0,
+        "refundsMinor": 0,
+        "netMinor": 5325
+      }
+    ]
+  },
+  {
+    "externalId": "payout:P-0002",
+    "records": [
+      {
+        "type": "payout",
+        "externalId": "payout:P-0002",
+        "arrivalOn": "2026-11-29",
+        "status": "paid",
+        "grossMinor": 1000,
+        "feesMinor": 0,
+        "refundsMinor": 0,
+        "netMinor": 1000
+      }
+    ]
+  }
+]

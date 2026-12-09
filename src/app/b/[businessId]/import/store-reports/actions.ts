@@ -1,7 +1,9 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { gunzipSync, strFromU8, unzipSync } from "fflate";
+import Papa from "papaparse";
 import { z } from "zod";
+import { readXlsx } from "@/lib/xlsx";
 import { getAdapter } from "@/adapters/registry";
 import { AdapterInputError, type Adapter, type Connection, type UploadedFile } from "@/core/adapter";
 import { autoLinkSales } from "@/core/items";
@@ -43,6 +45,8 @@ function unpack(name: string, bytes: Uint8Array): UploadedFile[] {
       return Object.entries(entries).map(([n, b]) => text(n.split("/").pop()!, b));
     }
     if (/\.gz$/i.test(name)) return [text(name.replace(/\.gz$/i, ""), gunzipSync(bytes))];
+    // A spreadsheet download: its first sheet, read as a CSV.
+    if (/\.xlsx$/i.test(name)) return [{ name: name.replace(/\.xlsx$/i, ".csv").slice(0, 120), text: Papa.unparse(readXlsx(bytes)) }];
   } catch (e) {
     if (e instanceof UserError) throw e;
     throw new UserError(`${name} couldn't be opened. Download it again, or unpack it and add the files inside.`);

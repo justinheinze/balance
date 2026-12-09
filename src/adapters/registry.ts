@@ -2,12 +2,15 @@
 // src/adapters/ looks adapters up by key and talks to the Adapter interface.
 import type { Adapter } from "@/core/adapter";
 import { appleAdapter } from "./apple";
+import { amazonSellerAdapter } from "./amazon-seller";
 import { csvAdapter } from "./csv";
 import { ebayAdapter } from "./ebay";
 import { etsyAdapter } from "./etsy";
 import { googlePlayAdapter } from "./google-play";
 import { historyAdapter } from "./history";
+import { kdpAdapter } from "./kdp";
 import { manualAdapter } from "./manual";
+import { mercariAdapter } from "./mercari";
 import { paddleAdapter } from "./paddle";
 import { plaidAdapter } from "./plaid";
 import { poshmarkAdapter } from "./poshmark";
@@ -27,6 +30,9 @@ const ADAPTERS: Record<string, Adapter> = {
   [poshmarkAdapter.key]: poshmarkAdapter,
   [ebayAdapter.key]: ebayAdapter,
   [etsyAdapter.key]: etsyAdapter,
+  [mercariAdapter.key]: mercariAdapter,
+  [amazonSellerAdapter.key]: amazonSellerAdapter,
+  [kdpAdapter.key]: kdpAdapter,
 };
 
 export function getAdapter(key: string): Adapter {
