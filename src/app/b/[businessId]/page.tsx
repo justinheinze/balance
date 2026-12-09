@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { loadInbox } from "@/core/inbox";
+import { loadInbox, type InboxItem } from "@/core/inbox";
+import { firstToAnswer, needsLine, questionFor } from "@/core/needs-you";
+import { formatMoney } from "@/core/money";
+import { confirmSuggestedMatch } from "./inbox/actions";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
 import { requireMembership } from "@/lib/session";
@@ -68,22 +71,26 @@ export default async function Today({ params, searchParams }: {
     return { rows, now: DateTime.now().setZone(tz), lastWeek };
   });
   // Owners and bookkeepers see how much is waiting in the inbox.
-  const { waiting, history } = can(m.role, "reviewInbox")
+  const { waiting, first, history } = can(m.role, "reviewInbox")
     ? await ledger.tx(m.actor, async (db) => {
         const p = (await db.query(`SELECT ${PROFILE_SOURCE_COLUMNS} FROM business_profiles WHERE business_id = $1`, [businessId])).rows[0];
         const { features, steps } = planFor(p);
         const step = steps.find((s) => s.purpose === "history");
         // Until the first history file comes in, remind the owner they said they're bringing records over.
         const started = step && (await db.query("SELECT 1 FROM connections WHERE business_id = $1 AND adapter_key = 'history' LIMIT 1", [businessId])).rowCount;
+        const { items } = await loadInbox(db, businessId, { bank: features.bank, deposits: features.deposits });
         return {
-          waiting: (await loadInbox(db, businessId, { bank: features.bank, deposits: features.deposits })).items.length,
+          waiting: items.length,
+          first: firstToAnswer(items),
           history: can(m.role, "importCsv") && step && !started ? step.label : null,
         };
       })
-    : { waiting: 0, history: null };
+    : { waiting: 0, first: null, history: null };
   const owed = can(m.role, "viewReports") ? await ledger.tx(m.actor, (db) => owedNow(db, businessId)) : null;
   const total = rows.reduce((s, r) => s + Number(r.gross_minor), 0);
-  const currency = rows[0]?.currency ?? "USD";
+  const currency: string = rows[0]?.currency
+    ?? (await ledger.tx(m.actor, async (db) => (await db.query("SELECT currency FROM businesses WHERE id = $1", [businessId])).rows[0]?.currency))
+    ?? "USD";
   const time = (r: (typeof rows)[number]) => DateTime.fromJSDate(new Date(r.occurred_at)).setZone(now.zone).toFormat("h:mm a");
   const detail = (r: (typeof rows)[number]) => {
     const what: string[] = (r.what ?? []).map((w: string) => KIND_WORDS[w] ?? w);
@@ -95,6 +102,7 @@ export default async function Today({ params, searchParams }: {
   const base = `/b/${businessId}`;
   return (
     <>
+      {first && <NeedsYou businessId={businessId} waiting={waiting} first={first} currency={currency} />}
       {/* The day's number and one line of context. Payment and Expense already sit in the
           tab bar and the sidebar, so the page doesn't repeat them. */}
       <header className="today-head">
@@ -115,7 +123,7 @@ export default async function Today({ params, searchParams }: {
       {(waiting > 0 || history || owed) && (
         <nav className="today-next" aria-label="Waiting for you">
           {waiting > 0 && (
-            <Link href={`${base}/inbox`}>
+            <Link href={`${base}/inbox`} className={first ? "wide-shell-only" : undefined}>
               <span><strong>Inbox</strong><span className="hint block">{waiting === 1 ? "Something" : "Things"} to look at</span></span>
               <span className="badge warn">{waiting}</span><ChevronRight size={18} aria-hidden />
             </Link>
@@ -163,6 +171,43 @@ export default async function Today({ params, searchParams }: {
         )}
       </section>
     </>
+  );
+}
+
+/**
+ * Phones and tablets: Today leads with what's waiting, said in words, and puts the
+ * first item as a question. A match can be confirmed right here; anything that
+ * needs a choice opens in the inbox.
+ */
+function NeedsYou({ businessId, waiting, first, currency }: { businessId: string; waiting: number; first: InboxItem; currency: string }) {
+  const base = `/b/${businessId}`;
+  const day = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  const rest = waiting - 1;
+  return (
+    <section className="needs-you" aria-label="Waiting for you">
+      <h2 className="say">{needsLine(waiting)}</h2>
+      <div className="needs-card">
+        <p className="needs-q">{questionFor(first, (v) => formatMoney(v, currency))}</p>
+        <p className="hint">{"when" in first && `${day(first.when)}, `}{first.detail}</p>
+        {first.kind === "match_suggestion" ? (
+          <div className="needs-actions">
+            <Link className="button" href={`${base}/bank?month=${first.when.slice(0, 7)}`}>No</Link>
+            <form action={confirmSuggestedMatch.bind(null, businessId, first.id, first.target.type, first.target.id, "today")}>
+              <button className="primary" type="submit">Yes, same one</button>
+            </form>
+          </div>
+        ) : (
+          <div className="needs-actions">
+            <Link className="button primary" href={`${base}/inbox`}>Answer it</Link>
+          </div>
+        )}
+      </div>
+      {rest > 0 && (
+        <Link className="needs-rest" href={`${base}/inbox`}>
+          {rest === 1 ? "Then one more in the inbox" : `Then ${rest} more in the inbox`}<ChevronRight size={18} aria-hidden />
+        </Link>
+      )}
+    </section>
   );
 }
 

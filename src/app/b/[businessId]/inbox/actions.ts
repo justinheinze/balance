@@ -23,7 +23,10 @@ async function writer(businessId: string) {
   return m;
 }
 
-async function run(businessId: string, done: string, fn: () => Promise<unknown>) {
+/** Where an action returns to: the inbox, or Today when the item was answered there. */
+export type ReturnTo = "inbox" | "today";
+
+async function run(businessId: string, done: string, fn: () => Promise<unknown>, returnTo: ReturnTo = "inbox") {
   try {
     await fn();
   } catch (e) {
@@ -31,6 +34,8 @@ async function run(businessId: string, done: string, fn: () => Promise<unknown>)
     throw e;
   }
   revalidatePath(`/b/${businessId}`, "layout");
+  // Answered on Today: stay there, where the next item is already waiting.
+  if (returnTo === "today") redirect(`/b/${businessId}`);
   back(businessId, "done=" + done);
 }
 
@@ -63,13 +68,13 @@ export async function recordPaymentFromLine(businessId: string, bankTransactionI
   await run(businessId, "payment", () => ledger.tx(m.actor, (db) => paymentFromBankLine(db, feedDeps(businessId), m.actor, bankTransactionId)));
 }
 
-export async function confirmSuggestedMatch(businessId: string, bankTransactionId: string, type: "deposit" | "expense", id: string) {
+export async function confirmSuggestedMatch(businessId: string, bankTransactionId: string, type: "deposit" | "expense", id: string, returnTo: ReturnTo) {
   const m = await writer(businessId);
   if (!UUID.test(bankTransactionId) || !UUID.test(id)) return;
   await run(businessId, "match", async () => {
     const ok = await ledger.tx(m.actor, (db) => matchBankLine(db, businessId, bankTransactionId, { type, id }));
     if (!ok) throw new BankActionError("That match no longer fits. Check it on the Bank screen.");
-  });
+  }, returnTo === "today" ? "today" : "inbox");
 }
 
 /** Confirms every suggestion that has exactly one exact candidate. */

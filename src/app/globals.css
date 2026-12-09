@@ -742,6 +742,23 @@ main.consent form.card > button:not(.primary) { width: 100%; margin-top: var(--s
 main.consent fieldset { margin-bottom: var(--space-3); }
 
 /* ---------- Today ---------- */
+/* Phones and tablets: Today leads with what needs you, the first item put as a question. */
+.needs-you { display: none; }
+@media (max-width: 959px) {
+  .needs-you { display: block; margin: var(--space-2) 0 var(--space-6); }
+  .wide-shell-only { display: none !important; }
+}
+.needs-you .say { font-size: 2rem; font-weight: var(--w-body); letter-spacing: -0.02em; line-height: 1.15; margin: 0 0 var(--space-5); text-wrap: balance; }
+.needs-card { background: var(--surface); border: 1px solid var(--line-strong); border-radius: 18px; padding: var(--space-5) var(--space-4) var(--space-4); }
+.needs-q { font-size: 1.1875rem; line-height: 1.35; margin: 0 0 var(--space-1); }
+.needs-card .hint { margin: 0; }
+.needs-actions { display: flex; gap: var(--space-2); margin-top: var(--space-4); }
+.needs-actions > * { flex: 1 1 0; min-width: 0; }
+.needs-actions .button, .needs-actions button { width: 100%; justify-content: center; white-space: nowrap; padding-inline: var(--space-3); }
+.needs-rest { display: flex; align-items: center; justify-content: space-between; min-height: 48px; margin-top: var(--space-2); padding: 0 var(--space-1);
+  color: var(--ink-muted); font-size: var(--text-sm); text-decoration: none; }
+.needs-rest:hover { color: var(--ink); text-decoration: none; }
+.needs-rest svg { color: var(--ink-soft); }
 .today-head { margin: var(--space-2) 0 var(--space-6); }
 /* What's waiting: quiet rows that open a screen, not tinted boxes. */
 .today-next { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); margin: 0 0 var(--space-5); }
