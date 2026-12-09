@@ -1,32 +1,44 @@
-# balance design system: "Quiet bank" (Harbor)
+# balance design system: "Glow"
 
 The look every screen shares. New screens use these tokens and classes as they
 are; add to this file before adding a new pattern.
 
 All styles live in `src/app/globals.css`. Shared React pieces live in
 `src/components/ui.tsx`. Icons come from `lucide-react`, 18 to 24 px at a 1.6
-stroke, never emoji.
+to 1.8 stroke, never emoji.
 
 ## The idea
 
-balance should feel like a private bank's app: quiet, precise and calm. The
-system follows the documented rules of Mercury's design language (see the
-VoltAgent awesome-design-md collection), in balance's own navy "Harbor" palette:
+balance should feel like a modern banking app: confident, clear and calm.
+The concepts come from Revolut's web app (studied on Dec 9, 2026; concepts
+only, nothing of theirs is copied), in balance's own blue:
 
-- A near-white canvas with cool blue-grey panels and navy ink.
-- **One action color.** Harbor blue fills the main pill on each screen. Every
-  other action is a soft tinted pill in the same blue, never an outlined or grey
-  button.
-- **Light weights everywhere.** Nothing is bold in the usual sense. Rank comes
-  from size and color: big light numbers, quiet labels.
-- **The big number** of a page (taken today, you kept) is set large and light
-  with its cents stepped back in a soft grey (`.stat` with a `.cents` span).
-- A dark "night" sidebar on desktop; on phones, one floating bar at the bottom
-  ("Go to" and a plus) instead of a tab bar.
+- **A lit corner.** The ground is plain, and a soft colored glow falls across
+  it from the top-left corner (from the top on phones). It stays put while the
+  page scrolls. The glow is there in light and in dark.
+- **Light and dark are one design.** Light: a cool near-white ground, white
+  cards, a sky-blue glow. Dark: a near-black ground, night cards, a deep blue
+  glow. The person picks Light, Dark or Auto (follow the device) in Settings,
+  Appearance, in the rail's "More", or at the foot of the phone's "Go to" sheet.
+- **Rounded cards on the ground.** 20 px corners, a barely-there edge, no
+  heavy borders. Chrome that sits straight on the glow (the business pill,
+  search, the current rail item) is translucent white (`--quiet`).
+- **One action color.** Blue fills the main pill on each screen. Every other
+  action is a soft pill, never an outlined or grey button.
+- **Bold, tight numbers.** Page titles and the big number of a page are Inter
+  Tight at 700, tracked tight, with the cents small, raised and soft. Body text
+  is Inter at 400 and 500.
+- **A narrow icon rail** on desktop (an icon in a pill, its name underneath);
+  on phones, one floating bar at the bottom ("Go to" and a plus) instead of a
+  tab bar.
 - Soft amber only for things that need a look. No other accent.
 
-It works for any appointment business (salons, wellness, fitness, nails), so
-nothing in it should point at one kind of business.
+It works for any small business (salons, wellness, fitness, creative work,
+apps), so nothing in it should point at one kind of business.
+
+The sections below up to "Mercury details" record the Nov 28, 2026 research
+behind the earlier "Quiet bank" look. Its polish rules still apply except where
+they call for light weights or a dark sidebar, which Glow replaces.
 
 ## Grounded in 10 real sites
 
@@ -159,29 +171,39 @@ straight from its app and apply everywhere they fit:
 
 | Token | Light | Dark | Use |
 | --- | --- | --- | --- |
-| `--ground` | `#fbfcfd` | `#10171f` | The canvas |
-| `--surface` | `#ffffff` | `#161f29` | Lists, panels with a border, inputs |
-| `--surface-sunk` | `#e9eff5` | `#1d2833` | Tinted panels and fields, hover, the total bar, current nav item on phones |
-| `--ink` | `#1b2a38` | `#e8edf2` | Text and headings |
-| `--ink-muted` | `#56697c` | `#a3b0bd` | Secondary text, hints (5.7:1) |
-| `--ink-faint` | `#6b7d8f` | `#8796a5` | Placeholders only |
-| `--ink-soft` | `#a9b6c3` | `#5d6c7b` | The cents in a big number. Decoration only, never the only copy of a value. |
-| `--line` / `--line-strong` | `#e2e8ee` / `#c9d3dd` | `#26323e` / `#364452` | Dividers / input borders |
-| `--shell`, `--shell-raised` | `#121b24`, `#1c2733` | `#0b1118`, `#18222d` | The desktop sidebar and its current item |
-| `--shell-ink`, `--shell-ink-muted` | `#edf1f5`, `#a3b0bd` | same | Text in the sidebar |
-| `--accent` | `#2b5f8e` | `#7fb0dc` | The one action color: primary pill, links, focus |
-| `--accent-soft` | blue at 10% | blue at 14% | Secondary pills, selected options, success notices |
-| `--warn-soft`, `--warn-ink` | `#f6efe2`, `#6f5220` | `#35291a`, `#ecd3a6` | Needs a look: notices, `badge warn`, `mark` |
+| `--ground` | `#f3f6f9` | `#0a0f15` | The canvas, under the glow |
+| `--glow`, `--glow-strength` | `91 154 214` at 0.62 | `43 105 170` at 0.55 | The corner glow (an rgb triplet) and the business dot |
+| `--surface` | `#ffffff` | `#141b23` | Cards, lists, inputs |
+| `--surface-sunk` | `#e8eef4` | `#1d2631` | Fields inside cards, hover, the total bar |
+| `--quiet`, `--quiet-hover` | white at 62% / 90% | white at 8% / 13% | Chrome on the glow: business pill, search, current rail item |
+| `--glass` | white at 84% | slate at 72% | The phone's floating "Go to" bar (blurred) |
+| `--ink` | `#121c26` | `#eef2f6` | Text and headings |
+| `--ink-muted` | `#556270` | `#9aa8b6` | Secondary text, hints |
+| `--ink-faint` | `#667382` | `#8391a0` | Placeholders only |
+| `--ink-soft` | `#a3afbb` | `#5f6d7b` | The cents in a big number. Decoration only, never the only copy of a value. |
+| `--card-line` | ink at 6% | white at 5% | The edge of a card |
+| `--line` / `--line-strong` | `#e4e9ef` / `#cfd8e1` | `#222b35` / `#36424f` | Dividers / input borders |
+| `--accent` | `#2b6aa6` | `#5b9ad6` | The one action color: primary pill, links, focus |
+| `--accent-soft` | blue at 10% | blue at 15% | Secondary pills, selected options, success notices |
+| `--warn-soft`, `--warn-ink` | `#f8eedb`, `#6f5220` | `#35291a`, `#ecd3a6` | Needs a look: notices, `badge warn`, `mark` |
 | `--danger`, `--danger-soft` | | | Errors, remove actions |
 
-**Type.** Avenir Next, which Apple devices already have installed. Avenir Next
-is a licensed font, so the repo doesn't ship it: other devices fall back to
-Nunito Sans (self-hosted variable font, OFL), the closest free match. Weights:
-`--w-body` 400 for text, `--w-ui` 500 (Avenir Next Medium) for labels, buttons
-and links, `--w-head` 500 for headings and big numbers, `--w-strong` 600
-(Demi Bold) for the rare emphasis. Don't go above 600. Scale: 13, 14, 16, 20, 28, 36 px as `--text-xs` through
+**Light and dark.** `src/lib/theme.ts` keeps the pick in a `theme` cookie
+(light, dark, or absent for Auto); the root layout puts it on `<html
+data-theme>` so the page paints right the first time, and `<ThemeToggle />`
+changes it in place. In `globals.css` the dark tokens are written twice, once
+for `:root[data-theme="dark"]` and once for the device's dark setting unless
+light was picked. Change both lists together. Never test for dark with a bare
+`@media (prefers-color-scheme: dark)` in a component rule: use tokens, so the
+pick is honored.
+
+**Type.** Inter for reading and Inter Tight for titles and numbers, both
+self-hosted variable fonts (OFL). Weights: `--w-body` 400 for text, `--w-ui`
+500 for labels, buttons and links, `--w-head` and `--w-strong` 600 for section
+headings and emphasis, `--w-display` 700 for the page title (`h1`) and the big
+number (`.stat`), both in `--font-display`. Scale: 13, 14, 16, 20, 28, 36 px as `--text-xs` through
 `--text-2xl`, plus `--text-stat` 56 px for a page's big number. Headings 20 px and up are
-tracked -0.01em, the big number -0.02em. Running text stops at 60ch. Inputs
+tracked -0.01em, titles and the big number -0.02em. Running text stops at 60ch. Inputs
 stay at 16 px so phones don't zoom; from 960 px up, tables and lists drop to
 15 px. Amounts use tabular figures, right-aligned.
 
@@ -195,9 +217,10 @@ centred on it. Size the lockup with `font-size` on `.brand`, never the mark.
 inside a group. Touch targets are at least 48 px tall on phones; desktop pills
 are 40 px (36 for `small`).
 
-**Shape.** Buttons are pills (`--pill`). Panels and notices have 12 px corners
-(`--radius`), inputs and nav items 8 px (`--radius-sm`). Badges are small pills.
-No shadows on panels; only the phone's bottom bar floats (`--shadow-raised`).
+**Shape.** Buttons are pills (`--pill`). Panels and notices have 20 px corners
+(`--radius`), inputs and menu rows 12 px (`--radius-sm`). Badges are small pills.
+Cards carry a whisper of shadow in light (`--shadow`); only things that float
+(the phone's bottom bar, the rail's "More" card, search) use `--shadow-raised`.
 
 **Motion.** 150 to 200 ms, `--ease`, only for state: hover, focus, the "Go to"
 sheet opening. Reduced motion turns it off.
@@ -205,12 +228,18 @@ sheet opening. Reduced motion turns it off.
 ## Layout
 
 - `src/app/b/[businessId]/layout.tsx` + `AppNav.tsx` build the shell. Desktop
-  (960 px and up): a dark "night" sidebar with, top to bottom, the "+ Payment" action pill and a soft
-  "+ Expense" pill, the daily loop with no label (Today, Inbox,
-  Payments, Expenses, Reports), a "Tracking" group holding only what onboarding
-  turned on (Practitioners, Packages, Gift cards, Deposits, Bank), and a smaller
-  foot under a faint line (Import, Export, Settings, Sign out). Phone and tablet:
-  the "One bar" shell. The business name sits quietly at the top and scrolls
+  (960 px and up): an 88 px icon rail straight on the glow. Top to bottom: the
+  stones on a dark tile with "balance" beneath, the daily loop (Today, Inbox,
+  Payments, Expenses, Reports), after a short line only what onboarding
+  turned on (Invoices, Practitioners, Packages, Gift cards, Deposits, Bank…),
+  and at the foot Settings and "More". Each entry is an icon in a pill with
+  its name under it; the current one gets a white pill. "More" opens a card
+  beside the rail: the business and role, other businesses, Import, Export,
+  Light / Dark / Auto, Sign out. Above the page, a top bar: the business as a
+  pill with a dot in the glow's color, then on the right Search (also Ctrl or
+  Cmd+K; it opens the same "Go to" sheet as the phone, as a panel) and the
+  "+ Payment" action pill with a soft "+ Expense". Phone and tablet:
+  the "One bar" shell. The business pill sits quietly at the top and scrolls
   away (no role, no sample banner). At the bottom, one floating bar: a "Go to"
   pill and a round plus. "Go to" opens a bottom sheet (`dialog.go-sheet`) with a
   field that narrows the list as you type, the Payment and Expense pills, then
@@ -228,7 +257,7 @@ sheet opening. Reduced motion turns it off.
   Add any other screen by adding one item to `groups` (or `utility` for an
   occasional tool) in the layout, behind the same `can(role, …)` check as its
   page. Keep the unlabeled first group to five entries.
-- Content column: 720 px for standalone pages, 960 px inside the app.
+- Content column: 720 px for standalone pages, 1040 px inside the app.
 
 ## Components
 
@@ -282,8 +311,8 @@ sheet opening. Reduced motion turns it off.
 ## Don'ts
 
 - No new colors, fonts or shadows outside the tokens. Amber only means "look at this".
-- No bold weights above `--w-strong`; no outlined or grey buttons (secondary actions are soft tinted pills).
-- No cards inside cards, no colored side bars on boxes, no gradients, no emoji icons.
+- 700 only for the page title and the big number; everything else stays at 600 or under. No outlined or grey buttons (secondary actions are soft pills).
+- No cards inside cards, no colored side bars on boxes, no gradients other than the one corner glow, no emoji icons.
 - No eyebrow labels above headings.
 - No more than one tinted notice above a screen's first panel.
 - No hero photos, announcement bars or extra accent colors (see "What balance

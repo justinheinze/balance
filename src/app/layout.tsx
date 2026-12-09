@@ -1,4 +1,6 @@
 import type { Metadata, Viewport } from "next";
+import { cookies } from "next/headers";
+import { parseTheme, THEME_COOKIE, THEME_GROUND } from "@/lib/theme";
 import { AppShell } from "@/components/AppShell";
 import splashScreens from "./splash-screens.json";
 import "./globals.css";
@@ -20,19 +22,27 @@ export const metadata: Metadata = {
   // Amounts and dates aren't phone numbers.
   formatDetection: { telephone: false },
 };
-export const viewport: Viewport = {
-  width: "device-width",
-  initialScale: 1,
-  viewportFit: "cover",
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#fbfcfd" },
-    { media: "(prefers-color-scheme: dark)", color: "#10171f" },
-  ],
-};
+/** The browser's bars take the page color: the picked look, or the device's when none is picked. */
+export async function generateViewport(): Promise<Viewport> {
+  const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
+  return {
+    width: "device-width",
+    initialScale: 1,
+    viewportFit: "cover",
+    themeColor: theme === "system"
+      ? [
+          { media: "(prefers-color-scheme: light)", color: THEME_GROUND.light },
+          { media: "(prefers-color-scheme: dark)", color: THEME_GROUND.dark },
+        ]
+      : THEME_GROUND[theme],
+  };
+}
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // Light or dark, when the person picked one (Settings, Appearance); otherwise the device decides.
+  const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
   return (
-    <html lang="en">
+    <html lang="en" data-theme={theme === "system" ? undefined : theme}>
       <body>
         {children}
         <AppShell />
