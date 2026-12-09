@@ -6,7 +6,7 @@ import { listPayments } from "@/core/payments";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
 import { requireMembership } from "@/lib/session";
-import { MonthNav, PageHeader, Initials, Money } from "@/components/ui";
+import { DayList, groupRows, MonthNav, PageHeader, Initials, Money } from "@/components/ui";
 
 export default async function Payments({ params, searchParams }: { params: Promise<{ businessId: string }>; searchParams: Promise<{ month?: string; voided?: string }> }) {
   const { businessId } = await params;
@@ -21,6 +21,19 @@ export default async function Payments({ params, searchParams }: { params: Promi
   const money = (v: number) => formatMoney(v, currency);
   const d = DateTime.fromFormat(month, "yyyy-MM");
   const total = payments.reduce((t, p) => t + p.grossMinor - p.refundedMinor, 0);
+  // Phones: two-line rows under each day, with the day's total.
+  const groups = groupRows(payments, (p) => p.date).map((g) => ({
+    key: g.key,
+    label: DateTime.fromISO(g.key).toFormat("cccc, LLL d"),
+    summary: money(g.rows.reduce((t, p) => t + p.grossMinor - p.refundedMinor, 0)),
+    rows: g.rows.map((p) => ({
+      key: p.id,
+      href: `/b/${businessId}/payments/${p.id}`,
+      title: p.client ?? "Walk-in",
+      sub: p.refundedMinor > 0 ? `${p.time}, ${money(p.refundedMinor)} refunded` : p.time,
+      right: <Money amount={p.grossMinor} currency={currency} />,
+    })),
+  }));
   return (
     <>
       <PageHeader title="Payments" />
@@ -30,7 +43,12 @@ export default async function Payments({ params, searchParams }: { params: Promi
         current={d.toFormat("LLLL yyyy")}
         nextHref={`?month=${d.plus({ months: 1 }).toFormat("yyyy-MM")}`} nextLabel={d.plus({ months: 1 }).toFormat("LLLL")}
       />
-      <div className="card">
+      <DayList
+        groups={groups}
+        empty="No payments this month."
+        foot={payments.length > 0 && <p className="day-total"><span>Total after refunds</span><Money amount={total} currency={currency} /></p>}
+      />
+      <div className="card wide-shell-only">
         <table>
           <thead><tr><th>When</th><th>Client</th><th className="num">Amount</th></tr></thead>
           <tbody>

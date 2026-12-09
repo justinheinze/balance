@@ -6,10 +6,14 @@ import { listDeposits } from "@/core/reconcile";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
 import { requireMembership } from "@/lib/session";
-import { PageHeader } from "@/components/ui";
+import { DayList, Money, PageHeader } from "@/components/ui";
 
-export default async function Deposits({ params }: { params: Promise<{ businessId: string }> }) {
+/** How many deposits a phone shows before "Show older". */
+const PHONE_FIRST = 40;
+
+export default async function Deposits({ params, searchParams }: { params: Promise<{ businessId: string }>; searchParams: Promise<{ older?: string }> }) {
   const { businessId } = await params;
+  const older = (await searchParams).older === "1";
   const m = await requireMembership(businessId);
   if (!can(m.role, "viewReports")) notFound();
   const { deposits, currency } = await ledger.tx(m.actor, async (db) => ({
@@ -17,13 +21,32 @@ export default async function Deposits({ params }: { params: Promise<{ businessI
     currency: (await db.query("SELECT currency FROM businesses WHERE id = $1", [businessId])).rows[0].currency as string,
   }));
   const money = (v: number) => formatMoney(v, currency);
+  // Phones: one row a deposit. A deposit that adds up and is at the bank says nothing more.
+  const phone = older ? deposits : deposits.slice(0, PHONE_FIRST);
+  const rows = phone.map((d) => {
+    const diff = d.linkedNetMinor - d.netMinor;
+    const flag = d.linkedCount > 0 && diff !== 0 ? `Off by ${money(Math.abs(diff))}` : !d.bankTransactionId ? "Not at the bank yet" : undefined;
+    return {
+      key: d.id,
+      href: `/b/${businessId}/deposits/${d.id}`,
+      title: DateTime.fromISO(d.arrivalOn).toFormat("LLL d, yyyy"),
+      sub: d.linkedCount === 0 ? "No payments linked" : flag ? null : "Adds up, at the bank",
+      flag,
+      right: <Money amount={d.netMinor} currency={currency} />,
+    };
+  });
   return (
     <>
       <PageHeader
         title="Deposits"
         description="Each deposit from a card processor or store, checked two ways: do the payments, fees and refunds it covers add up to the amount deposited, and has it been found on a bank statement?"
       />
-      <div className="card">
+      <DayList
+        groups={rows.length ? [{ key: "all", rows }] : []}
+        empty="No deposits yet."
+        foot={deposits.length > phone.length && <Link className="day-more" href="?older=1">Show older</Link>}
+      />
+      <div className="card wide-shell-only">
         <table>
           <thead><tr><th>Arrived</th><th>Adds up?</th><th>At the bank?</th><th className="num">Deposited</th></tr></thead>
           <tbody>

@@ -5,9 +5,13 @@ import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
 import { requireMembership } from "@/lib/session";
 import { Plus } from "lucide-react";
-import { PageHeader, Money } from "@/components/ui";
+import { DayList, groupRows, PageHeader, Money } from "@/components/ui";
+import { formatMoney } from "@/core/money";
 
-export default async function Expenses({ params, searchParams }: { params: Promise<{ businessId: string }>; searchParams: Promise<{ missing?: string; voided?: string }> }) {
+/** How many expenses a phone shows before "Show older". */
+const PHONE_FIRST = 40;
+
+export default async function Expenses({ params, searchParams }: { params: Promise<{ businessId: string }>; searchParams: Promise<{ missing?: string; voided?: string; older?: string }> }) {
   const { businessId } = await params;
   const m = await requireMembership(businessId);
   if (!can(m.role, "viewReports") && !can(m.role, "recordExpense")) notFound();
@@ -27,6 +31,21 @@ export default async function Expenses({ params, searchParams }: { params: Promi
     ).rows,
   );
   const emailed = can(m.role, "viewReports") ? await ledger.tx(m.actor, (db) => waitingCount(db, businessId)) : 0;
+  // Phones: two-line rows under each day, the newest 40 first.
+  const phoneRows = q.older === "1" ? rows : rows.slice(0, PHONE_FIRST);
+  const groups = groupRows(phoneRows, (r) => r.day as string).map((g) => ({
+    key: g.key,
+    label: g.key,
+    summary: g.rows.length > 1 ? formatMoney(g.rows.reduce((t, r) => t + Number(r.amount_minor), 0), g.rows[0]?.currency ?? "USD") : undefined,
+    rows: g.rows.map((r) => ({
+      key: r.id as string,
+      href: `/b/${businessId}/expenses/${r.id}`,
+      title: (r.vendor as string | null) ?? "No vendor",
+      sub: r.memo as string | null,
+      flag: r.receipts > 0 ? undefined : "No receipt",
+      right: <Money amount={Number(r.amount_minor)} currency={r.currency} />,
+    })),
+  }));
   return (
     <>
       <PageHeader
@@ -35,11 +54,18 @@ export default async function Expenses({ params, searchParams }: { params: Promi
           {can(m.role, "viewReports") && <Link className="button" href={`/b/${businessId}/expenses/recurring`}>Recurring costs</Link>}
           {can(m.role, "viewReports") && <Link className="button" href={`/b/${businessId}/expenses/emailed`}>Receipts by email{emailed > 0 ? ` (${emailed})` : ""}</Link>}
           {missingOnly ? <Link className="button" href="?">Show all</Link> : <Link className="button" href="?missing=1">Missing a receipt</Link>}
-          {can(m.role, "recordExpense") && <Link className="button primary" href={`/b/${businessId}/expenses/new`}><Plus size={18} aria-hidden />Record an expense</Link>}
+          {can(m.role, "recordExpense") && <Link className="button primary wide-shell-only" href={`/b/${businessId}/expenses/new`}><Plus size={18} aria-hidden />Record an expense</Link>}
         </>}
       />
       {q.voided && <p className="notice ok" role="status">Expense voided. It no longer counts in any report.</p>}
-      <div className="card">
+      <DayList
+        groups={groups}
+        empty={missingOnly ? "Every expense has a receipt." : "No expenses yet."}
+        foot={rows.length > phoneRows.length && (
+          <Link className="day-more" href={missingOnly ? "?missing=1&older=1" : "?older=1"}>Show older</Link>
+        )}
+      />
+      <div className="card wide-shell-only">
         <table>
           <thead><tr><th>Date</th><th>Vendor</th><th>Receipt</th><th className="num">Amount</th></tr></thead>
           <tbody>
