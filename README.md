@@ -37,6 +37,16 @@ until someone connects one. All of it lives in one place: **Settings, AI**.
 A quick tour of what you'll find once you're signed in. All of it works
 without AI and without connecting any outside service.
 
+| Today, light | Today, dark |
+| --- | --- |
+| ![Today on a computer in light mode: what came in today and the day's payments](docs/images/desktop-today-light.webp) | ![The same screen in dark mode](docs/images/desktop-today-dark.webp) |
+
+| On a phone | Profit and loss |
+| --- | --- |
+| <img src="docs/images/phone-today-light.webp" width="280" alt="Today on a phone: one question from the inbox, what came in today, and the Go to bar at the bottom"> | ![Profit and loss for a month in dark mode: what you kept, what came in and what went out](docs/images/desktop-pnl-dark.webp) |
+
+<sub>Every name and number in these pictures is made-up sample data.</sub>
+
 - **Fits your business.** Onboarding asks what kind of business it is:
   massage, spa or wellness; hair salon or barber; nails, skin, lashes or
   brows; fitness, yoga or pilates; photography, design or creative work;
