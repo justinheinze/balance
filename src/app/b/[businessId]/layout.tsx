@@ -34,8 +34,8 @@ export default async function BusinessLayout({ children, params }: { children: R
   const settings = settingsSections(base, r);
   // Quick actions sit above the menu as two buttons, not as menu entries.
   const actions: NavItem[] = [
-    ...(can(r, "recordPayment") ? [{ key: "payment", href: `${base}/payments/new`, label: "Payment", short: "Payment" }] : []),
-    ...(can(r, "recordExpense") ? [{ key: "expense", href: `${base}/expenses/new`, label: "Expense", short: "Expense" }] : []),
+    ...(can(r, "recordPayment") ? [{ key: "payment", href: `${base}/payments/new`, label: "Payment" }] : []),
+    ...(can(r, "recordExpense") ? [{ key: "expense", href: `${base}/expenses/new`, label: "Expense" }] : []),
   ];
   const groups: NavGroup[] = [
     {
@@ -58,7 +58,7 @@ export default async function BusinessLayout({ children, params }: { children: R
         ...(can(r, "viewReports") && shape.giftCards ? [{ key: "giftcards", href: `${base}/gift-cards`, label: "Gift cards" }] : []),
         ...(can(r, "viewReports") && features.deposits ? [{ key: "deposits", href: `${base}/deposits`, label: "Deposits" }] : []),
         ...(can(r, "viewReports") && features.bank ? [{ key: "bank", href: `${base}/bank`, label: "Bank" }] : []),
-        ...(can(r, "viewReports") && shape.homeOrRoad ? [{ key: "homemileage", href: `${base}/home-and-mileage`, label: "Home and mileage", short: "Mileage" }] : []),
+        ...(can(r, "viewReports") && shape.homeOrRoad ? [{ key: "homemileage", href: `${base}/home-and-mileage`, label: "Home and mileage" }] : []),
       ],
     },
   ].filter((g) => g.items.length > 0);
@@ -69,6 +69,22 @@ export default async function BusinessLayout({ children, params }: { children: R
     ...(settings.length ? [{ key: "settings", href: `${base}/settings`, label: "Settings" }] : []),
   ];
 
+  // Sample business: a line above the page on desktop, at the foot of the "Go to" sheet on phones.
+  const sampleNote = sample && (
+    <div className="notice sample-banner" role="note">
+      <p><strong>Sample business</strong> with made-up data</p>
+      {can(r, "manageMembers") && (
+        <details>
+          <summary>Start over</summary>
+          <p>Deletes this sample business and everything in it, then opens onboarding so you can answer the questions again.</p>
+          <form action={startDemoOver.bind(null, businessId)}>
+            <button className="small danger" type="submit">Delete it and start over</button>
+          </form>
+        </details>
+      )}
+    </div>
+  );
+
   return (
     <div className="app">
       <AppNav
@@ -78,7 +94,7 @@ export default async function BusinessLayout({ children, params }: { children: R
         actions={actions}
         groups={groups}
         utility={utility}
-        tabs={r === "accountant" ? ["reports", "payments", "expenses", "export"] : ["today", "payment", "expense", "reports"]}
+        sheetFoot={sampleNote}
         others={m.businesses.filter((b) => b.businessId !== businessId).map((b) => ({ href: homeFor(b), name: b.name }))}
         signOut={async () => { "use server"; await signOut({ redirectTo: "/signin" }); }}
       />
@@ -86,20 +102,7 @@ export default async function BusinessLayout({ children, params }: { children: R
         <main>
           <OfflineSync business={{ businessId, userId: m.actor.userId, name: m.name, currency,
             canPayment: can(r, "recordPayment"), canExpense: can(r, "recordExpense") }} />
-          {sample && (
-            <div className="notice sample-banner" role="note">
-              <p><strong>Sample business</strong> with made-up data</p>
-              {can(r, "manageMembers") && (
-                <details>
-                  <summary>Start over</summary>
-                  <p>Deletes this sample business and everything in it, then opens onboarding so you can answer the questions again.</p>
-                  <form action={startDemoOver.bind(null, businessId)}>
-                    <button className="small danger" type="submit">Delete it and start over</button>
-                  </form>
-                </details>
-              )}
-            </div>
-          )}
+          {sampleNote}
           {children}
         </main>
       </div>
