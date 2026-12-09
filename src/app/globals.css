@@ -1124,3 +1124,93 @@ table.compare.months td, table.compare.months thead th { padding-left: var(--spa
   /* Phones: one line under each title, so the whole list fits on about one screen */
   .settings-text .hint { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
+
+/* ---------- Settings as rows (SettingSheet): phones get a row per answer and a sheet to change it ---------- */
+.setting-group { margin: 0 0 var(--space-5); }
+.setting-group > h2 { font-family: var(--font); font-size: var(--text-sm); font-weight: var(--w-strong); color: var(--ink-muted);
+  letter-spacing: 0.01em; margin: 0 var(--space-1) var(--space-2); }
+.setting-group-body { background: var(--surface); border: 1px solid var(--card-line); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
+.setting + .setting { border-top: 1px solid var(--line); }
+.setting-row { display: flex; width: 100%; align-items: center; gap: var(--space-3); min-height: 56px; padding: var(--space-3) var(--space-4);
+  border: 0; border-radius: 0; background: none; color: var(--ink); font-weight: 400; text-align: left; }
+.setting-row:hover { background: color-mix(in srgb, var(--surface-sunk) 60%, transparent); color: var(--ink); }
+.setting-row:active { transform: none; }
+.setting-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: 0; }
+.setting-label { flex: 1 1 0; min-width: 0; }
+/* A long question: its answer goes under it instead of beside it */
+.setting-row.stacked { flex-wrap: wrap; row-gap: 2px; }
+.setting-row.stacked .setting-label { flex: 1 1 calc(100% - 40px); }
+.setting-row.stacked .chev { order: 2; }
+.setting-row.stacked .setting-value { order: 3; flex: 1 1 100%; max-width: none; text-align: left; }
+.setting-value { flex: 0 1 auto; max-width: 50%; color: var(--ink-muted); text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.setting-value.unsure::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: #d39b2a; vertical-align: 1px; }
+.setting-row .chev { flex: none; color: var(--ink-faint); }
+.setting-sheet-title { font-size: var(--text-lg); font-weight: var(--w-head); margin: 0 0 var(--space-1); }
+.setting-sheet-hint { margin: 0 0 var(--space-4); }
+.setting-sheet fieldset { padding: 0; }
+.setting-done { margin-top: var(--space-4); }
+.setting-done button { width: 100%; }
+.setting-group-foot { margin: var(--space-2) var(--space-1) 0; }
+@media (min-width: 960px) {
+  /* On a computer the choices sit in the page as before; the page's Save button saves them. */
+  .setting-group { background: var(--surface); border: 1px solid var(--card-line); border-radius: var(--radius); box-shadow: var(--shadow);
+    padding: var(--space-5); margin: 0 0 var(--space-4); }
+  .setting-group > h2 { font-family: var(--font-display); font-size: var(--text-lg); color: var(--ink); margin: 0 0 var(--space-3); letter-spacing: -0.01em; }
+  .setting-group-body { background: none; border: 0; box-shadow: none; border-radius: 0; overflow: visible; }
+  .setting + .setting { padding-top: var(--space-4); margin-top: var(--space-4); }
+  .setting-row, .setting-done, .setting-sheet .go-grab { display: none; }
+  .setting-sheet, .setting-sheet:not([open]) { display: block; position: static; inset: auto; max-height: none; max-width: none; height: auto;
+    width: auto; border-radius: 0; background: none; box-shadow: none; overflow: visible; animation: none; transform: none; }
+  .setting-sheet .go-sheet-body { padding: 0; overflow: visible; }
+  .setting-sheet-title { font-size: var(--text-md); font-weight: var(--w-strong); margin: 0 0 var(--space-1); }
+  .setting-sheet-hint { margin: 0 0 var(--space-3); }
+}
+@media (max-width: 959px) {
+  /* Each pick saves, so the page's own Save button isn't needed on phones */
+  .setting-autosave .submit-bar:not(.keep) { display: none; }
+  /* "Saved" shows briefly above the bar instead of at the top of the page */
+  main .notice.ok[role="status"] { position: fixed; z-index: 40; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 88px); transform: translateX(-50%);
+    margin: 0; width: max-content; max-width: calc(100vw - 32px); border-radius: var(--pill); padding: 10px 16px; box-shadow: var(--shadow-raised);
+    animation: toast-out 3.2s var(--ease) forwards; pointer-events: none; }
+}
+@keyframes toast-out { 0%, 80% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
+
+/* Questions for the tax preparer fold on phones: the question and its status, tap for the rest */
+.q-fold > summary { display: flex; flex-wrap: nowrap; gap: var(--space-2) var(--space-3); align-items: flex-start; justify-content: space-between; cursor: pointer; list-style: none;
+  color: var(--ink); font-weight: 400; min-height: 44px; }
+.q-fold > summary:hover { color: var(--ink); }
+.q-fold > summary::before { display: none; }
+.q-fold > summary::-webkit-details-marker { display: none; }
+.q-fold > summary .q-text { flex: 1; min-width: 0; }
+.q-fold > summary .badge { flex: none; margin: 2px 0 0; }
+.q-fold > .hint { margin: var(--space-1) 0 0; }
+.badge.q-open { background: var(--warn-soft); color: var(--warn-ink); }
+.q-tally { display: none; }
+@media (max-width: 959px) {
+  .q-tally { display: block; }
+  .preparer-questions { padding-left: 1.2em; }
+}
+@media (min-width: 960px) {
+  .q-fold > summary { pointer-events: none; }
+  .q-fold > summary .badge.q-open { display: none; }
+  .q-fold::details-content { content-visibility: visible; }
+}
+@media print { .q-fold::details-content { content-visibility: visible; } .q-fold > summary .badge.q-open { display: none; } }
+
+/* On/off settings (SettingToggle): a row with a switch, in a card of their own */
+.setting-toggles { list-style: none; margin: 0; padding: 0; }
+.setting-toggle { display: flex; align-items: center; gap: var(--space-4); margin: 0; padding: var(--space-3) 0; min-height: 56px;
+  font-weight: 400; font-size: var(--text-md); cursor: pointer; }
+.setting-toggle + .setting-toggle { border-top: 1px solid var(--line); }
+.setting-toggle .setting-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.setting-toggle .setting-text .title { font-weight: var(--w-strong); }
+.setting-toggle .setting-text .hint { margin: 0; }
+input.switch { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 51px; height: 31px; min-height: 0; margin: 0; padding: 0;
+  border: 0; border-radius: var(--pill); background: var(--line-strong); cursor: pointer; transition: background 150ms var(--ease); box-shadow: none; }
+input.switch::before { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff;
+  box-shadow: 0 2px 4px rgb(0 0 0 / 0.2); transition: transform 150ms var(--ease); }
+input.switch:checked { background: var(--ok); }
+input.switch:checked::before { transform: translateX(20px); }
+input.switch:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+input.switch:disabled { opacity: 0.5; cursor: not-allowed; }
+@media (max-width: 959px) { .setting-autosave .submit-bar.toggles-only, .setting-autosave .toggles-save { display: none; } }

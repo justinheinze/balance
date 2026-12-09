@@ -9,6 +9,8 @@ import { addPreparerNote, loadPreparerQuestions, preparerNotes, setPreparerConfi
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
 import { requireMembership } from "@/lib/session";
+import { SettingGroup, SettingSheet } from "@/components/settings/SettingSheet";
+import { OpenFoldsOnWide } from "@/components/settings/OpenFoldsOnWide";
 import { PageHeader } from "@/components/ui";
 
 async function load(actor: { userId: string; businessId: string }) {
@@ -22,7 +24,7 @@ async function load(actor: { userId: string; businessId: string }) {
   });
 }
 
-export default async function TaxSettings({ params, searchParams }: { params: Promise<{ businessId: string }>; searchParams: Promise<{ welcome?: string; rateError?: string; rateSaved?: string }> }) {
+export default async function TaxSettings({ params, searchParams }: { params: Promise<{ businessId: string }>; searchParams: Promise<{ welcome?: string; rateError?: string; rateSaved?: string; saved?: string }> }) {
   const { businessId } = await params;
   const m = await requireMembership(businessId);
   if (!can(m.role, "viewReports")) notFound();
@@ -117,6 +119,7 @@ export default async function TaxSettings({ params, searchParams }: { params: Pr
       await db.query("UPDATE businesses SET entity_type = $2::entity_type WHERE id = $1", [businessId, v("entity_type")]);
     });
     revalidatePath(`/b/${businessId}`, "layout");
+    redirect(`/b/${businessId}/settings/tax?saved=1`);
   }
 
   async function rateAction(form: FormData) {
@@ -146,21 +149,128 @@ export default async function TaxSettings({ params, searchParams }: { params: Pr
 
   return (
     <>
-      {sp.welcome && <p className="notice ok">You're set up. Below is everything to confirm with your tax preparer. You can print this page for them.</p>}
+      {sp.welcome && <p className="notice ok">You're set up. This page has everything to confirm with your tax preparer, and you can print it for them.</p>}
+      {sp.saved && <p className="notice ok" role="status">Saved.</p>}
       <PageHeader title="Tax settings" />
+      <form action={save} className={editable ? "no-print setting-autosave" : "no-print"}>
+        <SettingGroup title="Your answers">
+        {TAX_QUESTIONS.map((q) => {
+          const current = t.ask_preparer.includes(q.key) ? ASK : values[q.key];
+          return (
+            <SettingSheet key={q.key} label={q.question} hint={q.help} multi>
+              <fieldset disabled={!editable}>
+                <legend className="visually-hidden">{q.question}</legend>
+                <div className="options">
+                  {[...q.choices, { value: ASK, label: "Ask my preparer" }].map((c) => (
+                    <label className="choice" key={c.value}>
+                      <input type="radio" name={q.key} value={c.value} defaultChecked={current === c.value} /> {c.label}
+                    </label>
+                  ))}
+                </div>
+                <label className="choice confirm">
+                  <input type="checkbox" name={`confirmed.${q.key}`} data-not-answer="1" defaultChecked={Boolean(t.confirmed_by_preparer[q.key])} /> My preparer confirmed this
+                </label>
+              </fieldset>
+            </SettingSheet>
+          );
+        })}
+        </SettingGroup>
+        {salesTax && (
+          <SettingGroup title="Sales tax">
+            <input type="hidden" name="salesTaxShown" value="1" />
+            <SettingSheet label="How often you file" hint="The sales tax report opens on your last filing period.">
+              <fieldset disabled={!editable} id="sales-tax-filing">
+                <legend className="visually-hidden">How often do you file sales tax?</legend>
+                <div className="options">
+                  {[...SALES_TAX_FILING, { value: ASK, label: "Ask my preparer" }].map((c) => (
+                    <label className="choice" key={c.value}>
+                      <input type="radio" name="salesTaxFiling" value={c.value}
+                        defaultChecked={(t.sales_tax_filing_frequency ?? ASK) === c.value} /> {c.label}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            </SettingSheet>
+            <SettingSheet label="What's usually taxable" hint={<>Ticks &quot;Taxable&quot; on new payment lines. You can change it on any line.</>}>
+              <fieldset disabled={!editable}>
+                <legend className="visually-hidden">What&apos;s usually taxable?</legend>
+                <div className="options">
+                  {TAXABLE_DEFAULTS.map((c) => (
+                    <label className="choice" key={c.value}>
+                      <input type="radio" name="taxableDefault" value={c.value} defaultChecked={(t.sales_tax_taxable_default ?? "none") === c.value} /> {c.label}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            </SettingSheet>
+          </SettingGroup>
+        )}
+        <SettingGroup title="Estimates and receipts">
+          {p.sells_gift_cards !== false && (
+            <SettingSheet label="Gift card balances" hint="By code, the payment form asks which card was sold or used, and the Gift cards page shows each card's balance.">
+              <fieldset disabled={!editable}>
+                <legend className="visually-hidden">How do you keep gift card balances?</legend>
+                <div className="options">
+                  {GIFT_CARD_TRACKING.map((c) => (
+                    <label className="choice" key={c.value}>
+                      <input type="radio" name="giftCardTracking" value={c.value} defaultChecked={t.gift_card_tracking === c.value} /> {c.label}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            </SettingSheet>
+          )}
+          <SettingSheet label="Share of profit to set aside" multi empty="Ask my preparer"
+            hint="The estimate worksheet multiplies year-to-date profit by this. It isn't a tax calculation. Leave blank to ask your preparer; until then the worksheet shows profit only.">
+            <fieldset disabled={!editable} id="estimates">
+              <legend className="visually-hidden">Share of profit to set aside for taxes</legend>
+              <label htmlFor="setAsidePercent">Set-aside rate (%)</label>
+              <input id="setAsidePercent" name="setAsidePercent" className="num short" inputMode="decimal" placeholder="25" data-show="%"
+                defaultValue={t.estimate_set_aside_bps === null ? "" : String(Number((t.estimate_set_aside_bps / 100).toFixed(2)))} />
+            </fieldset>
+          </SettingSheet>
+          <SettingSheet label="Periods estimated payments cover" hint="How the estimate worksheet splits the year.">
+            <fieldset disabled={!editable}>
+              <legend className="visually-hidden">Which periods do your estimated payments cover?</legend>
+              <div className="options">
+                {[...ESTIMATE_PERIOD_CHOICES, { value: ASK, label: "Ask my preparer" }].map((c) => (
+                  <label className="choice" key={c.value}>
+                    <input type="radio" name="estimatePeriods" value={c.value}
+                      defaultChecked={(t.ask_preparer.includes("estimate_periods") ? ASK : t.estimate_periods) === c.value} /> {c.label}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          </SettingSheet>
+          <SettingSheet label="Flag expenses without a receipt above" multi empty="Ask my preparer"
+            hint="Leave blank to ask your preparer. Until it's set, every expense without a receipt shows on the Missing receipts report.">
+            <fieldset disabled={!editable}>
+              <legend className="visually-hidden">Flag expenses without a receipt above</legend>
+              <input name="receiptThreshold" aria-label="Amount" className="num short" inputMode="decimal" placeholder="75.00" data-show=""
+                defaultValue={threshold === null ? "" : (threshold / 10 ** minorDigits(t.currency)).toFixed(minorDigits(t.currency))} />
+            </fieldset>
+          </SettingSheet>
+        </SettingGroup>
+        {editable ? <div className="submit-bar"><button className="primary" type="submit">Save tax settings</button></div> : <p className="hint">Only an owner can change these.</p>}
+      </form>
+
       <section className="card">
         <h2>Questions for your tax preparer</h2>
+        <p className="hint q-tally">{questions.filter((q) => t.confirmed_by_preparer?.[q.topic]).length} of {questions.length} confirmed. Tap a question to confirm it or add a note.</p>
+        <OpenFoldsOnWide selector="details.q-fold" />
         <ol className="preparer-questions">
           {questions.map((q) => {
             const done = t.confirmed_by_preparer?.[q.topic] as string | undefined;
             const qNotes = notes.get(q.topic) ?? [];
             return (
               <li key={q.topic}>
-                <p>
-                  {q.question}
-                  {done && <span className="badge ok">Confirmed {DateTime.fromISO(done).toFormat("LLL d, yyyy")}</span>}
-                  {q.currentSetting && <span className="hint block">Current setting: {q.currentSetting}.</span>}
-                </p>
+                <details className="q-fold">
+                <summary>
+                  <span className="q-text">{q.question}</span>
+                  {done ? <span className="badge ok">Confirmed {DateTime.fromISO(done).toFormat("LLL d, yyyy")}</span>
+                    : <span className="badge q-open">Open</span>}
+                </summary>
+                {q.currentSetting && <p className="hint">Current setting: {q.currentSetting}.</p>}
                 {qNotes.length > 0 && (
                   <ul className="notes">
                     {qNotes.map((n) => (
@@ -194,6 +304,7 @@ export default async function TaxSettings({ params, searchParams }: { params: Pr
                     </details>
                   </div>
                 )}
+                </details>
               </li>
             );
           })}
@@ -203,98 +314,6 @@ export default async function TaxSettings({ params, searchParams }: { params: Pr
           {canConfirm && m.role === "accountant" && " As the accountant you can confirm questions and leave notes; only the owner changes the answers."}
         </p>
       </section>
-
-      <form action={save} className="no-print">
-        <section className="card">
-        <h2>Your answers</h2>
-        {TAX_QUESTIONS.map((q) => {
-          const current = t.ask_preparer.includes(q.key) ? ASK : values[q.key];
-          return (
-            <fieldset key={q.key} disabled={!editable}>
-              <legend>{q.question}</legend>
-              <p className="hint">{q.help}</p>
-              <div className="options">
-                {[...q.choices, { value: ASK, label: "Ask my preparer" }].map((c) => (
-                  <label className="choice" key={c.value}>
-                    <input type="radio" name={q.key} value={c.value} defaultChecked={current === c.value} /> {c.label}
-                  </label>
-                ))}
-              </div>
-              <label className="choice confirm">
-                <input type="checkbox" name={`confirmed.${q.key}`} defaultChecked={Boolean(t.confirmed_by_preparer[q.key])} /> My preparer confirmed this
-              </label>
-            </fieldset>
-          );
-        })}
-        {salesTax && (
-          <>
-            <input type="hidden" name="salesTaxShown" value="1" />
-            <fieldset disabled={!editable} id="sales-tax-filing">
-              <legend>How often do you file sales tax?</legend>
-              <p className="hint">The sales tax report opens on your last filing period.</p>
-              <div className="options">
-                {[...SALES_TAX_FILING, { value: ASK, label: "Ask my preparer" }].map((c) => (
-                  <label className="choice" key={c.value}>
-                    <input type="radio" name="salesTaxFiling" value={c.value}
-                      defaultChecked={(t.sales_tax_filing_frequency ?? ASK) === c.value} /> {c.label}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-            <fieldset disabled={!editable}>
-              <legend>What&apos;s usually taxable?</legend>
-              <p className="hint">Ticks &quot;Taxable&quot; on new payment lines. You can change it on any line.</p>
-              <div className="options">
-                {TAXABLE_DEFAULTS.map((c) => (
-                  <label className="choice" key={c.value}>
-                    <input type="radio" name="taxableDefault" value={c.value} defaultChecked={(t.sales_tax_taxable_default ?? "none") === c.value} /> {c.label}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-          </>
-        )}
-        {p.sells_gift_cards !== false && (
-          <fieldset disabled={!editable}>
-            <legend>How do you keep gift card balances?</legend>
-            <p className="hint">By code, the payment form asks which card was sold or used, and the Gift cards page shows each card&apos;s balance.</p>
-            <div className="options">
-              {GIFT_CARD_TRACKING.map((c) => (
-                <label className="choice" key={c.value}>
-                  <input type="radio" name="giftCardTracking" value={c.value} defaultChecked={t.gift_card_tracking === c.value} /> {c.label}
-                </label>
-              ))}
-            </div>
-          </fieldset>
-        )}
-        <fieldset disabled={!editable} id="estimates">
-          <legend>Share of profit to set aside for taxes</legend>
-          <p className="hint">The estimate worksheet multiplies year-to-date profit by this. It isn&apos;t a tax calculation. Leave blank to ask your preparer; until then the worksheet shows profit only.</p>
-          <label htmlFor="setAsidePercent">Set-aside rate (%)</label>
-          <input id="setAsidePercent" name="setAsidePercent" className="num short" inputMode="decimal" placeholder="25"
-            defaultValue={t.estimate_set_aside_bps === null ? "" : String(Number((t.estimate_set_aside_bps / 100).toFixed(2)))} />
-        </fieldset>
-        <fieldset disabled={!editable}>
-          <legend>Which periods do your estimated payments cover?</legend>
-          <p className="hint">How the estimate worksheet splits the year.</p>
-          <div className="options">
-            {[...ESTIMATE_PERIOD_CHOICES, { value: ASK, label: "Ask my preparer" }].map((c) => (
-              <label className="choice" key={c.value}>
-                <input type="radio" name="estimatePeriods" value={c.value}
-                  defaultChecked={(t.ask_preparer.includes("estimate_periods") ? ASK : t.estimate_periods) === c.value} /> {c.label}
-              </label>
-            ))}
-          </div>
-        </fieldset>
-        <fieldset disabled={!editable}>
-          <legend>Flag expenses without a receipt above</legend>
-          <p className="hint">Leave blank to ask your preparer. Until it's set, every expense without a receipt shows on the Missing receipts report.</p>
-          <input name="receiptThreshold" aria-label="Amount" className="num short" inputMode="decimal" placeholder="75.00"
-            defaultValue={threshold === null ? "" : (threshold / 10 ** minorDigits(t.currency)).toFixed(minorDigits(t.currency))} />
-        </fieldset>
-        </section>
-        {editable ? <div className="submit-bar"><button className="primary" type="submit">Save tax settings</button></div> : <p className="hint">Only an owner can change these.</p>}
-      </form>
 
       {salesTax && (
         <section className="card no-print" id="sales-tax">
