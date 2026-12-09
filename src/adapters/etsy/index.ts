@@ -10,6 +10,7 @@
 // A "Payment" row is money the seller paid Etsy to cover a negative balance:
 // a transfer, not a cost.
 
+import { etsyFeed } from "./api";
 import { AdapterInputError, type UploadedFile } from "@/core/adapter";
 import { cell, clip, dateOf, marketplaceAdapter, money, norm, readTable, sameCurrency, type MarketEvent, type MarketFee, type MarketOrder } from "../marketplace/shared";
 
@@ -111,4 +112,5 @@ export const etsyAdapter = marketplaceAdapter({
     "In Shop Manager, open Finances, then Monthly statements. Pick the month and choose Download CSV. " +
     "Bring in each month as it is. Bringing a month in again adds nothing.",
   read: readEtsy,
+  feed: etsyFeed({ fetch: (...a) => fetch(...a) }),
 });

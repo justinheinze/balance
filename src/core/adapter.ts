@@ -95,6 +95,12 @@ export interface ConnectOptions {
   state: string;
   /** Where the source should send change notifications, if it supports them. */
   webhookUrl?: string;
+  /**
+   * For sources with setup.signIn: the keys the owner made at the source (an
+   * app of their own there), already trimmed and checked for length. Keep
+   * them in pending; finishConnect needs them to trade the code for tokens.
+   */
+  keys?: Record<string, string>;
 }
 
 /** An account at the source (for example one bank account), to create in the ledger. */
@@ -151,6 +157,14 @@ export interface SourceSetup {
    * stored encrypted like any other credentials.
    */
   keyFields?: readonly KeyField[];
+  /**
+   * With keyFields: the keys are the owner's own app at the source, and after
+   * entering them the owner signs in there to let that app read their
+   * account. The keys go to connect() and the sign-in comes back to
+   * finishConnect(), as for any sign-in. The page shows the address the
+   * source must send the owner back to.
+   */
+  signIn?: boolean;
 }
 
 export interface KeyField {
@@ -218,6 +232,17 @@ export interface StoreMonthAnswers {
 
 /** Thrown when the source says the stored authorization no longer works. */
 export class NeedsReauthError extends Error {}
+
+/**
+ * Thrown by sync() when it fails after the source gave it new credentials
+ * (a refreshed token that replaces the old one): the new credentials are
+ * still kept, so the next sync can use them.
+ */
+export class SyncFailedError extends Error {
+  constructor(message: string, readonly credentials: unknown, readonly cause?: unknown) {
+    super(message);
+  }
+}
 
 export interface Adapter {
   key: string;

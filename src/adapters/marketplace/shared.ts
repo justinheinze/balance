@@ -13,7 +13,10 @@
 import Papa from "papaparse";
 import { DateTime } from "luxon";
 import { z } from "zod";
-import { AdapterInputError, type Adapter, type BusinessContext, type Connection, type RawEvent, type RawEventInput, type UploadedFile } from "@/core/adapter";
+import {
+  AdapterInputError, type Adapter, type BusinessContext, type Connection, type ConnectOptions, type ConnectResult, type FinishConnectResult,
+  type RawEvent, type RawEventInput, type SourceSetup, type UploadedFile,
+} from "@/core/adapter";
 import type { CanonicalRecord, FeeDraft, PaymentDraft, PayoutDraft, RefundDraft } from "@/core/canonical";
 import { parseAmount } from "@/core/money";
 
@@ -241,7 +244,36 @@ export function normalizeMarketEvent(e: MarketEvent): CanonicalRecord[] {
   return [payout];
 }
 
-/** An upload-only marketplace adapter around one report reader. */
+/**
+ * A marketplace's own API, read with the owner's own app there: the owner
+ * enters its keys, signs in, and each sync reads the same events the reports
+ * give.
+ */
+export interface MarketFeed {
+  setup: SourceSetup & { kind: "marketplace"; signIn: true };
+  connect(business: BusinessContext, options?: ConnectOptions): Promise<ConnectResult>;
+  finishConnect(params: Record<string, string>, pending: unknown, business: BusinessContext): Promise<FinishConnectResult>;
+  sync(connection: Connection, cursor: unknown): Promise<{ events: MarketEvent[]; nextCursor: unknown; credentials?: unknown }>;
+}
+
+const DAY_MS = 86_400_000;
+
+/**
+ * Where a sync starts: a little before the last one ended (records can still
+ * change for a few days, as a payout is assigned), but never on or before the
+ * last day already brought in from the reports, so nothing comes in twice.
+ * The first sync starts at the beginning of the books year.
+ */
+export function feedStart(settings: Record<string, unknown>, since: string | undefined, now: Date, lookbackDays: number): Date {
+  const through = typeof settings.uploadedThrough === "string" && /^\d{4}-\d{2}-\d{2}$/.test(settings.uploadedThrough)
+    ? new Date(Date.parse(`${settings.uploadedThrough}T00:00:00Z`) + DAY_MS) : undefined;
+  const last = since ? new Date(Date.parse(since) - lookbackDays * DAY_MS) : undefined;
+  const yearAgo = new Date(now.getTime() - 60 * DAY_MS);
+  const first = last ?? new Date(Date.UTC(yearAgo.getUTCFullYear(), 0, 1));
+  return through && through > first ? through : first;
+}
+
+/** A marketplace adapter around one report reader, and the marketplace's API when it has one. */
 export function marketplaceAdapter(o: {
   key: string;
   label: string;
@@ -249,26 +281,36 @@ export function marketplaceAdapter(o: {
   howToDownload: string;
   read(file: UploadedFile, currency: string): MarketEvent[];
   fileTypes?: readonly string[];
+  feed?: MarketFeed;
 }): Adapter {
+  const toRaw = (events: MarketEvent[]): RawEventInput[] => {
+    const byId = new Map<string, MarketEvent>();
+    for (const e of events) byId.set(externalIdOf(e), MarketEvent.parse(e));
+    return [...byId.values()].sort(eventOrder).map((e) => ({ source: o.key, externalId: externalIdOf(e), payload: e }));
+  };
+  const feed = o.feed;
   return {
     key: o.key,
     displayName: o.label,
     capabilities: ["payments", "refunds", "fees", "payouts"],
     storeReports: { kind: "marketplace", asks: [], description: o.description, howToDownload: o.howToDownload, fileTypes: o.fileTypes ?? [".csv"] },
-    async connect() {
+    ...(feed ? { setup: feed.setup, finishConnect: feed.finishConnect } : {}),
+    async connect(business: BusinessContext, options?: ConnectOptions) {
+      if (feed) return feed.connect(business, options);
       throw new AdapterInputError(`${o.label} is brought in from its reports, on the Store reports page.`);
     },
-    async sync() {
-      return { events: [], nextCursor: null };
+    async sync(connection: Connection, cursor: unknown) {
+      if (!feed || connection.credentials === undefined || connection.credentials === null) return { events: [], nextCursor: cursor ?? null };
+      const r = await feed.sync(connection, cursor);
+      return { events: toRaw(r.events), nextCursor: r.nextCursor, ...(r.credentials !== undefined ? { credentials: r.credentials } : {}) };
     },
     async disconnect() {
       // Nothing is connected: the reports are files the owner brings in.
     },
     async parseFiles(files: UploadedFile[], _connection: Connection, business: BusinessContext): Promise<RawEventInput[]> {
-      const byId = new Map<string, MarketEvent>();
-      for (const f of files) for (const e of o.read(f, business.currency)) byId.set(externalIdOf(e), MarketEvent.parse(e));
-      if (byId.size === 0) throw new AdapterInputError(`There are no sales, fees or payouts in ${files.length === 1 ? "that file" : "those files"}.`);
-      return [...byId.values()].sort(eventOrder).map((e) => ({ source: o.key, externalId: externalIdOf(e), payload: e }));
+      const raw = toRaw(files.flatMap((f) => o.read(f, business.currency)));
+      if (raw.length === 0) throw new AdapterInputError(`There are no sales, fees or payouts in ${files.length === 1 ? "that file" : "those files"}.`);
+      return raw;
     },
     normalize(raw: RawEvent) {
       const parsed = MarketEvent.safeParse(raw.payload);
