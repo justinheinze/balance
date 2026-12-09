@@ -799,6 +799,31 @@ main.consent fieldset { margin-bottom: var(--space-3); }
 .deck-aside > summary { display: flex; align-items: center; min-height: 48px; color: var(--ink-muted); font-size: var(--text-sm); cursor: pointer; }
 .deck-aside .day-row button.link { min-height: 44px; }
 @media (min-width: 960px) { .phone-shell-only { display: none !important; } }
+
+/* New payment on phones: the amount, then one row per answer. The whole form is behind "More options". */
+.pay-short { display: none; }
+@media (max-width: 959px) {
+  .pay-form.can-short .pay-short { display: block; }
+  .pay-form.can-short .pay-full { display: none; }
+}
+.pay-repeat { margin: 0 0 var(--space-2); }
+.pay-repeat .day-head:first-child { padding-top: var(--space-2); }
+button.day-row { width: 100%; background: none; border-radius: 0; padding: var(--space-2) 0; text-align: left; font-weight: var(--w-body);
+  color: var(--ink); justify-content: flex-start; min-height: 60px; touch-action: manipulation; }
+button.day-row:hover { background: none; color: var(--ink); }
+button.day-row:active { transform: none; background: var(--surface-sunk); }
+.pay-amount-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+input.pay-amount { display: block; width: 100%; border: 0; background: none; box-shadow: none; text-align: center; padding: var(--space-4) 0 var(--space-5);
+  font-size: 3rem; line-height: 1.1; font-weight: var(--w-body); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--ink); border-radius: var(--radius); }
+input.pay-amount::placeholder { color: var(--ink-faint, var(--ink-muted)); opacity: 0.45; }
+.pay-rows { border-top: 1px solid var(--line); }
+.pay-row { display: flex; align-items: center; gap: var(--space-3); min-height: 56px; border-bottom: 1px solid var(--line); }
+.pay-row label { flex: none; width: 5.5em; margin: 0; color: var(--ink-muted); font-size: var(--text-sm); }
+.pay-row select, .pay-row input { flex: 1; min-width: 0; width: auto; border: 0; background-color: transparent; box-shadow: none; text-align: right;
+  font-size: 1rem; min-height: 48px; margin: 0; padding-left: 0; text-align-last: right; }
+.pay-row input::placeholder { color: var(--ink-muted); opacity: 1; }
+.pay-more { margin: var(--space-4) 0 0; text-align: center; }
+.pay-more button.link { min-height: 44px; }
 @media (max-width: 959px) {
   .page-head .actions button.inbox-all { background: var(--accent-soft); color: var(--accent); }
 }

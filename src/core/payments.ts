@@ -94,3 +94,84 @@ export async function paymentDetail(db: pg.ClientBase, businessId: string, payme
     refunds: refunds.rows.map((r) => ({ id: r.id, date: r.date, tender: r.tender, amountMinor: Number(r.amount) })),
   };
 }
+
+/** A recent payment from a regular, offered on the new payment form as "Same as before". */
+export interface RepeatPayment {
+  id: string;
+  clientId: string;
+  client: string;
+  grossMinor: number;
+  lines: { kind: string; amountMinor: number; practitionerId: string | null; practitioner: string | null;
+    categoryId: string | null; category: string | null; taxable: boolean | null; salesTaxRateId: string | null }[];
+  tenders: { tender: string; amountMinor: number }[];
+}
+
+/** Lines and tenders that point at one particular card or package can't be repeated by copying. */
+export function canRepeat(p: Pick<RepeatPayment, "lines" | "tenders">): boolean {
+  return p.lines.length > 0 && p.tenders.length > 0 &&
+    !p.lines.some((l) => l.kind === "gift_card_sale" || l.kind === "package_sale") &&
+    !p.tenders.some((t) => t.tender === "gift_card");
+}
+
+/** "Massage services, card, with Avery": what the payment was, said in a line. */
+export function repeatLine(p: Pick<RepeatPayment, "lines" | "tenders">, kindLabel: (kind: string) => string, tenderLabel: (tender: string) => string): string {
+  const main = p.lines.find((l) => l.kind !== "tip" && l.kind !== "sales_tax" && l.kind !== "discount") ?? p.lines[0];
+  if (!main) return "";
+  const parts = [main.category ?? kindLabel(main.kind)];
+  if (p.lines.some((l) => l.kind === "tip")) parts.push("tip");
+  parts.push(p.tenders.length === 1 ? tenderLabel(p.tenders[0]!.tender).toLowerCase() : "split");
+  const withWho = main.practitioner?.trim().split(/\s+/)[0];
+  if (withWho) parts.push(`with ${withWho}`);
+  return parts.join(", ");
+}
+
+/**
+ * The latest payment from each of the clients seen most in the last 90 days, most regular first.
+ * Only payments that can be copied as they are (see canRepeat).
+ */
+export async function recentToRepeat(db: pg.ClientBase, businessId: string, limit = 3): Promise<RepeatPayment[]> {
+  const { rows } = await db.query(
+    `WITH recent AS (
+       SELECT p.id, p.party_id, p.occurred_at, p.gross_minor,
+              count(*) OVER (PARTITION BY p.party_id) AS visits,
+              row_number() OVER (PARTITION BY p.party_id ORDER BY p.occurred_at DESC, p.created_at DESC) AS rn
+         FROM payments p
+        WHERE p.business_id = $1 AND p.voided_at IS NULL AND p.party_id IS NOT NULL
+          AND p.occurred_at > now() - interval '90 days')
+     SELECT r.id, r.party_id, pa.display_name AS client, r.gross_minor::bigint AS gross
+       FROM recent r JOIN parties pa ON pa.id = r.party_id AND pa.voided_at IS NULL
+      WHERE r.rn = 1 AND r.visits > 1
+      ORDER BY r.visits DESC, r.occurred_at DESC
+      LIMIT $2`,
+    [businessId, limit * 3],
+  );
+  if (rows.length === 0) return [];
+  const ids = rows.map((r) => r.id as string);
+  const lines = await db.query(
+    `SELECT l.payment_id, l.kind, l.amount_minor::bigint AS amount, l.taxable, str.id AS sales_tax_rate_id,
+            pr.id AS practitioner_id, pr.display_name AS practitioner, c.id AS category_id, c.name AS category
+       FROM payment_lines l
+       LEFT JOIN parties pr ON pr.id = l.practitioner_party_id AND pr.voided_at IS NULL
+       LEFT JOIN categories c ON c.id = coalesce((app.override_value('payment_lines', l.id, 'category_id') #>> '{}')::uuid, l.category_id)
+                             AND c.archived_at IS NULL
+       LEFT JOIN sales_tax_rates str ON str.id = l.sales_tax_rate_id AND str.archived_at IS NULL
+      WHERE l.payment_id = ANY($1::uuid[]) AND l.voided_at IS NULL
+      ORDER BY length(l.line_key), l.line_key`,
+    [ids],
+  );
+  const tenders = await db.query(
+    "SELECT payment_id, tender, amount_minor::bigint AS amount FROM payment_tenders WHERE payment_id = ANY($1::uuid[]) AND voided_at IS NULL ORDER BY tender_key",
+    [ids],
+  );
+  return rows
+    .map((r): RepeatPayment => ({
+      id: r.id, clientId: r.party_id, client: r.client, grossMinor: Number(r.gross),
+      lines: lines.rows.filter((l) => l.payment_id === r.id).map((l) => ({
+        kind: l.kind, amountMinor: Number(l.amount), practitionerId: l.practitioner_id, practitioner: l.practitioner,
+        categoryId: l.category_id, category: l.category, taxable: l.taxable, salesTaxRateId: l.sales_tax_rate_id,
+      })),
+      tenders: tenders.rows.filter((t) => t.payment_id === r.id).map((t) => ({ tender: t.tender, amountMinor: Number(t.amount) })),
+    }))
+    .filter(canRepeat)
+    .slice(0, limit);
+}

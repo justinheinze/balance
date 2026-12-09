@@ -2,6 +2,7 @@
 import { headingTerms } from "@/core/business-types";
 import { useMemo, useState, useTransition } from "react";
 import { formatMoney, parseAmount } from "@/core/money";
+import { repeatLine, type RepeatPayment } from "@/core/payments";
 import type { FormOptions } from "@/lib/queries";
 import { formatRate, taxAt } from "@/core/sales-tax";
 import { Plus, X } from "lucide-react";
@@ -23,13 +24,16 @@ const TENDER_LABELS: Record<string, string> = {
 };
 
 const TAXABLE_KINDS = ["service", "product", "discount"];
+/** Kinds the short phone form can't be about: they are extras on a sale, or need more fields. */
+const NOT_SHORT = ["tip", "sales_tax", "discount", "gift_card_sale", "package_sale"];
+const fromMinor = (v: number) => (Math.abs(v) / 100).toFixed(2);
 
 function toMinor(v: string, currency: string): number | null {
   if (!v.trim()) return 0;
   try { return Math.abs(parseAmount(v, currency)); } catch { return null; }
 }
 
-export function PaymentForm({ businessId, userId, options, nowLocal }: { businessId: string; userId: string; options: FormOptions; nowLocal: string }) {
+export function PaymentForm({ businessId, userId, options, nowLocal, repeats = [] }: { businessId: string; userId: string; options: FormOptions; nowLocal: string; repeats?: RepeatPayment[] }) {
   const { currency, profile } = options;
   // Features follow onboarding answers; "not sure" (null) keeps them available.
   const rentsRooms = [null, undefined, "room_renters", "mixed"].includes(profile.practitioner_arrangement);
@@ -60,6 +64,9 @@ export function PaymentForm({ businessId, userId, options, nowLocal }: { busines
   const [lines, setLines] = useState<Line[]>(() => [newLine("service")]);
   const [tenderRows, setTenderRows] = useState<TenderRow[]>([{ tender: "card", amount: "", cardLastFour: "" }]);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  // Phones start on the short form; "More options" or anything it can't hold shows the whole one.
+  const [full, setFull] = useState(false);
+  const [naming, setNaming] = useState(false);
   const [pending, startTransition] = useTransition();
 
   const lineMinor = lines.map((l) => {
@@ -153,6 +160,8 @@ export function PaymentForm({ businessId, userId, options, nowLocal }: { busines
         setTenderRows([{ tender: "card", amount: "", cardLastFour: "" }]);
         setClientId("");
         setNewClientName("");
+        setNaming(false);
+        setFull(false);
       } else {
         setMessage({ ok: false, text: res.error });
       }
@@ -161,8 +170,123 @@ export function PaymentForm({ businessId, userId, options, nowLocal }: { busines
 
   const incomeCategories = options.categories.filter((c) => c.type === "income" || c.type === "liability");
 
+  const main = lines[0]!;
+  const tip = lines[1]?.kind === "tip" ? lines[1] : null;
+  const firstTender = tenderRows[0]!;
+  const short =
+    !full && singleTender && (lines.length === 1 || (lines.length === 2 && tip !== null)) && !NOT_SHORT.includes(main.kind) &&
+    !(showTax && main.taxable && rates.length > 0) &&
+    !(firstTender.tender === "gift_card" && perCard && options.giftCards.length > 0);
+  const hasPerson = ["service", "room_rent"].includes(main.kind) && options.practitioners.length > 0;
+
+  function setTip(amount: string) {
+    setLines((ls) => {
+      if (!amount.trim()) return ls.slice(0, 1);
+      if (ls.length === 1) return [...ls, { ...newLine("tip"), amount, practitionerId: ls[0]!.practitionerId }];
+      return ls.map((l, j) => (j === 1 ? { ...l, amount } : l));
+    });
+  }
+  const setPerson = (practitionerId: string) => setLines((ls) => ls.map((l) => ({ ...l, practitionerId })));
+
+  /** Fill the form from an earlier payment. Nothing is saved until they press Save. */
+  function fill(r: RepeatPayment) {
+    const copied = r.lines.filter((l) => kinds.includes(l.kind)).sort((a, b) => Number(a.kind === "tip") - Number(b.kind === "tip"));
+    if (copied.length === 0) return;
+    setClientId(options.clients.some((c) => c.id === r.clientId) ? r.clientId : "");
+    setNewClientName("");
+    setNaming(false);
+    setLines(copied.map((l) => ({
+      ...newLine(l.kind),
+      amount: fromMinor(l.amountMinor),
+      practitionerId: options.practitioners.some((x) => x.id === l.practitionerId) ? l.practitionerId! : "",
+      categoryId: incomeCategories.some((c) => c.id === l.categoryId) ? l.categoryId! : "",
+      taxable: l.taxable ?? defaultTaxable(l.kind),
+      rateId: rates.some((x) => x.id === l.salesTaxRateId) ? l.salesTaxRateId! : rates[0]?.id ?? "",
+    })));
+    const paid = r.tenders.filter((t) => tenders.includes(t.tender));
+    setTenderRows(paid.length > 1 && copied.length === r.lines.length
+      ? paid.map((t) => ({ tender: t.tender, amount: fromMinor(t.amountMinor), cardLastFour: "" }))
+      : [{ tender: paid[0]?.tender ?? "card", amount: "", cardLastFour: "" }]);
+    setFull(false);
+    setMessage({ ok: true, text: `Filled in from ${r.client}'s last payment. Check it, then save.` });
+  }
+
   return (
-    <form onSubmit={submit}>
+    <form onSubmit={submit} className={short ? "pay-form can-short" : "pay-form"}>
+      {repeats.length > 0 && (
+        <section className="pay-repeat phone-shell-only" aria-label="Same as before">
+          <h2 className="day-head"><span>Same as before</span></h2>
+          {repeats.map((r) => (
+            <button type="button" className="day-row" key={r.id} onClick={() => fill(r)}>
+              <span className="day-main">
+                <span className="day-title">{r.client}</span>
+                <span className="day-sub"><span className="day-sub-text">{repeatLine(r, (k) => (k === "room_rent" ? options.terms.rentLabel : KIND_LABELS[k] ?? k), (t) => TENDER_LABELS[t] ?? t)}</span></span>
+              </span>
+              <span className="day-right">{formatMoney(r.grossMinor, currency)}</span>
+            </button>
+          ))}
+          <h2 className="day-head"><span>Or a new one</span></h2>
+        </section>
+      )}
+
+      <section className="pay-short">
+        <label htmlFor="s-amt" className="pay-amount-label">Amount</label>
+        <input id="s-amt" className="pay-amount" inputMode="decimal" placeholder="0.00" autoComplete="off" value={main.amount}
+          onChange={(e) => { setLine(0, { amount: e.target.value }); if (message?.ok) setMessage(null); }} aria-invalid={lineMinor[0] === null} />
+        <div className="pay-rows">
+          <div className="pay-row">
+            <label htmlFor="s-client">Client</label>
+            <select id="s-client" value={clientId || (naming ? "new" : "")}
+              onChange={(e) => { const v = e.target.value; setNaming(v === "new"); setClientId(v === "new" ? "" : v); if (v !== "new") setNewClientName(""); }}>
+              <option value="">Walk-in</option>
+              <option value="new">Someone new</option>
+              {options.clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+          </div>
+          {naming && !clientId && (
+            <div className="pay-row">
+              <label htmlFor="s-name">Name</label>
+              <input id="s-name" value={newClientName} onChange={(e) => setNewClientName(e.target.value)} maxLength={120} autoComplete="off" placeholder="Name only" />
+            </div>
+          )}
+          <div className="pay-row">
+            <label htmlFor="s-kind">For</label>
+            <select id="s-kind" value={main.kind} onChange={(e) => setKind(0, e.target.value)}>
+              {kinds.filter((k) => !["tip", "sales_tax", "discount"].includes(k)).map((k) => <option key={k} value={k}>{k === "room_rent" ? options.terms.rentLabel : KIND_LABELS[k]}</option>)}
+            </select>
+          </div>
+          {hasPerson && (
+            <div className="pay-row">
+              <label htmlFor="s-who">{main.kind === "room_rent" ? "From" : "With"}</label>
+              <select id="s-who" value={main.practitionerId} onChange={(e) => setPerson(e.target.value)}>
+                <option value="">{main.kind === "room_rent" ? "Pick who paid" : "Not recorded"}</option>
+                {options.practitioners.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+              </select>
+            </div>
+          )}
+          {kinds.includes("tip") && main.kind !== "room_rent" && (
+            <div className="pay-row">
+              <label htmlFor="s-tip">Tip</label>
+              <input id="s-tip" inputMode="decimal" placeholder="None" autoComplete="off" value={tip?.amount ?? ""}
+                onChange={(e) => setTip(e.target.value)} aria-invalid={tip !== null && lineMinor[1] === null} />
+            </div>
+          )}
+          <div className="pay-row">
+            <label htmlFor="s-tender">Paid by</label>
+            <select id="s-tender" value={firstTender.tender} onChange={(e) => setTender(0, { tender: e.target.value })}>
+              {tenders.map((k) => <option key={k} value={k}>{TENDER_LABELS[k]}</option>)}
+            </select>
+          </div>
+          <div className="pay-row">
+            <label htmlFor="s-when">When</label>
+            <input id="s-when" type="datetime-local" value={occurredLocal} onChange={(e) => setOccurredLocal(e.target.value)} />
+          </div>
+        </div>
+        {tip !== null && total !== null && <p className="day-total"><span>Total</span><span>{formatMoney(total, currency)}</span></p>}
+        <p className="pay-more"><button type="button" className="link" onClick={() => setFull(true)}>More options</button></p>
+      </section>
+
+      <div className="pay-full">
       <section className="card">
         <label htmlFor="when">Date and time</label>
         <input id="when" type="datetime-local" value={occurredLocal} onChange={(e) => setOccurredLocal(e.target.value)} required />
@@ -307,6 +431,7 @@ export function PaymentForm({ businessId, userId, options, nowLocal }: { busines
           </button>
         </div>
       </section>
+      </div>
 
       {message && <p className={message.ok ? "notice ok" : "error"} role="status">{message.text}</p>}
       <div className="submit-bar">
