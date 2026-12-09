@@ -4,9 +4,14 @@
 # of balance into your main branch as one new commit; Vercel then deploys it
 # and brings your database up to date.
 #
+# The commit is signed with the GitHub account of whoever runs it, not a robot:
+# on Vercel's free (Hobby) plan, a private repository only deploys commits
+# whose author is the Vercel account's owner.
+#
 # Your own .github folder is kept as it is, because GitHub doesn't let a
-# workflow change workflow files. Anything else you changed in your copy is
-# replaced by balance's version.
+# workflow change workflow files. So a copy keeps the version of this file it
+# was made with; to get a newer one, copy it over by hand. Anything else you
+# changed in your copy is replaced by balance's version.
 name: Get the latest balance
 on:
   workflow_dispatch:
@@ -24,10 +29,13 @@ jobs:
         with:
           fetch-depth: 1
       - name: Copy in the newest version
+        env:
+          ACTOR: ${{ github.actor }}
+          ACTOR_ID: ${{ github.actor_id }}
         run: |
           set -eu
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.name "$ACTOR"
+          git config user.email "$ACTOR_ID+$ACTOR@users.noreply.github.com"
           git fetch --depth 1 https://github.com/justinheinze/balance.git main
           latest=$(git rev-parse FETCH_HEAD)
           git read-tree -u --reset FETCH_HEAD

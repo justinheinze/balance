@@ -48,7 +48,7 @@ accounts to make, where to click, and what you should see when a step worked.
 | Opens from | That computer only, while it's on | Anywhere, on any device, and installs as an app |
 | Square and Plaid feeds | Once a day or on "Sync now" | Within minutes |
 | Backups | Up to you (the guide shows how) | Your database provider keeps a recent history |
-| Updates | Two commands | A button on GitHub; the database updates itself on deploy |
+| Updates ([guide](docs/setup/updating.md)) | Two commands; the database updates itself on start | A button on GitHub; the database updates itself on deploy |
 
 **Limits of running it on your own computer**, in short: balance only runs
 while that computer is on and Docker Desktop is open; other devices can't
@@ -73,7 +73,8 @@ through each screen.
 After signing in, [Your first steps in balance](docs/setup/first-steps.md)
 covers setting up your business, sample data, bringing in your history from
 **Microsoft Money**, Quicken, QuickBooks or bank downloads, and installing it
-as an app. Each guide also explains how to get newer versions later.
+as an app. [Updating balance](docs/setup/updating.md) explains how to get
+newer versions later; your books carry over.
 
 Who can sign up: every copy is **invite-only** unless you set `SIGNUP=open`.
 The first account on a new copy is let in and becomes its owner, and owners

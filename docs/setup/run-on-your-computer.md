@@ -321,7 +321,7 @@ exists but was not created by Docker Compose"; that's fine.
 
 ## Get a newer version
 
-Make a backup first, then in the `balance` folder:
+Make a [backup](#back-up-your-books) first, then in the `balance` folder:
 
 ```
 git pull
@@ -331,6 +331,10 @@ docker compose up -d --build
 The first command downloads the changes; the second rebuilds balance (a few
 minutes) and brings your database up to date. Your books and settings carry
 over.
+
+[Updating balance](updating.md#if-you-run-balance-on-your-own-computer) has
+the same steps in more detail, including how to go back if an update goes
+wrong.
 
 ## Extras
 
