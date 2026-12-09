@@ -301,9 +301,22 @@ button.small, .button.small { min-height: 36px; padding: 6px 12px; font-size: va
 .member .who { min-width: 0; flex: 1 1 240px; }
 .member .who strong { overflow-wrap: anywhere; }
 .member .who .badge { margin-top: var(--space-1); }
+/* Name on the left, its status badge on the right, description under both */
+.member .who-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1) var(--space-3); }
+.member .who-head .badge { margin-top: 0; }
 .member-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; flex: 1 1 300px; justify-content: flex-end; }
-.role-form { display: flex; gap: var(--space-2); flex: 1 1 220px; }
-.role-form select { flex: 1; }
+.role-form { display: flex; gap: var(--space-2); flex: 1 1 220px; min-width: 0; }
+.role-form select, .role-form input { flex: 1; min-width: 0; }
+.role-form button, .member-actions button { flex: none; white-space: nowrap; }
+@media (max-width: 560px) {
+  /* Phones: one column, the field and its button each full width */
+  .member-actions { justify-content: stretch; }
+  .member-actions > form { flex: 1 1 100%; }
+  .member-actions > form:not(.role-form) button, .member-actions > a { width: 100%; }
+  .member-actions > a { display: block; text-align: center; padding: var(--space-2) 0; }
+  .role-form.stack { flex-direction: column; }
+  .role-form.stack button { width: 100%; }
+}
 .member .error { flex-basis: 100%; }
 /* The form's main action spans the column on phones */
 .submit-bar { margin-top: var(--space-5); }
@@ -630,7 +643,12 @@ details > form { padding: var(--space-2) 0 var(--space-3); }
 /* The tab bar's More menu is a details too: keep it plain */
 
 /* Second line inside an option tile (a source's description) */
-.choice .hint.block { display: block; font-weight: 400; margin: 2px 0 0; }
+.hint.block, .choice .hint.block { display: block; font-weight: 400; margin: 2px 0 0; }
+/* A tile whose description sits right inside the label: box, then the label with its description beneath */
+.choice:has(> .hint.block) { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--space-3); row-gap: 0; align-items: start; }
+.choice:has(> .hint.block) > input { margin-top: 2px; }
+.choice > .hint.block { grid-column: 2; }
+.options .choice:has(input:checked) .hint { font-weight: 400; }
 
 /* Money sources: one step per way money comes in */
 .source-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-4); }
@@ -1008,6 +1026,8 @@ input.pay-amount::placeholder { color: var(--ink-faint, var(--ink-muted)); opaci
 .mini-stats dd { margin: 0; font-size: var(--text-lg); font-weight: var(--w-head); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
 /* Who a row is about: a soft round mark with initials, then the name. */
 .who { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+/* Member and AI key rows use .who as a plain stack, not this avatar row */
+.member .who { display: block; }
 .who > div, .who > span:last-child { min-width: 0; }
 .initials { flex: none; display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%;
   border: 1px solid var(--line-strong); color: var(--ink-muted); font-size: 0.75rem; font-weight: var(--w-ui); letter-spacing: 0.02em; }

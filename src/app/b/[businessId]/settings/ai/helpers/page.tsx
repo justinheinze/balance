@@ -77,13 +77,15 @@ export default async function AiHelpers({ params, searchParams }: {
           return (
             <div className="member" key={ad.key}>
               <div className="who">
-                <strong>{ad.label}</strong>
-                <span className="hint block">{ad.description}</span>
-                <div>{stored ? <span className="badge ok">Key ending in {stored.hint}</span> : <span className="badge">No key</span>}</div>
+                <div className="who-head">
+                  <strong>{ad.label}</strong>
+                  {stored ? <span className="badge ok">Key ending in {stored.hint}</span> : <span className="badge">No key</span>}
+                </div>
+                <p className="hint">{ad.description}</p>
               </div>
               {owner && (
                 <div className="member-actions">
-                  <form action={saveKeyAction.bind(null, businessId, ad.key)} className="role-form">
+                  <form action={saveKeyAction.bind(null, businessId, ad.key)} className="role-form stack">
                     <label className="visually-hidden" htmlFor={`key-${ad.key}`}>{ad.label} API key</label>
                     <input id={`key-${ad.key}`} name="apiKey" type="password" autoComplete="off" spellCheck={false} required maxLength={400}
                       placeholder={stored ? "Replace key" : "Paste API key"} />
