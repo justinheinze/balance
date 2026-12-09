@@ -1,10 +1,12 @@
 # balance
 
-Tax-ready bookkeeping for small service businesses: wellness centers, massage
-studios, salons and home-based practices. The front desk records payments, the
-owner reviews expenses, deposits and bank lines, and the tax preparer gets
-clean reports. Onboarding asks how the business works and turns features on or
-off to match.
+Tax-ready bookkeeping for small businesses: wellness centers, massage
+studios, salons and barbers, nail and lash studios, fitness studios,
+photographers and designers, home-based practices, and people who sell apps
+or other digital products. Record payments and expenses, sort bank lines,
+send invoices, and hand your tax preparer clean reports at year end.
+Onboarding asks how the business works and turns features on or off to
+match, so you only see what fits.
 
 Built with Next.js and TypeScript on Postgres, with row-level security keeping
 each business's books separate.
@@ -18,15 +20,67 @@ until someone connects one. All of it lives in one place: **Settings, AI**.
 > depends on a tax rule is left as a question for your tax preparer. Use it at
 > your own risk; see [LICENSE](LICENSE).
 
-> **Not yet tried with real keys:** the Square (card payments) and Plaid
-> (bank feed) connections and the AI helpers are built and tested against
-> fake data only. Expect rough edges if you turn them on. Entering money
-> yourself and importing files don't depend on them.
+> **Not yet tried with real keys:** the automatic connections (Square and
+> Stripe for card payments, Paddle, the App Store, and Plaid for bank feeds)
+> and the AI helpers are built and tested against fake data only. Expect
+> rough edges if you turn them on. Entering money yourself and importing
+> files don't depend on them.
 
+- [What balance does](#what-balance-does): a quick tour
 - [Get started](#get-started): step-by-step guides for people new to all of this
 - [Work on the code](#work-on-the-code)
 - [Settings reference](.env.example)
 - [How it works](#how-it-works)
+
+## What balance does
+
+A quick tour of what you'll find once you're signed in. All of it works
+without AI and without connecting any outside service.
+
+- **Fits your business.** Onboarding asks what kind of business it is:
+  massage, spa or wellness; hair salon or barber; nails, skin, lashes or
+  brows; fitness, yoga or pilates; photography, design or creative work;
+  another personal service; or apps, software and digital products. It then
+  asks what else the business does, because one business can do several
+  kinds of work (say, a company that sells apps and also does photography).
+  The menu, categories and questions cover every kind you pick. Separate
+  companies are separate businesses in balance, each with its own books.
+  Change any of this later under **Settings, About the business**.
+- **Everyday money.** Record payments and expenses (with a receipt photo or
+  PDF), match deposits to the bank, and sort whatever is left in the
+  **Inbox**. Bring in bank downloads and other CSV files, and your history
+  from Microsoft Money, Quicken or QuickBooks.
+- **Invoices and money owed.** Send numbered invoices with a due date and,
+  if you need it, sales tax. Your client opens one through a private link,
+  without signing in, and can download a PDF. **Invoices** shows what's owed,
+  by whom and how late. Invoices show your own payment instructions; there's
+  no pay-by-card button yet.
+- **App and digital product sales.** App Store and Google Play monthly
+  reports, Stripe and Paddle come in with the store's cut and the tax it kept
+  split out, and each payout ties to your bank. **Profit and loss by app**
+  shows what each app made and cost. App businesses open on a "month so far"
+  home screen.
+- **Reports.** Profit and loss (beside the last period or the same period
+  last year, or month by month), sales tax by place, payouts, balances owed,
+  a **cash forecast** with what's "safe to spend", **recurring costs**, and
+  a summary of **last week** that can arrive by email every Monday.
+- **Year end.** A package for your tax preparer with the questions balance
+  saved for them, and a **lock** on a finished year so nothing changes it by
+  accident.
+- **Receipts by email.** Forward receipts to a private address and they wait
+  in balance to become expenses (needs a little setup; see
+  [Receipts by email](#receipts-by-email)).
+- **On your phone.** balance installs as an app, saves entries when you're
+  offline and sends them later, and can notify you when something needs you.
+  A single bar at the bottom gets you anywhere: tap **Go to** and type a
+  page, or find a payment or expense by name or amount; tap **+** for a new
+  payment or expense.
+- **Light or dark.** Choose **Light**, **Dark** or **Auto** (follow your
+  device) under **Settings, Appearance**. On a computer, **Search** at the
+  top, or Ctrl+K (Cmd+K on a Mac), jumps to any page.
+- **Sign in your way.** An emailed link, a passkey (Face ID, Touch ID or
+  Windows Hello, nothing to set up), or Google if whoever runs your copy
+  turns it on. See [Sign-in](#sign-in).
 
 ## Get started
 
@@ -47,6 +101,7 @@ accounts to make, where to click, and what you should see when a step worked.
 | Also | Passkeys (Face ID, Touch ID); Google if you add it | Passkeys; Google if you add it (free, about 10 minutes) |
 | Opens from | That computer only, while it's on | Anywhere, on any device, and installs as an app |
 | Square and Plaid feeds | Once a day or on "Sync now" | Within minutes |
+| Stripe, Paddle and App Store feeds | Once a day or on "Sync now" | Once a day or on "Sync now" |
 | Backups | Up to you (the guide shows how) | Your database provider keeps a recent history |
 | Updates ([guide](docs/setup/updating.md)) | Two commands; the database updates itself on start | A button on GitHub; the database updates itself on deploy |
 
@@ -120,10 +175,54 @@ in `.env.local` before running `pnpm db:setup`. A free
 | --- | --- |
 | `db/migrations` | Hand-written SQL migrations (RLS, triggers, checks). See `db/README.md`. |
 | `src/core` | Canonical types, adapter interface, ledger pipeline, reports. Knows no platform. |
-| `src/adapters` | One module per source (manual entry, CSV import, a card processor, a bank feed, AI providers, OCR). The only code that may name a platform. |
-| `src/app` | The Next.js app: sign-in, onboarding, payment and expense entry, review inbox, money sources, reports, settings. |
+| `src/adapters` | One module per source (manual entry, CSV import, history files, card processors, app stores and resellers, a bank feed, emailed receipts, AI providers, OCR, file storage). The only code that may name a platform. |
+| `src/app` | The Next.js app: sign-in, onboarding, payment and expense entry, invoices, review inbox, money sources, reports, settings. |
 | `scripts/` | `env:init`, `db:setup`, the Vercel build (`vercel-build.mjs`, which runs `db:setup` on production deploys) and settings derived from the owner connection (`derived-env.mjs`). |
-| `docs/` | Default categories and questions for the tax preparer. |
+| `docs/` | The beginner setup guides (`docs/setup`), default categories and questions for the tax preparer. |
+| `DESIGN.md` | The look ("Glow"): colors, type, spacing and components, for anyone changing screens. |
+
+### Business types and the menu
+
+Onboarding's first questions are the business type and the other kinds of
+work the same business does (`business_profiles.business_type` and
+`also_does`). Each kind adds its starting categories and wording (the main
+type keeps its own names), and `src/core/menu.ts` works out from the answers
+which pages a business is offered: the People page (named for the work, such
+as Practitioners, Stylists or Contractors) only when someone besides the owner
+does the work, the Tips report only for appointment work with a team, Packages and Gift
+cards only when they're sold, Home and mileage only for work at home or on
+the road, Invoices for creative and app work or anyone paid by transfer
+(or anyone who has sent one), and the app reports for app businesses. The side menu, the Reports list and the
+year-end package all use it. A page left off the menu keeps its records and
+still opens by its address.
+
+Settings, About the business changes the type, the other kinds of work, who
+does the work, what's sold and where the work happens. A new kind adds its
+categories and keeps the old ones.
+
+One business in balance is one set of books and one tax return form. A
+company that sells apps and also does photography is one business with two
+kinds of work; two separate companies are two businesses, and the business
+name at the top switches between them.
+
+### Sign-in
+
+Each way in is optional, and the sign-in page shows only the ones that are
+set up (`src/lib/signin-methods.ts`):
+
+- **Emailed links**, with a short code for installed apps, when
+  `AUTH_RESEND_KEY` (or `RESEND_API_KEY`, which the Deploy button asks for) is
+  set.
+- **Google** when `AUTH_GOOGLE_ID` and `AUTH_GOOGLE_SECRET` are set. Steps in
+  [Sign in with Google](docs/setup/host-it-online.md#sign-in-with-google-optional).
+- **Passkeys** are always on and need no settings. Each person adds one under
+  Settings, Sign-in and passkeys after their first sign-in.
+- With neither email nor Google, the link is printed in the log (always in
+  `pnpm dev`; in a production build only with `SIGNIN_LINK_IN_LOGS=on`, which
+  the Docker setup uses).
+
+Invite-only is checked by email address for every method, so a Google
+account that isn't invited is turned away too.
 
 ### Money sources
 
@@ -154,6 +253,61 @@ a platform.
   permission.
 - See `.env.example` for the source keys each adapter needs. Fixtures and tests
   use fake sandbox-shaped data only.
+
+### App stores and resellers
+
+For businesses that sell apps, software or digital products. Onboarding asks
+which stores and resellers they sell through and the store's commission, and
+skips the appointment questions (gift cards, packages, tips, HSA/FSA, room
+renters).
+
+- **App Store** (`src/adapters/apple`): with a team API key from App Store
+  Connect (Finance role), each month's financial report and sales summary
+  download on their own. Or bring in the monthly files under Import, Bring in store or
+  reseller reports.
+- **Google Play** (`src/adapters/google-play`): upload the monthly earnings
+  report from Play Console on the same screen.
+- **Stripe** (`src/adapters/stripe`): a restricted, read-only key brings in
+  payments, refunds, fees and payouts. With read access to Checkout Sessions,
+  Invoices and Products as well, each sale names its product and splits out
+  the sales tax Stripe added, with where the customer was.
+- **Paddle** (`src/adapters/paddle`): the payout reconciliation report, read
+  automatically with an API key or uploaded by hand.
+
+Each sale becomes a payment with the store's commission and any tax it
+collected or kept as separate lines, and each payout ties to the cent, so
+it matches the bank deposit (and moves to the bank's date when matched).
+On a cash basis, store and reseller sales count when the payout arrives.
+They stay off the sales tax report's own sales, since the store collected
+that tax, and the Payouts report shows them at gross for the 1099-K
+tie-out. On accrual, a yearly subscription counts a month at a time.
+
+The first sale of a product makes an app of that name; in-app purchases and
+subscriptions join the app they're sold in. Reports, Profit and loss by app
+shows each app's
+income and costs plus what's shared, built from the same entries as profit
+and loss so the columns add up. An expense, or every expense from a vendor,
+can be tied to an app.
+
+### Invoices and money owed
+
+Invoices (`src/core/invoices.ts`) bill a client for work or products:
+numbered lines, an optional sales tax and a due date. An invoice is a draft,
+free to change and not counted, until it's issued; then it gets its number
+and its lines are fixed (void it and issue a new one to change it).
+
+- Each invoice has a private link (`/i/<key>`) the client opens without
+  signing in, with a PDF to download. With email set up, balance can send it
+  and, later, a reminder; otherwise copy the link or send the PDF yourself.
+- Invoices show the business's own payment instructions, set under Invoice
+  settings with the numbering and usual due date. Paying by card from the
+  invoice isn't built yet.
+- A payment against an invoice is an ordinary payment linked to it, so
+  deposits and the bank see it like any other. On a cash basis the profit
+  and loss counts the payments; on accrual it counts the invoice on its issue
+  date instead and lists write-offs.
+- The Invoices page shows what's owed, how late, and by which client; Today
+  and the assistants see it too.
 
 ### Bringing in history from another program
 
@@ -309,6 +463,31 @@ lists tax-rule questions for the preparer. The two that record ask the person
 to confirm first and use `request_id`, and a test checks every tool a skill
 names exists.
 
+### Look and feel
+
+The design is called "Glow": a calm ground with a soft colored glow in one
+corner, rounded cards, and Inter with Inter Tight for titles and numbers,
+both served from balance itself. It comes in light and dark. Each person
+picks Light, Dark or Auto (follow the device) under Settings, Appearance,
+from the More card in the desktop menu, or at the foot of the Go to sheet;
+the choice is kept in a cookie so the first paint is already right
+(`src/lib/theme.ts`).
+
+- **Computers:** an icon menu down the left side and a top bar with the
+  business switcher, Search (Ctrl+K or Cmd+K) and buttons for a new payment
+  or expense. Pages sit in one centered column.
+- **Phones:** one floating bar at the bottom. **Go to** opens a sheet with
+  every page the business uses, narrowed as you type, and finds payments and
+  expenses by name, note or amount; **+** adds a payment or expense. Today
+  leads with what needs you, lists are grouped by day, the Inbox asks one
+  question at a time, a new payment starts as a short form (with "Same as
+  before" to repeat a recent one), and profit and loss opens with a sentence
+  and the largest lines.
+
+The logo is a rounded tile with two half circles cut out, beside the word
+"balance" (always lowercase). [DESIGN.md](DESIGN.md) has the colors, type
+and components for anyone changing screens.
+
 ### Installing it as an app
 
 balance is a progressive web app. Open it in a browser, then:
@@ -353,7 +532,12 @@ with only `DATABASE_URL_OWNER` works them out from it, or run
 off. They say what kind of thing is waiting, never amounts, clients or
 vendors. On an iPhone or iPad they work once balance is on the Home Screen.
 
-**Summaries and reminders.** On the same screen, a member who can see
+Icons and launch screens are drawn by
+`node scripts/make-app-icons.mjs` (needs Playwright installed globally).
+
+### Reports and year end
+
+**Summaries and reminders.** Under Settings, Notifications, a member who can see
 reports can ask for a summary of last week every Monday and a note when an
 estimate period, a sales tax filing period or the year has ended. With email
 set up (`AUTH_RESEND_KEY`), these arrive by email with the numbers; devices
@@ -382,7 +566,9 @@ tips owed and your own tax set-aside. What is left at the lowest point is
 "safe to spend". It never guesses future sales, and the tax line is your own
 rate, not a tax calculation.
 
-**Receipts by email.** Under Expenses, Receipts by email, a business gets a
+### Receipts by email
+
+Under Expenses, Receipts by email, a business gets a
 private address. Forward a receipt to it, or give it to a vendor, and the
 attached PDF or photo (or the email itself, when it has no attachment) waits
 there. balance reads a total, date and vendor off the email's words where it
@@ -404,17 +590,16 @@ It is off until whoever runs this copy sets it up, and it needs file storage
 A copy running on one computer with no public address (the Docker setup)
 can't receive mail, so the screen says it isn't set up.
 
-Icons and launch screens are drawn by
-`node scripts/make-app-icons.mjs` (needs Playwright installed globally).
-
 ### Demo mode
 
 For showing balance before anyone uses it for real. Set `DEMO_MODE=on` and
 the last onboarding step offers "Fill this business with sample data"
 (checked by default). The new business then gets about a year of made-up
-books: clients, payments, deposits, fees, gift cards, packages, expenses,
-receipts and bank lines, shaped by the onboarding answers (no retail answer,
-no product sales; cash only, no deposits; and so on). If the owner collects
+books: clients, payments, deposits, fees, gift cards, packages, invoices,
+expenses, receipts and bank lines, shaped by the onboarding answers (no
+retail answer, no product sales; cash only, no deposits; and so on). An app
+business gets store months, payouts and app spending instead, and a
+photography or design business gets sessions and project work. If the owner collects
 sales tax but left the rate blank, a "Sales tax (sample rate)" of 8.25% is
 added. Every name is clearly fictional.
 
