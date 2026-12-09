@@ -463,6 +463,9 @@ button.nav-link:hover { background: var(--surface-sunk); color: var(--ink); }
 .go-row[aria-current="page"] svg { color: var(--accent); }
 .go-list .go-row:last-child { border-bottom: 0; }
 .go-list .hint { padding: var(--space-4) 0; }
+.go-found { margin-top: var(--space-2); }
+.go-found .day-row:last-child { border-bottom: 0; }
+.go-looking { padding: var(--space-4) 0; margin: 0; }
 .go-foot { margin-top: var(--space-3); border-top: 1px solid var(--line); }
 .go-row.quiet { min-height: 46px; color: var(--ink-muted); font-size: var(--text-sm); }
 .go-foot form:last-child .go-row, .go-foot > .go-row:last-child { border-bottom: 0; }

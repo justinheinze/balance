@@ -9,6 +9,7 @@ import { planFor, PROFILE_SOURCE_COLUMNS } from "@/lib/sources";
 import { isDemoBusiness } from "@/core/demo";
 import { OfflineSync } from "@/components/offline/OfflineSync";
 import { AppNav, type NavGroup, type NavItem } from "./AppNav";
+import { findEntries } from "./find-action";
 import { settingsSections } from "./settings/sections";
 import { startDemoOver } from "./_components/demo-actions";
 
@@ -95,6 +96,7 @@ export default async function BusinessLayout({ children, params }: { children: R
         groups={groups}
         utility={utility}
         sheetFoot={sampleNote}
+        find={findEntries.bind(null, businessId)}
         others={m.businesses.filter((b) => b.businessId !== businessId).map((b) => ({ href: homeFor(b), name: b.name }))}
         signOut={async () => { "use server"; await signOut({ redirectTo: "/signin" }); }}
       />
