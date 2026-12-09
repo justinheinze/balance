@@ -1,0 +1,5 @@
+Payment Number,Marketplace,Payment Status,Payment Date,Payment Method,Sales Period,Source,Accrued Royalty,Tax Withholding,Net Earnings,FX Rate,Payment Amount
+P-0001,Amazon.com,Paid,"Nov 29, 2026",EFT,Sep 2026,eBook Royalty,USD 41.20,USD 0.00,USD 41.20,N/A,USD 41.20
+P-0001,Amazon.com,Paid,"Nov 29, 2026",EFT,Sep 2026,KENP Royalty,USD 12.05,USD 0.00,USD 12.05,N/A,USD 12.05
+P-0002,Amazon.de,Paid,"Nov 29, 2026",EFT,Sep 2026,eBook Royalty,EUR 10.00,EUR 0.50,EUR 9.50,1.0526,USD 10.00
+P-0003,Amazon.co.uk,Pending,,EFT,Oct 2026,eBook Royalty,GBP 4.00,GBP 0.00,GBP 4.00,N/A,Pending

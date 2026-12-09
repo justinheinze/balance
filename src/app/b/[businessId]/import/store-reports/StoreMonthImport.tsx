@@ -73,7 +73,7 @@ export function StoreMonthImport({ businessId, currency, stores, commissionBps, 
           {finishing
             ? "Add only that month's payments file (financial_report.csv). The report itself was already downloaded."
             : reseller
-              ? "Add the report as you downloaded it (CSV). It can cover any dates."
+              ? "Add the report as you downloaded it. It can cover any dates."
               : "Add the financial reports and the payments file together. Zipped and .gz downloads are fine."}
         </span>
       </label>

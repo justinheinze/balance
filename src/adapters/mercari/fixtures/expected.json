@@ -1,0 +1,102 @@
+[
+  {
+    "externalId": "order:m00000000001",
+    "records": [
+      {
+        "type": "payment",
+        "externalId": "order:m00000000001",
+        "occurredAt": "2026-11-06T12:00:00Z",
+        "status": "completed",
+        "grossMinor": 2800,
+        "lines": [
+          {
+            "key": "item",
+            "kind": "product",
+            "amountMinor": 2800,
+            "quantity": 1
+          }
+        ],
+        "tenders": [
+          {
+            "key": "marketplace",
+            "tender": "other",
+            "amountMinor": 2800
+          }
+        ],
+        "listing": {
+          "title": "Retro lunchbox"
+        }
+      },
+      {
+        "type": "fee",
+        "externalId": "order:m00000000001:fee:0",
+        "occurredAt": "2026-11-06T12:00:00Z",
+        "paymentRef": "order:m00000000001",
+        "kind": "marketplace",
+        "amountMinor": 280
+      },
+      {
+        "type": "fee",
+        "externalId": "order:m00000000001:fee:1",
+        "occurredAt": "2026-11-06T12:00:00Z",
+        "paymentRef": "order:m00000000001",
+        "kind": "marketplace",
+        "amountMinor": 111
+      },
+      {
+        "type": "fee",
+        "externalId": "order:m00000000001:fee:2",
+        "occurredAt": "2026-11-06T12:00:00Z",
+        "paymentRef": "order:m00000000001",
+        "kind": "shipping_label",
+        "amountMinor": 699
+      }
+    ]
+  },
+  {
+    "externalId": "order:m00000000002",
+    "records": [
+      {
+        "type": "payment",
+        "externalId": "order:m00000000002",
+        "occurredAt": "2026-11-09T12:00:00Z",
+        "status": "completed",
+        "grossMinor": 4000,
+        "lines": [
+          {
+            "key": "item",
+            "kind": "product",
+            "amountMinor": 4000,
+            "quantity": 1
+          }
+        ],
+        "tenders": [
+          {
+            "key": "marketplace",
+            "tender": "other",
+            "amountMinor": 4000
+          }
+        ],
+        "listing": {
+          "title": "Board game"
+        }
+      },
+      {
+        "type": "fee",
+        "externalId": "order:m00000000002:fee:0",
+        "occurredAt": "2026-11-09T12:00:00Z",
+        "paymentRef": "order:m00000000002",
+        "kind": "marketplace",
+        "amountMinor": 400
+      },
+      {
+        "type": "fee",
+        "externalId": "order:m00000000002:fee:1",
+        "occurredAt": "2026-11-09T12:00:00Z",
+        "paymentRef": "order:m00000000002",
+        "kind": "marketplace",
+        "amountMinor": 146
+      }
+    ]
+  }
+]
