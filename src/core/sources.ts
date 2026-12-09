@@ -9,7 +9,7 @@
 import { z } from "zod";
 import type { Adapter, SourceSetup } from "./adapter";
 
-export const PAYMENT_CHANNELS = ["card_processor", "booking_platform", "cash", "check", "transfer", "app_store", "reseller"] as const;
+export const PAYMENT_CHANNELS = ["card_processor", "booking_platform", "cash", "check", "transfer", "app_store", "reseller", "marketplace"] as const;
 export type PaymentChannel = (typeof PAYMENT_CHANNELS)[number];
 
 export const CHANNEL_LABELS: Record<PaymentChannel, string> = {
@@ -20,6 +20,7 @@ export const CHANNEL_LABELS: Record<PaymentChannel, string> = {
   transfer: "Bank transfers or person-to-person payment apps",
   app_store: "Through an app store",
   reseller: "On my own site, through a reseller that handles the sales tax",
+  marketplace: "Through online marketplaces",
 };
 
 /**
@@ -29,7 +30,9 @@ export const CHANNEL_LABELS: Record<PaymentChannel, string> = {
 export function channelsFor(businessType: string | null | undefined, alsoDoes: readonly string[] = []): PaymentChannel[] {
   const own = (t: string | null | undefined): PaymentChannel[] => t === "software"
     ? ["app_store", "reseller", "card_processor", "transfer", "check"]
-    : ["card_processor", "booking_platform", "cash", "check", "transfer"];
+    : t === "marketplace"
+      ? ["marketplace", "card_processor", "cash", "transfer"]
+      : ["card_processor", "booking_platform", "cash", "check", "transfer"];
   const out = own(businessType);
   for (const t of alsoDoes) for (const c of own(t)) if (!out.includes(c)) out.push(c);
   return out;
@@ -41,6 +44,11 @@ export function channelLabel(c: PaymentChannel, businessType: string | null | un
     if (c === "card_processor") return "On my own site, through a payment processor";
     if (c === "transfer") return "Invoices paid by bank transfer";
   }
+  if (businessType === "marketplace") {
+    if (c === "card_processor") return "On my own site or at markets, through a payment processor or card reader";
+    if (c === "cash") return "Cash, at markets or local pickups";
+    if (c === "transfer") return "Person-to-person payment apps";
+  }
   return CHANNEL_LABELS[c];
 }
 
@@ -50,9 +58,9 @@ export const STORE_COMMISSION_CHOICES = [
   { value: "3000", label: "30%, the standard rate" },
 ] as const;
 
-/** Channels where someone else sells for the business and pays out the rest. */
-export const SELLS_FOR_YOU: readonly PaymentChannel[] = ["app_store", "reseller"];
-/** True when the business sells only through stores and resellers, which collect and pay the sales tax. */
+/** Channels where someone else collects for the business, pays the sales tax, and pays out the rest. */
+export const SELLS_FOR_YOU: readonly PaymentChannel[] = ["app_store", "reseller", "marketplace"];
+/** True when the business sells only through stores, resellers and marketplaces, which collect and pay the sales tax. */
 export function onlyThroughStores(channels: readonly string[] | null | undefined): boolean {
   return !!channels && channels.length > 0 && channels.every((c) => (SELLS_FOR_YOU as readonly string[]).includes(c));
 }
@@ -97,6 +105,8 @@ export const SourcesInput = z
     reseller: adapterChoice.optional(),
     resellerName: z.string().trim().max(60).optional(),
     storeCommission: z.enum(["1500", "3000", UNSURE]).default(UNSURE),
+    // Marketplaces picked (adapter keys or OTHER). UNSURE or nothing = not answered.
+    marketplaces: z.array(adapterChoice).max(20).default([]),
     bankFeedMode: z.enum([...BANK_FEED_MODES, UNSURE]),
     // A program key from a history adapter, OTHER, NONE or UNSURE.
     previousSoftware: z.string().regex(/^[a-z][a-z0-9_-]{0,39}$/).default(UNSURE),
@@ -112,6 +122,7 @@ export const SourcesInput = z
     reseller: v.paymentChannels.includes("reseller") ? v.reseller ?? UNSURE : undefined,
     resellerName: v.paymentChannels.includes("reseller") && v.reseller === OTHER ? v.resellerName || undefined : undefined,
     storeCommission: v.paymentChannels.includes("app_store") ? v.storeCommission : UNSURE,
+    marketplaces: v.paymentChannels.includes("marketplace") ? [...new Set(v.marketplaces.filter((k) => k !== UNSURE))] : [],
   }));
 export type SourcesInput = z.output<typeof SourcesInput>;
 
@@ -127,6 +138,7 @@ export interface SourcesProfile {
   reseller_key?: string | null;
   reseller_name?: string | null;
   store_commission_bps?: number | null;
+  marketplace_keys?: string[] | null;
 }
 
 export function toProfileColumns(input: SourcesInput) {
@@ -141,6 +153,7 @@ export function toProfileColumns(input: SourcesInput) {
     reseller_key: input.reseller && input.reseller !== UNSURE ? input.reseller : null,
     reseller_name: input.resellerName ?? null,
     store_commission_bps: input.storeCommission === UNSURE ? null : Number(input.storeCommission),
+    marketplace_keys: input.marketplaces.length ? input.marketplaces : null,
   };
 }
 
@@ -169,7 +182,7 @@ export function sourceOptions(adapters: Adapter[], kind: SourceSetup["kind"], en
 export type PlannedSource =
   | { purpose: SourceSetup["kind"]; how: "connect"; adapterKey: string; label: string }
   | {
-      purpose: "card_processor" | "booking_platform" | "bank_feed" | "history" | "app_store" | "reseller"; how: "upload"; label: string; hint: string;
+      purpose: "card_processor" | "booking_platform" | "bank_feed" | "history" | "app_store" | "reseller" | "marketplace"; how: "upload"; label: string; hint: string;
       /** The adapter that reads the files, when one does (a store's monthly reports). */
       adapterKey?: string;
     }
@@ -185,7 +198,7 @@ export interface SourcePlan {
     history: boolean; // records to bring over from another program
   };
   /** Questions still open, to show as a gentle reminder. */
-  unanswered: ("payment_channels" | "card_processor" | "booking_platform" | "bank_feed_mode" | "app_store" | "reseller")[];
+  unanswered: ("payment_channels" | "card_processor" | "booking_platform" | "bank_feed_mode" | "app_store" | "reseller" | "marketplace")[];
 }
 
 export function planSources(p: SourcesProfile, adapters: Adapter[]): SourcePlan {
@@ -228,6 +241,21 @@ export function planSources(p: SourcesProfile, adapters: Adapter[]): SourcePlan 
     }
   }
   if (channels?.includes("reseller")) processor("reseller", p.reseller_key ?? null, p.reseller_name ?? null, "reseller");
+  if (channels?.includes("marketplace")) {
+    const keys = p.marketplace_keys ?? [];
+    if (keys.length === 0) unanswered.push("marketplace");
+    for (const key of keys) {
+      const a = byKey.get(key);
+      if (a?.setup?.kind === "marketplace") steps.push({ purpose: "marketplace", how: "connect", adapterKey: a.key, label: a.displayName });
+      if (a?.storeReports && a.storeReports.kind === "marketplace")
+        steps.push({ purpose: "marketplace", how: "upload", adapterKey: a.key, label: `Sales reports from ${a.displayName}`, hint: a.storeReports.howToDownload });
+      else if (!a && key === OTHER)
+        steps.push({
+          purpose: "marketplace", how: "upload", label: "Marketplace sales reports",
+          hint: "Download sales, fees and payouts from the marketplace as CSV and import them. Save the column mapping once and reuse it.",
+        });
+    }
+  }
   if (channels?.includes("cash") || channels?.includes("check"))
     steps.push({ purpose: "cash_and_checks", how: "manual", label: "Cash and checks", hint: "Record them at the front desk with New payment." });
   const bankMode = p.bank_feed_mode;
@@ -259,7 +287,7 @@ export function planSources(p: SourcesProfile, adapters: Adapter[]): SourcePlan 
   }
 
   const takesProcessorPayments =
-    channels === null || channels.some((c) => ["card_processor", "booking_platform", "app_store", "reseller"].includes(c));
+    channels === null || channels.some((c) => ["card_processor", "booking_platform", "app_store", "reseller", "marketplace"].includes(c));
   return {
     steps,
     features: {

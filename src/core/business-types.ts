@@ -3,7 +3,7 @@
 // app.category_template in migration 0020), the sample data, and the words
 // the screens use for the people who do the work and the space they rent.
 
-export const BUSINESS_TYPES = ["wellness", "hair", "beauty", "fitness", "creative", "other", "software"] as const;
+export const BUSINESS_TYPES = ["wellness", "hair", "beauty", "fitness", "creative", "other", "software", "marketplace"] as const;
 export type BusinessType = (typeof BUSINESS_TYPES)[number];
 
 export interface BusinessTerms {
@@ -65,7 +65,34 @@ export const BUSINESS_TYPE_INFO: Record<BusinessType, BusinessTypeInfo> = {
     hint: "Apps in an app store, software or downloads sold on your own site, and client work.",
     terms: { person: "contractor", people: "contractors", work: "work", space: "space", teamQuestion: "Who builds it with you?", teamLabel: "Built by", rentLabel: "Space rent", retailExamples: "merch, stickers, physical copies" },
   },
+  marketplace: {
+    label: "Selling on online marketplaces",
+    hint: "Reselling or making things to sell on marketplaces, and books, designs or audio paid as royalties.",
+    terms: { person: "helper", people: "helpers", work: "sales", space: "space", teamQuestion: "Who helps you source, list or ship?", teamLabel: "Help from", rentLabel: "Space rent", retailExamples: "clothes, books, collectibles, handmade goods" },
+  },
 };
+
+/**
+ * Types with no front desk: they sell through stores, marketplaces and their
+ * own sites, not appointments, so gift cards, packages, tips, HSA cards and
+ * room rent never come up.
+ */
+export const SELLING_TYPES: readonly BusinessType[] = ["software", "marketplace"];
+export const isSellingType = (t: unknown): boolean => (SELLING_TYPES as readonly unknown[]).includes(t);
+
+/** What a marketplace seller sells there, asked in onboarding. Items bought or made have costs to track; royalties don't. */
+export const MARKETPLACE_SELLS = [
+  { value: "resale", label: "Things I buy to resell", hint: "Thrifted, sourced or wholesale goods." },
+  { value: "made", label: "Things I make", hint: "Handmade goods, prints, crafts." },
+  { value: "royalties", label: "Work a marketplace sells for me and pays royalties on", hint: "Books, print-on-demand designs, audiobooks." },
+] as const;
+export type MarketplaceSells = (typeof MARKETPLACE_SELLS)[number]["value"];
+export const isMarketplaceSells = (v: unknown): v is MarketplaceSells => MARKETPLACE_SELLS.some((c) => c.value === v);
+/** The answers kept, in order, with anything unknown dropped; null when none. */
+export function parseMarketplaceSells(values: readonly unknown[]): MarketplaceSells[] | null {
+  const picked = MARKETPLACE_SELLS.map((c) => c.value).filter((v) => values.includes(v));
+  return picked.length ? picked : null;
+}
 
 /** Types onboarding offers: all of them. */
 export const OFFERED_BUSINESS_TYPES: readonly BusinessType[] = BUSINESS_TYPES;

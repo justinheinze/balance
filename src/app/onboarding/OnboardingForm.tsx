@@ -9,10 +9,10 @@ import { createContext, useActionState, useContext, useEffect, useRef, useState 
 import { ArrowLeft, ArrowRight, Check, ChevronRight } from "lucide-react";
 import { ASK, ESTIMATE_PERIOD_CHOICES, GIFT_CARD_TRACKING, SALES_TAX_FILING, TAX_QUESTIONS, TAXABLE_DEFAULTS, type TaxSettingKey } from "@/core/onboarding";
 import {
-  alsoDoes, briefSection, countForPreparer, isApps, onlyApps, ONBOARDING_STEPS, TAX_LATER, teamChoices, termsFor, visibleSections, visibleSteps, type Answers, type OnboardingStep, type SectionId,
+  alsoDoes, briefSection, countForPreparer, isApps, isMarketplace, noFrontDesk, onlyApps, ONBOARDING_STEPS, TAX_LATER, teamChoices, termsFor, visibleSections, visibleSteps, type Answers, type OnboardingStep, type SectionId,
 } from "@/core/onboarding-steps";
-import { BUSINESS_TYPE_INFO, OFFERED_BUSINESS_TYPES } from "@/core/business-types";
-import { APP_WORK_LOCATIONS, WORK_LOCATION_LABELS, WORK_LOCATIONS } from "@/core/home-mileage";
+import { BUSINESS_TYPE_INFO, MARKETPLACE_SELLS, OFFERED_BUSINESS_TYPES } from "@/core/business-types";
+import { APP_WORK_LOCATIONS, MARKETPLACE_WORK_LOCATIONS, WORK_LOCATION_LABELS, WORK_LOCATIONS } from "@/core/home-mileage";
 import { AI_FEATURE_KEYS, AI_FEATURES } from "@/core/assist";
 import { BANK_FEED_LABELS, BANK_FEED_MODES, channelLabel, channelsFor, NONE, OTHER, STORE_COMMISSION_CHOICES, UNSURE, type SourceOption } from "@/core/sources";
 import { BrandMark } from "@/components/ui";
@@ -165,6 +165,8 @@ export function OnboardingForm({ defaultTimeZone, sources, demoMode = false }: {
   const terms = termsFor(answers);
   const apps = isApps(answers);
   const appsOnly = onlyApps(answers);
+  const marketplace = isMarketplace(answers);
+  const noDesk = noFrontDesk(answers);
   const extras = alsoDoes(answers);
   const businessType = typeof answers.businessType === "string" ? answers.businessType : undefined;
   const forPreparer = countForPreparer(answers);
@@ -215,10 +217,21 @@ export function OnboardingForm({ defaultTimeZone, sources, demoMode = false }: {
 
         <Screen id="work_locations">
           {/* Keyed by kind of business, so switching types starts the list fresh. */}
-          <Options key={appsOnly ? "apps" : "appointments"} name="workLocations" many
-            choices={appsOnly ? APP_WORK_LOCATIONS : WORK_LOCATIONS.map((w) => ({ value: w, label: WORK_LOCATION_LABELS[w].label }))} />
+          <Options key={appsOnly ? "apps" : noDesk ? "selling" : "appointments"} name="workLocations" many
+            choices={appsOnly ? APP_WORK_LOCATIONS : noDesk ? MARKETPLACE_WORK_LOCATIONS : WORK_LOCATIONS.map((w) => ({ value: w, label: WORK_LOCATION_LABELS[w].label }))} />
         </Screen>
 
+        <Screen id="marketplace_sells">
+          <div className="options">
+            {MARKETPLACE_SELLS.map((c) => (
+              <label className="choice" key={c.value}>
+                <input type="checkbox" name="marketplaceSells" value={c.value} />
+                <span>{c.label}<span className="hint block">{c.hint}</span></span>
+              </label>
+            ))}
+          </div>
+        </Screen>
+        <Screen id="personal_items"><Options name="profile.sells_personal_items" required checked="unsure" choices={YES_NO} /></Screen>
         <Screen id="retail"><Options name="profile.sells_retail" required checked="unsure" choices={YES_NO} /></Screen>
         <Screen id="gift_cards"><Options name="profile.sells_gift_cards" required checked="unsure" choices={YES_NO} /></Screen>
         <Screen id="gift_card_tracking"><Options name="giftCardTracking" checked="total" choices={GIFT_CARD_TRACKING} /></Screen>
@@ -240,12 +253,18 @@ export function OnboardingForm({ defaultTimeZone, sources, demoMode = false }: {
         <Screen id="sales_tax_taxable"><Options name="taxableDefault" checked="none" choices={TAXABLE_DEFAULTS} /></Screen>
 
         <Screen id="team">
-          <Options name="profile.practitioner_arrangement" required checked="unsure" choices={teamChoices(terms, appsOnly).map(([value, label]) => ({ value, label }))} />
+          <Options name="profile.practitioner_arrangement" required checked="unsure" choices={teamChoices(terms, appsOnly, noDesk).map(([value, label]) => ({ value, label }))} />
         </Screen>
 
         <Screen id="channels">
           <Options key={[businessType, ...extras].join()} name="sources.paymentChannels" many
             choices={channelsFor(businessType, extras).map((c) => ({ value: c, label: channelLabel(c, businessType) }))} />
+        </Screen>
+        <Screen id="marketplaces">
+          <Options name="sources.marketplaces" many choices={[
+            ...sources.marketplaces.map((o) => ({ value: o.key, label: o.label })),
+            { value: OTHER, label: sources.marketplaces.length ? "Another marketplace (import its reports)" : "A marketplace (import its sales reports)" },
+          ]} />
         </Screen>
         <Screen id="app_stores">
           <Options name="sources.appStores" many choices={[
@@ -344,7 +363,7 @@ export function OnboardingForm({ defaultTimeZone, sources, demoMode = false }: {
               for each and lists them in Tax settings, ready to print.
             </p>
           )}
-          {demoMode && (
+          {demoMode && !marketplace && (
             <div className="options">
               <label className="choice">
                 <input type="checkbox" name="demo" defaultChecked />

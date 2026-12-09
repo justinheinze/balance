@@ -117,3 +117,34 @@ describe("ways to get paid for several kinds of work", () => {
     expect(channelsFor("software")).toEqual(["app_store", "reseller", "card_processor", "transfer", "check"]);
   });
 });
+
+describe("marketplaces", () => {
+  const market = (key: string) => ({
+    ...fake(key), storeReports: { kind: "marketplace", description: `${key} reports`, howToDownload: `Download from ${key}.`, fileTypes: [".csv"] },
+  } as unknown as Adapter);
+
+  it("keeps the marketplaces picked and plans an upload for each, with CSV import for an unlisted one", () => {
+    const input = SourcesInput.parse({ paymentChannels: ["marketplace"], marketplaces: ["shop_a", "other", "unsure"], bankFeedMode: "none" });
+    const cols = toProfileColumns(input);
+    expect(cols.marketplace_keys).toEqual(["shop_a", "other"]);
+    const plan = planSources({ ...blank, ...cols }, [market("shop_a")]);
+    expect(plan.steps).toEqual([
+      { purpose: "marketplace", how: "upload", adapterKey: "shop_a", label: "Sales reports from SHOP_A", hint: "Download from shop_a." },
+      expect.objectContaining({ purpose: "marketplace", how: "upload", label: "Marketplace sales reports" }),
+    ]);
+    expect(plan.features.deposits).toBe(true);
+    expect(sourceOptions([market("shop_a"), fake("store_a", "app_store")], "marketplace", {})).toEqual([
+      { key: "shop_a", label: "SHOP_A", description: "shop_a reports", available: true },
+    ]);
+  });
+
+  it("drops marketplace answers for a business that doesn't sell there, and flags none picked", () => {
+    expect(toProfileColumns(SourcesInput.parse({ paymentChannels: ["cash"], marketplaces: ["shop_a"], bankFeedMode: "none" })).marketplace_keys).toBeNull();
+    expect(planSources({ ...blank, payment_channels: ["marketplace"], bank_feed_mode: "none" }, []).unanswered).toContain("marketplace");
+  });
+
+  it("offers marketplace ways to get paid", () => {
+    expect(channelsFor("marketplace")).toEqual(["marketplace", "card_processor", "cash", "transfer"]);
+    expect(channelsFor("software", ["marketplace"])).toEqual(["app_store", "reseller", "card_processor", "transfer", "check", "marketplace", "cash"]);
+  });
+});

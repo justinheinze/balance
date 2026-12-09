@@ -23,7 +23,8 @@ export async function loadPreparerQuestions(db: pg.ClientBase, businessId: strin
     [businessId],
   )).rows[0];
   if (!t) throw new Error("Business not found");
-  const p = (await db.query("SELECT * FROM business_profiles WHERE business_id = $1", [businessId])).rows[0] ?? {};
+  // also_does is an array of an enum type, which the driver returns as text unless cast.
+  const p = (await db.query("SELECT *, also_does::text[] AS also_does FROM business_profiles WHERE business_id = $1", [businessId])).rows[0] ?? {};
   const values: Record<string, string> = Object.fromEntries(TAX_QUESTIONS.map((q) => [q.key, String(q.key === "entity_type" ? t.entity_type : t[q.key])]));
   const threshold = t.missing_receipt_threshold_minor === null ? null : Number(t.missing_receipt_threshold_minor);
   const questions = preparerQuestions({
@@ -36,7 +37,10 @@ export async function loadPreparerQuestions(db: pg.ClientBase, businessId: strin
     terms: businessTypeInfo(p.business_type).terms,
     home: p.work_locations ? await homeSummary(db, businessId, p.work_locations, t.time_zone) : undefined,
     estimates: { bps: t.estimate_set_aside_bps === null ? null : Number(t.estimate_set_aside_bps), periods: t.estimate_periods },
-    business: { type: p.business_type ?? null, paymentChannels: p.payment_channels ?? null },
+    business: {
+      type: p.business_type ?? null, paymentChannels: p.payment_channels ?? null, alsoDoes: p.also_does ?? null,
+      marketplaceSells: p.marketplace_sells ?? null, sellsPersonalItems: p.sells_personal_items ?? null,
+    },
   });
   return { questions, settings: t, profile: p, confirmed: t.confirmed_by_preparer ?? {} };
 }
