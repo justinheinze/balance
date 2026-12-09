@@ -1,8 +1,10 @@
 import Link from "next/link";
+import { DateTime } from "luxon";
 import { formatMoney } from "@/core/money";
 import { pnlSeries, type PnlReport, type PnlRow, type PnlSection } from "@/core/reports/pnl";
 import { alignRows, change, monthsFor, otherPeriod, parseCompare, trailingMonths, trendGeometry, type CompareWith } from "@/core/reports/compare";
 import type { Period } from "@/core/reports/period";
+import { keptAgainst, pnlSentence, topLines } from "@/core/reports/summary";
 import { TAX_QUESTIONS } from "@/core/onboarding";
 import { ledger } from "@/lib/db";
 import { reportPage, type ReportSearch } from "@/lib/reports";
@@ -19,7 +21,10 @@ export default async function Pnl({ params, searchParams }: { params: Promise<{ 
   // The columns after the period itself: one other period, or its months.
   const others: Period[] = compare === "months" ? monthsFor(period) : compare ? [otherPeriod(period, ctx, compare)] : [];
   const trend = trailingMonths(period);
-  const reports = await ledger.tx(m.actor, (db) => pnlSeries(db, businessId, [period, ...others, ...trend].map(range)));
+  // Phones say how this period did against the one before it.
+  const earlier = otherPeriod(period, ctx, "prev");
+  const reports = await ledger.tx(m.actor, (db) => pnlSeries(db, businessId, [period, ...others, ...trend, earlier].map(range)));
+  const earlierTotals = reports[reports.length - 1]!.totals;
   const r = reports[0]!;
   const otherReports = reports.slice(1, 1 + others.length);
   const trendPoints = trend.map((p, i) => ({ period: p, totals: reports[1 + others.length + i]!.totals }));
@@ -96,7 +101,34 @@ export default async function Pnl({ params, searchParams }: { params: Promise<{ 
     );
   };
 
+  // Phones, on its own: each side's largest lines, the rest folded under one row.
+  const lines = (section: PnlSection, title: string, rows: PnlRow[], totalMinor: number) => {
+    const { top, rest, restMinor } = topLines(alignRows([rows]), (x) => x.amounts[0]!);
+    const row = (x: (typeof top)[number]) => (
+      <Link className="day-row slim" key={x.key} href={detail(period, section, x.key)}>
+        <span className="day-main"><span className="day-title">{x.name}</span></span>
+        <span className="day-right">{money(x.amounts[0]!)}</span>
+      </Link>
+    );
+    return (
+      <section className="report-lines phone-shell-only" aria-label={title}>
+        <h2 className="day-head"><span>{title}</span><span>{money(totalMinor)}</span></h2>
+        {top.length === 0 && <p className="hint">None in this period.</p>}
+        {top.map(row)}
+        {rest.length > 0 && (
+          <details>
+            <summary className="day-row slim"><span className="day-main"><span className="day-title">Everything else</span></span><span className="day-right">{money(restMinor)}</span></summary>
+            {rest.map(row)}
+          </details>
+        )}
+      </section>
+    );
+  };
+  const tablesOn = compare ? "card" : "card wide-shell-only";
+
   const { incomeMinor, expensesMinor, netMinor } = r.totals;
+  const today = DateTime.now().setZone(ctx.timeZone).toISODate() ?? "";
+  const against = keptAgainst(r.totals, earlierTotals, money, earlier.label, today >= period.from && today < period.to);
   const keptShare = incomeMinor > 0 && netMinor > 0 ? Math.round((netMinor / incomeMinor) * 100) : 0;
   const before = compare && !months ? otherReports[0]!.totals : null;
   const prevWord = period.kind === "custom" ? "The range before" : `Previous ${period.kind}`;
@@ -122,7 +154,9 @@ export default async function Pnl({ params, searchParams }: { params: Promise<{ 
       <BackLink href={`/b/${businessId}/reports`}>Reports</BackLink>
       <PageHeader title="Profit and loss" description={<span className="no-print">Select any {compare ? "amount" : "line"} to see the entries behind it.</span>} />
       <h2 className="print-only">{period.label}{compare === "months" ? ", month by month" : before ? `, beside ${others[0]!.label}` : ""}</h2>
+      <input type="checkbox" id="report-options" className="options-toggle" defaultChecked={Boolean(compare) || period.kind === "custom"} />
       <PeriodNav period={period} ctx={ctx} keep={keep} />
+      <label htmlFor="report-options" className="options-label phone-shell-only no-print">Period and compare</label>
       <div className="compare-nav no-print">
         <span id="compare-label" className="hint">Compare</span>
         <nav className="period-kinds" aria-labelledby="compare-label">
@@ -131,7 +165,13 @@ export default async function Pnl({ params, searchParams }: { params: Promise<{ 
           ))}
         </nav>
       </div>
-      <section className="kept" aria-label="Bottom line">
+      {!compare && (
+        <section className="report-say phone-shell-only" aria-label="Bottom line">
+          <p className="say">{pnlSentence(r.totals, money, period.label)}</p>
+          {against && <p className="today-sub">{against}</p>}
+        </section>
+      )}
+      <section className={compare ? "kept" : "kept wide-shell-only"} aria-label="Bottom line">
         <p className="today-label">{netMinor >= 0 ? "You kept" : "You spent more than came in by"}</p>
         <Stat amount={Math.abs(netMinor)} currency={r.currency} />
         {before && <p className="today-sub">{delta(netMinor, before.netMinor)} against {others[0]!.label}</p>}
@@ -155,9 +195,11 @@ export default async function Pnl({ params, searchParams }: { params: Promise<{ 
       )}
       {r.notes.map((n) => <p className="hint" key={n}>{n}</p>)}
       {compare === "months" && others.length === 6 && !monthsTotal && <p className="hint">The six months ending with {period.label}.</p>}
-      <section className="card"><h2>Income</h2>{table("income", (x) => x.income, (x) => x.totals.incomeMinor, "Total income")}</section>
-      <section className="card"><h2>Expenses</h2>{table("expenses", (x) => x.expenses, (x) => x.totals.expensesMinor, "Total expenses")}</section>
-      <section className="card">
+      {!compare && lines("income", "Came in", r.income, incomeMinor)}
+      {!compare && lines("expenses", "Went out", r.expenses, expensesMinor)}
+      <section className={tablesOn}><h2>Income</h2>{table("income", (x) => x.income, (x) => x.totals.incomeMinor, "Total income")}</section>
+      <section className={tablesOn}><h2>Expenses</h2>{table("expenses", (x) => x.expenses, (x) => x.totals.expensesMinor, "Total expenses")}</section>
+      <section className={tablesOn}>
         <div className="table-wrap">
           <table className={compare ? "compare" : undefined}>
             <tbody>
