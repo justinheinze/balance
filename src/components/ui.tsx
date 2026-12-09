@@ -161,11 +161,17 @@ export function Initials({ name }: { name: string | null }) {
   return <span className="initials" aria-hidden>{letters || "·"}</span>;
 }
 
-/** Three stacked stones: the books, balanced. */
+/**
+ * The balance mark: a rounded tile with a circle cut out of it in two halves,
+ * the lower half slid to the right so the two sit in balance. The halves are
+ * holes, so whatever is behind the tile shows through; the tile takes the
+ * text color (dark on light, white on dark). The same shapes are in
+ * src/app/icon.svg and scripts/make-app-icons.mjs.
+ */
 export function BrandMark() {
   return (
-    <svg className="brand-mark" viewBox="10.5 12.5 43 43.8" fill="currentColor" aria-hidden>
-      <path fillRule="evenodd" d="M11.00 47.00a21.00 8.80 0 1 0 42.00 0a21.00 8.80 0 1 0 -42.00 0ZM14.20 46.02a18.20 6.28 0 1 0 36.40 0a18.20 6.28 0 1 0 -36.40 0ZM15.60 31.20a15.20 7.00 0 1 0 30.40 0a15.20 7.00 0 1 0 -30.40 0ZM18.60 30.29a12.60 4.66 0 1 0 25.20 0a12.60 4.66 0 1 0 -25.20 0ZM23.20 18.40a10.00 5.40 0 1 0 20.00 0a10.00 5.40 0 1 0 -20.00 0ZM25.90 17.59a7.70 3.33 0 1 0 15.40 0a7.70 3.33 0 1 0 -15.40 0Z" />
+    <svg className="brand-mark" viewBox="0 0 100 100" fill="currentColor" aria-hidden>
+      <path fillRule="evenodd" d="M23 0H77A23 23 0 0 1 100 23V77A23 23 0 0 1 77 100H23A23 23 0 0 1 0 77V23A23 23 0 0 1 23 0ZM15.84 48.04A28 28 0 0 1 71.84 48.04ZM28.16 51.96A28 28 0 0 0 84.16 51.96Z" />
     </svg>
   );
 }

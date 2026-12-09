@@ -3,10 +3,11 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
-  CalendarDays, ChartColumn, ChevronRight, Gift, Ticket, Inbox, Download, Search, Wallet, HandCoins, Landmark, LogOut, PiggyBank, Plus, Receipt, ReceiptText, Settings, Upload, Contact, Car, FileText,
+  CalendarDays, ChartColumn, ChevronDown, ChevronRight, Ellipsis, Gift, Ticket, Inbox, Download, Search, Wallet, HandCoins, Landmark, LogOut, PiggyBank, Plus, Receipt, ReceiptText, Settings, Upload, Contact, Car, FileText,
   type LucideIcon,
 } from "lucide-react";
 import { BrandMark } from "@/components/ui";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import type { FoundEntry } from "./find-action";
 
 const ICONS: Record<string, LucideIcon> = {
@@ -38,17 +39,32 @@ export function AppNav({ base, business, role, actions, groups, utility, sheetFo
   const router = useRouter();
   const sheet = useRef<HTMLDialogElement>(null);
   const sheetBody = useRef<HTMLDivElement>(null);
+  const goInput = useRef<HTMLInputElement>(null);
+  const more = useRef<HTMLDetailsElement>(null);
   const [mode, setMode] = useState<"go" | "add">("go");
   const [query, setQuery] = useState("");
   const isCurrent = (href: string) => (href === base ? path === base : path === href || path.startsWith(href + "/"));
   // Close the sheet after navigating.
-  useEffect(() => { sheet.current?.close(); }, [path]);
+  useEffect(() => { sheet.current?.close(); more.current?.removeAttribute("open"); }, [path]);
   const open = (m: "go" | "add") => {
     setMode(m);
-    sheet.current?.showModal();
-    // Focus the sheet, not the search field, so a phone keyboard doesn't cover the list.
-    sheetBody.current?.focus();
+    if (!sheet.current?.open) sheet.current?.showModal();
+    // With a keyboard, type straight away. On a phone, focus the sheet instead of the
+    // search field, so the on-screen keyboard doesn't cover the list.
+    if (m === "go" && window.matchMedia("(min-width: 960px)").matches) requestAnimationFrame(() => goInput.current?.focus());
+    else sheetBody.current?.focus();
   };
+  // Ctrl+K or Cmd+K opens search from anywhere; a click outside closes the rail's "More".
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); open("go"); }
+      if (e.key === "Escape") more.current?.removeAttribute("open");
+    };
+    const onDown = (e: PointerEvent) => { if (more.current?.open && !more.current.contains(e.target as Node)) more.current.removeAttribute("open"); };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("pointerdown", onDown);
+    return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("pointerdown", onDown); };
+  }, []);
   const only = actions[0];
   // Swipe the sheet down to close it. A drag only starts when the list is at its top,
   // so scrolling a long list back up doesn't close the sheet.
@@ -99,47 +115,60 @@ export function AppNav({ base, business, role, actions, groups, utility, sheetFo
       </Link>
     );
   };
-  const groupList = (gs: NavGroup[]) => gs.map((g, n) => (
-    <div className="nav-group" key={g.label ?? n}>
-      {g.label && <p className="nav-group-label">{g.label}</p>}
-      {g.items.map((i) => link(i))}
-    </div>
-  ));
-  const actionRow = (items: NavItem[]) => items.length > 0 && (
-    <div className="nav-actions">
-      {items.map((i) => (
-        <Link key={i.key} href={i.href} className="nav-action" aria-current={isCurrent(i.href) ? "page" : undefined} aria-label={`New ${i.label.toLowerCase()}`}>
-          <Plus size={18} aria-hidden />{i.label}
-        </Link>
-      ))}
-    </div>
-  );
-  const signOutForm = (
-    <form action={signOut}>
-      <button type="submit" className="nav-link small"><LogOut size={18} aria-hidden />Sign out</button>
-    </form>
-  );
+  // The desktop rail: an icon in a soft pill with its name underneath.
+  const railLink = (i: NavItem) => {
+    const Icon = ICONS[i.key];
+    return (
+      <Link key={i.key} href={i.href} className="rail-link" aria-current={isCurrent(i.href) ? "page" : undefined}>
+        <span className="rail-ic">{Icon && <Icon size={20} aria-hidden />}</span>{i.label}
+      </Link>
+    );
+  };
+  const settings = utility.find((i) => i.key === "settings");
+  const tools = utility.filter((i) => i.key !== "settings");
 
   return (
     <>
       <header className="topbar">
-        {others.length ? <Link href="/" className="biz" aria-label={`${business}. Switch business`}>{business}</Link> : <span className="biz">{business}</span>}
+        {others.length
+          ? <Link href="/" className="biz" aria-label={`${business}. Switch business`}><i className="biz-dot" aria-hidden />{business}<ChevronDown size={14} aria-hidden /></Link>
+          : <span className="biz"><i className="biz-dot" aria-hidden />{business}</span>}
+        {/* Desktop only: search, and what can be recorded. */}
+        <div className="topbar-tools">
+          <button type="button" className="top-search" onClick={() => open("go")} aria-haspopup="dialog">
+            <Search size={17} aria-hidden />Search
+          </button>
+          {actions.map((i, n) => (
+            <Link key={i.key} href={i.href} className={n === 0 ? "button primary small" : "button small"} aria-current={isCurrent(i.href) ? "page" : undefined} aria-label={`New ${i.label.toLowerCase()}`}>
+              <Plus size={16} aria-hidden />{i.label}
+            </Link>
+          ))}
+        </div>
       </header>
 
       <nav className="rail" aria-label="Main">
-        <div className="brand"><BrandMark />balance</div>
-        <div className="biz"><strong>{business}</strong><span>{role}</span></div>
-        {others.length > 0 && (
-          <details className="switch">
-            <summary>Switch business</summary>
-            {others.map((o) => <Link key={o.href} href={o.href}>{o.name}</Link>)}
+        <Link href={groups[0]?.items[0]?.href ?? base} className="rail-brand brand" aria-label="balance">
+          <BrandMark />balance
+        </Link>
+        <div className="rail-items">
+          {groups.map((g, n) => (
+            <div className="rail-group" key={g.label ?? n} role="group" aria-label={g.label}>{g.items.map(railLink)}</div>
+          ))}
+        </div>
+        <div className="rail-foot">
+          {settings && railLink(settings)}
+          <details className="rail-more" ref={more}>
+            <summary className="rail-link"><span className="rail-ic"><Ellipsis size={20} aria-hidden /></span>More</summary>
+            <div className="rail-pop">
+              <p className="rail-pop-biz"><strong>{business}</strong><span>{role}</span></p>
+              {others.map((o) => <Link key={o.href} href={o.href} className="nav-link">Switch to {o.name}</Link>)}
+              {tools.map((i) => link(i))}
+              <ThemeToggle compact />
+              <form action={signOut}>
+                <button type="submit" className="nav-link"><LogOut size={20} aria-hidden />Sign out</button>
+              </form>
+            </div>
           </details>
-        )}
-        {actionRow(actions)}
-        {groupList(groups)}
-        <div className="nav-foot">
-          {utility.map((i) => link(i, "nav-link small", 18))}
-          {signOutForm}
         </div>
       </nav>
 
@@ -161,7 +190,7 @@ export function AppNav({ base, business, role, actions, groups, utility, sheetFo
             <label className="go-field">
               <Search size={20} aria-hidden />
               <span className="visually-hidden">Go to</span>
-              <input type="search" placeholder={find ? "Go to, or find a name or amount" : "Go to"} value={query} onChange={(e) => setQuery(e.target.value)} autoComplete="off" autoCorrect="off" enterKeyHint="go"
+              <input ref={goInput} type="search" placeholder={find ? "Go to, or find a name or amount" : "Go to"} value={query} onChange={(e) => setQuery(e.target.value)} autoComplete="off" autoCorrect="off" enterKeyHint="go"
                 onKeyDown={(e) => { if (e.key === "Enter" && firstHref) { e.preventDefault(); router.push(firstHref); } }} />
             </label>
           )}
@@ -201,6 +230,7 @@ export function AppNav({ base, business, role, actions, groups, utility, sheetFo
               {!query && (
                 <div className="go-foot">
                   {others.map((o) => <Link key={o.href} href={o.href} className="go-row quiet">Switch to {o.name}<ChevronRight size={18} aria-hidden /></Link>)}
+                  <div className="go-theme"><span>Appearance</span><ThemeToggle compact /></div>
                   <form action={signOut}><button type="submit" className="go-row quiet">Sign out</button></form>
                   {sheetFoot}
                 </div>

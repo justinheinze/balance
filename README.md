@@ -317,7 +317,7 @@ balance is a progressive web app. Open it in a browser, then:
   button at the end of the address bar.
 - **Android (Chrome):** the menu, then Install app.
 
-It then opens in its own window with the three-stones icon, a launch screen
+It then opens in its own window with the balance icon, a launch screen
 in light or dark, and shortcuts on a long press of the icon (Record a
 payment, Add an expense, Inbox). An installed app on an iPhone or Mac keeps
 its own sign-in apart from Safari, so every sign-in email also carries a
