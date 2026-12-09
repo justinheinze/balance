@@ -101,7 +101,7 @@ export default async function Inbox({ params, searchParams }: {
         return (
           <div className="item-actions">
             <span className="hint"><Link2 size={14} aria-hidden /> {i.target.label}</span>
-            {act && <form action={confirmSuggestedMatch.bind(null, businessId, i.id, i.target.type, i.target.id)}><button className="small primary" type="submit"><Check size={16} aria-hidden />Confirm</button></form>}
+            {act && <form action={confirmSuggestedMatch.bind(null, businessId, i.id, i.target.type, i.target.id, "inbox")}><button className="small primary" type="submit"><Check size={16} aria-hidden />Confirm</button></form>}
             <Link className="button small" href={`${base}/bank?month=${i.when.slice(0, 7)}`}>Not this</Link>
           </div>
         );

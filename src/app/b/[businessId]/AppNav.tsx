@@ -47,6 +47,29 @@ export function AppNav({ base, business, role, actions, groups, utility, sheetFo
     sheetBody.current?.focus();
   };
   const only = actions[0];
+  // Swipe the sheet down to close it. A drag only starts when the list is at its top,
+  // so scrolling a long list back up doesn't close the sheet.
+  const drag = useRef<{ y: number; dy: number } | null>(null);
+  const onTouchStart = (e: React.TouchEvent) => {
+    const y = e.touches[0]?.clientY;
+    drag.current = y !== undefined && (sheetBody.current?.scrollTop ?? 0) <= 0 ? { y, dy: 0 } : null;
+  };
+  const onTouchMove = (e: React.TouchEvent) => {
+    const d = drag.current, el = sheet.current, y = e.touches[0]?.clientY;
+    if (!d || !el || y === undefined) return;
+    d.dy = Math.max(0, y - d.y);
+    el.style.transition = "none";
+    el.style.transform = d.dy ? `translateY(${d.dy}px)` : "";
+  };
+  const onTouchEnd = () => {
+    const d = drag.current, el = sheet.current;
+    drag.current = null;
+    if (!d || !el) return;
+    el.style.transition = "";
+    el.style.transform = "";
+    // Far enough is 80 px, or a third of a short sheet.
+    if (d.dy > Math.min(80, el.offsetHeight / 3)) el.close();
+  };
   // Every page, in menu order, narrowed by what's typed.
   const pages = [...groups.flatMap((g) => g.items), ...utility];
   const q = query.trim().toLowerCase();
@@ -114,7 +137,8 @@ export function AppNav({ base, business, role, actions, groups, utility, sheetFo
           : actions.length > 1 && <button type="button" className="gobar-add" onClick={() => open("add")} aria-haspopup="dialog" aria-label="Record something new"><Plus size={24} aria-hidden /></button>}
       </nav>
       <dialog ref={sheet} className={mode === "go" ? "go-sheet full" : "go-sheet"} aria-label={mode === "add" ? "Record something new" : "Go to"}
-        onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }} onClose={() => setQuery("")}>
+        onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }} onClose={() => setQuery("")}
+        onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd} onTouchCancel={onTouchEnd}>
         <div className="go-sheet-body" ref={sheetBody} tabIndex={-1}>
           <button type="button" className="go-grab" onClick={() => sheet.current?.close()} aria-label="Close" />
           {mode === "go" && (
