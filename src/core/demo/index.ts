@@ -42,7 +42,7 @@ export async function loadDemoInput(db: pg.ClientBase, actor: Actor, now: Date):
   if (!biz) throw new DemoError("Business not found");
   const p = (await db.query(
     `SELECT business_type::text, work_locations, sells_retail, collects_sales_tax, sells_gift_cards, sells_packages, practitioner_arrangement::text,
-            payment_channels, bank_feed_mode::text FROM business_profiles WHERE business_id = $1`, [b],
+            payment_channels, bank_feed_mode::text, marketplace_sells, sells_personal_items FROM business_profiles WHERE business_id = $1`, [b],
   )).rows[0] ?? {};
   const t = (await db.query(
     `SELECT sales_tax_filing_frequency::text AS filing, sales_tax_taxable_default::text AS taxable, gift_card_tracking::text AS gc,
@@ -75,6 +75,7 @@ export async function loadDemoInput(db: pg.ClientBase, actor: Actor, now: Date):
       sellsRetail: p.sells_retail ?? null, collectsSalesTax: p.collects_sales_tax ?? null, sellsGiftCards: p.sells_gift_cards ?? null,
       sellsPackages: p.sells_packages ?? null, practitionerArrangement: p.practitioner_arrangement ?? null,
       paymentChannels: p.payment_channels ?? null, bankFeedMode: p.bank_feed_mode ?? null,
+      marketplaceSells: p.marketplace_sells ?? null, sellsPersonalItems: p.sells_personal_items ?? null,
     },
     tax: {
       salesTaxFiling: t.filing ?? null, taxableDefault: t.taxable ?? null, giftCardTracking: t.gc === "per_card" ? "per_card" : "total",

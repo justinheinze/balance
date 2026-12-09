@@ -15,6 +15,7 @@ import { DateTime } from "luxon";
 import type { CanonicalRecord } from "../canonical";
 import { isBusinessType } from "../business-types";
 import { DEMO_FLAVORS } from "./flavors";
+import { generateMarketplaceBooks } from "./marketplace";
 import { generateAppBooks } from "./apps";
 
 export const DEMO_SOURCE = "demo";
@@ -34,6 +35,10 @@ export interface DemoProfile {
   paymentChannels: string[] | null;
   /** automatic | statement_upload | none, or null when not sure. */
   bankFeedMode: string | null;
+  /** Marketplace sellers: resale | made | royalties, or null when not answered. */
+  marketplaceSells?: string[] | null;
+  /** Marketplace sellers who also sell their own things on the same account. */
+  sellsPersonalItems?: boolean | null;
 }
 
 export interface DemoTaxSettings {
@@ -83,7 +88,7 @@ export interface DemoDataset {
 export const DEMO_TABLES = [
   "connections", "raw_events", "accounts", "parties", "apps", "app_products", "gift_cards", "payouts", "payments", "payment_lines", "payment_tenders",
   "client_packages", "package_redemptions", "refunds", "refund_lines", "fees", "payout_items", "expenses",
-  "expense_lines", "bank_transactions", "categorization_rules", "review_dismissals", "external_refs",
+  "expense_lines", "item_lots", "items", "bank_transactions", "categorization_rules", "review_dismissals", "external_refs",
   "home_office_facts", "mileage_trips",
 ] as const;
 export type DemoTable = (typeof DEMO_TABLES)[number];
@@ -183,9 +188,8 @@ function nextWeekday(d: DateTime): DateTime {
 export function generateDemoBooks(input: DemoInput): DemoDataset {
   // Apps and digital products sell through stores, not visits: their own generator.
   if (input.profile.businessType === "software") return generateAppBooks(input);
-  // Marketplace sellers get their own sample books once their reports and
-  // items can be shown; onboarding doesn't offer sample data for them yet.
-  if (input.profile.businessType === "marketplace") throw new Error("Sample data isn't available for marketplace sellers yet.");
+  // Marketplace sellers sell items through marketplaces: their own generator too.
+  if (input.profile.businessType === "marketplace") return generateMarketplaceBooks(input);
   const { businessId, userId, currency } = input;
   const tz = input.timeZone;
   const r = rng(`${businessId}:demo`);

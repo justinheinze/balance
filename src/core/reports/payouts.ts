@@ -13,6 +13,10 @@
 // tender, and its group is marked soldForYou: the store's 1099-K reports the
 // same gross, before its commission and the tax it kept.
 //
+// A marketplace sells for the business too, and its 1099-K reports the
+// buyers' payments before its fees and refunds. Some marketplaces count the
+// sales tax they collected in that figure and some don't, so both are shown.
+//
 // Sources are grouped by the connection the payments came through, labelled
 // by the connection's own name; a deposit joins the group of the payments it
 // settled. Payments entered by hand form one group. No platform is named here.
@@ -20,6 +24,7 @@
 // Must run inside a transaction with the user's RLS context set.
 
 import type pg from "pg";
+import { DEMO_SOURCE } from "../demo/generate";
 import type { DateRange } from "./pnl";
 
 export const BY_HAND = "Entered by hand";
@@ -48,8 +53,20 @@ export interface PayoutSourceRow {
   tracksDeposits: boolean;
   /** An app store's or reseller's group: its "card payments" are every sale it made for the business. */
   soldForYou: boolean;
+  /**
+   * A marketplace's group: its "card payments" are every sale on it, sales
+   * tax included, and marketplaceTaxMinor is the tax it collected. One
+   * marketplace brought in from reports and from its feed is one group.
+   */
+  marketplace: boolean;
+  marketplaceTaxMinor: number;
   /** Calendar-year periods only. */
-  reported?: { grossMinor: number | null; differenceMinor: number | null };
+  reported?: {
+    grossMinor: number | null;
+    differenceMinor: number | null;
+    /** Marketplaces only: the difference with the sales tax it collected left out, since some leave it off the form. */
+    differenceWithoutTaxMinor?: number | null;
+  };
 }
 
 export interface PayoutReconciliation {
@@ -60,7 +77,7 @@ export interface PayoutReconciliation {
   calendarYear: number | null;
   sources: PayoutSourceRow[];
   /** Over the sources that track deposits. */
-  totals: Omit<PayoutSourceRow, "connectionId" | "name" | "reported" | "tracksDeposits" | "soldForYou">;
+  totals: Omit<PayoutSourceRow, "connectionId" | "name" | "reported" | "tracksDeposits" | "soldForYou" | "marketplace" | "marketplaceTaxMinor">;
 }
 
 /** Calendar year when [from, to) is exactly Jan 1 to Jan 1. */
@@ -80,15 +97,24 @@ export async function payoutReconciliation(db: pg.ClientBase, businessId: string
   const { rows } = await db.query(
     `WITH card AS (
        SELECT ${conn("p")} AS connection_id, sum(t.amount_minor)::bigint AS amount, count(DISTINCT p.id)::int AS n,
-              bool_or(p.sold_for_you) AS sold_for_you
-         FROM payments p JOIN payment_tenders t ON t.payment_id = p.id AND t.voided_at IS NULL AND (t.tender = 'card' OR p.sold_for_you)
+              bool_or(p.sold_for_you) AS sold_for_you, bool_or(t.tender_key = 'marketplace') AS marketplace
+         FROM payments p JOIN payment_tenders t ON t.payment_id = p.id AND t.voided_at IS NULL
+                                               AND (t.tender = 'card' OR p.sold_for_you OR t.tender_key = 'marketplace')
         WHERE p.business_id = $1 AND p.voided_at IS NULL AND p.status = 'completed' AND ${inPeriod("p.occurred_at")}
+        GROUP BY 1
+     ), mtax AS (
+       -- Sales tax a marketplace collected on its sales, inside what the buyers paid.
+       SELECT ${conn("p")} AS connection_id, sum(l.amount_minor)::bigint AS amount
+         FROM payments p JOIN payment_lines l ON l.payment_id = p.id AND l.kind = 'store_tax'
+        WHERE p.business_id = $1 AND p.voided_at IS NULL AND p.status = 'completed' AND ${inPeriod("p.occurred_at")}
+          AND EXISTS (SELECT 1 FROM payment_tenders t WHERE t.payment_id = p.id AND t.tender_key = 'marketplace' AND t.voided_at IS NULL)
         GROUP BY 1
      ), refunded AS (
        SELECT ${conn("r")} AS connection_id, sum(r.amount_minor)::bigint AS amount
          FROM refunds r
         WHERE r.business_id = $1 AND r.voided_at IS NULL AND ${inPeriod("r.occurred_at")}
-          AND (r.tender = 'card' OR EXISTS (SELECT 1 FROM payments sp WHERE sp.id = r.payment_id AND sp.sold_for_you))
+          AND (r.tender = 'card' OR EXISTS (SELECT 1 FROM payments sp WHERE sp.id = r.payment_id AND sp.sold_for_you)
+               OR EXISTS (SELECT 1 FROM payment_tenders t WHERE t.payment_id = r.payment_id AND t.tender_key = 'marketplace'))
         GROUP BY 1
      ), fee AS (
        SELECT ${conn("f")} AS connection_id, sum(f.amount_minor)::bigint AS amount
@@ -113,7 +139,8 @@ export async function payoutReconciliation(db: pg.ClientBase, businessId: string
        SELECT connection_id FROM card UNION SELECT connection_id FROM refunded
        UNION SELECT connection_id FROM fee UNION SELECT connection_id FROM deposit
      )
-     SELECT k.connection_id, c.display_name,
+     SELECT k.connection_id, c.display_name, c.adapter_key, c.created_at, coalesce(mtax.amount, 0)::bigint AS mtax,
+            coalesce(card.marketplace, false) AS marketplace,
             coalesce(card.amount, 0)::bigint AS card, coalesce(card.n, 0) AS card_n,
             coalesce(refunded.amount, 0)::bigint AS refunds, coalesce(fee.amount, 0)::bigint AS fees,
             coalesce(deposit.amount, 0)::bigint AS deposits, coalesce(deposit.n, 0) AS deposit_n, coalesce(deposit.at_bank, 0) AS at_bank,
@@ -121,11 +148,25 @@ export async function payoutReconciliation(db: pg.ClientBase, businessId: string
        FROM keys k
        LEFT JOIN connections c ON c.id = k.connection_id
        LEFT JOIN card ON card.connection_id IS NOT DISTINCT FROM k.connection_id
+       LEFT JOIN mtax ON mtax.connection_id IS NOT DISTINCT FROM k.connection_id
        LEFT JOIN refunded ON refunded.connection_id IS NOT DISTINCT FROM k.connection_id
        LEFT JOIN fee ON fee.connection_id IS NOT DISTINCT FROM k.connection_id
        LEFT JOIN deposit ON deposit.connection_id IS NOT DISTINCT FROM k.connection_id`,
     params,
   );
+
+  // A marketplace brought in from its reports and from its feed has two
+  // connections: they count as one, under the newer, where its form is entered.
+  const markets = new Set(rows.filter((r) => r.marketplace && r.adapter_key && r.adapter_key !== DEMO_SOURCE).map((r) => r.adapter_key as string));
+  const newest = new Map<string, { id: string; name: string }>();
+  if (markets.size) {
+    const r = await db.query(
+      `SELECT DISTINCT ON (adapter_key) adapter_key, id, display_name FROM connections
+        WHERE business_id = $1 AND adapter_key = ANY($2) ORDER BY adapter_key, created_at DESC`,
+      [businessId, [...markets]],
+    );
+    for (const x of r.rows) newest.set(x.adapter_key, { id: x.id, name: x.display_name });
+  }
 
   const reported = new Map<string, number>();
   if (year !== null) {
@@ -140,13 +181,17 @@ export async function payoutReconciliation(db: pg.ClientBase, businessId: string
   const merged = new Map<string, PayoutSourceRow>();
   for (const r of rows) {
     const byHand = r.connection_id === null;
-    const key = byHand ? "" : r.connection_id;
+    const as = !byHand && markets.has(r.adapter_key) ? newest.get(r.adapter_key) : undefined;
+    const key = byHand ? "" : as?.id ?? r.connection_id;
     const row = merged.get(key) ?? {
-      connectionId: byHand ? null : r.connection_id, name: byHand ? BY_HAND : r.display_name,
+      connectionId: byHand ? null : key, name: byHand ? BY_HAND : as?.name ?? r.display_name,
       cardPaymentsMinor: 0, cardPaymentCount: 0, cardRefundsMinor: 0, feesMinor: 0, expectedNetMinor: 0,
       depositsMinor: 0, depositCount: 0, depositsAtBankCount: 0, differenceMinor: 0, tracksDeposits: true, soldForYou: false,
+      marketplace: false, marketplaceTaxMinor: 0,
     };
     row.soldForYou ||= !byHand && r.sold_for_you;
+    row.marketplace ||= !byHand && r.marketplace;
+    row.marketplaceTaxMinor += Number(r.mtax);
     row.cardPaymentsMinor += Number(r.card);
     row.cardPaymentCount += r.card_n;
     row.cardRefundsMinor += Number(r.refunds);
@@ -165,6 +210,7 @@ export async function payoutReconciliation(db: pg.ClientBase, businessId: string
         connectionId: k || null, name: k ? c?.display_name ?? "Removed source" : BY_HAND,
         cardPaymentsMinor: 0, cardPaymentCount: 0, cardRefundsMinor: 0, feesMinor: 0, expectedNetMinor: 0,
         depositsMinor: 0, depositCount: 0, depositsAtBankCount: 0, differenceMinor: 0, tracksDeposits: true, soldForYou: false,
+        marketplace: false, marketplaceTaxMinor: 0,
       });
     }
   }
@@ -176,7 +222,10 @@ export async function payoutReconciliation(db: pg.ClientBase, businessId: string
       r.tracksDeposits = r.connectionId !== null || r.depositCount > 0;
       if (year !== null) {
         const g = reported.has(k) ? reported.get(k)! : null;
-        r.reported = { grossMinor: g, differenceMinor: g === null ? null : r.cardPaymentsMinor - g };
+        r.reported = {
+          grossMinor: g, differenceMinor: g === null ? null : r.cardPaymentsMinor - g,
+          ...(r.marketplace ? { differenceWithoutTaxMinor: g === null ? null : r.cardPaymentsMinor - r.marketplaceTaxMinor - g } : {}),
+        };
       }
       return r;
     })
