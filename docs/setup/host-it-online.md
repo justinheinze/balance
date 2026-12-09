@@ -224,26 +224,13 @@ extra `/` at the end, then try again a few minutes after saving.
 
 ## Get a newer version
 
-When balance gets new features, you can bring them into your copy from
-GitHub, in the browser:
+When balance gets new features, you bring them into your copy from GitHub, in
+the browser: back up your database in Neon, then run **Get the latest balance**
+in your repository's **Actions** tab, and Vercel deploys it and brings the
+database up to date. Your books carry over unchanged.
 
-1. Go to your `balance` repository on GitHub (github.com, your picture at the
-   top right, **Your repositories**, `balance`).
-2. Click the **Actions** tab. If GitHub asks, click to enable workflows.
-3. In the list on the left, click **Get the latest balance**, then **Run
-   workflow**, and **Run workflow** again in the box that opens.
-4. Wait a minute for it to show a green tick. It copies the newest version of
-   balance into your repository, and Vercel starts deploying it straight away.
-5. In Vercel, open your project's **Deployments**. The newest one sets up any
-   new parts of the database and then goes live; it's done when it says
-   **Ready**.
-
-If the database step fails, that deployment fails and your site keeps running
-the previous version, untouched. The build log says what went wrong.
-
-The update replaces balance's files in your repository with the new version.
-That's what you want unless you've changed the code yourself; your books and
-settings live in Neon and Vercel and aren't affected.
+[Updating balance](updating.md#if-you-put-balance-online) walks through each
+click, including how to go back if an update goes wrong.
 
 ## Extras
 
