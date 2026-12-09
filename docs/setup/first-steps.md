@@ -11,11 +11,18 @@ at a time, taking about three minutes. They decide which screens and
 categories you see, so balance fits how your business works instead of
 showing everything:
 
-- what the business is called and what kind of business it is (a wellness
-  center, a salon, a home-based practice and so on), which picks the starting
-  categories and wording;
-- how clients pay (card processor, cash and checks, transfers), and whether
-  you want an automatic bank feed;
+- what the business is called and what kind of business it is (massage,
+  spa or wellness; a hair salon or barber; nails, skin, lashes or brows;
+  fitness, yoga or pilates; photography, design or creative work; another
+  personal service; or apps, software and digital products), which picks
+  the starting categories and wording;
+- **what else the business does**, if anything. One company can do several
+  kinds of work, such as selling apps and doing photography, and balance
+  covers all of them in one set of books. A separate company is a separate
+  business in balance;
+- how clients pay (card processor, cash and checks, transfers, invoices), or
+  for an app business, which app stores and resellers you sell through, and
+  whether you want an automatic bank feed;
 - whether you sell products and collect sales tax;
 - how the business is set up for tax, which decides the questions balance
   saves for your tax preparer;
@@ -25,7 +32,11 @@ showing everything:
   and add a key).
 
 "Not sure yet" is always an answer, and everything can be changed later under
-**Settings**. The last step shows your answers to review before you finish.
+**Settings** (the kind of business and what else it does are under
+**Settings, About the business**). Your answers also decide what's in the
+menu: a one-person business doesn't see a staff page, and a business that
+doesn't sell gift cards doesn't see Gift cards. The last step shows your
+answers to review before you finish.
 
 **Sample data.** If demo mode is on, the last step offers **Fill it with sample
 data**. Leave it ticked to get about a year of made-up books to
@@ -75,14 +86,37 @@ CSV file comes in through **Import**, **Import a file**.
 
 ## Day to day
 
-- **Payment** and **Expense** at the top record money in and out. Expenses can
-  have a receipt photo or PDF attached.
-- **Inbox** collects things that need a decision: bank lines to sort,
-  receipts to attach, imports to check.
-- **Reports** has profit and loss, sales tax and the rest; **Export** builds
-  the year-end package for your tax preparer.
+- **Payment** and **Expense** record money in and out. On a computer they're
+  the buttons at the top; on a phone, tap **+** in the bar at the bottom.
+  Expenses can have a receipt photo or PDF attached.
+- **Getting around:** on a phone, tap **Go to** in the bottom bar and type
+  the page you want, or the name or amount of a payment or expense. On a
+  computer, use the menu on the left, or **Search** at the top (Ctrl+K, or
+  Cmd+K on a Mac).
+- **Today** starts with what needs you. **Inbox** collects things that need
+  a decision: bank lines to sort, receipts to attach, imports to check.
+- **Invoices** (if your business sends them) bills a client. Each invoice
+  has a private link your client opens without signing in, with a PDF to
+  download. The Invoices page shows what's owed and how late.
+- **Reports** has profit and loss (and how it compares with last month or
+  last year), sales tax, a cash forecast with what's safe to spend, recurring
+  costs, last week's summary and the rest. **Export** builds the year-end
+  package for your tax preparer, and lets the owner lock a finished year.
 - **Settings, Members** adds people: a bookkeeper, front desk staff, or your
   tax preparer with read-only access. They sign in with their own email.
+- **Light or dark:** choose under **Settings, Appearance**.
+
+## If you sell apps or digital products
+
+Under **Settings, Money sources**, connect the App Store (with a team API
+key from App Store Connect), Stripe (with a read-only restricted key) or
+Paddle, and each month comes in by itself. Or bring in the monthly files
+under **Import**, **Bring in store or reseller reports**: App Store financial reports,
+Google Play earnings reports and Paddle payout reports. Each store's cut and
+the tax it kept are split out, and each payout matches the deposit in your
+bank. **Reports**, **Profit and loss by app** shows what each app made and cost. The screens
+explain where to find each key or file. **These connections haven't been
+tried with real keys yet**, so expect rough edges.
 
 balance records and organizes numbers. Anything that depends on a tax rule
 is saved as a question for your tax preparer, not answered.
