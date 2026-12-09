@@ -23,6 +23,7 @@ import { clientCode, redactValue, type RedactContext } from "../redact";
 import { parsePeriod, periodContext, type Period } from "../reports/period";
 import { pnlEntries, pnlReport } from "../reports/pnl";
 import { appEntries, appsPnl } from "../reports/apps";
+import { itemProfit, marketplaceEntries, marketplacesPnl } from "../reports/marketplaces";
 import { missingReceipts } from "../reports/receipts";
 import { salesTaxReport } from "../reports/sales-tax";
 import { taxLineSummary } from "../reports/tax-lines";
@@ -146,19 +147,50 @@ export const READ_TOOLS: Tool<McpCtx>[] = [
   }),
 
   tool({
+    name: "get_profit_by_marketplace",
+    title: "Profit by marketplace",
+    description: "Income, expenses and net for each marketplace the business sells on, plus what isn't tied to one, for a period. They add up to get_profit_and_loss. Each marketplace has a key and each row a key for get_report_entries.",
+    input: z.object(PERIOD),
+    available: reads,
+    run: async (c, a) => {
+      const { p, currency } = await period(c, a);
+      const r = await marketplacesPnl(db(c), c.businessId, range(p));
+      const rows = (xs: typeof r.marketplaces[number]["income"]) => xs.map((x) => ({ ...x, key: x.categoryId ?? `name:${x.name}` }));
+      return out(c, { period: p.label, ...r, marketplaces: r.marketplaces.map((x) => ({ ...x, income: rows(x.income), expenses: rows(x.expenses) })) }, currency);
+    },
+  }),
+
+  tool({
+    name: "get_profit_by_item",
+    title: "Profit by item",
+    description: "Each item sold in a period: what it sold for (sales tax left out), its share of the fees, what it cost and the profit. Sales with several items split evenly between them.",
+    input: z.object(PERIOD),
+    available: reads,
+    run: async (c, a) => {
+      const { p, currency } = await period(c, a);
+      const r = await itemProfit(db(c), c.businessId, range(p));
+      const shown = r.items.slice(0, 300);
+      return out(c, { period: p.label, ...r, items: shown, truncated: r.items.length > shown.length }, currency);
+    },
+  }),
+
+  tool({
     name: "get_report_entries",
     title: "Entries behind a report row",
-    description: "The individual payments, refunds, fees and expenses behind one row of get_profit_and_loss, with dates and descriptions. Give app to see only one app's part of the row.",
+    description: "The individual payments, refunds, fees and expenses behind one row of get_profit_and_loss, with dates and descriptions. Give app to see only one app's part of the row, or marketplace for one marketplace's part.",
     input: z.object({
       ...PERIOD,
       section: z.enum(["income", "expenses", "notOnPnl"]),
       key: z.string().min(1).max(200).describe("The row's key from get_profit_and_loss."),
       app: z.string().min(1).max(40).optional().describe("An appId from get_profit_and_loss_by_app (\"shared\" for what isn't tied to one app)."),
+      marketplace: z.string().regex(/^[a-z0-9_:-]{1,60}$/).optional().describe("A marketplace key from get_profit_by_marketplace (\"none\" for what isn't tied to one)."),
     }),
     available: reads,
     run: async (c, a) => {
       const { p, currency } = await period(c, a);
-      const entries = a.app && a.section !== "notOnPnl"
+      const entries = a.marketplace && a.section !== "notOnPnl"
+        ? (await marketplaceEntries(db(c), c.businessId, range(p), a.marketplace, a.section, a.key)).entries
+        : a.app && a.section !== "notOnPnl"
         ? await appEntries(db(c), c.businessId, range(p), a.app, a.section, a.key)
         : await pnlEntries(db(c), c.businessId, range(p), a.section, a.key);
       const shown = entries.slice(0, 200);

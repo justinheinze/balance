@@ -13,6 +13,7 @@ import { payoutReconciliation } from "../reports/payouts";
 import { lastDay, type Period } from "../reports/period";
 import { pnlReport } from "../reports/pnl";
 import { appsPnl } from "../reports/apps";
+import { itemProfit, marketplacesPnl, NOT_TIED } from "../reports/marketplaces";
 import { inventoryYear, personalSales } from "../items";
 import { missingReceipts } from "../reports/receipts";
 import { NO_RATE, placeName, salesTaxReport } from "../reports/sales-tax";
@@ -95,6 +96,45 @@ export async function packageReports(
       ],
       notes: byApp.notes,
     });
+  }
+
+  // Profit by marketplace and by item, for a business that sells on marketplaces.
+  const byMarket = await marketplacesPnl(db, businessId, range);
+  if (byMarket.marketplaces.some((m) => m.key !== NOT_TIED)) {
+    add({
+      name: "Profit by marketplace", title: "Profit by marketplace",
+      subtitle: `${through}. ${byMarket.basis === "accrual" ? "Accrual" : "Cash"} basis. The columns add up to the profit and loss.`,
+      sections: [
+        ...byMarket.marketplaces.map((m) => ({
+          heading: m.name, columns: [{ label: "" }, { label: "Category" }, { label: "Amount", num: true }],
+          rows: [
+            ...m.income.map((r) => ["Income", r.name, money(r.amountMinor)]),
+            ["Total income", null, money(m.totals.incomeMinor)],
+            ...m.expenses.map((r) => ["Expense", r.name, money(r.amountMinor)]),
+            ["Total expenses", null, money(m.totals.expensesMinor)],
+          ],
+          total: ["Net profit", null, money(m.totals.netMinor)],
+        })),
+        { columns: [{ label: "" }, { label: "" }, { label: "", num: true }], rows: [], total: ["All marketplaces and the rest: net profit", null, money(byMarket.totals.netMinor)] },
+      ],
+      notes: byMarket.notes,
+    });
+    const byItem = await itemProfit(db, businessId, range);
+    if (byItem.items.length) {
+      add({
+        name: "Profit by item", title: "Profit by item",
+        subtitle: `${through}. Each item sold, what it brought in less its share of the fees and what it cost.`,
+        sections: [{
+          columns: [{ label: "Sold" }, { label: "Item" }, { label: "Where" }, { label: "Sale", num: true }, { label: "Fees", num: true }, { label: "Cost", num: true }, { label: "Profit", num: true }],
+          rows: byItem.items.map((r) => [r.soldOn, r.sku ? `${r.name} (${r.sku})` : r.name, r.marketplace, money(r.saleMinor), money(r.feesMinor), money(r.costMinor), money(r.profitMinor)]),
+          total: ["Total", null, null, money(byItem.totals.saleMinor), money(byItem.totals.feesMinor), money(byItem.totals.costMinor), money(byItem.totals.profitMinor)],
+        }],
+        notes: [
+          "Sales tax isn't in the sale. When one sale had several items, its amount and fees are split evenly between them.",
+          ...(byItem.salesWithoutItems ? [`${byItem.salesWithoutItems === 1 ? "One marketplace sale has" : `${byItem.salesWithoutItems} marketplace sales have`} no item linked, so it isn't listed here.`] : []),
+        ],
+      });
+    }
   }
 
   // Inventory (Schedule C, Part III) and sales of the owner's own things, for a business that keeps items.

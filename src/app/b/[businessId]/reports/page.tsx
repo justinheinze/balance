@@ -38,6 +38,12 @@ export default async function Reports({ params }: { params: Promise<{ businessId
             { href: `${base}/pnl`, title: "Profit and loss", description: "Income and expenses by category, on their own or beside an earlier period." },
             { href: `${base}/week`, title: "Last week", description: "What came in, went out and was kept, against the week before." },
             ...(apps ? [{ href: `${base}/apps`, title: "Profit and loss by app", description: "What each app brought in and cost, and what's shared." }] : []),
+            ...(shape.marketplace
+              ? [{ href: `${base}/marketplaces`, title: "Profit by marketplace", description: "What each marketplace brought in, what it kept in fees and labels, and what the items sold there cost." }]
+              : []),
+            ...(shape.items
+              ? [{ href: `${base}/marketplaces/items`, title: "Profit by item", description: "Each item sold: what it brought in, its share of the fees, what it cost and what was left." }]
+              : []),
             { href: `${base}/forecast`, title: "Cash forecast", description: "What's safe to spend after the costs that are coming and the money held for taxes." },
             { href: `/b/${businessId}/expenses/recurring`, title: "Recurring costs", description: "What comes back every week, month or year, what it adds up to, and anything that changed or went missing." },
             { href: `${base}/receipts`, title: "Missing receipts", description: "Expenses with no receipt attached." },
@@ -79,8 +85,14 @@ export default async function Reports({ params }: { params: Promise<{ businessId
               : []),
             { href: `${base}/estimates`, title: "Estimate worksheet", description: "Profit so far this year, the share you set aside for taxes, and estimated payments made." },
             { href: `${base}/tax-lines?period=${new Date().getFullYear() - 1}`, title: "Tax category summary", description: "Totals grouped by the tax form line each category maps to." },
-            ...(features.deposits
-              ? [{ href: `${base}/payouts?period=${new Date().getFullYear() - 1}`, title: "Card totals for the 1099-K", description: "Each year's card payments, to compare with the form your card processor sends." }]
+            ...(features.deposits || shape.marketplace
+              ? [{
+                  href: `${base}/payouts?period=${new Date().getFullYear() - 1}`,
+                  title: shape.marketplace ? "Sales totals for the 1099-K" : "Card totals for the 1099-K",
+                  description: shape.marketplace
+                    ? "Each year's sales on each marketplace, to compare with the 1099-K it sends."
+                    : "Each year's card payments, to compare with the form your card processor sends.",
+                }]
               : []),
           ]}
         />

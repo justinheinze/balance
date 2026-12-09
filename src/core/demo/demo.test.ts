@@ -18,6 +18,7 @@ import { loadHomeAndMileage } from "../home-mileage";
 import { loadPreparerQuestions } from "../preparer";
 import { DemoError, seedDemoBusiness } from "./index";
 import { listInvoices, moneyOwed } from "../invoices";
+import { itemProfit, marketplacesPnl, NOT_TIED } from "../reports/marketplaces";
 
 const NOW = new Date("2026-11-27T21:30:00Z"); // a Friday afternoon in Chicago
 
@@ -88,9 +89,7 @@ describe("sample books", () => {
     expect(serviceKeys("wellness")).toEqual(new Set(["inc_massage", "inc_wellness"]));
     expect(serviceKeys("creative")).toEqual(new Set(["inc_shoots", "inc_projects"]));
     // App businesses have their own generator and categories (tested below).
-    // Marketplace sellers get sample books in a later change.
     for (const t of BUSINESS_TYPES.filter((x) => x !== "software" && x !== "marketplace")) expect(serviceKeys(t).has("inc_massage")).toBe(t === "wellness");
-    expect(() => serviceKeys("marketplace")).toThrow(/isn't available for marketplace sellers yet/);
     const salon = generateDemoBooks({ ...input, profile: { ...input.profile, businessType: "hair" } });
     const names = salon.rows.parties.map((x) => x.display_name as string);
     expect(names).toContain("Sample Salon Supply");
@@ -148,6 +147,46 @@ describe("sample books for an app business", () => {
     expect(data.rows.payouts.filter((x) => String(x.external_id).startsWith("store-"))).toHaveLength(10);
     expect(data.rows.gift_cards).toHaveLength(0);
     expect(data.rows.client_packages).toHaveLength(0);
+  });
+});
+
+describe("sample books for a marketplace seller", () => {
+  const marketInput = (sells: string[] = ["resale", "made", "royalties"]): DemoInput => {
+    const base = fakeInput({ businessType: "marketplace", paymentChannels: ["marketplace"], marketplaceSells: sells, sellsPersonalItems: true,
+      practitionerArrangement: "owner_only", collectsSalesTax: false, sellsRetail: true });
+    const keys = ["inc_retail", "inc_shipping_charged", "inc_royalties", "exp_marketplace_fees", "exp_shipping", "exp_packaging", "cogs_retail",
+      "asset_inventory", "liab_store_tax", "exp_software", "exp_phone", "exp_bank_fees", "eq_draws", "exp_professional", "eq_estimated_tax"];
+    return { ...base, categories: Object.fromEntries(keys.map((k, i) => [k, `00000000-0000-4000-8000-${String(500 + i).padStart(12, "0")}`])) };
+  };
+
+  it("sells items on marketplaces, with payouts that add up and items that say where they went", () => {
+    const data = generateDemoBooks(marketInput());
+    for (const raw of data.rows.raw_events) expect(() => CanonicalRecord.parse(raw.payload)).not.toThrow();
+    expect(new Set(data.rows.payment_lines.map((l) => l.kind))).toEqual(new Set(["product", "shipping", "store_tax", "royalty"]));
+    expect(data.rows.payment_tenders.every((t) => t.tender_key === "marketplace")).toBe(true);
+    for (const po of data.rows.payouts) {
+      const items = data.rows.payout_items.filter((i) => i.payout_id === po.id);
+      const sum = (table: "payments" | "fees" | "refunds", col: string, key: "payment_id" | "fee_id" | "refund_id") =>
+        data.rows[table].filter((x) => items.some((i) => i[key] === x.id)).reduce((s, x) => s + (x[col] as number), 0);
+      expect(sum("payments", "gross_minor", "payment_id") - sum("fees", "amount_minor", "fee_id") - sum("refunds", "amount_minor", "refund_id")).toBe(po.net_minor);
+    }
+    const sold = data.rows.items.filter((i) => i.status === "sold");
+    expect(sold.length).toBeGreaterThan(100);
+    expect(data.rows.items.some((i) => i.status === "in_stock")).toBe(true);
+    // A sold item names a sale on or after it came in, and its lot's items add up to the lot.
+    const payments = new Map(data.rows.payments.map((x) => [x.id, x]));
+    for (const i of sold) expect(String(payments.get(i.sold_payment_id)!.occurred_at) >= String(i.acquired_on)).toBe(true);
+    for (const lot of data.rows.item_lots)
+      expect(data.rows.items.filter((i) => i.lot_id === lot.id).reduce((s, i) => s + (i.cost_minor as number), 0)).toBe(lot.total_minor);
+    // The owner's own things sell too, at no cost and marked as personal.
+    expect(data.rows.payments.filter((x) => x.personal).length).toBeGreaterThan(0);
+    expect(data.rows.items.filter((i) => i.personal).every((i) => i.cost_minor === 0)).toBe(true);
+  });
+
+  it("only sells royalties when that's all the seller does", () => {
+    const data = generateDemoBooks(marketInput(["royalties"]));
+    expect(data.rows.items).toHaveLength(0);
+    expect(new Set(data.rows.payment_lines.map((l) => l.kind))).toEqual(new Set(["royalty"]));
   });
 });
 
@@ -327,6 +366,45 @@ describe.skipIf(!hasDb)("sample business in the database", () => {
       const owed = await moneyOwed(db, biz.businessId, today);
       expect(owed.count).toBe(3);
       expect(owed.lateCount).toBe(1);
+    });
+  }, 120_000);
+
+  it("fills a sample marketplace seller whose reports tie out", async () => {
+    const biz = await newBusiness("Sample Resale (fake)", "marketplace");
+    await owner().query(
+      `UPDATE business_profiles SET payment_channels = '{marketplace}', practitioner_arrangement = 'owner_only', marketplace_sells = '{resale,made,royalties}',
+         sells_personal_items = true, collects_sales_tax = false, sells_gift_cards = false, sells_packages = false, sells_retail = true,
+         bank_feed_mode = 'automatic', onboarding_completed_at = now() WHERE business_id = $1`, [biz.businessId]);
+    await owner().query("UPDATE business_tax_settings SET estimate_set_aside_bps = 2500 WHERE business_id = $1", [biz.businessId]);
+    const actor = { userId: biz.ownerUserId, businessId: biz.businessId };
+    const ledger = new Ledger(app());
+    await ledger.tx(actor, async (db) => {
+      await db.query("SELECT app.mark_demo_business($1)", [biz.businessId]);
+      await seedDemoBusiness(db, actor, { now: NOW });
+    });
+    await ledger.tx(actor, async (db) => {
+      const year = { from: "2026-01-01", to: "2027-01-01" };
+      const pnl = await pnlReport(db, biz.businessId, year);
+      const text = JSON.stringify(pnl);
+      for (const name of ["Items sold", "Royalties", "Marketplace fees", "Cost of items sold", "Packaging and mailers"]) expect(text).toContain(name);
+      expect(text).not.toMatch(/massage|gift card/i);
+      expect(pnl.totals.netMinor).toBeGreaterThan(0);
+      // The marketplaces add up to the profit and loss.
+      const byMarket = await marketplacesPnl(db, biz.businessId, year);
+      expect(byMarket.marketplaces.filter((m) => m.key !== NOT_TIED).map((m) => m.name).sort())
+        .toEqual(["Book royalties (sample)", "Handmade market (sample)", "Online auctions (sample)", "Resale app (sample)"]);
+      expect(byMarket.totals.netMinor).toBe(pnl.totals.netMinor);
+      const items = await itemProfit(db, biz.businessId, year);
+      expect(items.items.length).toBeGreaterThan(100);
+      expect(items.salesWithoutItems).toBe(0);
+      expect(items.items.some((i) => i.bundle)).toBe(true);
+      for (const { id } of (await db.query("SELECT id FROM payouts WHERE business_id = $1", [biz.businessId])).rows)
+        expect((await ledger.reconcilePayout(actor, id)).matches).toBe(true);
+      // Each marketplace's 1099-K line: its sales, with the tax it collected shown apart.
+      const recon = await payoutReconciliation(db, biz.businessId, year);
+      const markets = recon.sources.filter((x) => x.marketplace);
+      expect(markets.length).toBe(4);
+      expect(markets.some((x) => x.marketplaceTaxMinor > 0)).toBe(true);
     });
   }, 120_000);
 

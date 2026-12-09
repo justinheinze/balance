@@ -41,14 +41,16 @@ export default async function Payouts({ params, searchParams }: {
     revalidatePath(`/b/${businessId}/reports/payouts`);
   }
 
+  // A store or marketplace sells for the business: its "card payments" are every sale it made.
+  const sells = (s: PayoutSourceRow) => s.soldForYou || s.marketplace;
   const source = (s: PayoutSourceRow) => (
     <section className="card" key={s.connectionId ?? "by-hand"}>
       <h2>{s.name}</h2>
       <table>
         <tbody>
-          <tr><td>{s.soldForYou ? "Sales, before what the store kept" : "Card payments"} <span className="hint">{plural(s.cardPaymentCount, "payment", "payments")}</span></td><td className="num">{money(s.cardPaymentsMinor)}</td></tr>
-          <tr><td>{s.soldForYou ? "Less refunds" : "Less card refunds"}</td><td className="num">{less(s.cardRefundsMinor)}</td></tr>
-          <tr><td>{s.soldForYou ? "Less commission and tax the store kept" : "Less processing fees"}</td><td className="num">{less(s.feesMinor)}</td></tr>
+          <tr><td>{s.marketplace ? "Sales, with shipping and the sales tax buyers paid" : s.soldForYou ? "Sales, before what the store kept" : "Card payments"} <span className="hint">{plural(s.cardPaymentCount, "payment", "payments")}</span></td><td className="num">{money(s.cardPaymentsMinor)}</td></tr>
+          <tr><td>{sells(s) ? "Less refunds" : "Less card refunds"}</td><td className="num">{less(s.cardRefundsMinor)}</td></tr>
+          <tr><td>{s.marketplace ? "Less fees, labels and the sales tax it paid" : s.soldForYou ? "Less commission and tax the store kept" : "Less processing fees"}</td><td className="num">{less(s.feesMinor)}</td></tr>
           <tr className="sum"><td>Expected in deposits</td><td className="num">{money(s.expectedNetMinor)}</td></tr>
           {s.tracksDeposits && <><tr>
             <td>
@@ -70,16 +72,38 @@ export default async function Payouts({ params, searchParams }: {
           <h3>Compared with the {year} 1099-K</h3>
           <table>
             <tbody>
-              <tr><td>{s.soldForYou ? "Sales" : "Card payments"} in the books for {year}</td><td className="num">{money(s.cardPaymentsMinor)}</td></tr>
+              <tr><td>{sells(s) ? "Sales" : "Card payments"} in the books for {year}</td><td className="num">{money(s.cardPaymentsMinor)}</td></tr>
+              {s.marketplace && s.marketplaceTaxMinor > 0 && (
+                <tr><td>Of that, sales tax the marketplace collected</td><td className="num">{money(s.marketplaceTaxMinor)}</td></tr>
+              )}
               <tr><td>Gross reported on the form</td><td className="num">{s.reported.grossMinor === null ? <span className="badge">Not entered</span> : money(s.reported.grossMinor)}</td></tr>
-              {s.reported.differenceMinor !== null && (
+              {s.reported.differenceMinor !== null && (s.reported.differenceWithoutTaxMinor === undefined || s.marketplaceTaxMinor === 0) && (
                 <tr className="sum">
                   <td>Difference {s.reported.differenceMinor === 0 ? <span className="badge ok">Matches</span> : <span className="badge warn">Off by {money(Math.abs(s.reported.differenceMinor))}</span>}</td>
                   <td className="num">{money(s.reported.differenceMinor)}</td>
                 </tr>
               )}
+              {s.reported.differenceMinor !== null && s.reported.differenceWithoutTaxMinor !== undefined && s.reported.differenceWithoutTaxMinor !== null && s.marketplaceTaxMinor > 0 && (
+                <>
+                  <tr className="sum">
+                    <td>Difference, counting the sales tax {s.reported.differenceMinor === 0 ? <span className="badge ok">Matches</span> : null}</td>
+                    <td className="num">{money(s.reported.differenceMinor)}</td>
+                  </tr>
+                  <tr className="sum">
+                    <td>Difference, leaving the sales tax out {s.reported.differenceWithoutTaxMinor === 0 ? <span className="badge ok">Matches</span> : null}</td>
+                    <td className="num">{money(s.reported.differenceWithoutTaxMinor)}</td>
+                  </tr>
+                </>
+              )}
             </tbody>
           </table>
+          {s.marketplace && (
+            <p className="hint">
+              A marketplace reports what buyers paid before its fees and any refunds, sales of your own things included. Some count the sales tax
+              they collected and some don&apos;t, so both differences are shown: one of them should be close to zero. What&apos;s left is usually
+              a sale near New Year that the marketplace dated in the other year. Royalties aren&apos;t on a 1099-K; they come on a 1099-MISC, if at all.
+            </p>
+          )}
           {s.soldForYou && (
             <p className="hint">
               A store or reseller reports the full amount customers paid, before its commission and the tax it kept. Not every store sends a 1099-K;
