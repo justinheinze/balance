@@ -11,6 +11,7 @@ import { SourcesQuestions } from "@/components/SourcesQuestions";
 import { isDemoBusiness } from "@/core/demo";
 import { getAdapter } from "@/adapters/registry";
 import type { KeyField } from "@/core/adapter";
+import { appOrigin } from "@/lib/feeds";
 import { connectKeys, connectSource, disconnectSource, finishPending, saveSourceAnswers, syncNow } from "./actions";
 
 interface ConnectionRow {
@@ -43,6 +44,7 @@ export default async function Sources({ params, searchParams }: {
     tz: (await db.query("SELECT time_zone FROM businesses WHERE id = $1", [businessId])).rows[0].time_zone as string,
   }));
   const plan = planFor(profile);
+  const origin = await appOrigin();
   const choices = sourceChoices();
   const ready = new Set(
     [...choices.cardProcessors, ...choices.bookingPlatforms, ...choices.bankFeeds, ...choices.appStores, ...choices.resellers, ...choices.marketplaces]
@@ -56,10 +58,23 @@ export default async function Sources({ params, searchParams }: {
     }
   };
   // Sources connected with keys made at the source: a form instead of a sign-in button.
+  const signsIn = (adapterKey: string) => {
+    try {
+      return Boolean(getAdapter(adapterKey).setup?.signIn);
+    } catch {
+      return false;
+    }
+  };
   const keyForm = (adapterKey: string, label: string, fields: readonly KeyField[], again = false) => (
     <details className="key-connect" open={again || undefined}>
       <summary className="button primary"><PlugZap size={18} aria-hidden />{again ? `Enter new keys for ${label}` : `Connect ${label}`}</summary>
       <form action={connectKeys.bind(null, businessId, adapterKey)} autoComplete="off">
+        {signsIn(adapterKey) && (
+          <p className="hint">
+            These keys are your own app at {label}. Where {label} asks where to send you back after signing in, enter{" "}
+            <code className="mono">{`${origin}/api/connect/${adapterKey}/callback`}</code>
+          </p>
+        )}
         {fields.map((f) => (
           <label key={f.name}>
             {f.label}
@@ -69,8 +84,12 @@ export default async function Sources({ params, searchParams }: {
             {f.hint && <span className="hint">{f.hint}</span>}
           </label>
         ))}
-        <p className="hint">The keys are checked with a test call, then kept encrypted. They&apos;re never shown again.</p>
-        <div className="submit-bar"><button className="primary" type="submit">Check and connect</button></div>
+        <p className="hint">
+          {signsIn(adapterKey)
+            ? `Next you sign in at ${label} to let your app read your sales, fees and payouts. The keys are kept encrypted and never shown again.`
+            : "The keys are checked with a test call, then kept encrypted. They're never shown again."}
+        </p>
+        <div className="submit-bar"><button className="primary" type="submit">{signsIn(adapterKey) ? `Continue to ${label}` : "Check and connect"}</button></div>
       </form>
     </details>
   );

@@ -61,6 +61,7 @@ export async function connectSource(businessId: string, adapterKey: string) {
 export async function connectKeys(businessId: string, adapterKey: string, form: FormData) {
   const m = await requireMembership(businessId);
   if (!can(m.role, "manageConnections") || !KEY.test(adapterKey)) return;
+  if (getAdapterOrNull(adapterKey)?.setup?.signIn) return signInWithKeys(m, businessId, adapterKey, form);
   let connectionId: string;
   try {
     const adapter = getAdapter(adapterKey);
@@ -90,6 +91,45 @@ export async function connectKeys(businessId: string, adapterKey: string, form: 
   await syncConnection(feedDeps(businessId), m.actor, connectionId).catch(() => {});
   revalidatePath(`/b/${businessId}`, "layout");
   redirect(page(businessId, `connected=${connectionId}`));
+}
+
+const getAdapterOrNull = (key: string) => {
+  try {
+    return getAdapter(key);
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * For sources connected through the owner's own app there (keys, then a
+ * sign-in): keeps the keys with the pending connection and sends the owner to
+ * sign in. Records already brought in from that source's reports stay; the
+ * feed starts the day after the last of them, so nothing comes in twice.
+ */
+async function signInWithKeys(m: Awaited<ReturnType<typeof requireMembership>>, businessId: string, adapterKey: string, form: FormData) {
+  let url: string;
+  try {
+    const adapter = getAdapter(adapterKey);
+    const values: Record<string, string> = {};
+    for (const f of adapter.setup?.keyFields ?? []) values[f.name] = String(form.get(f.name) ?? "");
+    const origin = await appOrigin();
+    const started = await ledger.tx(m.actor, async (db) => {
+      const { rows } = await db.query(
+        `SELECT max(payload->>'on') AS through FROM raw_events WHERE business_id = $1 AND source = $2 AND payload->>'on' ~ '^\\d{4}-\\d{2}-\\d{2}$'`,
+        [businessId, adapter.key],
+      );
+      const through = rows[0]?.through as string | null;
+      return startConnect(db, secretKeys(), adapter, await ledger.businessContext(db, m.actor), {
+        callbackUrl: `${origin}/api/connect/${adapter.key}/callback`,
+      }, { keys: values, settings: through ? { uploadedThrough: through } : {} });
+    });
+    url = started.redirectUrl;
+  } catch (e) {
+    redirect(page(businessId, "error=" + encodeURIComponent(msg(e, "Couldn't start connecting. Check the keys and try again."))));
+  }
+  (await cookies()).set(CONNECT_COOKIE, businessId, { httpOnly: true, secure: true, sameSite: "lax", maxAge: 60 * 30, path: "/api/connect" });
+  redirect(url);
 }
 
 /** For sources whose sign-in page may not send the owner back: check whether it finished. */

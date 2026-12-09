@@ -9,6 +9,7 @@
 // so the order always adds up to what eBay credited. Buyer names and
 // addresses are in the report and are never read.
 
+import { ebayFeed } from "./api";
 import { AdapterInputError, type UploadedFile } from "@/core/adapter";
 import { cell, clip, dateOf, marketplaceAdapter, money, norm, readTable, sameCurrency, type MarketEvent, type MarketFee } from "../marketplace/shared";
 
@@ -108,4 +109,5 @@ export const ebayAdapter = marketplaceAdapter({
     "In Seller Hub, open Payments, then Reports. Create a Transaction report for the months you want and download the .csv. " +
     "Bring it in as it is. Reports that overlap are fine: nothing is counted twice.",
   read: readEbay,
+  feed: ebayFeed({ fetch: (...a) => fetch(...a) }),
 });

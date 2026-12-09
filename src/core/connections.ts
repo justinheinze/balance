@@ -9,7 +9,7 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import type pg from "pg";
 import {
-  NeedsReauthError, type Adapter, type BusinessContext, type Connection, type ConnectOptions, type FinishConnectResult, type SourceAccount,
+  NeedsReauthError, SyncFailedError, type Adapter, type BusinessContext, type Connection, type ConnectOptions, type FinishConnectResult, type SourceAccount,
 } from "./adapter";
 import { applyAutoRules } from "./bank-actions";
 import type { Actor, IngestResult, Ledger } from "./ledger";
@@ -83,16 +83,28 @@ const hashState = (s: string) => createHash("sha256").update(s).digest("hex");
 export async function startConnect(
   db: pg.ClientBase, keys: SecretKey[], adapter: Adapter, business: BusinessContext,
   urls: { callbackUrl: string; webhookUrl?: string },
+  /** For sources with setup.signIn: the keys the owner entered, and settings to keep on the connection. */
+  extra: { keys?: Record<string, string>; settings?: Record<string, unknown> } = {},
 ): Promise<{ connectionId: string; redirectUrl: string }> {
   if (!adapter.setup || !adapter.finishConnect) throw new ConnectionError(`${adapter.displayName} isn't a source you connect.`);
+  if (adapter.setup.signIn && !extra.keys) throw new ConnectionError(`Enter the keys for ${adapter.displayName} first.`);
+  const ownKeys = adapter.setup.signIn ? cleanKeys(adapter, extra.keys!) : undefined;
   const nonce = randomBytes(24).toString("base64url");
-  const { rows } = await db.query(
+  // Signing in again where the sign-in expired reuses that connection, so its place in the feed is kept.
+  const again = ownKeys ? (await db.query(
+    `UPDATE connections SET status = 'pending', settings = settings || $3::jsonb
+      WHERE id = (SELECT id FROM connections WHERE business_id = $1 AND adapter_key = $2 AND status = 'needs_reauth' ORDER BY created_at DESC LIMIT 1)
+      RETURNING id`,
+    [business.businessId, adapter.key, { stateHash: hashState(nonce) }],
+  )).rows[0]?.id as string | undefined : undefined;
+  const connectionId = again ?? (await db.query(
     `INSERT INTO connections (business_id, adapter_key, display_name, status, settings)
      VALUES ($1, $2, $3, 'pending', $4) RETURNING id`,
-    [business.businessId, adapter.key, adapter.displayName, { stateHash: hashState(nonce) }],
-  );
-  const connectionId = rows[0].id as string;
-  const options: ConnectOptions = { redirectUri: urls.callbackUrl, state: `${connectionId}.${nonce}`, webhookUrl: urls.webhookUrl };
+    [business.businessId, adapter.key, adapter.displayName, { ...(extra.settings ?? {}), stateHash: hashState(nonce) }],
+  )).rows[0].id as string;
+  const options: ConnectOptions = {
+    redirectUri: urls.callbackUrl, state: `${connectionId}.${nonce}`, webhookUrl: urls.webhookUrl, ...(ownKeys ? { keys: ownKeys } : {}),
+  };
   const result = await adapter.connect(business, options);
   if (!result.redirectUrl) throw new ConnectionError(`${adapter.displayName} didn't return a sign-in link.`);
   if (result.pending !== undefined) {
@@ -140,15 +152,8 @@ export async function connectWithKeys(
   db: pg.ClientBase, keys: SecretKey[], adapter: Adapter, business: BusinessContext,
   values: Record<string, string>, settings: Record<string, unknown> = {},
 ): Promise<string> {
-  const fields = adapter.setup?.keyFields;
-  if (!fields?.length || !adapter.connectWithKeys) throw new ConnectionError(`${adapter.displayName} isn't connected with keys.`);
-  const clean: Record<string, string> = {};
-  for (const f of fields) {
-    const v = (values[f.name] ?? "").trim();
-    if (!v) throw new ConnectionError(`Enter the ${f.label.toLowerCase()}.`);
-    if (v.length > 10_000) throw new ConnectionError(`The ${f.label.toLowerCase()} is too long.`);
-    clean[f.name] = v;
-  }
+  if (!adapter.setup?.keyFields?.length || !adapter.connectWithKeys) throw new ConnectionError(`${adapter.displayName} isn't connected with keys.`);
+  const clean = cleanKeys(adapter, values);
   const done = await adapter.connectWithKeys(clean, business);
   const reuse = (await db.query(
     `SELECT id FROM connections WHERE business_id = $1 AND adapter_key = $2
@@ -164,6 +169,18 @@ export async function connectWithKeys(
   if (reuse) await db.query("UPDATE connections SET connected_by = app.current_user_id() WHERE id = $1", [reuse]);
   await activate(db, keys, business, connectionId, { ...done, settings: { ...settings, ...(done.settings ?? {}) } });
   return connectionId;
+}
+
+/** The adapter's key fields from what the owner typed: trimmed, each one filled in and not too long. */
+function cleanKeys(adapter: Adapter, values: Record<string, string>): Record<string, string> {
+  const clean: Record<string, string> = {};
+  for (const f of adapter.setup?.keyFields ?? []) {
+    const v = (values[f.name] ?? "").trim();
+    if (!v) throw new ConnectionError(`Enter the ${f.label.toLowerCase()}.`);
+    if (v.length > 10_000) throw new ConnectionError(`The ${f.label.toLowerCase()} is too long.`);
+    clean[f.name] = v;
+  }
+  return clean;
 }
 
 /** Stores the credentials encrypted, creates any accounts the source reports, and makes the connection active. */
@@ -243,7 +260,9 @@ export async function syncConnection(deps: SyncDeps, actor: Actor, connectionId:
       const credentials = await readSecret(db, deps.keys, actor.businessId, connectionId);
       result = await adapter.sync({ ...connection, credentials }, row.sync_cursor);
     } catch (e) {
-      const needsReauth = e instanceof NeedsReauthError;
+      // A refreshed token the source already swapped for the old one is kept even though the sync failed.
+      if (e instanceof SyncFailedError && e.credentials !== undefined) await storeSecret(db, deps.keys[0]!, actor.businessId, connectionId, e.credentials);
+      const needsReauth = e instanceof NeedsReauthError || (e instanceof SyncFailedError && e.cause instanceof NeedsReauthError);
       const error = needsReauth ? "Authorization expired or was revoked." : safeMessage(e);
       await db.query(
         `UPDATE connections SET last_sync_error = $2, last_synced_at = now(),
