@@ -17,6 +17,49 @@ export function PageHeader({ title, description, actions }: { title: string; des
   );
 }
 
+export interface DayListRow { key: string; href: string; title: string; sub?: React.ReactNode; flag?: string; right: React.ReactNode }
+export interface DayListGroup { key: string; label?: string; summary?: React.ReactNode; rows: DayListRow[] }
+
+/**
+ * The phone and tablet form of a list: two-line rows, grouped under a day,
+ * each row one tap target. Tables stay for desktop; a page renders both and
+ * the stylesheet shows one (`.day-list` under 960 px, `.wide-shell-only` above).
+ */
+export function DayList({ groups, empty, foot }: { groups: DayListGroup[]; empty: string; foot?: React.ReactNode }) {
+  return (
+    <div className="day-list">
+      {groups.length === 0 && <p className="hint">{empty}</p>}
+      {groups.map((g) => (
+        <section key={g.key} aria-label={g.label}>
+          {g.label && <h2 className="day-head"><span>{g.label}</span>{g.summary && <span>{g.summary}</span>}</h2>}
+          {g.rows.map((r) => (
+            <Link key={r.key} href={r.href} className="day-row">
+              <span className="day-main">
+                <span className="day-title">{r.title}</span>
+                {(r.sub || r.flag) && <span className="day-sub">{r.sub && <span className="day-sub-text">{r.sub}</span>}{r.flag && <span className="badge warn">{r.flag}</span>}</span>}
+              </span>
+              <span className="day-right">{r.right}</span>
+            </Link>
+          ))}
+        </section>
+      ))}
+      {foot}
+    </div>
+  );
+}
+
+/** Rows that share a day (or any key) become one group, in the order they arrive. */
+export function groupRows<T>(rows: T[], keyOf: (row: T) => string): { key: string; rows: T[] }[] {
+  const groups: { key: string; rows: T[] }[] = [];
+  for (const row of rows) {
+    const key = keyOf(row);
+    const last = groups[groups.length - 1];
+    if (last && last.key === key) last.rows.push(row);
+    else groups.push({ key, rows: [row] });
+  }
+  return groups;
+}
+
 /** Previous / current / next month, as links that keep the rest of the URL to the caller. */
 export function MonthNav({ prevHref, prevLabel, current, nextHref, nextLabel, noun = "month" }: {
   prevHref: string; prevLabel: string; current: string; nextHref: string; nextLabel: string;

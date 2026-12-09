@@ -745,6 +745,37 @@ main.consent form.card > button:not(.primary) { width: 100%; margin-top: var(--s
 main.consent fieldset { margin-bottom: var(--space-3); }
 
 /* ---------- Today ---------- */
+/* Phones and tablets: lists as two-line rows under a day (DayList). Desktop keeps its tables. */
+.day-list { display: none; }
+@media (max-width: 959px) {
+  .day-list { display: block; margin: 0 0 var(--space-5); }
+  /* A page's explanation is for the first visit at a desk; on a phone the list comes first. */
+  .page-head .hint { display: none; }
+  /* One line of filters that scrolls sideways, not a wrapped stack of pills. */
+  .page-head .actions { flex-wrap: nowrap; overflow-x: auto; margin-inline: calc(var(--space-4) * -1); padding-inline: var(--space-4);
+    scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .page-head .actions::-webkit-scrollbar { display: none; }
+  .page-head .actions > * { flex: none; white-space: nowrap; }
+}
+.day-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); margin: 0; padding: var(--space-5) 0 var(--space-2);
+  font-size: var(--text-sm); font-weight: var(--w-ui); letter-spacing: 0; color: var(--ink); border-bottom: 1px solid var(--line); }
+.day-head span + span { font-weight: var(--w-body); color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.day-list section:first-child .day-head { padding-top: var(--space-2); }
+.day-row { display: flex; align-items: center; gap: var(--space-3); min-height: 60px; padding: var(--space-2) 0; border-bottom: 1px solid var(--line);
+  color: var(--ink); text-decoration: none; }
+.day-row:hover { color: var(--ink); text-decoration: none; }
+.day-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.day-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.day-sub { display: flex; align-items: center; gap: var(--space-2); min-width: 0; font-size: var(--text-xs); color: var(--ink-muted); }
+.day-sub-text { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.day-sub .badge { flex: none; }
+.day-right { flex: none; text-align: right; font-variant-numeric: tabular-nums; }
+.day-list > .hint { padding: var(--space-5) 0; margin: 0; }
+.day-more { display: flex; align-items: center; justify-content: center; min-height: 48px; margin-top: var(--space-4); border-radius: var(--pill);
+  background: var(--accent-soft); color: var(--accent); font-weight: var(--w-ui); text-decoration: none; }
+.day-more:hover { background: var(--accent-soft-hover); color: var(--accent); text-decoration: none; }
+.day-total { display: flex; justify-content: space-between; gap: var(--space-3); margin: 0; padding: var(--space-4) 0 0; font-weight: var(--w-ui); }
+
 /* Phones and tablets: Today leads with what needs you, the first item put as a question. */
 .needs-you { display: none; }
 @media (max-width: 959px) {
