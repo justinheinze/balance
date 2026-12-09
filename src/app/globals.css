@@ -800,6 +800,26 @@ main.consent fieldset { margin-bottom: var(--space-3); }
 .deck-aside .day-row button.link { min-height: 44px; }
 @media (min-width: 960px) { .phone-shell-only { display: none !important; } }
 
+/* A report on phones: the period stepper, the sentence, then each side's largest lines. */
+.options-toggle { position: absolute; width: 1px; height: 1px; min-height: 0; margin: 0; padding: 0; opacity: 0; pointer-events: none; }
+.report-say { margin: var(--space-2) 0 var(--space-5); }
+.report-say .say { font-size: 1.625rem; font-weight: var(--w-body); letter-spacing: -0.015em; line-height: 1.25; margin: 0; text-wrap: balance; }
+.report-say .today-sub { margin-top: var(--space-3); }
+.report-lines { margin: 0 0 var(--space-5); }
+.report-lines > .hint { margin: 0; padding: var(--space-3) 0; }
+.day-row.slim { min-height: 48px; }
+.report-lines details > summary { color: var(--ink-muted); flex-wrap: nowrap; }
+.report-lines details > summary:hover { color: var(--ink); }
+@media (max-width: 959px) {
+  .options-label { display: inline-flex; align-items: center; min-height: 44px; margin: calc(var(--space-3) * -1) 0 var(--space-3); font-size: var(--text-sm);
+    font-weight: var(--w-ui); color: var(--accent); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px;
+    user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  .options-toggle:focus-visible ~ .options-label { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-sm); }
+  .options-toggle:not(:checked) ~ .period-nav .period-kinds,
+  .options-toggle:not(:checked) ~ .compare-nav { display: none; }
+  .options-toggle ~ .period-nav .month-nav { width: 100%; justify-content: space-between; }
+}
+
 /* New payment on phones: the amount, then one row per answer. The whole form is behind "More options". */
 .pay-short { display: none; }
 @media (max-width: 959px) {
