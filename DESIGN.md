@@ -21,7 +21,8 @@ VoltAgent awesome-design-md collection), in balance's own navy "Harbor" palette:
   from size and color: big light numbers, quiet labels.
 - **The big number** of a page (taken today, you kept) is set large and light
   with its cents stepped back in a soft grey (`.stat` with a `.cents` span).
-- A dark "night" sidebar on desktop; light top bar and tab bar on phones.
+- A dark "night" sidebar on desktop; on phones, one floating bar at the bottom
+  ("Go to" and a plus) instead of a tab bar.
 - Soft amber only for things that need a look. No other accent.
 
 It works for any appointment business (salons, wellness, fitness, nails), so
@@ -196,9 +197,9 @@ are 40 px (36 for `small`).
 
 **Shape.** Buttons are pills (`--pill`). Panels and notices have 12 px corners
 (`--radius`), inputs and nav items 8 px (`--radius-sm`). Badges are small pills.
-No shadows on panels; only the More sheet floats (`--shadow-raised`).
+No shadows on panels; only the phone's bottom bar floats (`--shadow-raised`).
 
-**Motion.** 150 to 200 ms, `--ease`, only for state: hover, focus, the "More"
+**Motion.** 150 to 200 ms, `--ease`, only for state: hover, focus, the "Go to"
 sheet opening. Reduced motion turns it off.
 
 ## Layout
@@ -209,9 +210,14 @@ sheet opening. Reduced motion turns it off.
   Payments, Expenses, Reports), a "Tracking" group holding only what onboarding
   turned on (Practitioners, Packages, Gift cards, Deposits, Bank), and a smaller
   foot under a faint line (Import, Export, Settings, Sign out). Phone and tablet:
-  a light header with the business name, and a bottom tab bar with Today,
-  Payment, Expense, Reports and More; the More sheet repeats the rail's groups in
-  two columns so it fits without scrolling.
+  the "One bar" shell. The business name sits quietly at the top and scrolls
+  away (no role, no sample banner). At the bottom, one floating bar: a "Go to"
+  pill and a round plus. "Go to" opens a bottom sheet (`dialog.go-sheet`) with a
+  field that narrows the list as you type, the Payment and Expense pills, then
+  every page this business uses as one column of 52 px rows in the rail's order,
+  and a quiet foot (switch business, Sign out, the sample-business line). Plus
+  opens the same sheet with only the two pills. There is no tab bar and no
+  two-column menu: a new page is one more row, whatever the business type.
   Settings is one entry: `/settings` is a hub (`LinkList`) built from
   `settings/sections.ts`, and every settings screen gets a "Settings" back link
   from `settings/layout.tsx`. Add a settings screen there, not to the rail.
@@ -261,7 +267,7 @@ sheet opening. Reduced motion turns it off.
 | Correct or expire a balance | `<AdjustForm>` inside a `details` under the balance it changes, owner and bookkeeper only. |
 | Step-by-step flow | Used by onboarding. One question per screen, so every screen fits a phone (down to iPhone SE size) without scrolling; add a screen rather than a second question. One `form.wizard` holds every screen so the action gets the whole form. `main.onboarding` is a narrow column as tall as the screen: `div.wizard-top` (logo, then "Section · N of M"), a 2px `div.wizard-bar`, then one `section.wizard-step` per screen with `data-step`, the question as its `h2`, at most one short `p.hint`, and its answers in `fieldset.screen-fields` (disabled while the screen doesn't apply, so nothing it holds is sent). `div.wizard-nav` with Back and the primary Next sits under the question, and rests at the bottom of the screen on phones. No cards, no per-option hints. The review screen is one row per section (`ul.review-list`: short name, one-line summary, chevron), and each row opens that section. Screens, sections and summaries live in `src/core/onboarding-steps.ts`. |
 | Number with a unit | `div.suffix-field` (add `prefix` when the unit comes first) around a `short` input and a `span` with `%` or `$`. |
-| Today | The label, the big number, then one muted line: the count and what the same weekday last week had by this time. No action buttons on the page (Payment and Expense already sit in the tab bar and sidebar); the empty state carries the one "Record a payment". What's waiting (inbox, history) goes in `nav.today-next`: quiet rows with a title, a hint, an optional `badge warn` count and a chevron, never tinted notices. |
+| Today | The label, the big number, then one muted line: the count and what the same weekday last week had by this time. No action buttons on the page (Payment and Expense already sit behind the phone's plus button and in the sidebar); the empty state carries the one "Record a payment". What's waiting (inbox, history) goes in `nav.today-next`: quiet rows with a title, a hint, an optional `badge warn` count and a chevron, never tinted notices. |
 | Sample business line | One short muted line at the top of every screen ("Sample business with made-up data") with Start over on the right, a hairline under it. |
 | Lists on phones | Fold secondary columns (time, what) into the `hint block` under the name, so a row is name and amount on top, details under. |
 | Empty state | `p.empty` inside a panel: one calm sentence saying nothing is waiting. |
