@@ -6,6 +6,7 @@ import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
 import { requireMembership } from "@/lib/session";
 import { PageHeader } from "@/components/ui";
+import { SettingToggle } from "@/components/settings/SettingToggle";
 import { removeKeyAction, saveKeyAction, saveSettingsAction } from "./actions";
 
 export default async function AiHelpers({ params, searchParams }: {
@@ -37,23 +38,16 @@ export default async function AiHelpers({ params, searchParams }: {
       <section className="card">
         <h2>Helpers</h2>
         <p className="hint">Each helper adds one button where it helps, such as &ldquo;Fill in from the receipt&rdquo; on a new expense. With a helper off, or with no key, its button doesn&apos;t show and everything else works as usual.</p>
-        <form action={saveSettingsAction.bind(null, businessId)}>
+        <form action={saveSettingsAction.bind(null, businessId)} className="setting-autosave">
           <fieldset disabled={!owner}>
             <legend className="visually-hidden">Which helpers are on</legend>
-            <div className="options">
+            <div className="setting-toggles">
               {AI_FEATURE_KEYS.map((f) => (
-                <label className="choice" key={f}>
-                  <input type="checkbox" name={`feature.${f}`} defaultChecked={a.settings.features[f]} /> {AI_FEATURES[f].label}
-                  <span className="hint block">
-                    {AI_FEATURES[f].help}
-                    {a.settings.features[f] && !has(AI_FEATURES[f].needs) && " Needs a key below."}
-                  </span>
-                </label>
+                <SettingToggle key={f} name={`feature.${f}`} label={AI_FEATURES[f].label} defaultChecked={a.settings.features[f]} disabled={!owner}
+                  hint={<>{AI_FEATURES[f].help}{a.settings.features[f] && !has(AI_FEATURES[f].needs) && " Needs a key below."}</>} />
               ))}
-              <label className="choice">
-                <input type="checkbox" name="sendPhotos" defaultChecked={a.settings.sendPhotos} /> Send a receipt photo when its text can&apos;t be read
-                <span className="hint block">Off by default. When on, a receipt balance can&apos;t read on its own is sent to the AI provider as a photo. Receipts are vendor bills, never client records.</span>
-              </label>
+              <SettingToggle name="sendPhotos" label="Send a receipt photo when its text can't be read" defaultChecked={a.settings.sendPhotos} disabled={!owner}
+                hint="Off by default. When on, a receipt balance can't read on its own is sent to the AI provider as a photo. Receipts are vendor bills, never client records." />
             </div>
             <label htmlFor="cap">Monthly budget ({currency})</label>
             <input id="cap" name="cap" inputMode="decimal" defaultValue={(a.settings.capMinor / 10 ** minorDigits(currency)).toFixed(minorDigits(currency))} required />
@@ -62,7 +56,7 @@ export default async function AiHelpers({ params, searchParams }: {
               The cost is billed to your own keys, not by balance.
             </p>
           </fieldset>
-          {owner ? <div className="submit-bar"><button className="primary" type="submit">Save</button></div> : <p className="hint">Only the owner can change these.</p>}
+          {owner ? <div className="submit-bar keep"><button className="primary" type="submit">Save</button></div> : <p className="hint">Only the owner can change these.</p>}
         </form>
       </section>
 
@@ -77,13 +71,15 @@ export default async function AiHelpers({ params, searchParams }: {
           return (
             <div className="member" key={ad.key}>
               <div className="who">
-                <strong>{ad.label}</strong>
-                <span className="hint block">{ad.description}</span>
-                <div>{stored ? <span className="badge ok">Key ending in {stored.hint}</span> : <span className="badge">No key</span>}</div>
+                <div className="who-head">
+                  <strong>{ad.label}</strong>
+                  {stored ? <span className="badge ok">Key ending in {stored.hint}</span> : <span className="badge">No key</span>}
+                </div>
+                <p className="hint">{ad.description}</p>
               </div>
               {owner && (
                 <div className="member-actions">
-                  <form action={saveKeyAction.bind(null, businessId, ad.key)} className="role-form">
+                  <form action={saveKeyAction.bind(null, businessId, ad.key)} className="role-form stack">
                     <label className="visually-hidden" htmlFor={`key-${ad.key}`}>{ad.label} API key</label>
                     <input id={`key-${ad.key}`} name="apiKey" type="password" autoComplete="off" spellCheck={false} required maxLength={400}
                       placeholder={stored ? "Replace key" : "Paste API key"} />

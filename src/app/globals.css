@@ -301,9 +301,22 @@ button.small, .button.small { min-height: 36px; padding: 6px 12px; font-size: va
 .member .who { min-width: 0; flex: 1 1 240px; }
 .member .who strong { overflow-wrap: anywhere; }
 .member .who .badge { margin-top: var(--space-1); }
+/* Name on the left, its status badge on the right, description under both */
+.member .who-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1) var(--space-3); }
+.member .who-head .badge { margin-top: 0; }
 .member-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; flex: 1 1 300px; justify-content: flex-end; }
-.role-form { display: flex; gap: var(--space-2); flex: 1 1 220px; }
-.role-form select { flex: 1; }
+.role-form { display: flex; gap: var(--space-2); flex: 1 1 220px; min-width: 0; }
+.role-form select, .role-form input { flex: 1; min-width: 0; }
+.role-form button, .member-actions button { flex: none; white-space: nowrap; }
+@media (max-width: 560px) {
+  /* Phones: one column, the field and its button each full width */
+  .member-actions { justify-content: stretch; }
+  .member-actions > form { flex: 1 1 100%; }
+  .member-actions > form:not(.role-form) button, .member-actions > a { width: 100%; }
+  .member-actions > a { display: block; text-align: center; padding: var(--space-2) 0; }
+  .role-form.stack { flex-direction: column; }
+  .role-form.stack button { width: 100%; }
+}
 .member .error { flex-basis: 100%; }
 /* The form's main action spans the column on phones */
 .submit-bar { margin-top: var(--space-5); }
@@ -630,7 +643,12 @@ details > form { padding: var(--space-2) 0 var(--space-3); }
 /* The tab bar's More menu is a details too: keep it plain */
 
 /* Second line inside an option tile (a source's description) */
-.choice .hint.block { display: block; font-weight: 400; margin: 2px 0 0; }
+.hint.block, .choice .hint.block { display: block; font-weight: 400; margin: 2px 0 0; }
+/* A tile whose description sits right inside the label: box, then the label with its description beneath */
+.choice:has(> .hint.block) { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--space-3); row-gap: 0; align-items: start; }
+.choice:has(> .hint.block) > input { margin-top: 2px; }
+.choice > .hint.block { grid-column: 2; }
+.options .choice:has(input:checked) .hint { font-weight: 400; }
 
 /* Money sources: one step per way money comes in */
 .source-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-4); }
@@ -1008,6 +1026,8 @@ input.pay-amount::placeholder { color: var(--ink-faint, var(--ink-muted)); opaci
 .mini-stats dd { margin: 0; font-size: var(--text-lg); font-weight: var(--w-head); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
 /* Who a row is about: a soft round mark with initials, then the name. */
 .who { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+/* Member and AI key rows use .who as a plain stack, not this avatar row */
+.member .who { display: block; }
 .who > div, .who > span:last-child { min-width: 0; }
 .initials { flex: none; display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%;
   border: 1px solid var(--line-strong); color: var(--ink-muted); font-size: 0.75rem; font-weight: var(--w-ui); letter-spacing: 0.02em; }
@@ -1077,3 +1097,119 @@ table.compare.months td, table.compare.months thead th { padding-left: var(--spa
 .client-invoice { max-width: 760px; margin: 0 auto; padding: var(--space-5) var(--space-4) var(--space-6); }
 .pre { white-space: pre-line; }
 .badge-line { display: block; margin-top: 4px; }
+
+/* ---------- Settings hub: short groups of rows, each with an icon tile ---------- */
+.settings-group + .settings-group { margin-top: var(--space-5); }
+.settings-group-label { font-family: var(--font); font-size: var(--text-sm); font-weight: var(--w-strong); color: var(--ink-muted);
+  letter-spacing: 0.01em; margin: 0 var(--space-1) var(--space-2); }
+.settings-list { list-style: none; padding: 0; overflow: hidden; }
+.settings-list li + li { border-top: 1px solid var(--line); }
+.settings-list a { display: flex; align-items: center; gap: var(--space-3); min-height: 60px; padding: var(--space-3) var(--space-4);
+  color: var(--ink); text-decoration: none; }
+.settings-list a:hover { background: color-mix(in srgb, var(--surface-sunk) 60%, transparent); }
+.settings-list a:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: 0; }
+.settings-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.settings-text .title { font-weight: var(--w-strong); }
+.settings-text .hint { margin: 0; }
+.settings-list .chev { flex: none; color: var(--ink-faint); }
+.settings-icon { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; color: #fff; }
+.settings-icon.tint-blue { background: #2b6aa6; }
+.settings-icon.tint-green { background: #2a7f57; }
+.settings-icon.tint-amber { background: #b26a1f; }
+.settings-icon.tint-violet { background: #7a4fb5; }
+.settings-icon.tint-slate { background: #516070; }
+.settings-icon.tint-gold { background: #8a6d1d; }
+.settings-icon.tint-red { background: #c2463a; }
+@media (max-width: 520px) {
+  /* Phones: one line under each title, so the whole list fits on about one screen */
+  .settings-text .hint { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+
+/* ---------- Settings as rows (SettingSheet): phones get a row per answer and a sheet to change it ---------- */
+.setting-group { margin: 0 0 var(--space-5); }
+.setting-group > h2 { font-family: var(--font); font-size: var(--text-sm); font-weight: var(--w-strong); color: var(--ink-muted);
+  letter-spacing: 0.01em; margin: 0 var(--space-1) var(--space-2); }
+.setting-group-body { background: var(--surface); border: 1px solid var(--card-line); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
+.setting + .setting { border-top: 1px solid var(--line); }
+.setting-row { display: flex; width: 100%; align-items: center; gap: var(--space-3); min-height: 56px; padding: var(--space-3) var(--space-4);
+  border: 0; border-radius: 0; background: none; color: var(--ink); font-weight: 400; text-align: left; }
+.setting-row:hover { background: color-mix(in srgb, var(--surface-sunk) 60%, transparent); color: var(--ink); }
+.setting-row:active { transform: none; }
+.setting-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: 0; }
+.setting-label { flex: 1 1 0; min-width: 0; }
+/* A long question: its answer goes under it instead of beside it */
+@media (max-width: 959px) {
+  .setting-row.stacked { flex-wrap: wrap; row-gap: 2px; }
+  .setting-row.stacked .setting-label { flex: 1 1 calc(100% - 40px); }
+  .setting-row.stacked .chev { order: 2; }
+  .setting-row.stacked .setting-value { order: 3; flex: 1 1 100%; max-width: none; text-align: left; }
+}
+.setting-value { flex: 0 1 auto; max-width: 50%; color: var(--ink-muted); text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.setting-value.unsure::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: #d39b2a; vertical-align: 1px; }
+.setting-row .chev { flex: none; color: var(--ink-faint); }
+.setting-sheet-title { font-size: var(--text-lg); font-weight: var(--w-head); margin: 0 0 var(--space-1); }
+.setting-sheet-hint { margin: 0 0 var(--space-4); }
+.setting-sheet fieldset { padding: 0; }
+.setting-done { margin-top: var(--space-4); }
+.setting-done button { width: 100%; }
+.setting-group-foot { margin: var(--space-2) var(--space-1) 0; }
+/* Each pick saves, so the page's own Save button isn't needed */
+.setting-autosave .submit-bar:not(.keep) { display: none; }
+@media (max-width: 959px) {
+  /* "Saved" shows briefly above the bar instead of at the top of the page */
+  main .notice.ok[role="status"] { position: fixed; z-index: 40; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 88px); transform: translateX(-50%);
+    margin: 0; width: max-content; max-width: calc(100vw - 32px); border-radius: var(--pill); padding: 10px 16px; box-shadow: var(--shadow-raised);
+    animation: toast-out 3.2s var(--ease) forwards; pointer-events: none; }
+}
+@keyframes toast-out { 0%, 80% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
+
+/* Questions for the tax preparer fold on phones: the question and its status, tap for the rest */
+.q-fold > summary { display: flex; flex-wrap: nowrap; gap: var(--space-2) var(--space-3); align-items: flex-start; justify-content: space-between; cursor: pointer; list-style: none;
+  color: var(--ink); font-weight: 400; min-height: 44px; }
+.q-fold > summary:hover { color: var(--ink); }
+.q-fold > summary::before { display: none; }
+.q-fold > summary::-webkit-details-marker { display: none; }
+.q-fold > summary .q-text { flex: 1; min-width: 0; }
+.q-fold > summary .badge { flex: none; margin: 2px 0 0; }
+.q-fold > .hint { margin: var(--space-1) 0 0; }
+.badge.q-open { background: var(--warn-soft); color: var(--warn-ink); }
+@media (max-width: 959px) { .preparer-questions { padding-left: 1.2em; } }
+@media print { .q-fold::details-content { content-visibility: visible; } .q-fold > summary .badge.q-open { display: none; } }
+
+/* On/off settings (SettingToggle): a row with a switch, in a card of their own */
+.setting-toggles { list-style: none; margin: 0; padding: 0; }
+.setting-toggle { display: flex; align-items: center; gap: var(--space-4); margin: 0; padding: var(--space-3) 0; min-height: 56px;
+  font-weight: 400; font-size: var(--text-md); cursor: pointer; }
+.setting-toggle + .setting-toggle { border-top: 1px solid var(--line); }
+.setting-toggle .setting-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.setting-toggle .setting-text .title { font-weight: var(--w-strong); }
+.setting-toggle .setting-text .hint { margin: 0; }
+input.switch { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 51px; height: 31px; min-height: 0; margin: 0; padding: 0;
+  border: 0; border-radius: var(--pill); background: var(--line-strong); cursor: pointer; transition: background 150ms var(--ease); box-shadow: none; }
+input.switch::before { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff;
+  box-shadow: 0 2px 4px rgb(0 0 0 / 0.2); transition: transform 150ms var(--ease); }
+input.switch:checked { background: var(--ok); }
+input.switch:checked::before { transform: translateX(20px); }
+input.switch:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+input.switch:disabled { opacity: 0.5; cursor: not-allowed; }
+.setting-autosave .toggles-save { display: none; }
+
+/* ---------- Settings on a computer: the Settings menu on the left, the screen on the right ---------- */
+.settings-nav { display: none; }
+@media (min-width: 960px) {
+  .settings-shell:has(> .settings-nav) { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: var(--space-6); align-items: start; }
+  .settings-shell:has(> .settings-nav) .settings-pane > .back { display: none; }
+  .settings-nav { display: block; position: sticky; top: var(--space-5); }
+  .settings-nav-title { display: block; font-family: var(--font-display); font-weight: var(--w-display); font-size: var(--text-xl); letter-spacing: -0.02em;
+    color: var(--ink); text-decoration: none; margin: 0 0 var(--space-3); }
+  .settings-nav-group { font-size: var(--text-xs); font-weight: var(--w-strong); color: var(--ink-muted); margin: var(--space-4) var(--space-2) var(--space-1); }
+  .settings-nav a:not(.settings-nav-title) { display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 6px 8px; border-radius: 10px;
+    color: var(--ink); font-weight: var(--w-ui); font-size: var(--text-sm); text-decoration: none; }
+  .settings-nav a:not(.settings-nav-title):hover { background: var(--quiet); }
+  .settings-nav a[aria-current="page"] { background: var(--quiet-hover); box-shadow: var(--shadow); }
+  .settings-icon.small { width: 24px; height: 24px; border-radius: 7px; }
+  /* The screen's title sits level with "Settings" */
+  .settings-pane > .page-head:first-child, .settings-pane > .back + .page-head { margin-top: 4px; }
+  /* Sheets open as a small window in the middle of the screen */
+  .setting-sheet { max-width: 520px; }
+}

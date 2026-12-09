@@ -4,6 +4,7 @@ import { pushPublicKey } from "@/lib/push";
 import { requireMembership } from "@/lib/session";
 import { PageHeader } from "@/components/ui";
 import Link from "next/link";
+import { SettingToggle } from "@/components/settings/SettingToggle";
 import { emailConfigured } from "@/lib/email";
 import { NotificationsForm } from "./NotificationsForm";
 import { saveSummaryPrefs } from "./actions";
@@ -42,18 +43,14 @@ export default async function Notifications({ params }: { params: Promise<{ busi
               : "Email isn't set up on this copy of balance, so these arrive as a short note on devices with notifications on."}
             {" "}You can always read <Link href={`/b/${businessId}/reports/week`}>last week&apos;s summary</Link> here.
           </p>
-          <form action={saveSummaryPrefs.bind(null, businessId)}>
-            <fieldset className="options">
-              <label className="choice">
-                <input type="checkbox" name="weekly" defaultChecked={prefs?.weekly_summary ?? false} />
-                <span>My week, every Monday<br /><span className="hint">What came in, went out and was kept last week, against the week before, and what&apos;s waiting in the Inbox.</span></span>
-              </label>
-              <label className="choice">
-                <input type="checkbox" name="periods" defaultChecked={prefs?.period_reminders ?? false} />
-                <span>When a period has ended<br /><span className="hint">An estimate period, a sales tax filing period or the year. It says where the numbers are; due dates are for your preparer or state to confirm.</span></span>
-              </label>
-            </fieldset>
-            <button type="submit">Save</button>
+          <form action={saveSummaryPrefs.bind(null, businessId)} className="setting-autosave">
+            <div className="setting-toggles">
+              <SettingToggle name="weekly" label="My week, every Monday" defaultChecked={prefs?.weekly_summary ?? false}
+                hint="What came in, went out and was kept last week, against the week before, and what's waiting in the Inbox." />
+              <SettingToggle name="periods" label="When a period has ended" defaultChecked={prefs?.period_reminders ?? false}
+                hint="An estimate period, a sales tax filing period or the year. It says where the numbers are; due dates are for your preparer or state to confirm." />
+            </div>
+            <button type="submit" className="toggles-save">Save</button>
           </form>
         </section>
       )}

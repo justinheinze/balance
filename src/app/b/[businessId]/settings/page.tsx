@@ -1,20 +1,46 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ChevronRight } from "lucide-react";
 import { requireMembership } from "@/lib/session";
-import { LinkList, PageHeader } from "@/components/ui";
-import { settingsSections } from "./sections";
+import { PageHeader } from "@/components/ui";
+import { FALLBACK_ICON, SETTINGS_ICONS } from "./icons";
+import { SETTINGS_GROUP_LABELS, settingsSections, type SettingsGroup } from "./sections";
 
-// The Settings hub: one entry in the side rail, one list of every settings screen here.
+
+// The Settings hub: one entry in the side rail, every settings screen here in a few short groups.
 export default async function Settings({ params }: { params: Promise<{ businessId: string }> }) {
   const { businessId } = await params;
   const m = await requireMembership(businessId);
   const sections = settingsSections(`/b/${businessId}`, m.role);
   if (sections.length === 0) notFound();
+  const groups = (Object.keys(SETTINGS_GROUP_LABELS) as SettingsGroup[])
+    .map((g) => ({ g, items: sections.filter((s) => s.group === g) }))
+    .filter((x) => x.items.length > 0);
   return (
     <>
       <PageHeader title="Settings" description="How balance is set up for this business. Most of it comes from your onboarding answers." />
-      <section className="card">
-        <LinkList items={sections} />
-      </section>
+      {groups.map(({ g, items }) => (
+        <section key={g} className="settings-group" aria-labelledby={`sg-${g}`}>
+          <h2 id={`sg-${g}`} className="settings-group-label">{SETTINGS_GROUP_LABELS[g]}</h2>
+          <ul className="card settings-list">
+            {items.map((s) => {
+              const { icon: Icon, tint } = SETTINGS_ICONS[s.key] ?? FALLBACK_ICON;
+              return (
+                <li key={s.key}>
+                  <Link href={s.href}>
+                    <span className={`settings-icon tint-${tint}`} aria-hidden><Icon size={18} strokeWidth={2} /></span>
+                    <span className="settings-text">
+                      <span className="title">{s.title}</span>
+                      <span className="hint">{s.description}</span>
+                    </span>
+                    <ChevronRight size={18} aria-hidden className="chev" />
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
     </>
   );
 }
