@@ -586,6 +586,10 @@ button.nav-link:hover { background: var(--surface-sunk); color: var(--ink); }
 .brand.standalone { color: var(--ink); margin: var(--space-2) 0 var(--space-6); font-size: var(--text-xl); }
 
 main.signin { max-width: 440px; padding-top: 12vh; }
+/* The logo, title and intro line sit centred over the form. */
+main.signin > .brand { justify-content: center; }
+main.signin > h1, main.signin > .hint { text-align: center; }
+main.signin > .hint { margin-inline: auto; }
 main.signin h1 { margin-bottom: var(--space-1); }
 main.signin .hint { margin-bottom: var(--space-5); }
 main.signin form.card label { margin-top: 0; }
