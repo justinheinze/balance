@@ -49,9 +49,12 @@ for (const size of [192, 512]) {
   await shot(`icon-${size}.png`, size, size,
     `<div style="width:${size}px;height:${size}px;border-radius:${size * 0.23}px;background:${PAPER}">${halves(INK, size)}</div>`);
 }
-// Maskable and the Apple touch icon: the square is the tile (the device rounds it), so only the halves are drawn.
+// Maskable: the square is the tile (the device rounds it), so only the halves are drawn.
 await shot("maskable-512.png", 512, 512, `<div style="width:512px;height:512px;background:${PAPER}">${halves(INK, 512)}</div>`);
-await shot("../../src/app/apple-icon.png", 180, 180, `<div style="width:180px;height:180px;background:${PAPER}">${halves(INK, 180)}</div>`);
+// iOS takes this one picture and makes its own Dark, Tinted and Clear versions of it: a white ground is
+// swapped for a dark one and the artwork keeps its colour, so ink halves on white vanish. Ink ground with
+// white halves (the logo as drawn in light) reads in every style, because the mark is the only light part.
+await shot("../../src/app/apple-icon.png", 180, 180, `<div style="width:180px;height:180px;background:${INK}">${halves(PAPER, 180)}</div>`);
 // Android's themed (monochrome) icon: the shape only.
 await shot("monochrome-512.png", 512, 512, `<div>${halves("#000", 512)}</div>`);
 

@@ -216,7 +216,10 @@ mark is 1.35em tall. Size the lockup with `font-size` on `.brand`, never the
 mark. In the rail the mark is 50 px, which puts the straight edges of both
 halves on whole pixels; keep rail sizes to multiples of 25 px so it stays
 sharp. App icons and launch screens are drawn from the same paths by
-`scripts/make-app-icons.mjs`; run it after any change to the mark.
+`scripts/make-app-icons.mjs`; run it after any change to the mark. The iPhone
+icon (`src/app/apple-icon.png`) is white halves on the ink ground: iOS makes
+its own Dark, Tinted and Clear versions from that one picture and a web app
+cannot supply its own, so the mark must be the only light part of it.
 
 **Space.** `--space-1` to `--space-7`: 4, 8, 12, 16, 24, 32, 48. Panels pad 24
 (16 on phones). 32 between blocks on a page, 48 before a new group, 8 to 12
