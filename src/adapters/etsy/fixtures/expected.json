@@ -1,0 +1,183 @@
+[
+  {
+    "externalId": "order:3000000002",
+    "records": [
+      {
+        "type": "payment",
+        "externalId": "order:3000000002",
+        "occurredAt": "2026-11-03T12:00:00Z",
+        "status": "completed",
+        "grossMinor": 1200,
+        "lines": [
+          {
+            "key": "item",
+            "kind": "product",
+            "amountMinor": 1200,
+            "quantity": 1
+          }
+        ],
+        "tenders": [
+          {
+            "key": "marketplace",
+            "tender": "other",
+            "amountMinor": 1200
+          }
+        ],
+        "listing": {
+          "title": "Ceramic spoon rest"
+        }
+      },
+      {
+        "type": "fee",
+        "externalId": "order:3000000002:fee:0",
+        "occurredAt": "2026-11-03T12:00:00Z",
+        "paymentRef": "order:3000000002",
+        "kind": "marketplace",
+        "amountMinor": 61
+      },
+      {
+        "type": "fee",
+        "externalId": "order:3000000002:fee:1",
+        "occurredAt": "2026-11-03T12:00:00Z",
+        "paymentRef": "order:3000000002",
+        "kind": "marketplace",
+        "amountMinor": 78
+      }
+    ]
+  },
+  {
+    "externalId": "order:3000000001",
+    "records": [
+      {
+        "type": "payment",
+        "externalId": "order:3000000001",
+        "occurredAt": "2026-11-05T12:00:00Z",
+        "status": "completed",
+        "grossMinor": 3740,
+        "lines": [
+          {
+            "key": "item",
+            "kind": "product",
+            "amountMinor": 3500,
+            "quantity": 1
+          },
+          {
+            "key": "tax",
+            "kind": "store_tax",
+            "amountMinor": 240,
+            "quantity": 1
+          }
+        ],
+        "tenders": [
+          {
+            "key": "marketplace",
+            "tender": "other",
+            "amountMinor": 3740
+          }
+        ],
+        "listing": {
+          "title": "Hand-thrown mug"
+        }
+      },
+      {
+        "type": "fee",
+        "externalId": "order:3000000001:fee:0",
+        "occurredAt": "2026-11-05T12:00:00Z",
+        "paymentRef": "order:3000000001",
+        "kind": "marketplace",
+        "amountMinor": 137
+      },
+      {
+        "type": "fee",
+        "externalId": "order:3000000001:fee:1",
+        "occurredAt": "2026-11-05T12:00:00Z",
+        "paymentRef": "order:3000000001",
+        "kind": "marketplace",
+        "amountMinor": 33
+      },
+      {
+        "type": "fee",
+        "externalId": "order:3000000001:fee:2",
+        "occurredAt": "2026-11-05T12:00:00Z",
+        "paymentRef": "order:3000000001",
+        "kind": "marketplace",
+        "amountMinor": 195
+      },
+      {
+        "type": "fee",
+        "externalId": "order:3000000001:tax",
+        "occurredAt": "2026-11-05T12:00:00Z",
+        "paymentRef": "order:3000000001",
+        "kind": "store_tax",
+        "amountMinor": 240
+      }
+    ]
+  },
+  {
+    "externalId": "refund:3000000002:2026-11-15",
+    "records": [
+      {
+        "type": "refund",
+        "externalId": "refund:3000000002:2026-11-15",
+        "paymentRef": "order:3000000002",
+        "occurredAt": "2026-11-15T12:00:00Z",
+        "amountMinor": 1200,
+        "tender": "other",
+        "lines": [
+          {
+            "key": "item",
+            "paymentLineKey": "item",
+            "amountMinor": 1200
+          }
+        ]
+      },
+      {
+        "type": "fee",
+        "externalId": "refund:3000000002:2026-11-15:fee:0",
+        "occurredAt": "2026-11-15T12:00:00Z",
+        "paymentRef": "order:3000000002",
+        "kind": "marketplace",
+        "amountMinor": -35
+      }
+    ]
+  },
+  {
+    "externalId": "charge:listing:2026-11-01:Listing fee:Listing #1500000001",
+    "records": [
+      {
+        "type": "fee",
+        "externalId": "charge:listing:2026-11-01:Listing fee:Listing #1500000001",
+        "occurredAt": "2026-11-01T12:00:00Z",
+        "kind": "marketplace",
+        "amountMinor": 20
+      }
+    ]
+  },
+  {
+    "externalId": "charge:marketing:2026-11-21:Etsy Ads:Ad fees",
+    "records": [
+      {
+        "type": "fee",
+        "externalId": "charge:marketing:2026-11-21:Etsy Ads:Ad fees",
+        "occurredAt": "2026-11-21T12:00:00Z",
+        "kind": "marketplace",
+        "amountMinor": 200
+      }
+    ]
+  },
+  {
+    "externalId": "payout:deposit:2026-11-28:2811",
+    "records": [
+      {
+        "type": "payout",
+        "externalId": "payout:deposit:2026-11-28:2811",
+        "arrivalOn": "2026-11-28",
+        "status": "paid",
+        "grossMinor": 2811,
+        "feesMinor": 0,
+        "refundsMinor": 0,
+        "netMinor": 2811
+      }
+    ]
+  }
+]

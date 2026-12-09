@@ -42,11 +42,13 @@ export default async function Payment({ params, searchParams }: {
     // Items: shown for a business that sells on marketplaces or keeps items.
     const sells = (await db.query(
       `SELECT bp.business_type = 'marketplace' OR 'marketplace' = ANY (bp.also_does) OR EXISTS (SELECT 1 FROM items WHERE business_id = $1 AND voided_at IS NULL) AS yes,
-              (SELECT personal FROM payments WHERE business_id = $1 AND id = $2) AS personal
+              (SELECT personal FROM payments WHERE business_id = $1 AND id = $2) AS personal,
+              (SELECT listing_title FROM payments WHERE business_id = $1 AND id = $2) AS listing_title,
+              (SELECT listing_sku FROM payments WHERE business_id = $1 AND id = $2) AS listing_sku
          FROM business_profiles bp WHERE bp.business_id = $1`, [businessId, paymentId],
-    )).rows[0] as { yes: boolean; personal: boolean } | undefined;
+    )).rows[0] as { yes: boolean; personal: boolean; listing_title: string | null; listing_sku: string | null } | undefined;
     const items = sells?.yes
-      ? { personal: sells.personal, sold: await itemsSoldIn(db, businessId, paymentId), candidates: await saleCandidates(db, businessId, paymentId, (sp.item ?? "").slice(0, 80)) }
+      ? { personal: sells.personal, listing: sells.listing_title, listingSku: sells.listing_sku, sold: await itemsSoldIn(db, businessId, paymentId), candidates: await saleCandidates(db, businessId, paymentId, (sp.item ?? "").slice(0, 80)) }
       : null;
     return { p, tz, categories: await listCategories(db, businessId), terms: await loadTerms(db, businessId), invoice, items };
   });
@@ -94,6 +96,7 @@ export default async function Payment({ params, searchParams }: {
       {items && !p.voided && (
         <section className="card">
           <h2>Item sold</h2>
+          {items.listing && <p>Listing: {items.listing}{items.listingSku && <span className="hint"> · {items.listingSku}</span>}</p>}
           {items.personal && <p className="notice" role="note">A sale of your own things: off the profit and loss, listed for your preparer.</p>}
           {items.sold.length === 0 && <p className="hint">No item linked. Linking the item counts what it cost in the month it sold.</p>}
           {items.sold.length > 0 && (

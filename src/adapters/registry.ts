@@ -3,11 +3,14 @@
 import type { Adapter } from "@/core/adapter";
 import { appleAdapter } from "./apple";
 import { csvAdapter } from "./csv";
+import { ebayAdapter } from "./ebay";
+import { etsyAdapter } from "./etsy";
 import { googlePlayAdapter } from "./google-play";
 import { historyAdapter } from "./history";
 import { manualAdapter } from "./manual";
 import { paddleAdapter } from "./paddle";
 import { plaidAdapter } from "./plaid";
+import { poshmarkAdapter } from "./poshmark";
 import { squareAdapter } from "./square";
 import { stripeAdapter } from "./stripe";
 
@@ -21,6 +24,9 @@ const ADAPTERS: Record<string, Adapter> = {
   [googlePlayAdapter.key]: googlePlayAdapter,
   [stripeAdapter.key]: stripeAdapter,
   [paddleAdapter.key]: paddleAdapter,
+  [poshmarkAdapter.key]: poshmarkAdapter,
+  [ebayAdapter.key]: ebayAdapter,
+  [etsyAdapter.key]: etsyAdapter,
 };
 
 export function getAdapter(key: string): Adapter {

@@ -60,7 +60,7 @@ export function StoreMonthImport({ businessId, currency, stores, commissionBps, 
       )}
       {stores.length > 1 && !finishing && (
         <label>
-          Store or reseller
+          Where it&apos;s from
           <select value={store} onChange={(e) => { setStore(e.target.value); changed(); }}>
             {stores.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
           </select>
@@ -73,7 +73,7 @@ export function StoreMonthImport({ businessId, currency, stores, commissionBps, 
           {finishing
             ? "Add only that month's payments file (financial_report.csv). The report itself was already downloaded."
             : reseller
-              ? "Add the payout reconciliation report (CSV). It can cover one payout or several."
+              ? "Add the report as you downloaded it (CSV). It can cover any dates."
               : "Add the financial reports and the payments file together. Zipped and .gz downloads are fine."}
         </span>
       </label>
@@ -101,7 +101,23 @@ export function StoreMonthImport({ businessId, currency, stores, commissionBps, 
         )}
       </div>
       {state.error && <p className="error" role="alert">{state.error}</p>}
-      {state.preview?.length === 0 && (
+      {state.summary && (
+        <div className="preview">
+          <table>
+            <tbody>
+              {state.summary.from && <tr><th scope="row">Sales dated</th><td className="num">{state.summary.from === state.summary.to ? state.summary.from : `${state.summary.from} to ${state.summary.to}`}</td></tr>}
+              <tr><th scope="row">Sales ({state.summary.sales}), what buyers paid</th><td className="num">{money(state.summary.salesMinor)}</td></tr>
+              {state.summary.refundsMinor !== 0 && <tr><th scope="row">Refunds</th><td className="num">−{money(state.summary.refundsMinor)}</td></tr>}
+              {state.summary.taxMinor !== 0 && <tr><th scope="row">Sales tax {picked?.label ?? "the marketplace"} collected and paid</th><td className="num">−{money(state.summary.taxMinor)}</td></tr>}
+              <tr><th scope="row">{picked?.label ?? "Marketplace"} fees</th><td className="num">−{money(state.summary.feesMinor)}</td></tr>
+              {state.summary.labelsMinor !== 0 && <tr><th scope="row">Shipping labels and discounts</th><td className="num">−{money(state.summary.labelsMinor)}</td></tr>}
+              <tr><th scope="row">Payouts to your bank ({state.summary.payouts})</th><td className="num">{money(state.summary.payoutsMinor)}</td></tr>
+            </tbody>
+          </table>
+          {state.summary.payouts === 0 && <p className="hint">This report lists no payouts. When money from {picked?.label ?? "the marketplace"} reaches your bank, mark that bank line as a transfer from your {picked?.label ?? "marketplace"} balance.</p>}
+        </div>
+      )}
+      {state.preview?.length === 0 && !state.summary && (
         <p className="notice">Nothing in this report has been paid out yet. Its sales are recorded now, and linked to the payout when you bring in the report that has it.</p>
       )}
       {state.preview?.map((d) => (
@@ -124,6 +140,7 @@ export function StoreMonthImport({ businessId, currency, stores, commissionBps, 
           {state.outcome.added > 0
             ? reseller ? "Recorded. Its payouts are under Deposits, ready to match to the bank." : "Month recorded. Its deposit is under Deposits, ready to match to the bank."
             : reseller ? "This report was already in your books, so nothing was added." : "This month was already in your books, so nothing was added."}
+          {(state.outcome.itemsLinked ?? 0) > 0 && <> {state.outcome.itemsLinked} sale{state.outcome.itemsLinked === 1 ? " was" : "s were"} matched to items by their code.</>}
           {state.outcome.problems.length > 0 && <> Some of it couldn&apos;t be recorded: {state.outcome.problems.map((p) => p.error).join("; ")}</>}
         </p>
       )}

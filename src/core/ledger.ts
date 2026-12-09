@@ -393,6 +393,7 @@ export class Ledger {
       occurred_at: d.occurredAt, party_id: await this.ref(db, "parties", raw, d.partyRef), status: d.status,
       currency: ccy.rows[0].currency, gross_minor: d.grossMinor, sold_for_you: d.soldForYou ?? false,
       product_key: d.product ? await this.productApp(db, raw, d.product) : null,
+      listing_title: d.listing?.title ?? null, listing_sku: d.listing?.sku ?? null,
     });
     for (const l of d.lines) {
       await this.upsertChild(db, "payment_lines", "payment_id", id, l.key, raw.businessId, {

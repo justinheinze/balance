@@ -263,7 +263,7 @@ export async function setPersonalSale(db: pg.ClientBase, businessId: string, pay
 export async function saleCandidates(db: pg.ClientBase, businessId: string, paymentId: string, q = "", limit = 20): Promise<Item[]> {
   const { rows } = await db.query(
     `WITH words AS (
-       SELECT lower(coalesce(p.product_key, '') || ' ' ||
+       SELECT lower(coalesce(p.listing_sku, '') || ' ' || coalesce(p.listing_title, '') || ' ' || coalesce(p.product_key, '') || ' ' ||
               coalesce((SELECT string_agg(c.name, ' ') FROM payment_lines pl JOIN catalog_items c ON c.id = pl.catalog_item_id
                          WHERE pl.payment_id = p.id AND pl.voided_at IS NULL), '')) AS text
          FROM payments p WHERE p.business_id = $1 AND p.id = $2
@@ -387,4 +387,34 @@ export async function personalSales(db: pg.ClientBase, businessId: string, from:
     [businessId, from, to],
   );
   return rows.map((r) => ({ id: r.id as string, date: r.date as string, grossMinor: Number(r.gross), items: (r.items as string | null) ?? null }));
+}
+
+/**
+ * Links sales to items by the seller's own code: each sale with a listing
+ * code and no item yet takes the oldest item on hand with that code (first
+ * in, first out). Sales with no code, or no item with it, are left for the
+ * owner. Returns how many were linked.
+ */
+export async function autoLinkSales(db: pg.ClientBase, businessId: string): Promise<number> {
+  const { rows } = await db.query(
+    `SELECT p.id, p.listing_sku FROM payments p
+      WHERE p.business_id = $1 AND p.voided_at IS NULL AND p.status = 'completed' AND NOT p.personal AND p.listing_sku IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM items i WHERE i.sold_payment_id = p.id AND i.voided_at IS NULL)
+        AND EXISTS (SELECT 1 FROM items i WHERE i.business_id = p.business_id AND i.voided_at IS NULL AND i.status = 'in_stock'
+                     AND lower(i.sku) = lower(p.listing_sku) AND i.acquired_on <= app.local_date(p.business_id, p.occurred_at))
+      ORDER BY p.occurred_at`,
+    [businessId],
+  );
+  let n = 0;
+  for (const r of rows) {
+    const item = (await db.query(
+      `SELECT i.id FROM items i, payments p
+        WHERE p.id = $2 AND i.business_id = $1 AND i.voided_at IS NULL AND i.status = 'in_stock' AND lower(i.sku) = lower($3)
+          AND i.acquired_on <= app.local_date(p.business_id, p.occurred_at)
+        ORDER BY i.acquired_on, i.created_at LIMIT 1`,
+      [businessId, r.id, r.listing_sku],
+    )).rows[0];
+    if (item && await linkSale(db, businessId, item.id, r.id)) n++;
+  }
+  return n;
 }
