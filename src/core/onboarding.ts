@@ -4,7 +4,7 @@
 // The app never decides these.
 
 import { z } from "zod";
-import { BUSINESS_TYPES, BUSINESS_TYPE_INFO, type BusinessTerms } from "./business-types";
+import { BUSINESS_TYPES, BUSINESS_TYPE_INFO, isSellingType, type BusinessTerms } from "./business-types";
 import { onlyThroughStores } from "./sources";
 
 export const ASK = "ask_preparer" as const;
@@ -157,6 +157,7 @@ export const OnboardingInput = z.object({
     sells_packages: yesNoUnknown,
     accepts_hsa_fsa: yesNoUnknown,
     sends_invoices: yesNoUnknown.default(null),
+    sells_personal_items: yesNoUnknown.default(null),
     practitioner_arrangement: z.enum(["owner_only", "employees", "contractors", "room_renters", "mixed", "unsure"]),
   }),
 });
@@ -225,16 +226,27 @@ export function preparerQuestions(opts: {
   /** Where the work happens (onboarding), and this year's home and mileage facts in plain words. */
   home?: { workLocations: string[] | null; facts: string; miles: number };
   /** The business type and how customers pay (onboarding); questions that can't apply are left out. */
-  business?: { type: string | null; paymentChannels: string[] | null };
+  business?: {
+    type: string | null; paymentChannels: string[] | null;
+    /** Other kinds of work the business also does. */
+    alsoDoes?: string[] | null;
+    /** What a marketplace seller sells there, and whether personal things go through the same accounts. */
+    marketplaceSells?: string[] | null; sellsPersonalItems?: boolean | null;
+  };
 }): PreparerQuestion[] {
   const out: PreparerQuestion[] = [];
   const t = opts.terms ?? BUSINESS_TYPE_INFO.wellness.terms;
-  const apps = opts.business?.type === "software";
+  const type = opts.business?.type ?? null;
+  const kinds = [type, ...(opts.business?.alsoDoes ?? [])];
+  const apps = kinds.includes("software");
+  const marketplace = kinds.includes("marketplace");
+  // No appointment work: no tips, HSA cards or front-desk questions.
+  const noDesk = isSellingType(type) && kinds.every(isSellingType);
   const channels = opts.business?.paymentChannels ?? [];
-  // Stores and resellers collect and pay the tax on what they sell.
-  const storesOnly = apps && onlyThroughStores(channels);
+  // Stores, resellers and marketplaces collect and pay the tax on what they sell.
+  const storesOnly = noDesk && onlyThroughStores(channels);
   for (const q of TAX_QUESTIONS) {
-    if (apps && q.key === "tips_in_gross_receipts") continue;
+    if (noDesk && q.key === "tips_in_gross_receipts") continue;
     if (storesOnly && q.key === "sales_tax_in_gross_receipts") continue;
     const current = q.choices.find((c) => c.value === opts.values[q.key])?.label;
     out.push({ topic: q.key, question: q.question, currentSetting: current ? `${current}${opts.askPreparer.includes(q.key) ? " (placeholder)" : ""}` : undefined });
@@ -267,7 +279,7 @@ export function preparerQuestions(opts: {
     out.push({ topic: "room_rent", question: `How should ${t.rentLabel.toLowerCase()} from ${t.people} be reported, and does it carry sales or rental tax?` });
   if (p.practitioner_arrangement === null || ["employees", "mixed"].includes(p.practitioner_arrangement))
     out.push({ topic: "tip_payouts", question: "Do tips paid out to employees have to go through payroll?" });
-  if (p.accepts_hsa_fsa !== false && !apps)
+  if (p.accepts_hsa_fsa !== false && !noDesk)
     out.push({ topic: "hsa_fsa", question: "Do HSA or FSA card payments need any special handling or documentation?" });
   if (opts.askPreparer.includes("receipt_threshold") || opts.receiptThreshold?.minor === null)
     out.push({
@@ -291,6 +303,7 @@ export function preparerQuestions(opts: {
       });
   }
   if (apps) out.push(...appQuestions(channels));
+  if (marketplace) out.push(...marketplaceQuestions(opts.business?.marketplaceSells ?? null, opts.business?.sellsPersonalItems ?? null));
   const where = opts.home?.workLocations ?? null;
   if (where?.includes("home"))
     out.push({
@@ -305,6 +318,47 @@ export function preparerQuestions(opts: {
       currentSetting: `${opts.home!.miles.toLocaleString("en-US")} business miles logged this year.`,
     });
   out.push({ topic: "category_tax_lines", question: "Please review the tax form line assigned to each category (all are placeholders)." });
+  return out;
+}
+
+/**
+ * Questions for a business that sells on online marketplaces. They ask;
+ * balance never picks an inventory method, a reporting threshold or how
+ * personal sales are reported.
+ */
+function marketplaceQuestions(sells: readonly string[] | null, personal: boolean | null): PreparerQuestion[] {
+  const out: PreparerQuestion[] = [];
+  const goods = sells === null || sells.some((s) => s !== "royalties");
+  const royalties = sells === null || sells.includes("royalties");
+  if (goods) {
+    out.push({
+      topic: "marketplace_sales_gross",
+      question: "Should marketplace sales be reported at what buyers paid, including shipping they paid, with the marketplace's fees and shipping labels as expenses? Where does the sales tax the marketplace collected go?",
+      currentSetting: "Recorded at what buyers paid, with shipping charged as income and fees and labels as expenses. Sales tax the marketplace collected and paid stays off the profit and loss.",
+    });
+    out.push({
+      topic: "inventory_method",
+      question: "How should inventory be handled: keep the cost of each item and deduct it when the item sells, or count purchases as costs when they're bought? Which method fits this business?",
+      currentSetting: "Inventory purchases are kept off the profit and loss until items sell. balance doesn't pick a method or apply a gross receipts test on its own.",
+    });
+    out.push({
+      topic: "marketplace_1099k",
+      question: "Which marketplaces sent us a 1099-K this year, and how should each one tie to the sales we report?",
+      currentSetting: "balance doesn't assume a reporting threshold. The payouts report shows each marketplace's sales before fees next to what it paid out.",
+    });
+  }
+  if (goods && personal !== false)
+    out.push({
+      topic: "personal_sales",
+      question: "Some sales on these accounts are our own personal things. How should they be reported, especially when they appear on a 1099-K?",
+      currentSetting: personal === null ? "Not answered yet in onboarding." : "Personal sales can be marked so they stay off the business's profit and loss and are listed for you.",
+    });
+  if (royalties)
+    out.push({
+      topic: "royalty_income",
+      question: "Should royalties from books, designs or audio be reported as business income, and on which line? Was any foreign tax withheld from them?",
+      currentSetting: "Recorded as business income when each royalty payment arrives.",
+    });
   return out;
 }
 

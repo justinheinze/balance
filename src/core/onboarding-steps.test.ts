@@ -19,7 +19,8 @@ describe("onboarding steps", () => {
     expect(new Set(ONBOARDING_STEPS.map((s) => s.id)).size).toBe(ONBOARDING_STEPS.length);
     // Card processor and booking software only show for those ways of being paid.
     // Store, commission and reseller screens are for app businesses that sell that way.
-    expect(visibleSteps(fresh).length).toBe(ONBOARDING_STEPS.length - 5);
+    // The three marketplace screens are for businesses that sell on marketplaces.
+    expect(visibleSteps(fresh).length).toBe(ONBOARDING_STEPS.length - 8);
     expect(visibleSections(fresh).map((s) => s.id)).toEqual(
       ["business", "offers", "sales_tax", "team", "money", "tax_setup", "tax_income", "records", "assistance"]);
   });
@@ -168,5 +169,48 @@ describe("onboarding for a business that does several kinds of work", () => {
   it("ignores the main type ticked again as another kind of work", () => {
     const same: Answers = { ...fresh, businessType: "software", alsoDoes: ["software"] };
     expect(ids(same)).not.toContain("gift_cards");
+  });
+});
+
+describe("onboarding for a marketplace seller", () => {
+  const shop: Answers = { ...fresh, businessType: "marketplace" };
+  const ids = (a: Answers) => visibleSteps(a).map((s) => s.id);
+
+  it("asks where customers buy first, what they sell, and skips the front desk and retail", () => {
+    expect(visibleSections(shop).map((s) => s.id).slice(0, 3)).toEqual(["business", "money", "offers"]);
+    for (const id of ["gift_cards", "packages", "hsa_fsa", "retail", "tax.tips_in_gross_receipts"]) expect(ids(shop)).not.toContain(id);
+    expect(ids(shop)).toEqual(expect.arrayContaining(["marketplace_sells", "personal_items", "invoices"]));
+    const titles = Object.fromEntries(visibleSteps(shop).map((s) => [s.id, s.title]));
+    expect(titles.channels).toBe("Where do customers buy?");
+    expect(titles.work_locations).toBe("Where do you work?");
+    expect(titles["tax.revenue_presentation"]).toBe("How should marketplace fees and processing fees appear?");
+  });
+
+  it("asks which marketplaces only when they sell through them, and skips sales tax when only marketplaces sell", () => {
+    expect(ids(shop)).not.toContain("marketplaces");
+    const only = { ...shop, "sources.paymentChannels": ["marketplace"] };
+    expect(ids(only)).toContain("marketplaces");
+    expect(ids(only)).not.toContain("collects_sales_tax");
+    expect(ids({ ...shop, "sources.paymentChannels": ["marketplace", "cash"] })).toContain("collects_sales_tax");
+  });
+
+  it("asks the marketplace questions when another kind of business also sells there", () => {
+    const salon: Answers = { ...fresh, businessType: "hair", alsoDoes: ["marketplace"] };
+    expect(ids(salon)).toEqual(expect.arrayContaining(["marketplace_sells", "personal_items", "retail", "gift_cards"]));
+  });
+
+  it("summarizes what they sell and which marketplaces", () => {
+    const a: Answers = {
+      ...shop, marketplaceSells: ["resale", "royalties"], "profile.sells_personal_items": "yes",
+      "sources.paymentChannels": ["marketplace"], "sources.marketplaces": ["shop_a", "other"],
+    };
+    const offers = summarizeStep("offers", a, names);
+    expect(offers.find((l) => l.label === "Sells on marketplaces")!.value).toBe("Things bought to resell, work paid as royalties");
+    expect(offers.find((l) => l.label === "Personal things too")!.value).toBe("Yes");
+    expect(offers.some((l) => l.label === "Physical products" || l.label === "Retail products")).toBe(false);
+    const money = summarizeStep("money", a, { ...names, marketplaces: [{ key: "shop_a", label: "Shop A" }] });
+    expect(money.find((l) => l.label === "Marketplaces")!.value).toBe("Shop A; Another marketplace (import its reports)");
+    expect(briefSection("money", a, names)).toBe("Marketplaces");
+    expect(briefSection("offers", a, names)).toContain("Things bought to resell");
   });
 });

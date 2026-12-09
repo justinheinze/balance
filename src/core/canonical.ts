@@ -38,6 +38,9 @@ export const LINE_KINDS = [
   // what the customer paid, so it sits in the sale, and leaves with the
   // payout as a store_tax fee. Never the business's own sales tax.
   "store_tax",
+  // Marketplace selling: shipping the buyer paid (income, beside the item),
+  // and a royalty paid by a marketplace that sold the business's work itself.
+  "shipping", "royalty",
 ] as const;
 export const LineKind = z.enum(LINE_KINDS);
 /** Digital sale kinds. */
@@ -174,7 +177,7 @@ export const RefundDraft = z
     uniqueKeys(r.lines, "refund line", ctx);
   });
 
-export const FEE_KINDS = ["processor", "store_commission", "reseller", "store_tax"] as const;
+export const FEE_KINDS = ["processor", "store_commission", "reseller", "store_tax", "marketplace", "shipping_label"] as const;
 export type FeeKind = (typeof FEE_KINDS)[number];
 
 export const FeeDraft = z.object({
@@ -187,7 +190,9 @@ export const FeeDraft = z.object({
   amountMinor: minor.refine((v) => v !== 0, "a fee can't be zero"),
   // What the fee is, which picks its default category: a processor's fee, a
   // store's commission, a reseller's fee, or tax a store or reseller kept to
-  // pay itself (which clears the store_tax line of the sale). Omitted = processor.
+  // pay itself (which clears the store_tax line of the sale), a marketplace's
+  // fee, or a shipping label a marketplace bought and took out of the
+  // payout. Omitted = processor.
   kind: z.enum(FEE_KINDS).optional(),
   categoryId: uuid.optional(),
 });

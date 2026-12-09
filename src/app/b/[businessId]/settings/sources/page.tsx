@@ -45,7 +45,7 @@ export default async function Sources({ params, searchParams }: {
   const plan = planFor(profile);
   const choices = sourceChoices();
   const ready = new Set(
-    [...choices.cardProcessors, ...choices.bookingPlatforms, ...choices.bankFeeds, ...choices.appStores, ...choices.resellers]
+    [...choices.cardProcessors, ...choices.bookingPlatforms, ...choices.bankFeeds, ...choices.appStores, ...choices.resellers, ...choices.marketplaces]
       .filter((o) => o.available).map((o) => o.key),
   );
   const keyFields = (adapterKey: string): readonly KeyField[] | undefined => {
@@ -143,8 +143,8 @@ export default async function Sources({ params, searchParams }: {
           <p className="hint">{s.hint}</p>
           {s.how === "upload" && (s.purpose === "history"
             ? <Link className="button small" href={`${base}/import/history`}>Bring in your history</Link>
-            : (s.purpose === "app_store" || s.purpose === "reseller") && s.adapterKey
-              ? <Link className="button small" href={`${base}/import/store-reports`}>{s.purpose === "reseller" ? "Bring in a report" : "Bring in a month"}</Link>
+            : (s.purpose === "app_store" || s.purpose === "reseller" || s.purpose === "marketplace") && s.adapterKey
+              ? <Link className="button small" href={`${base}/import/store-reports`}>{s.purpose === "app_store" ? "Bring in a month" : "Bring in a report"}</Link>
               : <Link className="button small" href={`${base}/import`}>Import a file</Link>)}
         </div>
       </li>
@@ -207,6 +207,7 @@ export default async function Sources({ params, searchParams }: {
               reseller: profile?.reseller_key ?? null,
               resellerName: profile?.reseller_name ?? null,
               storeCommissionBps: profile?.store_commission_bps ?? null,
+              marketplaces: profile?.marketplace_keys ?? [],
             }}
           />
           {owner ? <div className="submit-bar"><button className="primary" type="submit">Save answers</button></div>

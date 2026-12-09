@@ -29,6 +29,16 @@ describe("menu shape from onboarding answers", () => {
     expect(businessShape({ business_type: "software", also_does: ["nonsense"] }).services).toBe(false);
   });
 
+  it("treats marketplace selling like apps: no front desk, team only when asked", () => {
+    const s = businessShape({ business_type: "marketplace" });
+    expect(s).toMatchObject({ marketplace: true, items: true, services: false, team: false, apps: false });
+    expect(businessShape({ business_type: "marketplace", marketplace_sells: ["royalties"] }).items).toBe(false);
+    expect(businessShape({ business_type: "marketplace", marketplace_sells: ["royalties", "resale"] }).items).toBe(true);
+    const books = businessShape({ business_type: "software", also_does: ["marketplace"], marketplace_sells: ["royalties"] });
+    expect(books).toMatchObject({ apps: true, marketplace: true, items: false, services: false });
+    expect(businessShape({ business_type: "hair", also_does: ["marketplace"] })).toMatchObject({ services: true, marketplace: true, items: true });
+  });
+
   it("follows the packages and gift card answers", () => {
     const s = businessShape({ business_type: "software", sells_packages: false, sells_gift_cards: false });
     expect(s).toMatchObject({ packages: false, giftCards: false });

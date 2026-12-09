@@ -88,7 +88,9 @@ describe("sample books", () => {
     expect(serviceKeys("wellness")).toEqual(new Set(["inc_massage", "inc_wellness"]));
     expect(serviceKeys("creative")).toEqual(new Set(["inc_shoots", "inc_projects"]));
     // App businesses have their own generator and categories (tested below).
-    for (const t of BUSINESS_TYPES.filter((x) => x !== "software")) expect(serviceKeys(t).has("inc_massage")).toBe(t === "wellness");
+    // Marketplace sellers get sample books in a later change.
+    for (const t of BUSINESS_TYPES.filter((x) => x !== "software" && x !== "marketplace")) expect(serviceKeys(t).has("inc_massage")).toBe(t === "wellness");
+    expect(() => serviceKeys("marketplace")).toThrow(/isn't available for marketplace sellers yet/);
     const salon = generateDemoBooks({ ...input, profile: { ...input.profile, businessType: "hair" } });
     const names = salon.rows.parties.map((x) => x.display_name as string);
     expect(names).toContain("Sample Salon Supply");

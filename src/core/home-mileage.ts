@@ -24,6 +24,13 @@ export const APP_WORK_LOCATIONS: { value: WorkLocation; label: string }[] = [
   { value: "rented_space", label: "Coworking or a shared office" },
 ];
 
+/** Where a marketplace seller works: storage and shipping happen there too. */
+export const MARKETPLACE_WORK_LOCATIONS: { value: WorkLocation; label: string }[] = [
+  { value: "home", label: "At home" },
+  { value: "own_space", label: "A space or storage unit of my own" },
+  { value: "rented_space", label: "A shared or rented space" },
+];
+
 /** Parses the onboarding checkboxes. An empty answer is "not sure yet" (NULL). */
 export function parseWorkLocations(values: unknown[]): WorkLocation[] | null {
   const picked = WORK_LOCATIONS.filter((w) => values.includes(w));

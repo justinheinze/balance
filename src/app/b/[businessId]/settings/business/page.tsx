@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
-import { BUSINESS_TYPE_INFO, businessTypeInfo, OFFERED_BUSINESS_TYPES } from "@/core/business-types";
-import { APP_WORK_LOCATIONS, WORK_LOCATION_LABELS, WORK_LOCATIONS } from "@/core/home-mileage";
+import { BUSINESS_TYPE_INFO, businessTypeInfo, MARKETPLACE_SELLS, OFFERED_BUSINESS_TYPES } from "@/core/business-types";
+import { APP_WORK_LOCATIONS, MARKETPLACE_WORK_LOCATIONS, WORK_LOCATION_LABELS, WORK_LOCATIONS } from "@/core/home-mileage";
 import { businessShape, MENU_PROFILE_COLUMNS } from "@/core/menu";
 import { teamChoices } from "@/core/onboarding-steps";
 import { can } from "@/core/roles";
@@ -25,14 +25,18 @@ export default async function AboutBusiness({ params, searchParams }: {
   if (!can(m.role, "viewReports")) notFound();
   const owner = can(m.role, "editTaxSettings");
   const p = await ledger.tx(m.actor, async (db) =>
-    (await db.query(`SELECT ${MENU_PROFILE_COLUMNS}, sells_retail, sends_invoices FROM business_profiles WHERE business_id = $1`, [businessId])).rows[0],
+    (await db.query(`SELECT ${MENU_PROFILE_COLUMNS}, sells_retail, sends_invoices, sells_personal_items FROM business_profiles WHERE business_id = $1`, [businessId])).rows[0],
   );
   const shape = businessShape(p);
   const terms = businessTypeInfo(shape.type).terms;
   const team = p?.practitioner_arrangement ?? "unsure";
   const locations: string[] = p?.work_locations ?? [];
-  const appsOnly = !shape.services;
-  const locationChoices = appsOnly ? APP_WORK_LOCATIONS : WORK_LOCATIONS.map((w) => ({ value: w, label: WORK_LOCATION_LABELS[w].label }));
+  // No appointment work: apps and marketplace selling only.
+  const noFrontDesk = !shape.services;
+  const appsOnly = noFrontDesk && !shape.marketplace;
+  const locationChoices = appsOnly ? APP_WORK_LOCATIONS : noFrontDesk ? MARKETPLACE_WORK_LOCATIONS
+    : WORK_LOCATIONS.map((w) => ({ value: w, label: WORK_LOCATION_LABELS[w].label }));
+  const sells: string[] = p?.marketplace_sells ?? [];
 
   const yesNo = (name: string, legend: string, hint: string, current: boolean | null | undefined) => (
     <fieldset disabled={!owner}>
@@ -81,7 +85,7 @@ export default async function AboutBusiness({ params, searchParams }: {
             <legend>{terms.teamQuestion}</legend>
             <p className="hint">&quot;Just me&quot; takes the {terms.people} page and tips off the menu.</p>
             <div className="options">
-              {teamChoices(terms, appsOnly).map(([v, label]) => (
+              {teamChoices(terms, appsOnly, noFrontDesk).map(([v, label]) => (
                 <label className="choice" key={v}><input type="radio" name="team" value={v} defaultChecked={team === v} /> {label}</label>
               ))}
             </div>
@@ -92,8 +96,27 @@ export default async function AboutBusiness({ params, searchParams }: {
           {yesNo("sellsPackages", "Do you sell packages or memberships?", "Prepaid bundles of sessions or monthly memberships. Adds Packages to the menu.", p?.sells_packages)}
           {yesNo("sellsGiftCards", "Do you sell gift cards?", "Adds Gift cards to the menu.", p?.sells_gift_cards)}
           {yesNo("sendsInvoices", "Do you send clients invoices?", "Bills paid later, like a deposit and balance for a shoot or a project. Adds Invoices to the menu.", p?.sends_invoices)}
-          {yesNo("sellsRetail", "Do you sell products too?", `Like ${terms.retailExamples}.`, p?.sells_retail)}
+          {shape.type !== "marketplace" && yesNo("sellsRetail", "Do you sell products too?", `Like ${terms.retailExamples}.`, p?.sells_retail)}
         </section>
+        {shape.marketplace && (
+          <section className="card">
+            <h2>Selling on marketplaces</h2>
+            <fieldset disabled={!owner}>
+              <legend>What do you sell on marketplaces?</legend>
+              <p className="hint">Things you buy or make have their costs kept, so the cost comes off when each one sells. Leave all unticked if you&apos;re not sure yet.</p>
+              <div className="options">
+                {MARKETPLACE_SELLS.map((c) => (
+                  <label className="choice" key={c.value}>
+                    <input type="checkbox" name="marketplaceSells" value={c.value} defaultChecked={sells.includes(c.value)} />
+                    <span>{c.label}<span className="hint block">{c.hint}</span></span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            {yesNo("sellsPersonalItems", "Do you also sell your own personal things on the same accounts?",
+              "Those sales can be kept off the business's books and listed for your preparer.", p?.sells_personal_items)}
+          </section>
+        )}
         <section className="card">
           <h2>Where the work happens</h2>
           <fieldset disabled={!owner}>

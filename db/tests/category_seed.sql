@@ -78,8 +78,11 @@ BEGIN
     PERFORM set_config('app.business_id', b::text, false);
     -- Appointment businesses have 10 defaults; an app business drops tips,
     -- gift cards, packages and room rent and adds digital sales, store tax and
-    -- store and reseller fees, for 13.
-    IF (SELECT count(*) FROM category_defaults WHERE business_id = b) <> (CASE WHEN t::text = 'software' THEN 13 ELSE 10 END) THEN
+    -- store and reseller fees, for 13. A marketplace seller drops the same four
+    -- and adds store tax (line and fee), shipping, royalties, marketplace fees
+    -- and shipping labels, for 12.
+    IF (SELECT count(*) FROM category_defaults WHERE business_id = b)
+       <> (CASE t::text WHEN 'software' THEN 13 WHEN 'marketplace' THEN 12 ELSE 10 END) THEN
       RAISE EXCEPTION 'business type % is missing a default category', t;
     END IF;
     IF (SELECT count(DISTINCT name) FROM categories WHERE business_id = b) <> (SELECT count(*) FROM categories WHERE business_id = b) THEN
@@ -147,6 +150,46 @@ SELECT test.ok('an app business''s services default to client work',
     WHERE d.business_id = current_setting('test.apps')::uuid AND d.purpose = 'payment_line:service') = 'inc_client_work');
 SELECT test.ok('a wellness business has no default for subscriptions',
   NOT EXISTS (SELECT 1 FROM category_defaults WHERE business_id = current_setting('test.new_b')::uuid AND purpose = 'payment_line:subscription'));
+
+-- A marketplace seller: items sold, shipping charged, royalties, marketplace
+-- fees and labels, inventory kept off the P&L, and no front-desk categories.
+DO $$ BEGIN PERFORM set_config('app.user_id', 'a1000000-0000-0000-0000-000000000000', false); END $$;
+\o /dev/null
+SELECT set_config('test.shop', app.create_business('Sample Closet Resale (fake)', 'sole_proprietor', 'America/Chicago', 'marketplace')::text, false);
+SELECT set_config('app.business_id', current_setting('test.shop'), false);
+\o
+SELECT test.ok('a marketplace seller''s items, shipping and royalties are income on line 1',
+  (SELECT string_agg(c.name || ':' || c.tax_line_code, ',' ORDER BY d.purpose) FROM category_defaults d JOIN categories c ON c.id = d.category_id
+    WHERE d.business_id = current_setting('test.shop')::uuid AND d.purpose IN ('payment_line:product', 'payment_line:shipping', 'payment_line:royalty'))
+  = 'Items sold:sched_c:1,Royalties:sched_c:1,Shipping charged to buyers:sched_c:1');
+SELECT test.ok('marketplace fees are commissions and labels are an expense',
+  (SELECT string_agg(c.template_key || ':' || c.tax_line_code, ',' ORDER BY d.purpose) FROM category_defaults d JOIN categories c ON c.id = d.category_id
+    WHERE d.business_id = current_setting('test.shop')::uuid AND d.purpose IN ('fee:marketplace', 'fee:shipping_label'))
+  = 'exp_marketplace_fees:sched_c:10,exp_shipping:sched_c:27a');
+SELECT test.ok('sales tax a marketplace collected stays off the P&L',
+  (SELECT count(DISTINCT d.category_id) = 1 AND bool_and(c.type = 'liability' AND NOT c.on_pnl AND c.name = 'Sales tax collected by marketplaces')
+     FROM category_defaults d JOIN categories c ON c.id = d.category_id
+    WHERE d.business_id = current_setting('test.shop')::uuid AND d.purpose IN ('payment_line:store_tax', 'fee:store_tax')));
+SELECT test.ok('inventory purchases are an asset and cost of items sold is line 4',
+  (SELECT type || '|' || on_pnl FROM categories WHERE business_id = current_setting('test.shop')::uuid AND template_key = 'asset_inventory') = 'asset|false'
+  AND (SELECT name || '|' || tax_line_code FROM categories WHERE business_id = current_setting('test.shop')::uuid AND template_key = 'cogs_retail') = 'Cost of items sold|sched_c:4');
+SELECT test.ok('a marketplace seller has no tips, gift cards, packages, room rent or linens',
+  NOT EXISTS (SELECT 1 FROM categories WHERE business_id = current_setting('test.shop')::uuid
+    AND template_key IN ('liab_tips', 'liab_gift_cards', 'liab_packages', 'inc_room_rent', 'exp_booth_rent', 'exp_linens', 'exp_cleaning', 'inc_packages', 'inc_gift_redeemed')));
+
+-- An app business that also sells books as royalties adds the marketplace
+-- categories and keeps its own names.
+\o /dev/null
+SELECT set_config('app.business_id', current_setting('test.apps'), false);
+\o
+UPDATE business_profiles SET also_does = '{marketplace}' WHERE business_id = current_setting('test.apps')::uuid;
+\o /dev/null
+SELECT app.seed_default_categories(current_setting('test.apps')::uuid);
+\o
+SELECT test.ok('an app business that also sells on marketplaces gets royalties and keeps its own names',
+  EXISTS (SELECT 1 FROM category_defaults d JOIN categories c ON c.id = d.category_id
+           WHERE d.business_id = current_setting('test.apps')::uuid AND d.purpose = 'payment_line:royalty' AND c.name = 'Royalties')
+  AND (SELECT name FROM categories WHERE business_id = current_setting('test.apps')::uuid AND template_key = 'inc_retail') = 'Physical products and merch');
 
 -- Staff of Willow cannot seed it.
 DO $$ BEGIN PERFORM set_config('app.user_id', 'a2000000-0000-0000-0000-000000000000', false),

@@ -137,8 +137,10 @@ export interface SourceSetup {
   /** What job the source does for the business. */
   // app_store: sells on the business's behalf and pays out monthly, net of
   // its commission and the tax it collected. reseller: a merchant of record
-  // on the business's own site, which does the same per payout.
-  kind: "card_processor" | "booking_platform" | "bank_feed" | "app_store" | "reseller";
+  // on the business's own site, which does the same per payout. marketplace:
+  // an online marketplace the business sells on (it collects, keeps a fee,
+  // pays the sales tax and pays out), or one that pays it royalties.
+  kind: "card_processor" | "booking_platform" | "bank_feed" | "app_store" | "reseller" | "marketplace";
   /** One sentence shown under the name. */
   description: string;
   /** Environment variables the server needs before this source can be connected. */
@@ -187,8 +189,8 @@ export interface HistorySetup {
  * files make up one month, so they come in together through parseFiles.
  */
 export interface StoreReportSetup {
-  /** The job the reports are for: an app store (the default) or a reseller on the business's own site. */
-  kind?: "app_store" | "reseller";
+  /** The job the reports are for: an app store (the default), a reseller on the business's own site, or a marketplace. */
+  kind?: "app_store" | "reseller" | "marketplace";
   /**
    * What the person answers with each upload (default both): the store's
    * commission rate, and the date the deposit reached the bank. A reseller

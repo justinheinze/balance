@@ -16,6 +16,7 @@ export interface SourcesDefaults {
   reseller?: string | null;
   resellerName?: string | null;
   storeCommissionBps?: number | null;
+  marketplaces?: string[];
 }
 
 function Pick({ name, legend, help, options, current, otherLabel }: {
@@ -47,7 +48,7 @@ function Pick({ name, legend, help, options, current, otherLabel }: {
 export function SourcesQuestions({ choices, defaults, disabled, businessType = null, alsoDoes = [] }: {
   choices: {
     cardProcessors: SourceOption[]; bookingPlatforms: SourceOption[]; bankFeeds: SourceOption[];
-    appStores?: SourceOption[]; resellers?: SourceOption[]; historyPrograms?: HistoryProgramOption[];
+    appStores?: SourceOption[]; resellers?: SourceOption[]; marketplaces?: SourceOption[]; historyPrograms?: HistoryProgramOption[];
   };
   defaults?: SourcesDefaults;
   disabled?: boolean;
@@ -56,6 +57,7 @@ export function SourcesQuestions({ choices, defaults, disabled, businessType = n
   alsoDoes?: string[];
 }) {
   const apps = businessType === "software";
+  const selling = apps || businessType === "marketplace";
   const ways = channelsFor(businessType, alsoDoes);
   // A channel saved earlier stays listed, so changing type never hides an answer.
   const offered = [...ways, ...(defaults?.paymentChannels ?? []).filter((c) => !ways.includes(c as never))] as ReturnType<typeof channelsFor>;
@@ -70,7 +72,7 @@ export function SourcesQuestions({ choices, defaults, disabled, businessType = n
       if (t.name === "sources.reseller") setReseller(t.value);
     }}>
       <fieldset disabled={disabled}>
-        <legend>{apps ? "Where do customers buy?" : "How do clients pay you?"}</legend>
+        <legend>{selling ? "Where do customers buy?" : "How do clients pay you?"}</legend>
         <p className="hint">Pick all that apply. This decides what balance connects to and which screens you see.</p>
         <div className="options">
           {offered.map((c) => (
@@ -115,6 +117,25 @@ export function SourcesQuestions({ choices, defaults, disabled, businessType = n
             </div>
           </fieldset>
         </>
+      )}
+
+      {channels.includes("marketplace") && (
+        <fieldset disabled={disabled}>
+          <legend>Which marketplaces do you sell on?</legend>
+          <p className="hint">balance reads each one's sales, fees, shipping labels and payouts. The sales tax it collected stays off your profit.</p>
+          <div className="options">
+            {(choices.marketplaces ?? []).map((o) => (
+              <label className="choice" key={o.key}>
+                <input type="checkbox" name="sources.marketplaces" value={o.key} defaultChecked={defaults?.marketplaces?.includes(o.key)} />
+                <span>{o.label}<span className="hint block">{o.description}</span></span>
+              </label>
+            ))}
+            <label className="choice">
+              <input type="checkbox" name="sources.marketplaces" value={OTHER} defaultChecked={defaults?.marketplaces?.includes(OTHER)} />
+              <span>{choices.marketplaces?.length ? "Another marketplace" : "A marketplace"}<span className="hint block">You'll import its sales reports as CSV files.</span></span>
+            </label>
+          </div>
+        </fieldset>
       )}
 
       {channels.includes("reseller") && (

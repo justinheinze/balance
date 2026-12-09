@@ -6,7 +6,7 @@
 // hiding is about not offering work that doesn't fit the business, never about
 // losing anything.
 
-import { isBusinessType, type BusinessType } from "./business-types";
+import { isBusinessType, isSellingType, type BusinessType, type MarketplaceSells } from "./business-types";
 import { logsMileage, worksFromHome } from "./home-mileage";
 
 /** The business_profiles columns the menu reads. Missing values mean "not answered". */
@@ -18,6 +18,8 @@ export interface MenuProfile {
   sells_packages?: boolean | null;
   sells_gift_cards?: boolean | null;
   work_locations?: string[] | null;
+  /** What a marketplace seller sells there (resale, made, royalties). */
+  marketplace_sells?: string[] | null;
 }
 
 export interface BusinessShape {
@@ -26,7 +28,11 @@ export interface BusinessShape {
   kinds: BusinessType[];
   /** Sells apps, software or digital products, as its main work or beside it. */
   apps: boolean;
-  /** Does appointment or client work: anything besides apps. */
+  /** Sells on online marketplaces, as its main work or beside it. */
+  marketplace: boolean;
+  /** Sells things it bought or made, so items and their costs are tracked. Unanswered counts as yes. */
+  items: boolean;
+  /** Does appointment or client work: anything besides apps and marketplace selling. */
   services: boolean;
   /** Only the owner does the work: no staff, contractors or renters to track. */
   solo: boolean;
@@ -44,7 +50,10 @@ export function businessShape(p: MenuProfile | null | undefined): BusinessShape 
   const type: BusinessType = isBusinessType(p?.business_type) ? p.business_type : "wellness";
   const kinds = [type, ...(p?.also_does ?? []).filter((t): t is BusinessType => isBusinessType(t) && t !== type)];
   const apps = kinds.includes("software");
-  const services = kinds.some((t) => t !== "software");
+  const marketplace = kinds.includes("marketplace");
+  const sells = (p?.marketplace_sells ?? null) as MarketplaceSells[] | null;
+  const items = marketplace && (sells === null || sells.some((s) => s !== "royalties"));
+  const services = kinds.some((t) => !isSellingType(t));
   const arrangement = p?.practitioner_arrangement && p.practitioner_arrangement !== "unsure" ? p.practitioner_arrangement : null;
   // An appointment business that hasn't said keeps its People page: most have
   // someone besides the owner, and it's where a first one gets added. A
@@ -57,6 +66,8 @@ export function businessShape(p: MenuProfile | null | undefined): BusinessShape 
     type,
     kinds,
     apps,
+    marketplace,
+    items,
     services,
     solo: arrangement === "owner_only",
     team,
@@ -68,4 +79,4 @@ export function businessShape(p: MenuProfile | null | undefined): BusinessShape 
 }
 
 /** The columns businessShape reads, for a SELECT on business_profiles. */
-export const MENU_PROFILE_COLUMNS = "business_type::text AS business_type, also_does::text[] AS also_does, practitioner_arrangement, sells_packages, sells_gift_cards, work_locations";
+export const MENU_PROFILE_COLUMNS = "business_type::text AS business_type, also_does::text[] AS also_does, practitioner_arrangement, sells_packages, sells_gift_cards, work_locations, marketplace_sells";

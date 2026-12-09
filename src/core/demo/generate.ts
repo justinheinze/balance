@@ -183,6 +183,9 @@ function nextWeekday(d: DateTime): DateTime {
 export function generateDemoBooks(input: DemoInput): DemoDataset {
   // Apps and digital products sell through stores, not visits: their own generator.
   if (input.profile.businessType === "software") return generateAppBooks(input);
+  // Marketplace sellers get their own sample books once their reports and
+  // items can be shown; onboarding doesn't offer sample data for them yet.
+  if (input.profile.businessType === "marketplace") throw new Error("Sample data isn't available for marketplace sellers yet.");
   const { businessId, userId, currency } = input;
   const tz = input.timeZone;
   const r = rng(`${businessId}:demo`);
@@ -201,7 +204,7 @@ export function generateDemoBooks(input: DemoInput): DemoDataset {
   const ownSpace = where.has("own_space") || (!atHome && !rentedSpace);
   const travels = where.has("clients") || atHome;
   const flavorType = isBusinessType(p.businessType) ? p.businessType : "wellness";
-  const flavor = DEMO_FLAVORS[flavorType === "software" ? "other" : flavorType]; // software never gets here
+  const flavor = DEMO_FLAVORS[flavorType === "software" || flavorType === "marketplace" ? "other" : flavorType]; // neither gets here
   const { services: SERVICES, products: PRODUCTS, packages: PACKAGES, membership: MEMBERSHIP, roomRentMinor: ROOM_RENT_MINOR, memos } = flavor;
   const VENDORS: Vendor[] = [
     ...BASE_VENDORS.map((v) => ({ ...v, ...flavor.vendors[v.key] })),

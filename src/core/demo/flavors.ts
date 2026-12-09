@@ -285,6 +285,6 @@ const OTHER: DemoFlavor = {
  * stores and its own site, so its sample books need their own shape; until
  * then it falls back to the general list.
  */
-export type AppointmentType = Exclude<BusinessType, "software">;
+export type AppointmentType = Exclude<BusinessType, "software" | "marketplace">;
 export const DEMO_FLAVORS: Record<AppointmentType, DemoFlavor> = { wellness: WELLNESS, hair: HAIR, beauty: BEAUTY, fitness: FITNESS, creative: CREATIVE, other: OTHER };
 

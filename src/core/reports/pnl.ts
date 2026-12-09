@@ -29,6 +29,7 @@
 
 import type pg from "pg";
 import { onlyThroughStores } from "../sources";
+import { isSellingType } from "../business-types";
 import { spreadSteps, type SpreadStep } from "./spread";
 
 /** On accrual, the held row for payments against invoices: the invoice was counted when it was issued. */
@@ -576,7 +577,8 @@ function build({ s, cats, entries, spread, invoices }: Loaded, range: DateRange)
  * collects none.
  */
 function pnlSettingKeys(s: Pick<Settings, "business_type" | "payment_channels" | "collects_sales_tax">): string[] {
-  const apps = s.business_type === "software";
+  // Apps and marketplace selling: no tips, and stores and marketplaces may collect the sales tax.
+  const apps = isSellingType(s.business_type);
   return ["accounting_basis", "tips_in_gross_receipts", "revenue_presentation", "sales_tax_in_gross_receipts", "apply_business_use_pct"].filter((k) => {
     if (k === "tips_in_gross_receipts") return !apps;
     if (k === "sales_tax_in_gross_receipts") return !(apps && onlyThroughStores(s.payment_channels)) && s.collects_sales_tax !== false;
@@ -585,9 +587,11 @@ function pnlSettingKeys(s: Pick<Settings, "business_type" | "payment_channels" |
 }
 
 function heldNote(s: Pick<Settings, "business_type" | "payment_channels" | "collects_sales_tax">): string {
-  if (s.business_type !== "software") return "Tips owed, sales tax collected, gift cards, transfers and owner draws, under your current settings.";
+  if (!isSellingType(s.business_type)) return "Tips owed, sales tax collected, gift cards, transfers and owner draws, under your current settings.";
   const salesTax = !onlyThroughStores(s.payment_channels) && s.collects_sales_tax !== false;
-  return `Tax the stores collected${salesTax ? ", sales tax you collected" : ""}, transfers and owner draws, under your current settings.`;
+  const who = s.business_type === "marketplace" ? "marketplaces" : "stores";
+  const stock = s.business_type === "marketplace" ? ", inventory not yet sold" : "";
+  return `Tax the ${who} collected${salesTax ? ", sales tax you collected" : ""}${stock}, transfers and owner draws, under your current settings.`;
 }
 
 class Bucket {

@@ -11,9 +11,10 @@ import { whyUnavailable } from "@/core/assistance";
 import { aiDeps } from "@/lib/assistance";
 import { listAdapters } from "@/adapters/registry";
 import { NONE } from "@/core/sources";
+import { isSellingType } from "@/core/business-types";
 
 function sellsThroughStores(p: { payment_channels?: string[] | null; business_type?: string }): boolean {
-  return p.payment_channels ? p.payment_channels.some((c) => c === "app_store" || c === "reseller") : p.business_type === "software";
+  return p.payment_channels ? p.payment_channels.some((c) => c === "app_store" || c === "reseller" || c === "marketplace") : isSellingType(p.business_type);
 }
 
 export default async function Import({ params, searchParams }: {
