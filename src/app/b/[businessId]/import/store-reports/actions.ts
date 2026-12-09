@@ -4,7 +4,8 @@ import { gunzipSync, strFromU8, unzipSync } from "fflate";
 import { z } from "zod";
 import { getAdapter } from "@/adapters/registry";
 import { AdapterInputError, type Adapter, type Connection, type UploadedFile } from "@/core/adapter";
-import { importFiles, previewFiles, type DepositPreview, type ImportOutcome } from "@/core/import";
+import { autoLinkSales } from "@/core/items";
+import { importFiles, previewFiles, previewMarketplace, type DepositPreview, type ImportOutcome, type MarketplacePreview } from "@/core/import";
 import { type Actor } from "@/core/ledger";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
@@ -17,6 +18,7 @@ const MAX_UNPACKED_BYTES = 40 * 1024 * 1024;
 export interface StoreMonthState {
   error?: string;
   preview?: DepositPreview[];
+  summary?: MarketplacePreview;
   outcome?: ImportOutcome;
 }
 
@@ -127,6 +129,7 @@ export async function previewStoreMonth(businessId: string, form: FormData): Pro
     const { m, adapter, files, answers } = await read(businessId, form);
     const business = await ledger.tx(m.actor, (db) => ledger.businessContext(db, m.actor));
     const conn: Connection = { id: null, businessId, adapterKey: adapter.key, settings: answers, syncCursor: null };
+    if (adapter.storeReports?.kind === "marketplace") return { preview: [], summary: await previewMarketplace(adapter, files, conn, business) };
     return { preview: await previewFiles(adapter, files, conn, business) };
   });
 }
@@ -137,6 +140,9 @@ export async function importStoreMonth(businessId: string, form: FormData): Prom
     const { m, adapter, files, answers } = await read(businessId, form);
     const saved = await storeConnection(m.actor, adapter, answers.commissionBps);
     const outcome = await importFiles(ledger, m.actor, adapter, files, { ...saved, settings: { ...saved.settings, ...answers } });
+    // Marketplace sales whose listing code matches an item on hand take that item.
+    if (adapter.storeReports?.kind === "marketplace" && can(m.role, "recordExpense"))
+      outcome.itemsLinked = await ledger.tx(m.actor, (db) => autoLinkSales(db, businessId));
     revalidatePath(`/b/${businessId}`, "layout");
     return { outcome };
   });

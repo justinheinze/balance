@@ -1,0 +1,170 @@
+[
+  {
+    "externalId": "order:6f0a00000000000000000001:1",
+    "records": [
+      {
+        "type": "payment",
+        "externalId": "order:6f0a00000000000000000001:1",
+        "occurredAt": "2026-11-03T12:00:00Z",
+        "status": "completed",
+        "grossMinor": 4500,
+        "lines": [
+          {
+            "key": "item",
+            "kind": "product",
+            "amountMinor": 4500,
+            "quantity": 1
+          }
+        ],
+        "tenders": [
+          {
+            "key": "marketplace",
+            "tender": "other",
+            "amountMinor": 4500
+          }
+        ],
+        "listing": {
+          "title": "Blue denim jacket"
+        }
+      },
+      {
+        "type": "fee",
+        "externalId": "order:6f0a00000000000000000001:1:fee:0",
+        "occurredAt": "2026-11-03T12:00:00Z",
+        "paymentRef": "order:6f0a00000000000000000001:1",
+        "kind": "marketplace",
+        "amountMinor": 900
+      }
+    ]
+  },
+  {
+    "externalId": "order:6f0a00000000000000000002:1",
+    "records": [
+      {
+        "type": "payment",
+        "externalId": "order:6f0a00000000000000000002:1",
+        "occurredAt": "2026-11-10T12:00:00Z",
+        "status": "completed",
+        "grossMinor": 3000,
+        "lines": [
+          {
+            "key": "item",
+            "kind": "product",
+            "amountMinor": 3000,
+            "quantity": 1
+          }
+        ],
+        "tenders": [
+          {
+            "key": "marketplace",
+            "tender": "other",
+            "amountMinor": 3000
+          }
+        ],
+        "listing": {
+          "title": "Wool coat"
+        }
+      },
+      {
+        "type": "fee",
+        "externalId": "order:6f0a00000000000000000002:1:fee:0",
+        "occurredAt": "2026-11-10T12:00:00Z",
+        "paymentRef": "order:6f0a00000000000000000002:1",
+        "kind": "marketplace",
+        "amountMinor": 600
+      },
+      {
+        "type": "fee",
+        "externalId": "order:6f0a00000000000000000002:1:fee:1",
+        "occurredAt": "2026-11-10T12:00:00Z",
+        "paymentRef": "order:6f0a00000000000000000002:1",
+        "kind": "shipping_label",
+        "amountMinor": 250
+      }
+    ]
+  },
+  {
+    "externalId": "order:6f0a00000000000000000002:2",
+    "records": [
+      {
+        "type": "payment",
+        "externalId": "order:6f0a00000000000000000002:2",
+        "occurredAt": "2026-11-10T12:00:00Z",
+        "status": "completed",
+        "grossMinor": 1000,
+        "lines": [
+          {
+            "key": "item",
+            "kind": "product",
+            "amountMinor": 1000,
+            "quantity": 1
+          }
+        ],
+        "tenders": [
+          {
+            "key": "marketplace",
+            "tender": "other",
+            "amountMinor": 1000
+          }
+        ],
+        "listing": {
+          "title": "Silk scarf"
+        }
+      },
+      {
+        "type": "fee",
+        "externalId": "order:6f0a00000000000000000002:2:fee:0",
+        "occurredAt": "2026-11-10T12:00:00Z",
+        "paymentRef": "order:6f0a00000000000000000002:2",
+        "kind": "marketplace",
+        "amountMinor": 295
+      }
+    ]
+  },
+  {
+    "externalId": "order:6f0a00000000000000000003:1",
+    "records": [
+      {
+        "type": "payment",
+        "externalId": "order:6f0a00000000000000000003:1",
+        "occurredAt": "2026-11-20T12:00:00Z",
+        "status": "completed",
+        "grossMinor": 2000,
+        "lines": [
+          {
+            "key": "item",
+            "kind": "product",
+            "amountMinor": 2000,
+            "quantity": 1
+          }
+        ],
+        "tenders": [
+          {
+            "key": "marketplace",
+            "tender": "other",
+            "amountMinor": 2000
+          }
+        ],
+        "listing": {
+          "title": "Leather boots"
+        }
+      },
+      {
+        "type": "fee",
+        "externalId": "order:6f0a00000000000000000003:1:fee:0",
+        "occurredAt": "2026-11-20T12:00:00Z",
+        "paymentRef": "order:6f0a00000000000000000003:1",
+        "kind": "marketplace",
+        "amountMinor": 400
+      },
+      {
+        "type": "fee",
+        "externalId": "order:6f0a00000000000000000003:1:fee:1",
+        "occurredAt": "2026-11-20T12:00:00Z",
+        "paymentRef": "order:6f0a00000000000000000003:1",
+        "kind": "marketplace",
+        "amountMinor": 33
+      }
+    ]
+  }
+]

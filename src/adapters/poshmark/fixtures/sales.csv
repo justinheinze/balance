@@ -1,0 +1,5 @@
+Order Date,Order ID,Listing Date,Listing Title,Department,Category,Brand,Size,Bundle Order,Offer Order,Order Price,Seller Shipping Discount,Texas Seller Fee Tax,Net Earnings,Buyer Username,Buyer State
+11/03/2026,6f0a00000000000000000001,10/01/2026,Blue denim jacket,Women,Jackets & Coats,Sample Brand,M,N,Y,$45.00,$0.00,$0.00,$36.00,fake_buyer_one,IL
+11/10/2026,6f0a00000000000000000002,10/05/2026,Wool coat,Women,Jackets & Coats,Sample Brand,L,Y,N,$30.00,$2.50,$0.00,$21.50,fake_buyer_two,OH
+11/10/2026,6f0a00000000000000000002,10/05/2026,Silk scarf,Women,Accessories,Sample Brand,OS,Y,N,$10.00,$0.00,$0.00,$7.05,fake_buyer_two,OH
+11/20/2026,6f0a00000000000000000003,10/12/2026,Leather boots,Women,Shoes,Sample Brand,8,N,N,$20.00,$0.00,$0.33,$15.67,fake_buyer_three,TX

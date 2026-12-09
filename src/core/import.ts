@@ -33,6 +33,8 @@ export interface ImportOutcome {
   added: number;
   alreadyImported: number;
   problems: RowProblem[];
+  /** Marketplace sales matched to items on hand by their code. */
+  itemsLinked?: number;
 }
 
 function message(e: unknown): string {
@@ -134,6 +136,51 @@ export async function previewFiles(adapter: Adapter, files: UploadedFile[], conn
   if (!adapter.parseFiles) throw new Error(`${adapter.displayName} does not read sets of files`);
   const conn = connection.id ? connection : { ...connection, id: randomUUID() };
   return depositsOf(adapter, await adapter.parseFiles(files, conn, business), conn, business);
+}
+
+/** What a marketplace report would record, added up. */
+export interface MarketplacePreview {
+  from: string | null;
+  to: string | null;
+  sales: number;
+  salesMinor: number;
+  refundsMinor: number;
+  feesMinor: number;
+  labelsMinor: number;
+  taxMinor: number;
+  payouts: number;
+  payoutsMinor: number;
+}
+
+/** Reads a marketplace report and adds up what it would record, without storing anything. */
+export async function previewMarketplace(adapter: Adapter, files: UploadedFile[], connection: Connection, business: BusinessContext): Promise<MarketplacePreview> {
+  if (!adapter.parseFiles) throw new Error(`${adapter.displayName} does not read sets of files`);
+  const conn = connection.id ? connection : { ...connection, id: randomUUID() };
+  const inputs = await adapter.parseFiles(files, conn, business);
+  const out: MarketplacePreview = { from: null, to: null, sales: 0, salesMinor: 0, refundsMinor: 0, feesMinor: 0, labelsMinor: 0, taxMinor: 0, payouts: 0, payoutsMinor: 0 };
+  const seen = (d: string) => {
+    if (!out.from || d < out.from) out.from = d;
+    if (!out.to || d > out.to) out.to = d;
+  };
+  for (const input of inputs) {
+    const raw: RawEvent = { ...input, id: randomUUID(), businessId: business.businessId, connectionId: conn.id, receivedAt: new Date(0).toISOString() };
+    for (const r of adapter.normalize(raw, { ...business, connection: conn }).map((x) => CanonicalRecord.parse(x))) {
+      if (r.type === "payment") {
+        out.sales++;
+        out.salesMinor += r.grossMinor;
+        seen(r.occurredAt.slice(0, 10));
+      } else if (r.type === "refund") out.refundsMinor += r.amountMinor;
+      else if (r.type === "fee") {
+        if (r.kind === "store_tax") out.taxMinor += r.amountMinor;
+        else if (r.kind === "shipping_label") out.labelsMinor += r.amountMinor;
+        else out.feesMinor += r.amountMinor;
+      } else if (r.type === "payout") {
+        out.payouts++;
+        out.payoutsMinor += r.netMinor;
+      }
+    }
+  }
+  return out;
 }
 
 /** Records files that belong together. Nothing is added twice. */

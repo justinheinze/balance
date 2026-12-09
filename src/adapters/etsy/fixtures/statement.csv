@@ -1,0 +1,11 @@
+Date,Type,Title,Info,Currency,Amount,Fees & Taxes,Net,Tax Details
+"November 28, 2026",Deposit,"$28.11 sent to your bank account",,USD,--,--,--,--
+"November 21, 2026",Marketing,"Etsy Ads","Ad fees",USD,--,-$2.00,-$2.00,--
+"November 15, 2026",Refund,"Refund to buyer for Order #3000000002",,USD,-$12.00,$0.35,-$11.65,--
+"November 5, 2026",Tax,"Sales tax paid by buyer","Order #3000000001",USD,--,-$2.40,-$2.40,--
+"November 5, 2026",Fee,"Transaction fee: Shipping","Order #3000000001",USD,--,-$0.33,-$0.33,--
+"November 5, 2026",Fee,"Transaction fee: Hand-thrown mug","Order #3000000001",USD,--,-$1.95,-$1.95,--
+"November 5, 2026",Sale,"Payment for Order #3000000001",,USD,$37.40,-$1.37,$36.03,--
+"November 3, 2026",Fee,"Transaction fee: Ceramic spoon rest","Order #3000000002",USD,--,-$0.78,-$0.78,--
+"November 3, 2026",Sale,"Payment for Order #3000000002",,USD,$12.00,-$0.61,$11.39,--
+"November 1, 2026",Listing,"Listing fee","Listing #1500000001",USD,--,-$0.20,-$0.20,--

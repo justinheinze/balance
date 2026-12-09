@@ -148,6 +148,9 @@ export const PaymentDraft = z
       key: z.string().min(1).max(200), title: z.string().min(1).max(200),
       app: z.object({ key: z.string().min(1).max(200), title: z.string().min(1).max(200) }).optional(),
     }).optional(),
+    // What a marketplace sale was for: the listing's title and the seller's
+    // own code for it, used to find the item that sold. Never buyer details.
+    listing: z.object({ title: z.string().trim().min(1).max(200), sku: z.string().trim().min(1).max(80).optional() }).optional(),
     review,
   })
   .superRefine((p, ctx) => {

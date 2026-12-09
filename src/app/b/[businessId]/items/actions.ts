@@ -17,7 +17,6 @@ const go = (path: string, key: "error" | "saved", value: string): never =>
 function reason(e: unknown, fallback: string): string {
   const err = e as { code?: string; message?: string };
   if (err?.code === "BK001") return "That date is in a year whose books are locked. Unlock the year first, or pick a later date.";
-  if (err?.code === "23505") return "Another item already uses that code.";
   if (err instanceof Error && !("code" in err)) return err.message;
   return fallback;
 }

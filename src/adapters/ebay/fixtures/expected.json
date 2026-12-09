@@ -1,0 +1,252 @@
+[
+  {
+    "externalId": "order:01-00001-00001:100000000001:200000000001",
+    "records": [
+      {
+        "type": "payment",
+        "externalId": "order:01-00001-00001:100000000001:200000000001",
+        "occurredAt": "2026-11-04T12:00:00Z",
+        "status": "completed",
+        "grossMinor": 6741,
+        "lines": [
+          {
+            "key": "item",
+            "kind": "product",
+            "amountMinor": 5500,
+            "quantity": 1
+          },
+          {
+            "key": "shipping",
+            "kind": "shipping",
+            "amountMinor": 800,
+            "quantity": 1
+          },
+          {
+            "key": "tax",
+            "kind": "store_tax",
+            "amountMinor": 441,
+            "quantity": 1
+          }
+        ],
+        "tenders": [
+          {
+            "key": "marketplace",
+            "tender": "other",
+            "amountMinor": 6741
+          }
+        ],
+        "payoutRef": "payout:5000000001",
+        "listing": {
+          "title": "Vintage camera",
+          "sku": "CAM-1"
+        }
+      },
+      {
+        "type": "fee",
+        "externalId": "order:01-00001-00001:100000000001:200000000001:fee:0",
+        "occurredAt": "2026-11-04T12:00:00Z",
+        "paymentRef": "order:01-00001-00001:100000000001:200000000001",
+        "payoutRef": "payout:5000000001",
+        "kind": "marketplace",
+        "amountMinor": 30
+      },
+      {
+        "type": "fee",
+        "externalId": "order:01-00001-00001:100000000001:200000000001:fee:1",
+        "occurredAt": "2026-11-04T12:00:00Z",
+        "paymentRef": "order:01-00001-00001:100000000001:200000000001",
+        "payoutRef": "payout:5000000001",
+        "kind": "marketplace",
+        "amountMinor": 785
+      },
+      {
+        "type": "fee",
+        "externalId": "order:01-00001-00001:100000000001:200000000001:fee:2",
+        "occurredAt": "2026-11-04T12:00:00Z",
+        "paymentRef": "order:01-00001-00001:100000000001:200000000001",
+        "payoutRef": "payout:5000000001",
+        "kind": "marketplace",
+        "amountMinor": 17
+      },
+      {
+        "type": "fee",
+        "externalId": "order:01-00001-00001:100000000001:200000000001:tax",
+        "occurredAt": "2026-11-04T12:00:00Z",
+        "paymentRef": "order:01-00001-00001:100000000001:200000000001",
+        "payoutRef": "payout:5000000001",
+        "kind": "store_tax",
+        "amountMinor": 441
+      }
+    ]
+  },
+  {
+    "externalId": "order:01-00002-00002:100000000002:200000000002",
+    "records": [
+      {
+        "type": "payment",
+        "externalId": "order:01-00002-00002:100000000002:200000000002",
+        "occurredAt": "2026-11-09T12:00:00Z",
+        "status": "completed",
+        "grossMinor": 2145,
+        "lines": [
+          {
+            "key": "item",
+            "kind": "product",
+            "amountMinor": 2000,
+            "quantity": 1
+          },
+          {
+            "key": "tax",
+            "kind": "store_tax",
+            "amountMinor": 145,
+            "quantity": 1
+          }
+        ],
+        "tenders": [
+          {
+            "key": "marketplace",
+            "tender": "other",
+            "amountMinor": 2145
+          }
+        ],
+        "payoutRef": "payout:5000000002",
+        "listing": {
+          "title": "Paperback novel",
+          "sku": "BK-7"
+        }
+      },
+      {
+        "type": "fee",
+        "externalId": "order:01-00002-00002:100000000002:200000000002:fee:0",
+        "occurredAt": "2026-11-09T12:00:00Z",
+        "paymentRef": "order:01-00002-00002:100000000002:200000000002",
+        "payoutRef": "payout:5000000002",
+        "kind": "marketplace",
+        "amountMinor": 40
+      },
+      {
+        "type": "fee",
+        "externalId": "order:01-00002-00002:100000000002:200000000002:fee:1",
+        "occurredAt": "2026-11-09T12:00:00Z",
+        "paymentRef": "order:01-00002-00002:100000000002:200000000002",
+        "payoutRef": "payout:5000000002",
+        "kind": "marketplace",
+        "amountMinor": 243
+      },
+      {
+        "type": "fee",
+        "externalId": "order:01-00002-00002:100000000002:200000000002:fee:2",
+        "occurredAt": "2026-11-09T12:00:00Z",
+        "paymentRef": "order:01-00002-00002:100000000002:200000000002",
+        "payoutRef": "payout:5000000002",
+        "kind": "marketplace",
+        "amountMinor": 5
+      },
+      {
+        "type": "fee",
+        "externalId": "order:01-00002-00002:100000000002:200000000002:tax",
+        "occurredAt": "2026-11-09T12:00:00Z",
+        "paymentRef": "order:01-00002-00002:100000000002:200000000002",
+        "payoutRef": "payout:5000000002",
+        "kind": "store_tax",
+        "amountMinor": 145
+      }
+    ]
+  },
+  {
+    "externalId": "refund:01-00002-00002:100000000002:200000000002:2026-11-18",
+    "records": [
+      {
+        "type": "refund",
+        "externalId": "refund:01-00002-00002:100000000002:200000000002:2026-11-18",
+        "paymentRef": "order:01-00002-00002:100000000002:200000000002",
+        "occurredAt": "2026-11-18T12:00:00Z",
+        "amountMinor": 2145,
+        "tender": "other",
+        "lines": [
+          {
+            "key": "item",
+            "paymentLineKey": "item",
+            "amountMinor": 2000
+          },
+          {
+            "key": "tax",
+            "paymentLineKey": "tax",
+            "amountMinor": 145
+          }
+        ]
+      },
+      {
+        "type": "fee",
+        "externalId": "refund:01-00002-00002:100000000002:200000000002:2026-11-18:fee:0",
+        "occurredAt": "2026-11-18T12:00:00Z",
+        "paymentRef": "order:01-00002-00002:100000000002:200000000002",
+        "kind": "marketplace",
+        "amountMinor": -283
+      },
+      {
+        "type": "fee",
+        "externalId": "refund:01-00002-00002:100000000002:200000000002:2026-11-18:tax",
+        "occurredAt": "2026-11-18T12:00:00Z",
+        "paymentRef": "order:01-00002-00002:100000000002:200000000002",
+        "kind": "store_tax",
+        "amountMinor": -145
+      }
+    ]
+  },
+  {
+    "externalId": "charge:shippinglabel:3000000001:2026-11-10",
+    "records": [
+      {
+        "type": "fee",
+        "externalId": "charge:shippinglabel:3000000001:2026-11-10",
+        "occurredAt": "2026-11-10T12:00:00Z",
+        "payoutRef": "payout:5000000002",
+        "kind": "shipping_label",
+        "amountMinor": 615
+      }
+    ]
+  },
+  {
+    "externalId": "charge:otherfee:4000000001:2026-11-20",
+    "records": [
+      {
+        "type": "fee",
+        "externalId": "charge:otherfee:4000000001:2026-11-20",
+        "occurredAt": "2026-11-20T12:00:00Z",
+        "kind": "marketplace",
+        "amountMinor": 350
+      }
+    ]
+  },
+  {
+    "externalId": "payout:5000000001",
+    "records": [
+      {
+        "type": "payout",
+        "externalId": "payout:5000000001",
+        "arrivalOn": "2026-11-06",
+        "status": "paid",
+        "grossMinor": 5468,
+        "feesMinor": 0,
+        "refundsMinor": 0,
+        "netMinor": 5468
+      }
+    ]
+  },
+  {
+    "externalId": "payout:5000000002",
+    "records": [
+      {
+        "type": "payout",
+        "externalId": "payout:5000000002",
+        "arrivalOn": "2026-11-13",
+        "status": "paid",
+        "grossMinor": 1097,
+        "feesMinor": 0,
+        "refundsMinor": 0,
+        "netMinor": 1097
+      }
+    ]
+  }
+]
