@@ -13,6 +13,7 @@ import { payoutReconciliation } from "../reports/payouts";
 import { lastDay, type Period } from "../reports/period";
 import { pnlReport } from "../reports/pnl";
 import { appsPnl } from "../reports/apps";
+import { inventoryYear, personalSales } from "../items";
 import { missingReceipts } from "../reports/receipts";
 import { NO_RATE, placeName, salesTaxReport } from "../reports/sales-tax";
 import { taxLineSummary } from "../reports/tax-lines";
@@ -93,6 +94,46 @@ export async function packageReports(
         { columns: [{ label: "" }, { label: "" }, { label: "", num: true }], rows: [], total: ["All apps and shared: net profit", null, money(byApp.totals.netMinor)] },
       ],
       notes: byApp.notes,
+    });
+  }
+
+  // Inventory (Schedule C, Part III) and sales of the owner's own things, for a business that keeps items.
+  const inv = await inventoryYear(db, businessId, year);
+  const own = await personalSales(db, businessId, range.from, range.to);
+  if (inv.startMinor || inv.boughtMinor || inv.endMinor || own.length) {
+    add({
+      name: "Inventory and cost of goods sold", title: "Inventory and cost of goods sold",
+      subtitle: `${year}. Read from the items recorded in balance, at what each one cost.`,
+      sections: [
+        {
+          columns: [{ label: "" }, { label: "Amount", num: true }],
+          rows: [
+            ["Inventory at the beginning of the year", money(inv.startMinor)],
+            ["Items bought during the year", money(inv.boughtMinor)],
+            ...(inv.keptMinor ? [["Less items taken for personal use", `-${money(inv.keptMinor)}`]] : []),
+            ["Purchases", money(inv.purchasesMinor)],
+            ["Inventory at the end of the year", money(inv.endMinor)],
+          ],
+          total: ["Cost of goods sold", money(inv.costOfGoodsSoldMinor)],
+        },
+        {
+          heading: "How items left", columns: [{ label: "" }, { label: "Cost", num: true }],
+          rows: [["Sold", money(inv.soldMinor)], ["Donated", money(inv.donatedMinor)], ["Lost, damaged or thrown out", money(inv.lostMinor)]],
+        },
+        ...(own.length
+          ? [{
+              heading: "Sales of the owner's own things (not on the profit and loss)",
+              columns: [{ label: "Date" }, { label: "Items" }, { label: "Amount", num: true }],
+              rows: own.map((o) => [o.date, o.items ?? "Not listed", money(o.grossMinor)]),
+              total: ["Total", null, money(own.reduce((t, o) => t + o.grossMinor, 0))],
+            }]
+          : []),
+      ],
+      notes: [
+        "Cost is what was paid for each item; a lot's price is split over its items. The method (cost) and whether these figures fit the business are for the preparer to confirm.",
+        ...(inv.noCostCount ? [`${inv.noCostCount} item${inv.noCostCount === 1 ? "" : "s"} on hand at year end ${inv.noCostCount === 1 ? "has" : "have"} no cost recorded.`] : []),
+        ...(own.length ? ["Sales of personal things usually aren't taxable when sold for less than they cost, but they may appear on a 1099-K. The preparer decides how to report them."] : []),
+      ],
     });
   }
 

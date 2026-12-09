@@ -54,6 +54,7 @@ export default async function BusinessLayout({ children, params }: { children: R
       label: "Tracking",
       items: [
         ...(can(r, "viewReports") && invoices ? [{ key: "invoices", href: `${base}/invoices`, label: "Invoices" }] : []),
+        ...(can(r, "viewReports") && shape.items ? [{ key: "items", href: `${base}/items`, label: "Items" }] : []),
         ...(can(r, "viewReports") && shape.team ? [{ key: "practitioners", href: `${base}/practitioners`, label: headingTerms(terms).People }] : []),
         ...(can(r, "recordPayment") && shape.packages ? [{ key: "packages", href: `${base}/packages`, label: "Packages" }] : []),
         ...(can(r, "viewReports") && shape.giftCards ? [{ key: "giftcards", href: `${base}/gift-cards`, label: "Gift cards" }] : []),
