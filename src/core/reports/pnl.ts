@@ -31,11 +31,17 @@ import type pg from "pg";
 import { onlyThroughStores } from "../sources";
 import { isSellingType } from "../business-types";
 import { spreadSteps, type SpreadStep } from "./spread";
+import { costOfItemsLeaving } from "../items";
 
 /** On accrual, the held row for payments against invoices: the invoice was counted when it was issued. */
 export const INVOICE_PAYMENTS = "Paid on invoices (counted when invoiced)";
 /** On accrual, the expense row for invoices written off as never to be paid. */
 export const WRITTEN_OFF = "Unpaid invoices written off";
+
+/** The held row for the owner's own things sold on a business account, and the fees on them. */
+export const PERSONAL_SALES = "Personal things sold (not business income)";
+/** The expense row for items that left the inventory, when the business has no cost of goods category. */
+export const COST_OF_ITEMS = "Cost of items sold";
 
 /** The held row for sales counted a month at a time: what isn't counted yet. */
 export const PAID_AHEAD = "Paid ahead by subscribers";
@@ -102,7 +108,7 @@ export interface PnlEntry {
   /** Calendar date in the business's time zone, YYYY-MM-DD. */
   date: string;
   description: string;
-  source: { type: "payment" | "refund" | "fee" | "expense" | "redemption" | "adjustment" | "invoice"; id: string };
+  source: { type: "payment" | "refund" | "fee" | "expense" | "redemption" | "adjustment" | "invoice" | "item"; id: string };
 }
 
 /** Identifies a report row within its section; use it to ask for the row's entries. */
@@ -114,6 +120,7 @@ const LINE_LABELS: Record<string, string> = {
   service: "Service", product: "Product", tip: "Tip", sales_tax: "Sales tax", discount: "Discount",
   gift_card_sale: "Gift card sale", package_sale: "Package sale", room_rent: "Room rent",
   digital_sale: "App or software sale", in_app_purchase: "In-app purchase", subscription: "Subscription", store_tax: "Tax the store collected",
+  shipping: "Shipping charged", royalty: "Royalty",
 };
 
 export interface Loaded {
@@ -173,7 +180,7 @@ async function load(db: pg.ClientBase, businessId: string, range: DateRange): Pr
                    THEN (SELECT min(x.arrival_on) FROM paid x WHERE x.payment_id = p.id)
                    ELSE (l.occurred_at AT TIME ZONE $3)::date END AS day,
               pa.display_name AS party, l.occurred_at AS at,
-              EXISTS (SELECT 1 FROM invoice_payments ip WHERE ip.payment_id = p.id AND ip.voided_at IS NULL) AS invoiced
+              EXISTS (SELECT 1 FROM invoice_payments ip WHERE ip.payment_id = p.id AND ip.voided_at IS NULL) AS invoiced, p.personal
          FROM effective_payment_lines l
          JOIN payments p ON p.id = l.payment_id
          LEFT JOIN parties pa ON pa.id = p.party_id, period
@@ -186,7 +193,7 @@ async function load(db: pg.ClientBase, businessId: string, range: DateRange): Pr
                                  (SELECT min(x.arrival_on) FROM paid x WHERE x.payment_id = p.id))
                    ELSE (r.occurred_at AT TIME ZONE $3)::date END,
               pa.display_name, r.occurred_at,
-              EXISTS (SELECT 1 FROM invoice_payments ip WHERE ip.payment_id = p.id AND ip.voided_at IS NULL)
+              EXISTS (SELECT 1 FROM invoice_payments ip WHERE ip.payment_id = p.id AND ip.voided_at IS NULL), p.personal
          FROM refund_lines rl
          JOIN refunds r ON r.id = rl.refund_id AND r.voided_at IS NULL
          JOIN effective_payment_lines l ON l.id = rl.payment_line_id
@@ -195,7 +202,7 @@ async function load(db: pg.ClientBase, businessId: string, range: DateRange): Pr
         WHERE r.business_id = $1 AND rl.voided_at IS NULL
           AND (($5 AND p.sold_for_you) OR (r.occurred_at >= period.from_ts AND r.occurred_at < period.to_ts))
      )
-     SELECT source_type, source_id, kind, category_id, amount, term_months, to_char(day, 'YYYY-MM-DD') AS date, party, at, invoiced
+     SELECT source_type, source_id, kind, category_id, amount, term_months, to_char(day, 'YYYY-MM-DD') AS date, party, at, invoiced, personal
        FROM dated
       WHERE day >= $2::date AND day < $4::date
       ORDER BY day, at`,
@@ -205,7 +212,7 @@ async function load(db: pg.ClientBase, businessId: string, range: DateRange): Pr
   const fees = await db.query(
     `WITH dated AS (
        SELECT f.id, f.category_id, f.amount_minor::bigint AS amount, f.occurred_at,
-              coalesce(p.sold_for_you, false) OR coalesce(o.sold_for_you, false) AS sold_for_you,
+              coalesce(p.sold_for_you, false) OR coalesce(o.sold_for_you, false) AS sold_for_you, coalesce(p.personal, false) AS personal,
               CASE WHEN $5 AND (coalesce(p.sold_for_you, false) OR coalesce(o.sold_for_you, false))
                    THEN CASE WHEN o.voided_at IS NULL AND o.status <> 'failed' THEN o.arrival_on END
                    ELSE (f.occurred_at AT TIME ZONE $3)::date END AS day
@@ -216,7 +223,7 @@ async function load(db: pg.ClientBase, businessId: string, range: DateRange): Pr
           AND (($5 AND (coalesce(p.sold_for_you, false) OR coalesce(o.sold_for_you, false)))
                OR (f.occurred_at >= ($2::date::timestamp AT TIME ZONE $3) AND f.occurred_at < ($4::date::timestamp AT TIME ZONE $3)))
      )
-     SELECT id, category_id, amount, sold_for_you, to_char(day, 'YYYY-MM-DD') AS date
+     SELECT id, category_id, amount, sold_for_you, personal, to_char(day, 'YYYY-MM-DD') AS date
        FROM dated
       WHERE day >= $2::date AND day < $4::date
       ORDER BY day, occurred_at`,
@@ -288,6 +295,11 @@ async function load(db: pg.ClientBase, businessId: string, range: DateRange): Pr
       description: `${r.source_type === "refund" ? `Refund: ${label.toLowerCase()}` : label}, ${r.party ?? "walk-in"}`,
       source: { type: r.source_type, id: r.source_id },
     };
+    // The owner's own things, sold on a business account: not business income.
+    if (r.personal) {
+      add("notOnPnl", null, PERSONAL_SALES, amount, rest);
+      continue;
+    }
     // On accrual the invoice was counted when it was issued; its payments settle what was owed.
     if (s.accounting_basis === "accrual" && r.invoiced) {
       add("notOnPnl", null, INVOICE_PAYMENTS, amount, rest);
@@ -411,6 +423,10 @@ async function load(db: pg.ClientBase, businessId: string, range: DateRange): Pr
     const amount = Number(r.amount);
     const rest = { date: r.date, description: r.sold_for_you ? "Kept by the store or reseller" : "Processing fee", source: { type: "fee" as const, id: r.id } };
     const cat = r.category_id ? cats.get(r.category_id) : undefined;
+    if (r.personal) {
+      add("notOnPnl", null, PERSONAL_SALES, -amount, rest);
+      continue;
+    }
     // Tax a store kept to pay itself clears the tax it collected on the sale,
     // which is held off the P&L, so it's held off too.
     if (cat && !cat.on_pnl) add("notOnPnl", r.category_id, cat.name, -amount, rest);
@@ -430,6 +446,17 @@ async function load(db: pg.ClientBase, businessId: string, range: DateRange): Pr
       add("expenses", null, "Sales tax paid (deducted from gross receipts)", full, { ...rest, fullAmountMinor: full });
     else if (cat && !cat.on_pnl) add("notOnPnl", r.category_id, cat.name, full, rest);
     else add("expenses", r.category_id, catName(r.category_id), shown, { ...rest, fullAmountMinor: full });
+  }
+  // Items that left the inventory: their cost moves from on hand to cost of
+  // goods sold on that day. Kept items come out of purchases instead.
+  const cogsCategory: string | null = (await db.query(
+    "SELECT id FROM categories WHERE business_id = $1 AND template_key = 'cogs_retail' AND archived_at IS NULL", [businessId],
+  )).rows[0]?.id ?? null;
+  const how: Record<string, string> = { sold: "Sold", donated: "Donated", lost: "Lost or damaged" };
+  for (const it of await costOfItemsLeaving(db, businessId, range.from, range.to)) {
+    add("expenses", cogsCategory, cogsCategory ? catName(cogsCategory) : COST_OF_ITEMS, it.costMinor, {
+      date: it.date, description: `${how[it.status] ?? it.status}: ${it.name}`, source: { type: "item", id: it.id }, fullAmountMinor: it.costMinor,
+    });
   }
   return { s, cats, entries, spread, invoices: invoiced };
 }
@@ -455,7 +482,7 @@ async function spreadLines(db: pg.ClientBase, businessId: string, tz: string, be
        FROM effective_payment_lines l
        JOIN payments p ON p.id = l.payment_id
        LEFT JOIN parties pa ON pa.id = p.party_id
-      WHERE l.business_id = $1 AND l.status = 'completed' AND l.term_months >= 2
+      WHERE l.business_id = $1 AND l.status = 'completed' AND l.term_months >= 2 AND NOT p.personal
         AND l.occurred_at < ($3::date::timestamp AT TIME ZONE $2)
         AND l.occurred_at >= (($3::date - interval '8 years') AT TIME ZONE $2)
       ORDER BY l.occurred_at`,

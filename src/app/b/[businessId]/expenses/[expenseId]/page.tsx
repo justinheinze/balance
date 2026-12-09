@@ -34,7 +34,7 @@ export default async function Expense({ params }: { params: Promise<{ businessId
     ).rows[0];
     if (!expense) return null;
     const lines = await db.query(
-      `SELECT l.id, l.line_key, l.amount_minor, l.business_use_bps, c.id AS category_id, c.name AS category
+      `SELECT l.id, l.line_key, l.amount_minor, l.business_use_bps, c.id AS category_id, c.name AS category, c.template_key
          FROM effective_expense_lines l LEFT JOIN categories c ON c.id = l.category_id
         WHERE l.expense_id = $1 ORDER BY l.line_key`,
       [expenseId],
@@ -48,13 +48,23 @@ export default async function Expense({ params }: { params: Promise<{ businessId
       "SELECT id, name FROM apps WHERE business_id = $1 AND (archived_at IS NULL OR id = $2) ORDER BY lower(name)",
       [businessId, expense.app_id],
     )).rows as { id: string; name: string }[];
+    // Stock for resale: offer to list the items it bought, so each one's cost counts when it sells.
+    const stock = lines.rows.some((l) => l.template_key === "asset_inventory" || l.template_key === "cogs_retail");
+    const linkedItems = stock
+      ? Number((await db.query("SELECT count(*) AS n FROM items WHERE business_id = $1 AND expense_id = $2 AND voided_at IS NULL", [businessId, expenseId])).rows[0].n)
+      : 0;
+    const inventoryCategory = stock
+      ? ((await db.query("SELECT name FROM categories WHERE business_id = $1 AND template_key = 'asset_inventory' AND archived_at IS NULL", [businessId])).rows[0]?.name as string | undefined) ?? null
+      : null;
     return {
+      stock, linkedItems, inventoryCategory,
       expense, apps, lines: lines.rows, receipts: receipts.rows, categories: await listCategories(db, businessId),
       check: await receiptCheck(db, businessId, expenseId),
     };
   });
   if (!data) notFound();
-  const { expense, apps, lines, receipts, categories, check } = data;
+  const { expense, apps, lines, receipts, categories, check, stock, linkedItems, inventoryCategory } = data;
+  const onPnlStock = lines.some((l) => l.template_key === "cogs_retail");
   const canRead = receipts.length > 0 && can(m.role, "recordExpense") && (await canReadReceipts(m.actor));
   const readable = (t: string) => ["image/jpeg", "image/png", "image/webp", "application/pdf"].includes(t);
   const day = (iso: string) => DateTime.fromISO(iso).toFormat("LLLL d, yyyy");
@@ -84,6 +94,23 @@ export default async function Expense({ params }: { params: Promise<{ businessId
           </div>
         ))}
       </section>
+      {stock && (
+        <section className="card">
+          <h2>Items</h2>
+          <p>
+            {linkedItems === 0
+              ? "No items listed from this purchase yet."
+              : <><Link href={`/b/${businessId}/items?show=all`}>{linkedItems} item{linkedItems === 1 ? "" : "s"}</Link> listed from this purchase.</>}
+          </p>
+          {linkedItems > 0 && onPnlStock && (
+            <p className="notice" role="note">
+              This purchase is in a category that counts on the profit and loss, and its items count again when they sell.
+              {inventoryCategory ? ` Move it to ${inventoryCategory} so the cost counts once.` : " Move it to an off the profit and loss category so the cost counts once."}
+            </p>
+          )}
+          {canEdit && <div className="add-row no-print"><Link className="button" href={`/b/${businessId}/items?expense=${expenseId}`}>Add the items it bought</Link></div>}
+        </section>
+      )}
       {apps.length > 0 && (
         <section className="card">
           <h2>App</h2>
