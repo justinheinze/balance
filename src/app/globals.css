@@ -776,6 +776,33 @@ main.consent fieldset { margin-bottom: var(--space-3); }
 .day-more:hover { background: var(--accent-soft-hover); color: var(--accent); text-decoration: none; }
 .day-total { display: flex; justify-content: space-between; gap: var(--space-3); margin: 0; padding: var(--space-4) 0 0; font-weight: var(--w-ui); }
 
+/* Phones and tablets: the inbox one item at a time (InboxDeck). Desktop keeps the grouped list. */
+.inbox-deck { display: none; }
+@media (max-width: 959px) { .inbox-deck { display: block; margin: 0 0 var(--space-6); } }
+.deck-top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 48px; margin: 0 0 var(--space-3);
+  padding-bottom: var(--space-2); border-bottom: 1px solid var(--line); font-size: var(--text-sm); color: var(--ink-muted); }
+.deck-top button.link { min-height: 44px; padding: 0 var(--space-1); font-size: var(--text-sm); }
+.deck-card .say { font-size: 1.625rem; font-weight: var(--w-body); letter-spacing: -0.015em; line-height: 1.25; margin: var(--space-4) 0 var(--space-2); text-wrap: balance; overflow-wrap: anywhere; }
+.deck-card > .hint { margin: 0 0 var(--space-5); overflow-wrap: anywhere; }
+/* In the deck every control is full width and stacked, and fields are 16 px so an iPhone doesn't zoom. */
+.deck-card .item-actions, .deck-card .aside-form { display: grid; gap: var(--space-2); align-items: stretch; }
+.deck-card .item-actions > *, .deck-card .item-actions form > button, .deck-card .aside-form > * { width: 100%; }
+.deck-card .button, .deck-card button { min-height: 48px; justify-content: center; }
+.deck-card .aside-form select { width: 100%; min-height: 48px; padding: 10px 12px; font-size: var(--text-md); }
+.deck-card .sort-form { justify-items: stretch; }
+.deck-card .sort-out { gap: var(--space-5); }
+.deck-card .aside-form { padding-top: var(--space-4); border-top: 1px solid var(--line); }
+.deck-card .item-actions .aside-form { padding-top: 0; border-top: 0; }
+
+/* The set-aside list folds away on phones, and the header's "Confirm all" is a soft pill there:
+   the solid pill belongs to the question in front of you. */
+.deck-aside > summary { display: flex; align-items: center; min-height: 48px; color: var(--ink-muted); font-size: var(--text-sm); cursor: pointer; }
+.deck-aside .day-row button.link { min-height: 44px; }
+@media (min-width: 960px) { .phone-shell-only { display: none !important; } }
+@media (max-width: 959px) {
+  .page-head .actions button.inbox-all { background: var(--accent-soft); color: var(--accent); }
+}
+
 /* Phones and tablets: Today leads with what needs you, the first item put as a question. */
 .needs-you { display: none; }
 @media (max-width: 959px) {
