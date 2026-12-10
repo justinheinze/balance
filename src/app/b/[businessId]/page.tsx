@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { loadInbox, type InboxItem } from "@/core/inbox";
-import { firstToAnswer, needsLine, questionFor } from "@/core/needs-you";
+import { ANSWER_ORDER, firstToAnswer, needsLine, questionFor } from "@/core/needs-you";
+import { listCategories } from "@/core/categories";
 import { formatMoney } from "@/core/money";
-import { confirmSuggestedMatch } from "./inbox/actions";
+import { InboxAnswer } from "./inbox/InboxAnswer";
+import { NeedsDeck } from "./NeedsDeck";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
 import { requireMembership } from "@/lib/session";
@@ -71,7 +73,7 @@ export default async function Today({ params, searchParams }: {
     return { rows, now: DateTime.now().setZone(tz), lastWeek };
   });
   // Owners and bookkeepers see how much is waiting in the inbox.
-  const { waiting, first, history } = can(m.role, "reviewInbox")
+  const { waiting, first, items, categories, history } = can(m.role, "reviewInbox")
     ? await ledger.tx(m.actor, async (db) => {
         const p = (await db.query(`SELECT ${PROFILE_SOURCE_COLUMNS} FROM business_profiles WHERE business_id = $1`, [businessId])).rows[0];
         const { features, steps } = planFor(p);
@@ -82,10 +84,13 @@ export default async function Today({ params, searchParams }: {
         return {
           waiting: items.length,
           first: firstToAnswer(items),
+          // Every item, in the order the phone's cards offer them.
+          items: ANSWER_ORDER.flatMap((k) => items.filter((i) => i.kind === k)),
+          categories: (await listCategories(db, businessId)).filter((c) => c.type === "expense"),
           history: can(m.role, "importCsv") && step && !started ? step.label : null,
         };
       })
-    : { waiting: 0, first: null, history: null };
+    : { waiting: 0, first: null, items: [] as InboxItem[], categories: [], history: null };
   const owed = can(m.role, "viewReports") ? await ledger.tx(m.actor, (db) => owedNow(db, businessId)) : null;
   const total = rows.reduce((s, r) => s + Number(r.gross_minor), 0);
   const currency: string = rows[0]?.currency
@@ -102,7 +107,7 @@ export default async function Today({ params, searchParams }: {
   const base = `/b/${businessId}`;
   return (
     <>
-      {first && <NeedsYou businessId={businessId} waiting={waiting} first={first} currency={currency} />}
+      {first && <NeedsYou businessId={businessId} items={items} categories={categories} currency={currency} act={can(m.role, "reviewInbox")} />}
       {/* The day's number and one line of context. Payment and Expense already sit in the
           tab bar and the sidebar, so the page doesn't repeat them. */}
       <header className="today-head">
@@ -175,38 +180,30 @@ export default async function Today({ params, searchParams }: {
 }
 
 /**
- * Phones and tablets: Today leads with what's waiting, said in words, and puts the
- * first item as a question. A match can be confirmed right here; anything that
- * needs a choice opens in the inbox.
+ * Phones and tablets: Today leads with what's waiting, said in words, then
+ * every inbox item as a card. A swipe moves between the cards; a card only
+ * leaves when it's answered with one of its buttons, and the answer returns here.
  */
-function NeedsYou({ businessId, waiting, first, currency }: { businessId: string; waiting: number; first: InboxItem; currency: string }) {
+function NeedsYou({ businessId, items, categories, currency, act }: {
+  businessId: string; items: InboxItem[]; categories: { id: string; name: string }[]; currency: string; act: boolean;
+}) {
   const base = `/b/${businessId}`;
   const day = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
-  const rest = waiting - 1;
+  const cards = items.map((i) => ({
+    key: `${i.kind}:${i.id}`,
+    node: (
+      <>
+        <p className="needs-q">{questionFor(i, (v) => formatMoney(Math.abs(v), currency))}</p>
+        <p className="hint">{"when" in i && `${day(i.when)}, `}{i.detail}</p>
+        <div className="needs-answer"><InboxAnswer item={i} at="today" businessId={businessId} act={act} categories={categories} /></div>
+      </>
+    ),
+  }));
   return (
     <section className="needs-you" aria-label="Waiting for you">
-      <h2 className="say">{needsLine(waiting)}</h2>
-      <div className="needs-card">
-        <p className="needs-q">{questionFor(first, (v) => formatMoney(v, currency))}</p>
-        <p className="hint">{"when" in first && `${day(first.when)}, `}{first.detail}</p>
-        {first.kind === "match_suggestion" ? (
-          <div className="needs-actions">
-            <Link className="button" href={`${base}/bank?month=${first.when.slice(0, 7)}`}>No</Link>
-            <form action={confirmSuggestedMatch.bind(null, businessId, first.id, first.target.type, first.target.id, "today")}>
-              <button className="primary" type="submit">Yes, same one</button>
-            </form>
-          </div>
-        ) : (
-          <div className="needs-actions">
-            <Link className="button primary" href={`${base}/inbox`}>Answer it</Link>
-          </div>
-        )}
-      </div>
-      {rest > 0 && (
-        <Link className="needs-rest" href={`${base}/inbox`}>
-          {rest === 1 ? "Then one more in the inbox" : `Then ${rest} more in the inbox`}<ChevronRight size={18} aria-hidden />
-        </Link>
-      )}
+      <h2 className="say">{needsLine(items.length)}</h2>
+      <NeedsDeck cards={cards} />
+      <Link className="needs-rest" href={`${base}/inbox`}>See them all as a list<ChevronRight size={18} aria-hidden /></Link>
     </section>
   );
 }

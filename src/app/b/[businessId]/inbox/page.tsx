@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowDownLeft, ArrowUpRight, Check, CheckCheck, CircleAlert, Link2, PlugZap, Sparkles, Undo2 } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Check, CheckCheck, CircleAlert, Sparkles, Undo2 } from "lucide-react";
 import { listCategories } from "@/core/categories";
 import { waitingCount } from "@/core/emailed-receipts";
 import { DISMISS_REASONS, loadInbox, recentDismissals, type InboxItem } from "@/core/inbox";
@@ -11,13 +11,14 @@ import { requireMembership } from "@/lib/session";
 import { planFor, PROFILE_SOURCE_COLUMNS } from "@/lib/sources";
 import { PageHeader } from "@/components/ui";
 import {
-  addExpenseFromLine, confirmAllMatches, confirmSuggestedMatch, recordPaymentFromLine, retryConnection, setAside, suggestCategoriesAction, undoSetAside,
+  confirmAllMatches, suggestCategoriesAction, undoSetAside,
 } from "./actions";
 import { whyUnavailable } from "@/core/assistance";
 import { linesWaitingForSuggestions } from "@/core/category-suggestions";
 import { aiDeps } from "@/lib/assistance";
 import { ANSWER_ORDER, questionFor } from "@/core/needs-you";
 import { InboxDeck } from "./InboxDeck";
+import { InboxAnswer } from "./InboxAnswer";
 
 const DONE: Record<string, string> = {
   expense: "Expense added and matched to its bank line.",
@@ -37,8 +38,6 @@ const GROUPS: { title: string; kinds: InboxItem["kind"][] }[] = [
   { title: "Check these", kinds: ["source_flag", "uncategorized_expense"] },
 ];
 
-const OUT_REASONS = ["not_expense", "transfer", "owner_draw"] as const;
-const IN_REASONS = ["not_income", "transfer", "owner_draw"] as const;
 
 export default async function Inbox({ params, searchParams }: {
   params: Promise<{ businessId: string }>;
@@ -67,94 +66,8 @@ export default async function Inbox({ params, searchParams }: {
   const day = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
   const matchCount = inbox.counts.match_suggestion ?? 0;
 
-  const aside = (i: InboxItem, reasons: readonly (keyof typeof DISMISS_REASONS)[]) => act && (
-    <form action={setAside.bind(null, businessId, i.kind, i.id)} className="aside-form">
-      {reasons.length > 1 ? (
-        <>
-          <select name="reason" aria-label="Why it isn't one" defaultValue={reasons[0]}>
-            {reasons.map((r) => <option key={r} value={r}>{DISMISS_REASONS[r]}</option>)}
-          </select>
-          <button className="small" type="submit">Set aside</button>
-        </>
-      ) : (
-        <><input type="hidden" name="reason" value={reasons[0]} /><button className="small" type="submit">{reasons[0] === "looks_right" ? "Looks right" : "Set aside"}</button></>
-      )}
-    </form>
-  );
-
-  // `at` keeps field ids apart: the desktop list and the phone deck each render every form.
-  const body = (i: InboxItem, at: "list" | "deck" = "list") => {
-    switch (i.kind) {
-      case "connection_problem":
-        return <Link className="button small primary" href={`${base}/settings/sources`}><PlugZap size={16} aria-hidden />Open money sources</Link>;
-      case "unreadable":
-        return (
-          <div className="item-actions">
-            {act && i.connectionId && <form action={retryConnection.bind(null, businessId, i.connectionId)}><button className="small" type="submit">Try again</button></form>}
-            {aside(i, ["not_needed"])}
-          </div>
-        );
-      case "source_flag":
-        return <div className="item-actions">{i.href && <Link className="button small" href={`${base}/${i.href}`}>Open it</Link>}{aside(i, ["looks_right"])}</div>;
-      case "deposit_off":
-        return <div className="item-actions"><Link className="button small" href={`${base}/deposits/${i.id}`}>Open deposit</Link>{aside(i, ["looks_right"])}</div>;
-      case "deposit_no_bank_line":
-        return <div className="item-actions"><Link className="button small" href={`${base}/deposits/${i.id}`}>Open deposit</Link>{aside(i, ["not_needed"])}</div>;
-      case "match_suggestion":
-        return (
-          <div className="item-actions">
-            {at === "list" && <span className="hint"><Link2 size={14} aria-hidden /> {i.target.label}</span>}
-            {act && <form action={confirmSuggestedMatch.bind(null, businessId, i.id, i.target.type, i.target.id, "inbox")}><button className="small primary" type="submit">{at === "deck" ? "Yes, same one" : <><Check size={16} aria-hidden />Confirm</>}</button></form>}
-            <Link className="button small" href={`${base}/bank?month=${i.when.slice(0, 7)}`}>{at === "deck" ? "No" : "Not this"}</Link>
-          </div>
-        );
-      case "money_out":
-        return act ? (
-          <div className="sort-out">
-            {/* Keyed by the suggestion so a new suggestion replaces the preselected category after the page refreshes. */}
-            <form action={addExpenseFromLine.bind(null, businessId, i.id)} className="sort-form"
-              key={i.suggestion?.categoryId ?? i.aiSuggestion?.categoryId ?? "none"}>
-              <div className="row">
-                <div>
-                  <label htmlFor={`${at}-cat-${i.id}`}>Category</label>
-                  <select id={`${at}-cat-${i.id}`} name="categoryId" required defaultValue={i.suggestion?.categoryId ?? i.aiSuggestion?.categoryId ?? ""}>
-                    <option value="" disabled>Choose…</option>
-                    {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                  </select>
-                  {i.suggestion && <p className="hint">Suggested by your rule: {i.suggestion.ruleName}</p>}
-                  {i.aiSuggestion && (
-                    <p className="hint"><Sparkles size={14} aria-hidden /> {i.aiSuggestion.confidence >= 0.7 ? "Suggested by the category helper" : "The category helper's guess. Check it"}</p>
-                  )}
-                </div>
-                <div>
-                  <label htmlFor={`${at}-vendor-${i.id}`}>Vendor</label>
-                  <input id={`${at}-vendor-${i.id}`} name="vendorName" defaultValue={i.vendorName} maxLength={120} />
-                  {i.suggestion?.vendorPartyId && <input type="hidden" name="vendorPartyId" value={i.suggestion.vendorPartyId} />}
-                </div>
-              </div>
-              {!i.suggestion && i.phrase && (
-                <div className="remember">
-                  <label className="choice"><input type="checkbox" name="remember" /> Remember this for descriptions containing</label>
-                  <input name="phrase" defaultValue={i.phrase} maxLength={80} aria-label="Words to look for" />
-                  <label className="choice"><input type="checkbox" name="autoApply" /> Add these automatically, without asking</label>
-                </div>
-              )}
-              <button className="small primary" type="submit">Add expense</button>
-            </form>
-            {aside(i, OUT_REASONS)}
-          </div>
-        ) : null;
-      case "money_in":
-        return act ? (
-          <div className="item-actions">
-            <form action={recordPaymentFromLine.bind(null, businessId, i.id)}><button className="small primary" type="submit">Client payment by transfer</button></form>
-            {aside(i, IN_REASONS)}
-          </div>
-        ) : null;
-      case "uncategorized_expense":
-        return <Link className="button small" href={`${base}/expenses/${i.id}`}>Pick a category</Link>;
-    }
-  };
+  const answer = { businessId, act, categories };
+  const body = (i: InboxItem, at: "list" | "deck" = "list") => <InboxAnswer item={i} at={at} {...answer} />;
 
   const amountOf = (i: InboxItem) =>
     "amountMinor" in i ? i.amountMinor : i.kind === "deposit_off" ? i.differenceMinor : null;

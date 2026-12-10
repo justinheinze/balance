@@ -1,0 +1,99 @@
+import "server-only";
+import { businessShape, MENU_PROFILE_COLUMNS } from "@/core/menu";
+import { sendsInvoices } from "@/core/invoices";
+import { headingTerms, loadTerms } from "@/core/business-types";
+import { can } from "@/core/roles";
+import { ledger } from "@/lib/db";
+import type { requireMembership } from "@/lib/session";
+import { planFor, PROFILE_SOURCE_COLUMNS } from "@/lib/sources";
+import { isDemoBusiness } from "@/core/demo";
+import { settingsSections } from "./settings/sections";
+
+export interface NavItem { key: string; href: string; label: string }
+/** A run of menu entries. The first group of the desktop rail has no label: it is the daily loop. */
+export interface NavGroup { label?: string; items: NavItem[] }
+/** A phone tab, and the pages that count as being in it. */
+export interface NavTab extends NavItem { also: string[] }
+
+type Member = Awaited<ReturnType<typeof requireMembership>>;
+
+/**
+ * Every page this business's menu offers, worked out once from the person's
+ * role and the onboarding answers, in three shapes: the desktop rail
+ * (groups and utility), the phone's four tabs, and the phone's More screen.
+ */
+export async function loadMenu(m: Member, businessId: string) {
+  const base = `/b/${businessId}`;
+  const r = m.role;
+  // Deposits and Bank only show when the onboarding answers call for them.
+  const { features, shape, sample, terms, currency, invoices } = await ledger.tx(m.actor, async (db) => {
+    const p = (await db.query(`SELECT ${PROFILE_SOURCE_COLUMNS}, ${MENU_PROFILE_COLUMNS}, sends_invoices FROM business_profiles WHERE business_id = $1`, [businessId])).rows[0];
+    return {
+      ...planFor(p),
+      // Which pages fit this business, from its onboarding answers (src/core/menu.ts).
+      shape: businessShape(p),
+      sample: await isDemoBusiness(db, businessId),
+      terms: await loadTerms(db, businessId),
+      currency: (await db.query("SELECT currency FROM businesses WHERE id = $1", [businessId])).rows[0]?.currency as string,
+      // Invoices show when onboarding said the business bills clients, or once it has any.
+      invoices: sendsInvoices(p, Boolean((await db.query("SELECT 1 FROM invoices WHERE business_id = $1 LIMIT 1", [businessId])).rows[0])),
+    };
+  });
+  const reports = can(r, "viewReports");
+  const settings = settingsSections(base, r);
+  const item = (key: string, path: string, label: string): NavItem => ({ key, href: path ? `${base}/${path}` : base, label });
+  const today = r === "accountant" ? null : item("today", "", "Today");
+  const inbox = can(r, "reviewInbox") ? item("inbox", "inbox", "Inbox") : null;
+  const payments = reports ? item("payments", "payments", "Payments") : null;
+  const expenses = can(r, "recordExpense") || reports ? item("expenses", "expenses", "Expenses") : null;
+  const reportsItem = reports ? item("reports", "reports", "Reports") : null;
+  const sells = [
+    reports && invoices ? item("invoices", "invoices", "Invoices") : null,
+    reports && shape.items ? item("items", "items", "Items") : null,
+    can(r, "recordPayment") && shape.packages ? item("packages", "packages", "Packages") : null,
+    reports && shape.giftCards ? item("giftcards", "gift-cards", "Gift cards") : null,
+  ].filter((i): i is NavItem => i !== null);
+  const business = [
+    reports && shape.team ? item("practitioners", "practitioners", headingTerms(terms).People) : null,
+    reports && features.deposits ? item("deposits", "deposits", "Deposits") : null,
+    reports && features.bank ? item("bank", "bank", "Bank") : null,
+    reports && shape.homeOrRoad ? item("homemileage", "home-and-mileage", "Home and mileage") : null,
+  ].filter((i): i is NavItem => i !== null);
+  const utility = [
+    can(r, "importCsv") ? item("import", "import", "Import") : null,
+    can(r, "exportData") ? item("export", "export", "Export") : null,
+    settings.length ? item("settings", "settings", "Settings") : null,
+  ].filter((i): i is NavItem => i !== null);
+
+  // Quick actions: two buttons beside search on desktop, the plus on phones.
+  const actions: NavItem[] = [
+    ...(can(r, "recordPayment") ? [item("payment", "payments/new", "Payment")] : []),
+    ...(can(r, "recordExpense") ? [item("expense", "expenses/new", "Expense")] : []),
+  ];
+  // The desktop rail: the daily loop, then what onboarding turned on.
+  const groups: NavGroup[] = [
+    { items: [today, inbox, payments, expenses, reportsItem].filter((i): i is NavItem => i !== null) },
+    { label: "Tracking", items: [...sells, ...business] },
+  ].filter((g) => g.items.length > 0);
+
+  // Phones: four places that never move. Activity is payments, expenses and
+  // deposits in one list; a person who can only record expenses goes to those.
+  const activity: NavTab | null = reports
+    ? { ...item("activity", "activity", "Activity"), also: [`${base}/payments`, `${base}/expenses`, `${base}/deposits`, `${base}/bank`] }
+    : expenses ? { ...expenses, label: "Activity", key: "activity", also: [] } : null;
+  const tabs: NavTab[] = [
+    today && { ...today, also: [`${base}/inbox`] },
+    activity,
+    reportsItem && { ...reportsItem, also: [] },
+    { ...item("more", "more", "More"), also: [...sells, ...business, ...utility].map((i) => i.href) },
+  ].filter((t): t is NavTab => Boolean(t));
+
+  // The phone's More screen: the pages visited now and then, in short groups.
+  const more: NavGroup[] = [
+    { label: "What you sell", items: sells },
+    { label: "Your business", items: business },
+    { label: "Your books", items: [...(inbox ? [inbox] : []), ...utility] },
+  ].filter((g) => g.items.length > 0);
+
+  return { base, actions, groups, utility, tabs, more, sample, currency };
+}
