@@ -1,9 +1,9 @@
 import { businessShape, MENU_PROFILE_COLUMNS } from "@/core/menu";
-import { loadTerms } from "@/core/business-types";
+import { businessTypeInfo } from "@/core/business-types";
 import { notFound } from "next/navigation";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
-import { requireMembership } from "@/lib/session";
+import { keptScreen, requireMembership } from "@/lib/session";
 import { planFor, PROFILE_SOURCE_COLUMNS } from "@/lib/sources";
 import { LinkList, PageHeader } from "@/components/ui";
 import { canAsk } from "@/core/ask";
@@ -16,16 +16,20 @@ export default async function Reports({ params }: { params: Promise<{ businessId
   const { businessId } = await params;
   const m = await requireMembership(businessId);
   if (!can(m.role, "viewReports")) notFound();
-  const { features, salesTax, shape, terms, apps } = await ledger.tx(m.actor, async (db) => {
-    const p = (await db.query(`SELECT ${PROFILE_SOURCE_COLUMNS}, collects_sales_tax, ${MENU_PROFILE_COLUMNS} FROM business_profiles WHERE business_id = $1`, [businessId])).rows[0];
-    const hasApps = (await db.query("SELECT EXISTS (SELECT 1 FROM apps WHERE business_id = $1) AS yes", [businessId])).rows[0].yes as boolean;
-    return {
-      ...planFor(p), salesTax: p?.collects_sales_tax !== false, shape: businessShape(p), terms: await loadTerms(db, businessId),
-      apps: businessShape(p).apps || hasApps,
-    };
-  });
+  // What the business does decides which reports are listed. Kept until something in the business is saved (keptScreen).
+  const { p, hasApps, asking } = await keptScreen(m, ["reports"], async () => ({
+    ...(await ledger.tx(m.actor, async (db) => ({
+      p: (await db.query(`SELECT ${PROFILE_SOURCE_COLUMNS}, collects_sales_tax, ${MENU_PROFILE_COLUMNS} FROM business_profiles WHERE business_id = $1`, [businessId])).rows[0],
+      hasApps: (await db.query("SELECT EXISTS (SELECT 1 FROM apps WHERE business_id = $1) AS yes", [businessId])).rows[0].yes as boolean,
+    }))),
+    asking: await canAsk(aiDeps(), m.actor, m.role),
+  }));
+  const { features } = planFor(p);
+  const salesTax = p?.collects_sales_tax !== false;
+  const shape = businessShape(p);
+  const terms = businessTypeInfo(p?.business_type).terms;
+  const apps = shape.apps || hasApps;
   const base = `/b/${businessId}/reports`;
-  const asking = await canAsk(aiDeps(), m.actor, m.role);
 
   return (
     <>

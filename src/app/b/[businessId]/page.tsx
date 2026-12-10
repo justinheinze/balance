@@ -8,7 +8,7 @@ import { InboxAnswer } from "./inbox/InboxAnswer";
 import { NeedsDeck } from "./NeedsDeck";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
-import { requireMembership } from "@/lib/session";
+import { keptScreen, requireMembership } from "@/lib/session";
 import { planFor, PROFILE_SOURCE_COLUMNS } from "@/lib/sources";
 import { ChevronRight, Plus } from "lucide-react";
 import { Initials, Money, Stat } from "@/components/ui";
@@ -30,16 +30,18 @@ export default async function Today({ params, searchParams }: {
   if (m.role === "accountant") redirect(`/b/${businessId}/reports`);
   const reports = can(m.role, "viewReports");
   const review = can(m.role, "reviewInbox");
-  // Everything the screen needs is read in one visit to the database.
-  const data = await ledger.tx(m.actor, async (db) => {
+  // Everything the screen needs is read in one visit to the database, and the
+  // answer is kept until something in the business is saved or the day turns
+  // (keptScreen), so coming back to Today doesn't ask again.
+  const data = await keptScreen(m, ["today"], (today) => ledger.tx(m.actor, async (db) => {
     const p = reports || review
       ? (await db.query(`SELECT business_type, ${PROFILE_SOURCE_COLUMNS} FROM business_profiles WHERE business_id = $1`, [businessId])).rows[0]
       : undefined;
     const { features, steps } = planFor(p);
     const biz = (await db.query("SELECT time_zone, currency FROM businesses WHERE id = $1", [businessId])).rows[0];
-    const now = DateTime.now().setZone(biz?.time_zone ?? "UTC");
+    const timeZone: string = biz?.time_zone ?? "UTC";
     const inbox = review ? (await loadInbox(db, businessId, { bank: features.bank, deposits: features.deposits })).items : [];
-    const owedAll = reports ? await moneyOwed(db, businessId, now.toISODate()!) : null;
+    const owedAll = reports ? await moneyOwed(db, businessId, today) : null;
     const owed = owedAll && owedAll.count > 0 ? owedAll : null;
     // A business that sells apps opens on its month, not on today's till.
     if (reports && p?.business_type === "software") return { app: { v: await appToday(db, businessId), inbox: inbox.length, owed } };
@@ -58,21 +60,21 @@ export default async function Today({ params, searchParams }: {
         [businessId],
       )
     ).rows;
-    // The same weekday last week, up to this time of day, for one line of context.
-    const lastWeek = Number((
+    // The same weekday last week, for one line of context. Every payment of that
+    // day is kept with its time, so "by now" can be worked out when the screen is drawn.
+    const lastWeekRows = (
       await db.query(
-        `SELECT COALESCE(sum(gross_minor), 0) AS s FROM payments
-          WHERE business_id = $1 AND voided_at IS NULL
-            AND app.local_date($1, occurred_at) = app.local_date($1, now()) - 7 AND occurred_at <= now() - interval '7 days'`,
+        `SELECT occurred_at, gross_minor FROM payments
+          WHERE business_id = $1 AND voided_at IS NULL AND app.local_date($1, occurred_at) = app.local_date($1, now()) - 7`,
         [businessId],
       )
-    ).rows[0].s);
+    ).rows as { occurred_at: Date; gross_minor: string }[];
     // Owners and bookkeepers see how much is waiting in the inbox.
     const step = review ? steps.find((x) => x.purpose === "history") : undefined;
     // Until the first history file comes in, remind the owner they said they're bringing records over.
     const started = step && (await db.query("SELECT 1 FROM connections WHERE business_id = $1 AND adapter_key = 'history' LIMIT 1", [businessId])).rowCount;
     return {
-      rows, now, lastWeek, owed,
+      rows, timeZone, lastWeekRows, owed,
       bizCurrency: (biz?.currency as string | undefined) ?? "USD",
       waiting: inbox.length,
       first: firstToAnswer(inbox),
@@ -81,7 +83,7 @@ export default async function Today({ params, searchParams }: {
       categories: review ? (await listCategories(db, businessId)).filter((c) => c.type === "expense") : [],
       history: can(m.role, "importCsv") && step && !started ? step.label : null,
     };
-  });
+  }));
   if ("app" in data && data.app) {
     const app = data.app;
     const sourceName = (key: string) => {
@@ -89,7 +91,10 @@ export default async function Today({ params, searchParams }: {
     };
     return <AppToday businessId={businessId} v={app.v} waiting={app.inbox} sourceName={sourceName} justFilled={justFilled} owed={app.owed} />;
   }
-  const { rows, now, lastWeek, owed, waiting, first, items, categories, history, bizCurrency } = data as Exclude<typeof data, { app: unknown }>;
+  const { rows, timeZone, lastWeekRows, owed, waiting, first, items, categories, history, bizCurrency } = data as Exclude<typeof data, { app: unknown }>;
+  const now = DateTime.now().setZone(timeZone);
+  const weekAgo = Date.now() - 7 * 24 * 3600 * 1000;
+  const lastWeek = lastWeekRows.filter((r) => new Date(r.occurred_at).getTime() <= weekAgo).reduce((sum, r) => sum + Number(r.gross_minor), 0);
   const total = rows.reduce((s, r) => s + Number(r.gross_minor), 0);
   const currency: string = rows[0]?.currency ?? bizCurrency;
   const time = (r: (typeof rows)[number]) => DateTime.fromJSDate(new Date(r.occurred_at)).setZone(now.zone).toFormat("h:mm a");

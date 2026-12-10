@@ -7,7 +7,7 @@ import { listPayments } from "@/core/payments";
 import { listDeposits } from "@/core/reconcile";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
-import { requireMembership } from "@/lib/session";
+import { businessBasics, keptScreen, requireMembership } from "@/lib/session";
 import { planFor, PROFILE_SOURCE_COLUMNS } from "@/lib/sources";
 import { DayList, groupRows, MonthNav } from "@/components/ui";
 
@@ -30,9 +30,10 @@ export default async function Activity({ params, searchParams }: {
   const m = await requireMembership(businessId);
   if (!can(m.role, "viewReports")) notFound();
   const q = await searchParams;
-  const { payments, expenses, deposits, currency, month } = await ledger.tx(m.actor, async (db) => {
-    const b = (await db.query("SELECT currency, time_zone FROM businesses WHERE id = $1", [businessId])).rows[0];
-    const month = q.month && /^\d{4}-(0[1-9]|1[0-2])$/.test(q.month) ? q.month : DateTime.now().setZone(b.time_zone).toFormat("yyyy-MM");
+  const { currency, timeZone } = await businessBasics(m);
+  const month = q.month && /^\d{4}-(0[1-9]|1[0-2])$/.test(q.month) ? q.month : DateTime.now().setZone(timeZone).toFormat("yyyy-MM");
+  // Kept until something in the business is saved (keptScreen): flipping between tabs doesn't ask the database again.
+  const { payments, expenses, deposits } = await keptScreen(m, ["activity", month], () => ledger.tx(m.actor, async (db) => {
     const p = (await db.query(`SELECT ${PROFILE_SOURCE_COLUMNS} FROM business_profiles WHERE business_id = $1`, [businessId])).rows[0];
     const { features } = planFor(p);
     const expenses = (await db.query(
@@ -49,10 +50,8 @@ export default async function Activity({ params, searchParams }: {
       payments: await listPayments(db, businessId, month),
       expenses,
       deposits: features.deposits ? (await listDeposits(db, businessId)).filter((d) => d.arrivalOn.startsWith(month)) : null,
-      currency: b.currency as string,
-      month,
     };
-  });
+  }));
   const money = (v: number) => formatMoney(v, currency);
   const show: Show = q.show === "in" || q.show === "out" || (q.show === "deposits" && deposits) ? q.show : "all";
 

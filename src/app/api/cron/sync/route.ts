@@ -8,6 +8,7 @@
 // can only make the day's sync happen earlier. Each step only does work
 // that's due (connections not synced in 12 hours, unbuilt packages, Inboxes
 // with something new), so an extra run changes nothing.
+import { businessChanged } from "@/lib/kept";
 import { NextResponse, type NextRequest } from "next/server";
 import { syncConnection } from "@/core/connections";
 import { pool } from "@/lib/db";
@@ -50,6 +51,7 @@ async function runSync() {
       await pool.query("SELECT app.record_sync_failure($1, $2, false)", [
         c.connection_id, "The scheduled sync couldn't run as the person who connected this. Reconnect it.",
       ]);
+      businessChanged(c.business_id);
     }
   }
   // Year-end packages whose background build never started or stalled.

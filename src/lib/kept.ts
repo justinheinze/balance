@@ -12,6 +12,8 @@ import { revalidateTag, unstable_cache } from "next/cache";
 // businessChanged themselves. The hour's limit is a backstop only.
 
 const BACKSTOP_SECONDS = 3600;
+// Each version of the app keeps its own answers, so a new version never reads an older one's.
+const BUILD = process.env.NEXT_PUBLIC_BUILD_ID ?? "dev";
 export const businessTag = (businessId: string) => `business:${businessId}`;
 export const userTag = (userId: string) => `user:${userId}`;
 
@@ -35,15 +37,33 @@ function forget(tag: string) {
   }
 }
 
+// Kept answers are stored as text. Dates would come back as plain strings, so
+// they are marked on the way in and turned back into dates on the way out.
+// Anything else that text can't hold is refused, loudly, rather than kept wrong.
+function pack(value: unknown): string {
+  return JSON.stringify(value, function (this: Record<string, unknown>, k, v) {
+    const raw = this[k];
+    if (raw instanceof Date) return { $date: raw.toISOString() };
+    if (raw instanceof Map || raw instanceof Set || typeof raw === "function" || typeof raw === "bigint") throw new Error(`Can't keep a ${raw.constructor?.name ?? typeof raw} (at "${k}")`);
+    return v;
+  });
+}
+function unpack<T>(text: string): T {
+  return JSON.parse(text, (_k, v) => (v && typeof v === "object" && typeof v.$date === "string" && Object.keys(v).length === 1 ? new Date(v.$date) : v)) as T;
+}
+
 /**
  * Keeps fn's answer for one business until that business changes. `key` names
- * the question and everything the answer depends on besides the business.
+ * the question and everything the answer depends on besides the business:
+ * who is asking when people may see different things, and the day when the
+ * answer follows the calendar.
  */
-export function keptForBusiness<T>(businessId: string, key: string[], fn: () => Promise<T>, extraTags: string[] = []): Promise<T> {
-  return unstable_cache(fn, ["kept", businessId, ...key], { tags: [businessTag(businessId), ...extraTags], revalidate: BACKSTOP_SECONDS })();
+export async function keptForBusiness<T>(businessId: string, key: string[], fn: () => Promise<T>, extraTags: string[] = []): Promise<T> {
+  const text = await unstable_cache(async () => pack((await fn()) ?? null), ["kept", BUILD, businessId, ...key], { tags: [businessTag(businessId), ...extraTags], revalidate: BACKSTOP_SECONDS })();
+  return unpack<T>(text);
 }
 
 /** Keeps fn's answer about one person for a few minutes, or until userChanged. */
 export function keptForUser<T>(userId: string, key: string[], fn: () => Promise<T>): Promise<T> {
-  return unstable_cache(fn, ["kept-user", userId, ...key], { tags: [userTag(userId)], revalidate: 300 })();
+  return unstable_cache(fn, ["kept-user", BUILD, userId, ...key], { tags: [userTag(userId)], revalidate: 300 })();
 }

@@ -227,6 +227,8 @@ export interface KeepDeps {
   query(sql: string, params: unknown[]): Promise<{ rows: Record<string, unknown>[] }>;
   put(pathname: string, bytes: Uint8Array, contentType: string): Promise<void>;
   remove(pathname: string): Promise<void>;
+  /** Told the business each time something new was kept for it. */
+  changed?(businessId: string): void;
 }
 
 /**
@@ -261,7 +263,7 @@ export async function keepEmail(deps: KeepDeps, email: ArrivedEmail<Downloadable
         "SELECT app.save_emailed_receipt($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) AS id",
         [key, pathname, item.contentType, item.bytes.byteLength, sha, email.from, email.subject || "(no subject)", item.fileName, g.totalMinor, g.on, g.vendor],
       )).rows[0]?.id;
-      if (id) kept++;
+      if (id) { kept++; deps.changed?.(String(biz.id)); }
       else await deps.remove(pathname).catch(() => {}); // the same file had already arrived
     }
   }

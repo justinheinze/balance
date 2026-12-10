@@ -1,6 +1,7 @@
 // Change notifications from connected sources. The adapter verifies the
 // signature; a verified notification only triggers a sync of that
 // connection, run as the member who connected it. The body is never used as data.
+import { businessChanged } from "@/lib/kept";
 import { NextResponse, after, type NextRequest } from "next/server";
 import { getAdapter, listAdapters } from "@/adapters/registry";
 import { syncConnection } from "@/core/connections";
@@ -35,6 +36,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ada
         await syncConnection(feedDeps(c.business_id), { userId: c.connected_by, businessId: c.business_id }, c.connection_id);
       } catch {
         await pool.query("SELECT app.record_sync_failure($1, $2, false)", [c.connection_id, "Sync after a notification failed. It will retry."]);
+        businessChanged(c.business_id);
       }
     });
   }

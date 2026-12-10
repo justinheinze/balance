@@ -2,7 +2,8 @@ import "server-only";
 import { cache } from "react";
 import { redirect, notFound } from "next/navigation";
 import { auth } from "./auth";
-import { pool } from "./db";
+import { DateTime } from "luxon";
+import { ledger, pool } from "./db";
 import { beginAs, type Actor } from "@/core/ledger";
 import { keptForBusiness, keptForUser, userTag } from "./kept";
 
@@ -65,4 +66,25 @@ export const requireMembership = cache(async (businessId: string): Promise<Membe
 /** Where a member lands in a business: accountants on Reports, everyone else on Today. */
 export function homeFor(m: Membership): string {
   return m.role === "accountant" ? `/b/${m.businessId}/reports` : `/b/${m.businessId}`;
+}
+
+/** A business's currency and time zone, kept until the business changes. */
+export function businessBasics(m: { actor: Actor }): Promise<{ currency: string; timeZone: string }> {
+  const { businessId } = m.actor;
+  return keptForBusiness(businessId, ["basics"], () => ledger.tx(m.actor, async (db) => {
+    const b = (await db.query("SELECT currency, time_zone FROM businesses WHERE id = $1", [businessId])).rows[0];
+    return { currency: (b?.currency as string | undefined) ?? "USD", timeZone: (b?.time_zone as string | undefined) ?? "UTC" };
+  }));
+}
+
+/**
+ * Keeps what a screen read from the books until anything in the business
+ * changes (src/lib/kept.ts). Kept per person, because staff see only their own
+ * entries, and per day in the business's time zone, because "today",
+ * "overdue" and "this month" move with the calendar even when nothing is saved.
+ */
+export async function keptScreen<T>(m: { actor: Actor }, key: string[], fn: (today: string) => Promise<T>): Promise<T> {
+  const { timeZone } = await businessBasics(m);
+  const today = DateTime.now().setZone(timeZone).toISODate()!;
+  return keptForBusiness(m.actor.businessId, ["screen", m.actor.userId, today, ...key], () => fn(today));
 }
