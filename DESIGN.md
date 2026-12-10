@@ -19,7 +19,7 @@ only, nothing of theirs is copied), in balance's own blue:
 - **Light and dark are one design.** Light: a cool near-white ground, white
   cards, a sky-blue glow. Dark: a near-black ground, night cards, a deep blue
   glow. The person picks Light, Dark or Auto (follow the device) in Settings,
-  Appearance, in the rail's "More", or at the foot of the phone's "Go to" sheet.
+  Appearance, in the rail's "More", or on the phone's More tab.
 - **Rounded cards on the ground.** 20 px corners, a barely-there edge, no
   heavy borders. Chrome that sits straight on the glow (the business pill,
   search, the current rail item) is translucent white (`--quiet`).
@@ -181,7 +181,7 @@ straight from its app and apply everywhere they fit:
 | `--surface` | `#ffffff` | `#141b23` | Cards, lists, inputs |
 | `--surface-sunk` | `#e8eef4` | `#1d2631` | Fields inside cards, hover, the total bar |
 | `--quiet`, `--quiet-hover` | white at 62% / 90% | white at 8% / 13% | Chrome on the glow: business pill, search, current rail item |
-| `--glass` | white at 84% | slate at 72% | The phone's floating "Go to" bar (blurred) |
+| `--glass` | white at 84% | slate at 72% | The phone's floating tab bar (blurred) |
 | `--ink` | `#121c26` | `#eef2f6` | Text and headings |
 | `--ink-muted` | `#556270` | `#9aa8b6` | Secondary text, hints |
 | `--ink-faint` | `#667382` | `#8391a0` | Placeholders only |
@@ -234,9 +234,9 @@ are 40 px (36 for `small`).
 **Shape.** Buttons are pills (`--pill`). Panels and notices have 20 px corners
 (`--radius`), inputs and menu rows 12 px (`--radius-sm`). Badges are small pills.
 Cards carry a whisper of shadow in light (`--shadow`); only things that float
-(the phone's bottom bar, the rail's "More" card, search) use `--shadow-raised`.
+(the phone's tab bar and plus, the rail's "More" card, search) use `--shadow-raised`.
 
-**Motion.** 150 to 200 ms, `--ease`, only for state: hover, focus, the "Go to"
+**Motion.** 150 to 200 ms, `--ease`, only for state: hover, focus, the search
 sheet opening. Reduced motion turns it off.
 
 ## Layout
@@ -253,16 +253,26 @@ sheet opening. Reduced motion turns it off.
   beside the rail: the business and role, other businesses, Import, Export,
   Light / Dark / Auto, Sign out. Above the page, a top bar: the business as a
   pill with a dot in the glow's color, then on the right Search (also Ctrl or
-  Cmd+K; it opens the same "Go to" sheet as the phone, as a panel) and the
-  "+ Payment" action pill with a soft "+ Expense". Phone and tablet:
-  the "One bar" shell. The business pill sits quietly at the top and scrolls
-  away (no role, no sample banner). At the bottom, one floating bar: a "Go to"
-  pill and a round plus. "Go to" opens a bottom sheet (`dialog.go-sheet`) with a
-  field that narrows the list as you type, the Payment and Expense pills, then
-  every page this business uses as one column of 52 px rows in the rail's order,
-  and a quiet foot (switch business, Sign out, the sample-business line). Plus
-  opens the same sheet with only the two pills. There is no tab bar and no
-  two-column menu: a new page is one more row, whatever the business type.
+  Cmd+K; it opens the search sheet as a panel) and the
+  "+ Payment" action pill with a soft "+ Expense". Phone and tablet (under
+  960 px): the business pill sits quietly at the top and scrolls away. At the
+  bottom, `nav.tabbar`: four tabs that never move (Today, Activity, Reports,
+  More) on a floating glass pill, and a round blue plus (`.tab-add`) beside
+  it. The tabs come from `loadMenu()` in `nav.ts`; each tab also lights up for
+  the pages under it (Activity for Payments, Expenses, Deposits and Bank; More
+  for everything on the More screen). A tapped tab lights up at once and a
+  thin `.going-bar` runs along the top until the screen arrives. Plus goes
+  straight to New payment when that's the only thing the role can record;
+  otherwise it opens a small bottom sheet (`dialog.go-sheet`) with the
+  Payment and Expense pills. New payment and New expense hide the tabs and
+  show Cancel at the top, like a sheet. Activity (`/activity`) is payments
+  and expenses by day in one list, with Money in, Money out and Deposits
+  filters. More (`/more`) is everything visited now and then as grouped rows
+  (What you sell, Your business, Your books, You), with switch business,
+  Appearance and Sign out at the foot. A search button (`[data-open-find]`)
+  at the top of Activity and More opens the search sheet: a field that
+  narrows every page the business uses as you type, and finds payments and
+  expenses. A new page goes in `nav.ts`, never as a fifth tab.
   Settings is one entry: `/settings` is a hub (`LinkList`) built from
   `settings/sections.ts`, and every settings screen gets a "Settings" back link
   from `settings/layout.tsx`. Add a settings screen there, not to the rail.
@@ -314,10 +324,11 @@ sheet opening. Reduced motion turns it off.
 | Number with a unit | `div.suffix-field` (add `prefix` when the unit comes first) around a `short` input and a `span` with `%` or `$`. |
 | Lists, on phones | Under 960 px a list is a `DayList` (`src/components/ui.tsx`), never a table: a day heading with the day's total on the right, then 60 px rows of two lines (who or what, then one muted detail) with the amount on the right. The whole row is the link. Only a problem gets a badge ("No receipt", "Not at the bank yet"); a row with nothing wrong says nothing. Long lists show the newest 40 and a "Show older" pill. The page renders both forms: the table's card carries `wide-shell-only`. Also under 960 px, a page header's description is hidden and its actions sit on one line that scrolls sideways; the main "Record" pill is left to the plus button. |
 | Inbox, on phones | Under 960 px the inbox is `InboxDeck`: one item at a time, in the order of `ANSWER_ORDER` (`src/core/needs-you.ts`). A thin top line says how many are left and offers "Skip for now"; then the item as a question (`questionFor`), one muted line of detail, and that item's own form with every control full width and stacked. One solid pill, on the question; the header's "Confirm all" turns soft. "Recently set aside" folds into a `details` line. Skips are kept for the browser session. Desktop keeps the grouped list (`wide-shell-only`). A form rendered in both places takes an id prefix so labels stay unique. |
-| New payment, on phones | Under 960 px the form opens short (`.pay-short`): up to two "Same as before" rows (`recentToRepeat` in `src/core/payments.ts`: the last payment from each regular, shown only to roles that can see payments), then the amount as one large borderless field and one ruled row per answer (Client, For, With, Tip, Paid by, When), value right-aligned. Tapping a repeat fills the form and saves nothing. "More options", or anything the short form can't hold (a split, sales tax, a gift card or package, a discount), shows the whole form, which is the same state. Desktop always shows the whole form. |
+| New payment, on phones | Under 960 px New payment reads as a sheet: the tabs hide and Cancel sits at the top. The form opens short (`.pay-short`): the amount first, large, with its currency sign, then the answers as one rounded card of ruled rows (Client, For, With, Tip, Paid by, When), value right-aligned, and Save held at the bottom. Under the form, up to two "Same as before" rows (`recentToRepeat` in `src/core/payments.ts`: the last payment from each regular, shown only to roles that can see payments); tapping one fills the form and saves nothing. The saved message shows above the amount. "More options", or anything the short form can't hold (a split, sales tax, a gift card or package, a discount), shows the whole form, which is the same state. Desktop always shows the whole form. |
 | Profit and loss, on phones | Under 960 px, on its own, the report leads with a sentence (`pnlSentence` in `src/core/reports/summary.ts`) and one muted line against the period before it; a period still running says where the earlier one ended instead of measuring against it. Then "Came in" and "Went out" as `report-lines`: the four largest lines, the rest folded under "Everything else". Only the period stepper shows above the sentence; the period kinds and Compare open from "Period and compare" (a checkbox and label, no script). Any comparison shows the tables as on desktop. Desktop is unchanged. |
-| Find, on phones | The "Go to" field also finds entries: two letters or an amount looks up payments and expenses by client, vendor, note or exact amount (`findInBooks` in `src/core/find.ts`, through the `findEntries` server action, a quarter second after typing stops). Matches show under the pages as "In your books", in the two-line row of the lists, newest first, six of each, with a badge only for a problem ("No receipt", "Refunded"). A role sees only what its lists show. |
-| Today, on phones | When the inbox has anything, Today leads with `section.needs-you`: the count said in words ("Eleven things need you.", `needsLine` in `src/core/needs-you.ts`), then the first item as a question in one bordered card with two equal pills. A match is confirmed right there and Today reloads with the next item; anything that needs a choice gets one "Answer it" pill to the inbox. A muted "Then N more in the inbox" row follows. The day's number comes after it. With an empty inbox the number leads as on desktop. Desktop keeps the Inbox row instead (`.wide-shell-only`). |
+| Find, on phones | The search sheet's field also finds entries: two letters or an amount looks up payments and expenses by client, vendor, note or exact amount (`findInBooks` in `src/core/find.ts`, through the `findEntries` server action, a quarter second after typing stops). Matches show under the pages as "In your books", in the two-line row of the lists, newest first, six of each, with a badge only for a problem ("No receipt", "Refunded"). A role sees only what its lists show. |
+| Today, on phones | When the inbox has anything, Today leads with the count said in words ("Eleven things need you.", `needsLine` in `src/core/needs-you.ts`), then `NeedsDeck`: every inbox item as a card side by side, scroll-snapped. Each card is "Needs you", "N of M", the item as a question, one muted line, and its own answer (`InboxAnswer`, shared with the Inbox) with two equal pills. A swipe only moves between cards; a card leaves only when one of its buttons is used, and Today comes back to the same place (kept in sessionStorage), which now holds the next item. The row of cards is as tall as the card in view. Dots under it show where you are, then a muted "See them all as a list" row to the Inbox. The day's number comes after. With an empty inbox the number leads as on desktop. Desktop keeps the Inbox row instead (`.wide-shell-only`). |
+| Settings, on phones | Settings screens are rows, not forms: each setting is one row with its name and current value, and tapping it opens a small bottom sheet (`SettingSheet`, swipe down to close) with just that question and Save; yes/no settings are a switch on the row (`SettingToggle`). Saving puts the page back where it was. On computers the same rows open a small window, with the Settings menu on the left. |
 | Today | The label, the big number, then one muted line: the count and what the same weekday last week had by this time. No action buttons on the page (Payment and Expense already sit behind the phone's plus button and in the sidebar); the empty state carries the one "Record a payment". What's waiting (inbox, history) goes in `nav.today-next`: quiet rows with a title, a hint, an optional `badge warn` count and a chevron, never tinted notices. |
 | Sample business line | One short muted line at the top of every screen ("Sample business with made-up data") with Start over on the right, a hairline under it. |
 | Lists on phones | Fold secondary columns (time, what) into the `hint block` under the name, so a row is name and amount on top, details under. |
