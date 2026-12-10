@@ -44,6 +44,8 @@ export function AppNav({ base, business, role, actions, groups, utility, tabs, s
   const more = useRef<HTMLDetailsElement>(null);
   const [mode, setMode] = useState<"go" | "add">("go");
   const [query, setQuery] = useState("");
+  // Recording something new: the phone hides its tabs and offers Cancel instead, like a sheet.
+  const composing = /\/(payments|expenses)\/new$/.test(path);
   const isCurrent = (href: string) => (href === base ? path === base : path === href || path.startsWith(href + "/"));
   // Close the sheet after navigating.
   useEffect(() => { sheet.current?.close(); more.current?.removeAttribute("open"); }, [path]);
@@ -133,7 +135,10 @@ export function AppNav({ base, business, role, actions, groups, utility, tabs, s
 
   return (
     <>
-      <header className="topbar">
+      <header className={composing ? "topbar composing" : "topbar"}>
+        {composing && (
+          <button type="button" className="compose-cancel" onClick={() => (window.history.length > 1 ? router.back() : router.push(base))}>Cancel</button>
+        )}
         {others.length
           ? <Link href="/" className="biz" aria-label={`${business}. Switch business`}><i className="biz-dot" aria-hidden />{business}<ChevronDown size={14} aria-hidden /></Link>
           : <span className="biz"><i className="biz-dot" aria-hidden />{business}</span>}
@@ -177,7 +182,7 @@ export function AppNav({ base, business, role, actions, groups, utility, tabs, s
       </nav>
 
       {/* Phone and tablet: four places that never move, and a plus for what can be recorded. */}
-      <nav className="tabbar" aria-label="Main">
+      <nav className="tabbar" aria-label="Main" hidden={composing}>
         <div className="tabs">
           {tabs.map((t) => {
             const Icon = TAB_ICONS[t.key];

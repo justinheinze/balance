@@ -162,6 +162,7 @@ export function PaymentForm({ businessId, userId, options, nowLocal, repeats = [
         setNewClientName("");
         setNaming(false);
         setFull(false);
+        if (window.matchMedia("(max-width: 959px)").matches) window.scrollTo({ top: 0, behavior: "smooth" });
       } else {
         setMessage({ ok: false, text: res.error });
       }
@@ -171,6 +172,8 @@ export function PaymentForm({ businessId, userId, options, nowLocal, repeats = [
   const incomeCategories = options.categories.filter((c) => c.type === "income" || c.type === "liability");
 
   const main = lines[0]!;
+  // The currency's sign alone, set small before the big amount ("$", "€", "CA$").
+  const symbol = formatMoney(0, currency).replace(/[\d.,\s\u00a0]/g, "");
   const tip = lines[1]?.kind === "tip" ? lines[1] : null;
   const firstTender = tenderRows[0]!;
   const short =
@@ -213,26 +216,16 @@ export function PaymentForm({ businessId, userId, options, nowLocal, repeats = [
 
   return (
     <form onSubmit={submit} className={short ? "pay-form can-short" : "pay-form"}>
-      {repeats.length > 0 && (
-        <section className="pay-repeat phone-shell-only" aria-label="Same as before">
-          <h2 className="day-head"><span>Same as before</span></h2>
-          {repeats.map((r) => (
-            <button type="button" className="day-row" key={r.id} onClick={() => fill(r)}>
-              <span className="day-main">
-                <span className="day-title">{r.client}</span>
-                <span className="day-sub"><span className="day-sub-text">{repeatLine(r, (k) => (k === "room_rent" ? options.terms.rentLabel : KIND_LABELS[k] ?? k), (t) => TENDER_LABELS[t] ?? t)}</span></span>
-              </span>
-              <span className="day-right">{formatMoney(r.grossMinor, currency)}</span>
-            </button>
-          ))}
-          <h2 className="day-head"><span>Or a new one</span></h2>
-        </section>
-      )}
-
+      {/* Phones: the result sits above the amount, where the next payment starts. */}
+      {message && <p className={message.ok ? "notice ok phone-shell-only" : "error phone-shell-only"} role="status">{message.text}</p>}
       <section className="pay-short">
         <label htmlFor="s-amt" className="pay-amount-label">Amount</label>
-        <input id="s-amt" className="pay-amount" inputMode="decimal" placeholder="0.00" autoComplete="off" value={main.amount}
-          onChange={(e) => { setLine(0, { amount: e.target.value }); if (message?.ok) setMessage(null); }} aria-invalid={lineMinor[0] === null} />
+        <div className="pay-amount-wrap">
+          <span className="pay-cur" aria-hidden>{symbol}</span>
+          <input id="s-amt" className="pay-amount" inputMode="decimal" placeholder="0" autoComplete="off" value={main.amount}
+            style={{ width: `${Math.max(1, (main.amount || "0").length) + 0.5}ch`, fontSize: main.amount.length > 8 ? "2.5rem" : main.amount.length > 6 ? "3.25rem" : undefined }}
+            onChange={(e) => { setLine(0, { amount: e.target.value }); if (message?.ok) setMessage(null); }} aria-invalid={lineMinor[0] === null} />
+        </div>
         <div className="pay-rows">
           <div className="pay-row">
             <label htmlFor="s-client">Client</label>
@@ -285,6 +278,23 @@ export function PaymentForm({ businessId, userId, options, nowLocal, repeats = [
         {tip !== null && total !== null && <p className="day-total"><span>Total</span><span>{formatMoney(total, currency)}</span></p>}
         <p className="pay-more"><button type="button" className="link" onClick={() => setFull(true)}>More options</button></p>
       </section>
+      {repeats.length > 0 && (
+        <section className="pay-repeat group phone-shell-only" aria-label="Same as before">
+          <h2 className="group-label">Same as before</h2>
+          <div className="group-list">
+          {repeats.map((r) => (
+            <button type="button" className="day-row" key={r.id} onClick={() => fill(r)}>
+              <span className="day-main">
+                <span className="day-title">{r.client}</span>
+                <span className="day-sub"><span className="day-sub-text">{repeatLine(r, (k) => (k === "room_rent" ? options.terms.rentLabel : KIND_LABELS[k] ?? k), (t) => TENDER_LABELS[t] ?? t)}</span></span>
+              </span>
+              <span className="day-right">{formatMoney(r.grossMinor, currency)}</span>
+            </button>
+          ))}
+          </div>
+        </section>
+      )}
+
 
       <div className="pay-full">
       <section className="card">
@@ -433,7 +443,7 @@ export function PaymentForm({ businessId, userId, options, nowLocal, repeats = [
       </section>
       </div>
 
-      {message && <p className={message.ok ? "notice ok" : "error"} role="status">{message.text}</p>}
+      {message && <p className={message.ok ? "notice ok wide-shell-only" : "error wide-shell-only"} role="status">{message.text}</p>}
       <div className="submit-bar">
         <button className="primary" type="submit" disabled={pending}>{pending ? "Saving…" : "Save payment"}</button>
       </div>
