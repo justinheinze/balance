@@ -1,4 +1,4 @@
-// Finding an entry from the phone's "Go to" bar: by a client's or vendor's
+// Finding an entry from the search sheet: by a client's or vendor's
 // name, a few words of an expense's note, or an amount.
 //
 // findInBooks must run inside a transaction with the user's RLS context set.

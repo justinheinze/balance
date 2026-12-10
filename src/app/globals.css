@@ -607,7 +607,7 @@ button.nav-link:hover { background: var(--surface-sunk); color: var(--ink); }
   .top-search { justify-content: flex-start; width: 240px; min-height: 38px; padding: 0 14px; background: var(--quiet); color: var(--ink-faint);
     font-size: var(--text-sm); font-weight: var(--w-body); }
   .top-search:hover { background: var(--quiet-hover); color: var(--ink-muted); }
-  /* The same "Go to" sheet as the phone, shown as a panel near the top. */
+  /* The search sheet, shown as a panel near the top. */
   .go-sheet { inset: 12vh 0 auto 0; border-radius: 24px; max-height: 70vh; box-shadow: var(--shadow-raised); }
   .go-sheet.full { height: min(70vh, 640px); }
   .go-sheet .go-grab { visibility: hidden; min-height: var(--space-5); }

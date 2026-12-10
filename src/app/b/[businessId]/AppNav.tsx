@@ -31,7 +31,7 @@ export function AppNav({ base, business, role, actions, groups, utility, tabs, s
   /** Phones: the tab bar's four places. */
   tabs: NavTab[];
   signOut: () => Promise<void>;
-  /** Looks up payments and expenses by name or amount, for the phone's "Go to" field. */
+  /** Looks up payments and expenses by name or amount, for the search sheet's field. */
   find?: (typed: string) => Promise<FoundEntry[]>;
   /** The member's other businesses, for the switcher. */
   others?: { href: string; name: string }[];
@@ -219,7 +219,7 @@ export function AppNav({ base, business, role, actions, groups, utility, tabs, s
           ? <Link href={only.href} className="tab-add" aria-label={`New ${only.label.toLowerCase()}`}><Plus size={28} aria-hidden /></Link>
           : actions.length > 1 && <button type="button" className="tab-add" onClick={() => open("add")} aria-haspopup="dialog" aria-label="Record something new"><Plus size={28} aria-hidden /></button>}
       </nav>
-      <dialog ref={sheet} className={mode === "go" ? "go-sheet full" : "go-sheet"} aria-label={mode === "add" ? "Record something new" : "Go to"}
+      <dialog ref={sheet} className={mode === "go" ? "go-sheet full" : "go-sheet"} aria-label={mode === "add" ? "Record something new" : "Search"}
         onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }} onClose={() => setQuery("")}
         onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd} onTouchCancel={onTouchEnd}>
         <div className="go-sheet-body" ref={sheetBody} tabIndex={-1}>
@@ -227,8 +227,8 @@ export function AppNav({ base, business, role, actions, groups, utility, tabs, s
           {mode === "go" && (
             <label className="go-field">
               <Search size={20} aria-hidden />
-              <span className="visually-hidden">Go to</span>
-              <input ref={goInput} type="search" placeholder={find ? "Go to, or find a name or amount" : "Go to"} value={query} onChange={(e) => setQuery(e.target.value)} autoComplete="off" autoCorrect="off" enterKeyHint="go"
+              <span className="visually-hidden">Find a page, name or amount</span>
+              <input ref={goInput} type="search" placeholder={find ? "Find a page, name or amount" : "Find a page"} value={query} onChange={(e) => setQuery(e.target.value)} autoComplete="off" autoCorrect="off" enterKeyHint="go"
                 onKeyDown={(e) => { if (e.key === "Enter" && firstHref) { e.preventDefault(); router.push(firstHref); } }} />
             </label>
           )}

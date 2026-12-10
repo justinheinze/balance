@@ -78,7 +78,7 @@ export function SettingSheet({ label, hint, empty = "Not set", multi = false, ch
     if (!multi && t.type === "radio") { close(); }
   };
 
-  // Swipe down to close, as the Go to sheet does. A drag starts only at the top of the list.
+  // Swipe down to close, as the search sheet does. A drag starts only at the top of the list.
   const drag = useRef<{ y: number; dy: number } | null>(null);
   const onTouchStart = (e: React.TouchEvent) => {
     const y = e.touches[0]?.clientY;

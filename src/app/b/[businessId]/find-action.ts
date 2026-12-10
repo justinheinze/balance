@@ -7,7 +7,7 @@ import { requireMembership } from "@/lib/session";
 
 export interface FoundEntry { key: string; href: string; title: string; sub: string; amount: string; flag?: string }
 
-/** Payments and expenses matching what was typed in the "Go to" bar, for roles that can see those lists. */
+/** Payments and expenses matching what was typed in the search sheet, for roles that can see those lists. */
 export async function findEntries(businessId: string, typed: string): Promise<FoundEntry[]> {
   const m = await requireMembership(businessId);
   const see = { payments: can(m.role, "viewReports"), expenses: can(m.role, "viewReports") || can(m.role, "recordExpense") };
