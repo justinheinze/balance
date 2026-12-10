@@ -952,22 +952,33 @@ main.consent fieldset { margin-bottom: var(--space-3); }
   .pay-form.can-short .pay-short { display: block; }
   .pay-form.can-short .pay-full { display: none; }
 }
-.pay-repeat { margin: 0 0 var(--space-2); }
-.pay-repeat .day-head:first-child { padding-top: var(--space-2); }
 button.day-row { width: 100%; background: none; border-radius: 0; padding: var(--space-2) 0; text-align: left; font-weight: var(--w-body);
   color: var(--ink); justify-content: flex-start; min-height: 60px; touch-action: manipulation; }
 button.day-row:hover { background: none; color: var(--ink); }
 button.day-row:active { transform: none; background: var(--surface-sunk); }
 .pay-amount-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-input.pay-amount { display: block; width: 100%; border: 0; background: none; box-shadow: none; text-align: center; padding: var(--space-4) 0 var(--space-5);
-  font-size: 3rem; line-height: 1.1; font-weight: var(--w-body); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--ink); border-radius: var(--radius); }
-input.pay-amount::placeholder { color: var(--ink-faint, var(--ink-muted)); opacity: 0.45; }
-.pay-rows { border-top: 1px solid var(--line); }
-.pay-row { display: flex; align-items: center; gap: var(--space-3); min-height: 56px; border-bottom: 1px solid var(--line); }
-.pay-row label { flex: none; width: 5.5em; margin: 0; color: var(--ink-muted); font-size: var(--text-sm); }
+/* The amount, large and centred, with the currency sign small and raised before it. */
+.pay-amount-wrap { display: flex; justify-content: center; align-items: flex-start; gap: 2px; padding: var(--space-5) 0 var(--space-6); cursor: text; }
+.pay-cur { font-family: var(--font-display); font-size: 1.75rem; font-weight: var(--w-display); line-height: 1; margin-top: 0.45rem; color: var(--ink-muted); }
+input.pay-amount { display: block; min-width: 1.5ch; max-width: 100%; border: 0; background: none; box-shadow: none; text-align: left; padding: 0; min-height: 0;
+  font-family: var(--font-display); font-size: 4rem; line-height: 1; font-weight: var(--w-display); letter-spacing: -0.04em; font-variant-numeric: tabular-nums;
+  color: var(--ink); border-radius: 0; caret-color: var(--accent); }
+input.pay-amount:focus { box-shadow: none; outline: none; }
+.pay-amount-wrap:focus-within .pay-cur { color: var(--accent); }
+input.pay-amount::placeholder { color: var(--ink-soft); opacity: 1; }
+/* The answers as one rounded card of rows, the same as Settings and More. */
+.pay-rows { background: var(--surface); border-radius: var(--radius); box-shadow: 0 0 0 1px var(--card-line), var(--shadow); padding: 0 var(--space-4); }
+.pay-row { display: flex; align-items: center; gap: var(--space-3); min-height: 54px; border-bottom: 1px solid var(--line); }
+.pay-row:last-child { border-bottom: 0; }
+.pay-row label { flex: none; width: 5.5em; margin: 0; color: var(--ink); font-size: 1rem; font-weight: var(--w-body); }
 .pay-row select, .pay-row input { flex: 1; min-width: 0; width: auto; border: 0; background-color: transparent; box-shadow: none; text-align: right;
-  font-size: 1rem; min-height: 48px; margin: 0; padding-left: 0; text-align-last: right; }
-.pay-row input::placeholder { color: var(--ink-muted); opacity: 1; }
+  font-size: 1rem; min-height: 48px; margin: 0; padding-left: 0; text-align-last: right; color: var(--ink-muted); }
+.pay-row select:focus, .pay-row input:focus { box-shadow: none; color: var(--ink); }
+.pay-row:focus-within { box-shadow: 0 1px 0 0 var(--accent); }
+.pay-row input::placeholder { color: var(--ink-faint); opacity: 1; }
+.pay-repeat { margin: var(--space-6) 0 0; }
+.pay-repeat .group-list { padding: 0 var(--space-4); }
+.pay-repeat button.day-row:last-child { border-bottom: 0; }
 .pay-more { margin: var(--space-4) 0 0; text-align: center; }
 .pay-more button.link { min-height: 44px; }
 @media (max-width: 959px) {
@@ -1271,4 +1282,19 @@ input.switch:disabled { opacity: 0.5; cursor: not-allowed; }
 @media (min-width: 960px) {
   .screen-find { display: none; }
   .seg { width: max-content; }
+}
+
+/* Recording something new on a phone reads as a sheet: Cancel up top, no tabs, Save held at the bottom. */
+.compose-cancel { display: none; }
+@media (max-width: 959px) {
+  .topbar.composing { justify-content: space-between; }
+  .topbar.composing .biz { display: none; }
+  .compose-cancel { display: inline-flex; min-height: 40px; padding: 0 16px; border-radius: var(--pill); background: var(--quiet); color: var(--accent); font-weight: var(--w-ui); }
+  .compose-cancel:hover { background: var(--quiet-hover); color: var(--accent); }
+  .tabbar[hidden] { display: none; }
+  .app:has(.topbar.composing) .app-main { padding-bottom: var(--space-5); }
+  .pay-form.can-short .submit-bar { position: sticky; bottom: 0; z-index: 5; margin: var(--space-5) calc(var(--space-4) * -1) 0;
+    padding: var(--space-3) var(--space-4) max(env(safe-area-inset-bottom), var(--space-3)); background: linear-gradient(to top, var(--ground) 70%, transparent); }
+  .pay-form.can-short .submit-bar button.primary { width: 100%; min-height: 54px; font-size: 1.0625rem; }
+  .pay-form.can-short .pay-more { margin-top: var(--space-2); }
 }
