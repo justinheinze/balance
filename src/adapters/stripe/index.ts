@@ -193,6 +193,7 @@ export function createStripeAdapter(deps: StripeDeps): Adapter {
   return {
     key: SOURCE,
     displayName: "Stripe",
+    docsPage: "stripe",
     capabilities: ["payments", "refunds", "fees", "payouts"],
     setup: {
       kind: "card_processor",

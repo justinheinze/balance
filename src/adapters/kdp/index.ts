@@ -59,6 +59,7 @@ export function readKdp(file: UploadedFile, currency: string): MarketEvent[] {
 export const kdpAdapter = marketplaceAdapter({
   key: "kdp",
   label: LABEL,
+  docsPage: "amazon-kdp",
   description: "Import the Payment Report: the royalties KDP paid you, by marketplace, and each payment to your bank.",
   howToDownload:
     "In KDP, open Reports, then Payments. Pick the sales periods you want and download the report (a spreadsheet). " +

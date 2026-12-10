@@ -104,6 +104,7 @@ export function readEbay(file: UploadedFile, currency: string): MarketEvent[] {
 export const ebayAdapter = marketplaceAdapter({
   key: "ebay",
   label: LABEL,
+  docsPage: "ebay",
   description: "Import the transaction report: each sale, refund, fee, shipping label and payout.",
   howToDownload:
     "In Seller Hub, open Payments, then Reports. Create a Transaction report for the months you want and download the .csv. " +

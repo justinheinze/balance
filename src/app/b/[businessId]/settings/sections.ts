@@ -1,15 +1,18 @@
+import { docsUrl } from "@/core/docs";
 import { can, type Role } from "@/core/roles";
 
 /** Where a screen sits on the Settings hub: grouped the way people look for them. */
-export type SettingsGroup = "business" | "people" | "device" | "optional";
+export type SettingsGroup = "business" | "people" | "device" | "optional" | "help";
 export const SETTINGS_GROUP_LABELS: Record<SettingsGroup, string> = {
   business: "Your business",
   people: "People and sign-in",
   device: "This device",
   optional: "Optional",
+  help: "Help",
 };
 
-export interface SettingsSection { key: string; href: string; title: string; description: string; group: SettingsGroup }
+/** external: a page outside balance (the docs site), opened in a new tab. */
+export interface SettingsSection { key: string; href: string; title: string; description: string; group: SettingsGroup; external?: boolean }
 
 /** Every settings screen this role can open, in the order the Settings hub lists them. */
 export function settingsSections(base: string, role: Role): SettingsSection[] {
@@ -26,5 +29,6 @@ export function settingsSections(base: string, role: Role): SettingsSection[] {
     { key: "appearance", group: "device" as const, href: `${s}/appearance`, title: "Appearance", description: "Light, dark, or whatever your device is set to." },
     { key: "notifications", group: "device" as const, href: `${s}/notifications`, title: "Notifications", description: "A note on your phone or computer when the Inbox has something new or a year-end package is ready." },
     ...(can(role, "viewAssistance") || can(role, "connectAssistants") ? [{ key: "ai", group: "optional" as const, href: `${s}/ai`, title: "AI (optional)", description: "Helpers, your own AI keys, and connecting an AI assistant. All of it is off unless you turn it on." }] : []),
+    { key: "help", group: "help" as const, href: docsUrl(), title: "Help and docs", description: "Guides for setting up and using balance, and how each money source works.", external: true },
   ];
 }

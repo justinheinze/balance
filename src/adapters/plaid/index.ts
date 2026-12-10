@@ -101,6 +101,7 @@ export function createPlaidAdapter(deps: PlaidDeps): Adapter {
   return {
     key: SOURCE,
     displayName: "Plaid",
+    docsPage: "bank-feed",
     capabilities: ["bank_transactions"],
     setup: {
       kind: "bank_feed",

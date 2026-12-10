@@ -159,6 +159,8 @@ add others under Settings, Members. See
 
 ## Where your money comes from
 
+The [balance docs site](https://justinheinze.github.io/balance/) has the setup
+guides and a page for each money source (the same pages live in `docs/`).
 [Money sources](docs/sources/index.md) explains every place balance can bring
 money in from: which ones sync by themselves, which ones need a report
 uploaded (and how to download it), what you need to set each one up, and how
@@ -707,6 +709,15 @@ that writes outside the ledger calls `businessChanged` or `userChanged`
 itself. Row-level security asks the role question once per query instead of
 once per row on the busiest tables (`0041_cheap_row_checks`); see
 `db/README.md` before writing a policy for a table that holds many rows.
+
+### Docs site
+
+`docs/` is a [VitePress](https://vitepress.dev) site: `cd docs && pnpm install && pnpm dev`
+to preview it. `.github/workflows/docs.yml` builds it on pull requests and
+publishes it to GitHub Pages from `main`. In the app, Settings, Help and docs,
+the phone's More tab and each money source link to it; set `DOCS_URL` to
+point them at another address. Each adapter names its page with `docsPage`,
+and a test checks that the page exists.
 
 ### Tests
 

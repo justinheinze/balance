@@ -152,6 +152,7 @@ function description(e: HistoryEntry): string {
 export const historyAdapter: Adapter = {
   key: "history",
   displayName: "History from another program",
+  docsPage: "history",
   capabilities: ["bank_transactions"],
   history: { programs: HISTORY_PROGRAMS, fileTypes: [".qif", ".ofx", ".qfx", ".csv"] },
 

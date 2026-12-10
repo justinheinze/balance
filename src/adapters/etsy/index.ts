@@ -107,6 +107,7 @@ export function readEtsy(file: UploadedFile, currency: string): MarketEvent[] {
 export const etsyAdapter = marketplaceAdapter({
   key: "etsy",
   label: LABEL,
+  docsPage: "etsy",
   description: "Import the monthly statement: each sale, refund, fee, sales tax Etsy collected, and deposit.",
   howToDownload:
     "In Shop Manager, open Finances, then Monthly statements. Pick the month and choose Download CSV. " +

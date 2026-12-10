@@ -8,8 +8,8 @@ Onboarding asks how your business takes money and where it sells, and only the s
 
 | Source | How it comes in | What you need | How often |
 | --- | --- | --- | --- |
-| [Square](./square.md) | Feed | A Square account. Whoever runs your copy of balance sets up a Square app once. | On its own, within minutes, and a daily check |
-| [Bank and card feed (Plaid)](./bank-feed.md) | Feed | Your bank login, entered on Plaid's page. Whoever runs your copy sets up Plaid once. | On its own, and a daily check |
+| [Square](./square.md) | Feed | A Square account. Whoever runs your copy of balance sets up a Square app once. | Within minutes online, daily on your own computer |
+| [Bank and card feed (Plaid)](./bank-feed.md) | Feed | Your bank login, entered on Plaid's page. Whoever runs your copy sets up Plaid once. | Within minutes online, daily on your own computer |
 | [Bank and card files (CSV)](./bank-files.md) | Upload | A CSV download from your bank or card | Whenever you like, monthly works well |
 | [Receipts by email](./receipts-by-email.md) | Email | Forward receipts to your business's private address. Whoever runs your copy sets up receiving once. | As receipts arrive |
 | [Stripe](./stripe.md) | Feed | A read-only restricted key from Stripe | Daily |

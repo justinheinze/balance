@@ -232,6 +232,7 @@ export function normalizePlayMonth(m: PlayMonth): CanonicalRecord[] {
 export const googlePlayAdapter: Adapter = {
   key: KEY,
   displayName: LABEL,
+  docsPage: "google-play",
   capabilities: ["payments", "refunds", "fees", "payouts"],
   storeReports: {
     kind: "app_store",

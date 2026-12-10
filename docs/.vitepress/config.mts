@@ -1,0 +1,81 @@
+import { defineConfig } from "vitepress";
+
+// The site is served from GitHub Pages at https://justinheinze.github.io/balance/.
+// With a custom domain (a CNAME file in docs/public and the domain set under the
+// repo's Settings, Pages), build with DOCS_BASE=/ instead.
+const base = process.env.DOCS_BASE ?? "/balance/";
+const repo = "https://github.com/justinheinze/balance";
+
+const sources = [
+  ["Overview", "/sources/"],
+  ["Square", "/sources/square"],
+  ["Bank and card feed (Plaid)", "/sources/bank-feed"],
+  ["Bank and card files (CSV)", "/sources/bank-files"],
+  ["Receipts by email", "/sources/receipts-by-email"],
+  ["Stripe", "/sources/stripe"],
+  ["Paddle", "/sources/paddle"],
+  ["Apple App Store", "/sources/app-store"],
+  ["Google Play", "/sources/google-play"],
+  ["Amazon KDP", "/sources/amazon-kdp"],
+  ["Amazon Seller Central", "/sources/amazon-seller"],
+  ["eBay", "/sources/ebay"],
+  ["Etsy", "/sources/etsy"],
+  ["Poshmark", "/sources/poshmark"],
+  ["Mercari", "/sources/mercari"],
+  ["Money, Quicken, QuickBooks", "/sources/history"],
+].map(([text, link]) => ({ text, link }));
+
+export default defineConfig({
+  title: "balance docs",
+  description: "How to set up and use balance, open source bookkeeping for small businesses.",
+  base,
+  lang: "en-US",
+  cleanUrls: true,
+  lastUpdated: true,
+  ignoreDeadLinks: "localhostLinks",
+  srcExclude: ["**/README.md", "node_modules/**"],
+  head: [["meta", { name: "theme-color", content: "#0f172a" }]],
+  markdown: {
+    // Links that leave docs/ (the README, .env.example, code) go to GitHub.
+    config(md) {
+      const render = md.renderer.rules.link_open ?? ((t, i, o, _e, s) => s.renderToken(t, i, o));
+      md.renderer.rules.link_open = (tokens, idx, options, env, self) => {
+        const href = tokens[idx].attrGet("href");
+        if (href?.startsWith("../../") || (href?.startsWith("../") && !href.includes(".md"))) {
+          const path = href.replace(/^(\.\.\/)+/, "");
+          tokens[idx].attrSet("href", `${repo}/blob/main/${path}`);
+          tokens[idx].attrSet("target", "_blank");
+        }
+        return render(tokens, idx, options, env, self);
+      };
+    },
+  },
+  themeConfig: {
+    siteTitle: "balance",
+    nav: [
+      { text: "Get started", link: "/setup/host-it-online" },
+      { text: "Money sources", link: "/sources/" },
+      { text: "GitHub", link: repo },
+    ],
+    sidebar: [
+      {
+        text: "Get started",
+        items: [
+          { text: "Put balance online", link: "/setup/host-it-online" },
+          { text: "Run it on your own computer", link: "/setup/run-on-your-computer" },
+          { text: "Your first steps", link: "/setup/first-steps" },
+          { text: "Updating balance", link: "/setup/updating" },
+        ],
+      },
+      { text: "Money sources", items: sources },
+      {
+        text: "Reference",
+        items: [{ text: "Default categories", link: "/default-categories" }],
+      },
+    ],
+    search: { provider: "local" },
+    outline: { level: [2, 3], label: "On this page" },
+    editLink: { pattern: `${repo}/edit/main/docs/:path`, text: "Suggest a change to this page" },
+    footer: { message: "balance is open source under the MIT license." },
+  },
+});

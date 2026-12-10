@@ -19,13 +19,15 @@ export function SettingsNav({ base, groups }: { base: string; groups: { key: Set
           <p className="settings-nav-group">{g.label}</p>
           {g.items.map((s) => {
             const { icon: Icon, tint } = SETTINGS_ICONS[s.key] ?? FALLBACK_ICON;
-            const on = path === s.href || path.startsWith(s.href + "/");
-            return (
-              <Link key={s.key} href={s.href} aria-current={on ? "page" : undefined}>
+            const label = (
+              <>
                 <span className={`settings-icon small tint-${tint}`} aria-hidden><Icon size={14} strokeWidth={2.2} /></span>
                 {s.title.replace(/ \(optional\)$/, "")}
-              </Link>
+              </>
             );
+            if (s.external) return <a key={s.key} href={s.href} target="_blank" rel="noopener noreferrer">{label}</a>;
+            const on = path === s.href || path.startsWith(s.href + "/");
+            return <Link key={s.key} href={s.href} aria-current={on ? "page" : undefined}>{label}</Link>;
           })}
         </div>
       ))}

@@ -49,6 +49,7 @@ export function readMercari(file: UploadedFile, currency: string): MarketEvent[]
 export const mercariAdapter = marketplaceAdapter({
   key: "mercari",
   label: LABEL,
+  docsPage: "mercari",
   description: "Import the sales report: each completed sale, Mercari's fees and the shipping you paid.",
   howToDownload:
     "On Mercari.com, open your account, then Sales, and download the sales report for the dates you want (a .csv). " +
