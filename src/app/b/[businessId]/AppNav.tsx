@@ -47,6 +47,26 @@ export function AppNav({ base, business, role, actions, groups, utility, tabs, s
   // Recording something new: the phone hides its tabs and offers Cancel instead, like a sheet.
   const composing = /\/(payments|expenses)\/new$/.test(path);
   const isCurrent = (href: string) => (href === base ? path === base : path === href || path.startsWith(href + "/"));
+  // A tap is answered at once: the tab that was tapped lights up before its
+  // screen has arrived, and a thin line shows along the top while it's fetched.
+  const [going, setGoing] = useState<string | null>(null);
+  useEffect(() => { setGoing(null); }, [path]);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const onClick = (e: MouseEvent) => {
+      if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const a = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
+      if (!a || a.target || a.hasAttribute("download") || a.origin !== window.location.origin || a.pathname === window.location.pathname) return;
+      setGoing(a.pathname);
+      // A link that opens a file never changes the screen: let go after a few seconds.
+      clearTimeout(timer);
+      timer = setTimeout(() => setGoing(null), 6000);
+    };
+    document.addEventListener("click", onClick, true);
+    return () => { document.removeEventListener("click", onClick, true); clearTimeout(timer); };
+  }, []);
+  /** Where the person is, or is on their way to. */
+  const at = going ?? path;
   // Close the sheet after navigating.
   useEffect(() => { sheet.current?.close(); more.current?.removeAttribute("open"); }, [path]);
   const open = (m: "go" | "add") => {
@@ -181,12 +201,13 @@ export function AppNav({ base, business, role, actions, groups, utility, tabs, s
         </div>
       </nav>
 
+      {going && <div className="going-bar" aria-hidden />}
       {/* Phone and tablet: four places that never move, and a plus for what can be recorded. */}
       <nav className="tabbar" aria-label="Main" hidden={composing}>
         <div className="tabs">
           {tabs.map((t) => {
             const Icon = TAB_ICONS[t.key];
-            const here = isCurrent(t.href) || t.also.some((h) => path === h || path.startsWith(h + "/"));
+            const here = (t.href === base ? at === base : at === t.href || at.startsWith(t.href + "/")) || t.also.some((h) => at === h || at.startsWith(h + "/"));
             return (
               <Link key={t.key} href={t.href} className="tab" aria-current={here ? "page" : undefined}>
                 {Icon && <Icon size={23} aria-hidden />}{t.label}

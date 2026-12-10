@@ -28,25 +28,22 @@ export default async function Today({ params, searchParams }: {
   const m = await requireMembership(businessId);
   // The accountant's home is Reports.
   if (m.role === "accountant") redirect(`/b/${businessId}/reports`);
-  // A business that sells apps opens on its month, not on today's till.
-  if (can(m.role, "viewReports")) {
-    const app = await ledger.tx(m.actor, async (db) => {
-      const p = (await db.query(`SELECT business_type, ${PROFILE_SOURCE_COLUMNS} FROM business_profiles WHERE business_id = $1`, [businessId])).rows[0];
-      if (p?.business_type !== "software") return null;
-      const { features } = planFor(p);
-      const inbox = can(m.role, "reviewInbox") ? (await loadInbox(db, businessId, { bank: features.bank, deposits: features.deposits })).items.length : 0;
-      return { v: await appToday(db, businessId), inbox, owed: await owedNow(db, businessId) };
-    });
-    if (app) {
-      const sourceName = (key: string) => {
-        try { return getAdapter(key).displayName; } catch { return "Store"; }
-      };
-      return <AppToday businessId={businessId} v={app.v} waiting={app.inbox} sourceName={sourceName} justFilled={justFilled} owed={app.owed} />;
-    }
-  }
-  // Staff see only what they entered today (enforced by RLS); others see everyone's.
-  const { rows, now, lastWeek } = await ledger.tx(m.actor, async (db) => {
-    const tz = (await db.query("SELECT time_zone FROM businesses WHERE id = $1", [businessId])).rows[0]?.time_zone ?? "UTC";
+  const reports = can(m.role, "viewReports");
+  const review = can(m.role, "reviewInbox");
+  // Everything the screen needs is read in one visit to the database.
+  const data = await ledger.tx(m.actor, async (db) => {
+    const p = reports || review
+      ? (await db.query(`SELECT business_type, ${PROFILE_SOURCE_COLUMNS} FROM business_profiles WHERE business_id = $1`, [businessId])).rows[0]
+      : undefined;
+    const { features, steps } = planFor(p);
+    const biz = (await db.query("SELECT time_zone, currency FROM businesses WHERE id = $1", [businessId])).rows[0];
+    const now = DateTime.now().setZone(biz?.time_zone ?? "UTC");
+    const inbox = review ? (await loadInbox(db, businessId, { bank: features.bank, deposits: features.deposits })).items : [];
+    const owedAll = reports ? await moneyOwed(db, businessId, now.toISODate()!) : null;
+    const owed = owedAll && owedAll.count > 0 ? owedAll : null;
+    // A business that sells apps opens on its month, not on today's till.
+    if (reports && p?.business_type === "software") return { app: { v: await appToday(db, businessId), inbox: inbox.length, owed } };
+    // Staff see only what they entered today (enforced by RLS); others see everyone's.
     const rows = (
       await db.query(
         `SELECT p.id, p.occurred_at, p.gross_minor, p.currency, pa.display_name,
@@ -70,32 +67,31 @@ export default async function Today({ params, searchParams }: {
         [businessId],
       )
     ).rows[0].s);
-    return { rows, now: DateTime.now().setZone(tz), lastWeek };
+    // Owners and bookkeepers see how much is waiting in the inbox.
+    const step = review ? steps.find((x) => x.purpose === "history") : undefined;
+    // Until the first history file comes in, remind the owner they said they're bringing records over.
+    const started = step && (await db.query("SELECT 1 FROM connections WHERE business_id = $1 AND adapter_key = 'history' LIMIT 1", [businessId])).rowCount;
+    return {
+      rows, now, lastWeek, owed,
+      bizCurrency: (biz?.currency as string | undefined) ?? "USD",
+      waiting: inbox.length,
+      first: firstToAnswer(inbox),
+      // Every item, in the order the phone's cards offer them.
+      items: ANSWER_ORDER.flatMap((k) => inbox.filter((i) => i.kind === k)),
+      categories: review ? (await listCategories(db, businessId)).filter((c) => c.type === "expense") : [],
+      history: can(m.role, "importCsv") && step && !started ? step.label : null,
+    };
   });
-  // Owners and bookkeepers see how much is waiting in the inbox.
-  const { waiting, first, items, categories, history } = can(m.role, "reviewInbox")
-    ? await ledger.tx(m.actor, async (db) => {
-        const p = (await db.query(`SELECT ${PROFILE_SOURCE_COLUMNS} FROM business_profiles WHERE business_id = $1`, [businessId])).rows[0];
-        const { features, steps } = planFor(p);
-        const step = steps.find((s) => s.purpose === "history");
-        // Until the first history file comes in, remind the owner they said they're bringing records over.
-        const started = step && (await db.query("SELECT 1 FROM connections WHERE business_id = $1 AND adapter_key = 'history' LIMIT 1", [businessId])).rowCount;
-        const { items } = await loadInbox(db, businessId, { bank: features.bank, deposits: features.deposits });
-        return {
-          waiting: items.length,
-          first: firstToAnswer(items),
-          // Every item, in the order the phone's cards offer them.
-          items: ANSWER_ORDER.flatMap((k) => items.filter((i) => i.kind === k)),
-          categories: (await listCategories(db, businessId)).filter((c) => c.type === "expense"),
-          history: can(m.role, "importCsv") && step && !started ? step.label : null,
-        };
-      })
-    : { waiting: 0, first: null, items: [] as InboxItem[], categories: [], history: null };
-  const owed = can(m.role, "viewReports") ? await ledger.tx(m.actor, (db) => owedNow(db, businessId)) : null;
+  if ("app" in data && data.app) {
+    const app = data.app;
+    const sourceName = (key: string) => {
+      try { return getAdapter(key).displayName; } catch { return "Store"; }
+    };
+    return <AppToday businessId={businessId} v={app.v} waiting={app.inbox} sourceName={sourceName} justFilled={justFilled} owed={app.owed} />;
+  }
+  const { rows, now, lastWeek, owed, waiting, first, items, categories, history, bizCurrency } = data as Exclude<typeof data, { app: unknown }>;
   const total = rows.reduce((s, r) => s + Number(r.gross_minor), 0);
-  const currency: string = rows[0]?.currency
-    ?? (await ledger.tx(m.actor, async (db) => (await db.query("SELECT currency FROM businesses WHERE id = $1", [businessId])).rows[0]?.currency))
-    ?? "USD";
+  const currency: string = rows[0]?.currency ?? bizCurrency;
   const time = (r: (typeof rows)[number]) => DateTime.fromJSDate(new Date(r.occurred_at)).setZone(now.zone).toFormat("h:mm a");
   const detail = (r: (typeof rows)[number]) => {
     const what: string[] = (r.what ?? []).map((w: string) => KIND_WORDS[w] ?? w);
@@ -206,13 +202,6 @@ function NeedsYou({ businessId, items, categories, currency, act }: {
       <Link className="needs-rest" href={`${base}/inbox`}>See them all as a list<ChevronRight size={18} aria-hidden /></Link>
     </section>
   );
-}
-
-/** What clients owe on invoices today, or null when nothing is. */
-async function owedNow(db: Parameters<typeof moneyOwed>[0], businessId: string) {
-  const tz = (await db.query("SELECT time_zone FROM businesses WHERE id = $1", [businessId])).rows[0]?.time_zone ?? "UTC";
-  const owed = await moneyOwed(db, businessId, DateTime.now().setZone(tz).toISODate()!);
-  return owed.count > 0 ? owed : null;
 }
 
 const KIND_WORDS: Record<string, string> = {

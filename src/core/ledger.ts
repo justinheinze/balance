@@ -45,6 +45,18 @@ export function manualConnection(businessId: string): Connection {
 }
 
 type Db = pg.PoolClient;
+
+/**
+ * Opens a transaction and sets who is asking, as one statement batch. The
+ * values are written into the SQL, so they must be ids and nothing else.
+ */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export function beginAs(userId: string, businessId?: string): string {
+  for (const id of [userId, businessId]) if (id !== undefined && !UUID.test(id)) throw new Error("Not an id");
+  return businessId === undefined
+    ? `BEGIN; SELECT set_config('app.user_id', '${userId}', true)`
+    : `BEGIN; SELECT set_config('app.user_id', '${userId}', true), set_config('app.business_id', '${businessId}', true)`;
+}
 const RECORD_TABLE = {
   party: "parties", gift_card: "gift_cards", payment: "payments", refund: "refunds", fee: "fees", payout: "payouts",
   expense: "expenses", bank_transaction: "bank_transactions",
@@ -57,10 +69,8 @@ export class Ledger {
   async tx<T>(actor: Actor, fn: (db: Db) => Promise<T>): Promise<T> {
     const db = await this.pool.connect();
     try {
-      await db.query("BEGIN");
-      await db.query("SELECT set_config('app.user_id', $1, true), set_config('app.business_id', $2, true)", [
-        actor.userId, actor.businessId,
-      ]);
+      // One trip to the database, not two: every screen opens several of these.
+      await db.query(beginAs(actor.userId, actor.businessId));
       const out = await fn(db);
       await db.query("COMMIT");
       return out;

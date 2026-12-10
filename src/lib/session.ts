@@ -1,12 +1,17 @@
 import "server-only";
+import { cache } from "react";
 import { redirect, notFound } from "next/navigation";
 import { auth } from "./auth";
 import { pool } from "./db";
-import type { Actor } from "@/core/ledger";
+import { beginAs, type Actor } from "@/core/ledger";
 import type { Role } from "@/core/roles";
 
+// A screen's frame and the screen itself both ask who is signed in and which
+// businesses they belong to. Within one request the answer is worked out once.
+const currentSession = cache(() => auth());
+
 export async function requireUserId(): Promise<string> {
-  const session = await auth();
+  const session = await currentSession();
   if (!session?.user?.id) redirect("/signin");
   return session.user.id;
 }
@@ -18,18 +23,20 @@ export interface Membership {
 }
 
 /** Businesses the signed-in user belongs to (read through app.my_businesses under RLS). */
-export async function myBusinesses(userId: string): Promise<Membership[]> {
+export const myBusinesses = cache(async (userId: string): Promise<Membership[]> => {
   const db = await pool.connect();
   try {
-    await db.query("BEGIN");
-    await db.query("SELECT set_config('app.user_id', $1, true)", [userId]);
+    await db.query(beginAs(userId));
     const { rows } = await db.query("SELECT business_id, name, role FROM app.my_businesses() ORDER BY name");
     await db.query("COMMIT");
     return rows.map((r) => ({ businessId: r.business_id, name: r.name, role: r.role }));
+  } catch (e) {
+    await db.query("ROLLBACK").catch(() => {});
+    throw e;
   } finally {
     db.release();
   }
-}
+});
 
 /** The signed-in user's membership in the business in the URL, or 404. */
 export async function requireMembership(businessId: string): Promise<Membership & { actor: Actor; businesses: Membership[] }> {

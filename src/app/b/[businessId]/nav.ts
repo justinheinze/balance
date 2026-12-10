@@ -1,12 +1,11 @@
 import "server-only";
 import { businessShape, MENU_PROFILE_COLUMNS } from "@/core/menu";
 import { sendsInvoices } from "@/core/invoices";
-import { headingTerms, loadTerms } from "@/core/business-types";
+import { businessTypeInfo, headingTerms } from "@/core/business-types";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
 import type { requireMembership } from "@/lib/session";
 import { planFor, PROFILE_SOURCE_COLUMNS } from "@/lib/sources";
-import { isDemoBusiness } from "@/core/demo";
 import { settingsSections } from "./settings/sections";
 
 export interface NavItem { key: string; href: string; label: string }
@@ -27,16 +26,24 @@ export async function loadMenu(m: Member, businessId: string) {
   const r = m.role;
   // Deposits and Bank only show when the onboarding answers call for them.
   const { features, shape, sample, terms, currency, invoices } = await ledger.tx(m.actor, async (db) => {
-    const p = (await db.query(`SELECT ${PROFILE_SOURCE_COLUMNS}, ${MENU_PROFILE_COLUMNS}, sends_invoices FROM business_profiles WHERE business_id = $1`, [businessId])).rows[0];
+    // One question to the database for the whole menu: it is asked on every screen.
+    const p = (await db.query(
+      `SELECT ${PROFILE_SOURCE_COLUMNS}, ${MENU_PROFILE_COLUMNS}, sends_invoices,
+              EXISTS (SELECT 1 FROM demo_businesses d WHERE d.business_id = $1) AS menu_sample,
+              (SELECT b.currency FROM businesses b WHERE b.id = $1) AS menu_currency,
+              EXISTS (SELECT 1 FROM invoices i WHERE i.business_id = $1) AS menu_has_invoices
+         FROM (SELECT $1::uuid AS id) one LEFT JOIN business_profiles bp ON bp.business_id = one.id`,
+      [businessId],
+    )).rows[0];
     return {
       ...planFor(p),
       // Which pages fit this business, from its onboarding answers (src/core/menu.ts).
       shape: businessShape(p),
-      sample: await isDemoBusiness(db, businessId),
-      terms: await loadTerms(db, businessId),
-      currency: (await db.query("SELECT currency FROM businesses WHERE id = $1", [businessId])).rows[0]?.currency as string,
+      sample: Boolean(p.menu_sample),
+      terms: businessTypeInfo(p.business_type).terms,
+      currency: p.menu_currency as string,
       // Invoices show when onboarding said the business bills clients, or once it has any.
-      invoices: sendsInvoices(p, Boolean((await db.query("SELECT 1 FROM invoices WHERE business_id = $1 LIMIT 1", [businessId])).rows[0])),
+      invoices: sendsInvoices(p, Boolean(p.menu_has_invoices)),
     };
   });
   const reports = can(r, "viewReports");
