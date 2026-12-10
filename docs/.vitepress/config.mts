@@ -1,4 +1,5 @@
 import { defineConfig } from "vitepress";
+import llmstxt from "vitepress-plugin-llms";
 
 // The site is served from GitHub Pages at https://justinheinze.github.io/balance/.
 // With a custom domain (a CNAME file in docs/public and the domain set under the
@@ -39,6 +40,17 @@ export default defineConfig({
     ["link", { rel: "apple-touch-icon", href: `${base}apple-touch-icon.png` }],
     ["meta", { name: "theme-color", content: "#2b6aa6" }],
   ],
+  // llms.txt (an index for AI agents), llms-full.txt (every page in one file) and
+  // a .md copy of each page, built next to the HTML.
+  vite: {
+    plugins: [
+      llmstxt({
+        title: "balance docs",
+        description: "Open source bookkeeping for small businesses: setup guides and how each money source works (feed or upload, what it needs, how often).",
+        ignoreFiles: ["index.md"],
+      }),
+    ],
+  },
   markdown: {
     // Links that leave docs/ (the README, .env.example, code) go to GitHub.
     config(md) {
@@ -81,6 +93,6 @@ export default defineConfig({
     search: { provider: "local" },
     outline: { level: [2, 3], label: "On this page" },
     editLink: { pattern: `${repo}/edit/main/docs/:path`, text: "Suggest a change to this page" },
-    footer: { message: "balance is open source under the MIT license." },
+    footer: { message: `balance is open source under the MIT license. For AI agents: <a href="${base}llms.txt">llms.txt</a>.` },
   },
 });
