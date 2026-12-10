@@ -34,7 +34,11 @@ export default defineConfig({
   lastUpdated: true,
   ignoreDeadLinks: "localhostLinks",
   srcExclude: ["**/README.md", "node_modules/**"],
-  head: [["meta", { name: "theme-color", content: "#0f172a" }]],
+  head: [
+    ["link", { rel: "icon", type: "image/svg+xml", href: `${base}favicon.svg` }],
+    ["link", { rel: "apple-touch-icon", href: `${base}apple-touch-icon.png` }],
+    ["meta", { name: "theme-color", content: "#2b6aa6" }],
+  ],
   markdown: {
     // Links that leave docs/ (the README, .env.example, code) go to GitHub.
     config(md) {
@@ -51,6 +55,7 @@ export default defineConfig({
     },
   },
   themeConfig: {
+    logo: { light: "/logo-light.svg", dark: "/logo-dark.svg", alt: "" },
     siteTitle: "balance",
     nav: [
       { text: "Get started", link: "/setup/host-it-online" },
