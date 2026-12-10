@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
-  CalendarDays, ChartColumn, ChevronDown, Package, ChevronRight, Ellipsis, Gift, Ticket, Inbox, Download, Search, Wallet, HandCoins, Landmark, LogOut, PiggyBank, Plus, Receipt, ReceiptText, Settings, Upload, Contact, Car, FileText,
+  CalendarDays, ChartColumn, ChevronDown, Package, ChevronRight, Ellipsis, Gift, Grip, Ticket, Inbox, Download, House, List, Search, Wallet, HandCoins, Landmark, LogOut, PiggyBank, Plus, Receipt, ReceiptText, Settings, Upload, Contact, Car, FileText,
   type LucideIcon,
 } from "lucide-react";
 import { BrandMark } from "@/components/ui";
@@ -16,19 +16,20 @@ const ICONS: Record<string, LucideIcon> = {
   practitioners: Contact, settings: Settings, homemileage: Car, invoices: FileText, items: Package,
 };
 
-export interface NavItem { key: string; href: string; label: string }
-/** A run of menu entries. The first group has no label: it is the daily loop. */
-export interface NavGroup { label?: string; items: NavItem[] }
+import type { NavGroup, NavItem, NavTab } from "./nav";
 
-export function AppNav({ base, business, role, actions, groups, utility, sheetFoot, signOut, find, others = [] }: {
+/** The phone's tab icons. */
+const TAB_ICONS: Record<string, LucideIcon> = { today: House, activity: List, reports: ChartColumn, more: Grip };
+
+export function AppNav({ base, business, role, actions, groups, utility, tabs, signOut, find, others = [] }: {
   base: string; business: string; role: string;
   /** "New payment" and "New expense": buttons above the menu on desktop. */
   actions: NavItem[];
   groups: NavGroup[];
   /** Occasional tools (Import, Export, Settings), set smaller at the foot. */
   utility: NavItem[];
-  /** Shown at the foot of the phone sheet (the sample-business note). */
-  sheetFoot?: React.ReactNode;
+  /** Phones: the tab bar's four places. */
+  tabs: NavTab[];
   signOut: () => Promise<void>;
   /** Looks up payments and expenses by name or amount, for the phone's "Go to" field. */
   find?: (typed: string) => Promise<FoundEntry[]>;
@@ -61,9 +62,12 @@ export function AppNav({ base, business, role, actions, groups, utility, sheetFo
       if (e.key === "Escape") more.current?.removeAttribute("open");
     };
     const onDown = (e: PointerEvent) => { if (more.current?.open && !more.current.contains(e.target as Node)) more.current.removeAttribute("open"); };
+    // Any button marked data-open-find (the search buttons on phone pages) opens search.
+    const onClick = (e: MouseEvent) => { if ((e.target as Element | null)?.closest?.("[data-open-find]")) { e.preventDefault(); open("go"); } };
+    document.addEventListener("click", onClick);
     window.addEventListener("keydown", onKey);
     window.addEventListener("pointerdown", onDown);
-    return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("pointerdown", onDown); };
+    return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("pointerdown", onDown); document.removeEventListener("click", onClick); };
   }, []);
   const only = actions[0];
   // Swipe the sheet down to close it. A drag only starts when the list is at its top,
@@ -172,14 +176,22 @@ export function AppNav({ base, business, role, actions, groups, utility, sheetFo
         </div>
       </nav>
 
-      {/* Phone and tablet: one bar. "Go to" opens every page this business uses; plus opens what can be recorded. */}
-      <nav className="gobar" aria-label="Main">
-        <button type="button" className="gobar-go" onClick={() => open("go")} aria-haspopup="dialog">
-          <Search size={20} aria-hidden />Go to
-        </button>
+      {/* Phone and tablet: four places that never move, and a plus for what can be recorded. */}
+      <nav className="tabbar" aria-label="Main">
+        <div className="tabs">
+          {tabs.map((t) => {
+            const Icon = TAB_ICONS[t.key];
+            const here = isCurrent(t.href) || t.also.some((h) => path === h || path.startsWith(h + "/"));
+            return (
+              <Link key={t.key} href={t.href} className="tab" aria-current={here ? "page" : undefined}>
+                {Icon && <Icon size={23} aria-hidden />}{t.label}
+              </Link>
+            );
+          })}
+        </div>
         {actions.length === 1 && only
-          ? <Link href={only.href} className="gobar-add" aria-label={`New ${only.label.toLowerCase()}`}><Plus size={24} aria-hidden /></Link>
-          : actions.length > 1 && <button type="button" className="gobar-add" onClick={() => open("add")} aria-haspopup="dialog" aria-label="Record something new"><Plus size={24} aria-hidden /></button>}
+          ? <Link href={only.href} className="tab-add" aria-label={`New ${only.label.toLowerCase()}`}><Plus size={28} aria-hidden /></Link>
+          : actions.length > 1 && <button type="button" className="tab-add" onClick={() => open("add")} aria-haspopup="dialog" aria-label="Record something new"><Plus size={28} aria-hidden /></button>}
       </nav>
       <dialog ref={sheet} className={mode === "go" ? "go-sheet full" : "go-sheet"} aria-label={mode === "add" ? "Record something new" : "Go to"}
         onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }} onClose={() => setQuery("")}
@@ -227,14 +239,6 @@ export function AppNav({ base, business, role, actions, groups, utility, sheetFo
                 </div>
               )}
               {looking && found.length === 0 && <p className="hint go-looking" role="status">Looking…</p>}
-              {!query && (
-                <div className="go-foot">
-                  {others.map((o) => <Link key={o.href} href={o.href} className="go-row quiet">Switch to {o.name}<ChevronRight size={18} aria-hidden /></Link>)}
-                  <div className="go-theme"><span>Appearance</span><ThemeToggle compact /></div>
-                  <form action={signOut}><button type="submit" className="go-row quiet">Sign out</button></form>
-                  {sheetFoot}
-                </div>
-              )}
             </>
           )}
         </div>

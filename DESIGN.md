@@ -28,9 +28,14 @@ only, nothing of theirs is copied), in balance's own blue:
 - **Bold, tight numbers.** Page titles and the big number of a page are Inter
   Tight at 700, tracked tight, with the cents small, raised and soft. Body text
   is Inter at 400 and 500.
-- **A narrow icon rail** on desktop (an icon in a pill, its name underneath);
-  on phones, one floating bar at the bottom ("Go to" and a plus) instead of a
-  tab bar.
+- **A narrow icon rail** on desktop (an icon in a pill, its name underneath).
+  On phones, four tabs that never move (Today, Activity, Reports, More) on a
+  floating glass bar, with a round blue plus beside it. Activity is payments
+  and expenses in one list (deposits as a filter); More holds everything
+  visited now and then, as grouped rows with a small blue tile
+  (`.group`, `.group-row`, `.row-tile`). Today's inbox items are cards side by
+  side: a swipe moves between them, and a card leaves only when it's answered
+  (`NeedsDeck`).
 - Soft amber only for things that need a look. No other accent.
 
 It works for any small business (salons, wellness, fitness, creative work,

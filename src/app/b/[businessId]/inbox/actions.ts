@@ -25,6 +25,8 @@ async function writer(businessId: string) {
 
 /** Where an action returns to: the inbox, or Today when the item was answered there. */
 export type ReturnTo = "inbox" | "today";
+/** Forms on Today's "needs you" cards carry returnTo=today. */
+const from = (form?: FormData): ReturnTo => (form instanceof FormData && form.get("returnTo") === "today" ? "today" : "inbox");
 
 async function run(businessId: string, done: string, fn: () => Promise<unknown>, returnTo: ReturnTo = "inbox") {
   try {
@@ -59,13 +61,14 @@ export async function addExpenseFromLine(businessId: string, bankTransactionId: 
         await createRule(db, businessId, { phrase, categoryId, vendorPartyId: vendor, autoApply });
       }
     }),
+    from(form),
   );
 }
 
-export async function recordPaymentFromLine(businessId: string, bankTransactionId: string) {
+export async function recordPaymentFromLine(businessId: string, bankTransactionId: string, form?: FormData) {
   const m = await writer(businessId);
   if (!UUID.test(bankTransactionId)) return;
-  await run(businessId, "payment", () => ledger.tx(m.actor, (db) => paymentFromBankLine(db, feedDeps(businessId), m.actor, bankTransactionId)));
+  await run(businessId, "payment", () => ledger.tx(m.actor, (db) => paymentFromBankLine(db, feedDeps(businessId), m.actor, bankTransactionId)), from(form));
 }
 
 export async function confirmSuggestedMatch(businessId: string, bankTransactionId: string, type: "deposit" | "expense", id: string, returnTo: ReturnTo) {
@@ -93,7 +96,7 @@ export async function setAside(businessId: string, kind: InboxKind, recordId: st
   const m = await writer(businessId);
   const reason = String(form.get("reason") ?? "not_needed") as DismissReason;
   if (!UUID.test(recordId) || !(reason in DISMISS_REASONS)) return;
-  await run(businessId, "aside", () => ledger.tx(m.actor, (db) => dismiss(db, businessId, kind, recordId, reason)));
+  await run(businessId, "aside", () => ledger.tx(m.actor, (db) => dismiss(db, businessId, kind, recordId, reason)), from(form));
 }
 
 export async function undoSetAside(businessId: string, dismissalId: string) {
@@ -103,7 +106,7 @@ export async function undoSetAside(businessId: string, dismissalId: string) {
 }
 
 /** Re-reads every stored record from one connection, for example after a mapping or account fix. */
-export async function retryConnection(businessId: string, connectionId: string) {
+export async function retryConnection(businessId: string, connectionId: string, form?: FormData) {
   const m = await writer(businessId);
   if (!UUID.test(connectionId)) return;
   const conn = await ledger.tx(m.actor, async (db) =>
@@ -113,6 +116,7 @@ export async function retryConnection(businessId: string, connectionId: string) 
     id: conn.id, businessId, adapterKey: conn.adapter_key, settings: conn.settings, syncCursor: conn.sync_cursor,
   });
   revalidatePath(`/b/${businessId}`, "layout");
+  if (from(form) === "today" && !result.failed.length) redirect(`/b/${businessId}`);
   back(businessId, result.failed.length ? "error=" + encodeURIComponent(`${result.failed.length} still couldn't be added.`) : "done=retry");
 }
 
