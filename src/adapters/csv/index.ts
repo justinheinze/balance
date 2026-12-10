@@ -178,6 +178,7 @@ function normalizeRow(row: Row, externalId: string, m: ParsedMapping, ctx: Busin
 export const csvAdapter: Adapter = {
   key: "csv",
   displayName: "CSV import",
+  docsPage: "bank-files",
   capabilities: ["payments", "payouts", "fees", "bank_transactions"],
 
   async connect() {

@@ -154,6 +154,7 @@ export function createPaddleAdapter(deps: PaddleDeps): Adapter {
   return {
     key: SOURCE,
     displayName: "Paddle",
+    docsPage: "paddle",
     capabilities: ["payments", "refunds", "fees", "payouts"],
     setup: {
       kind: "reseller",

@@ -103,6 +103,7 @@ export function createAppleAdapter(deps: AppleDeps): Adapter {
   return {
     key: KEY,
     displayName: "Apple App Store",
+    docsPage: "app-store",
     capabilities: ["payments", "refunds", "fees", "payouts"],
     setup: {
       kind: "app_store",

@@ -282,6 +282,8 @@ export function marketplaceAdapter(o: {
   read(file: UploadedFile, currency: string): MarketEvent[];
   fileTypes?: readonly string[];
   feed?: MarketFeed;
+  /** The page under docs/sources/ for this marketplace. */
+  docsPage?: string;
 }): Adapter {
   const toRaw = (events: MarketEvent[]): RawEventInput[] => {
     const byId = new Map<string, MarketEvent>();
@@ -292,6 +294,7 @@ export function marketplaceAdapter(o: {
   return {
     key: o.key,
     displayName: o.label,
+    docsPage: o.docsPage,
     capabilities: ["payments", "refunds", "fees", "payouts"],
     storeReports: { kind: "marketplace", asks: [], description: o.description, howToDownload: o.howToDownload, fileTypes: o.fileTypes ?? [".csv"] },
     ...(feed ? { setup: feed.setup, finishConnect: feed.finishConnect } : {}),

@@ -12,6 +12,7 @@ import { isDemoBusiness } from "@/core/demo";
 import { getAdapter } from "@/adapters/registry";
 import type { KeyField } from "@/core/adapter";
 import { appOrigin } from "@/lib/feeds";
+import { docsUrl, sourceDocsUrl } from "@/core/docs";
 import { connectKeys, connectSource, disconnectSource, finishPending, saveSourceAnswers, syncNow } from "./actions";
 
 interface ConnectionRow {
@@ -53,6 +54,13 @@ export default async function Sources({ params, searchParams }: {
   const keyFields = (adapterKey: string): readonly KeyField[] | undefined => {
     try {
       return getAdapter(adapterKey).setup?.keyFields;
+    } catch {
+      return undefined;
+    }
+  };
+  const docsPageOf = (adapterKey: string) => {
+    try {
+      return getAdapter(adapterKey).docsPage;
     } catch {
       return undefined;
     }
@@ -129,6 +137,12 @@ export default async function Sources({ params, searchParams }: {
     </div>
   );
 
+  const howItWorks = (s: PlannedSource) => s.how === "manual" ? null : (
+    <a className="source-docs" href={sourceDocsUrl({ docsPage: s.adapterKey ? docsPageOf(s.adapterKey) : undefined, purpose: s.purpose })} target="_blank" rel="noopener noreferrer">
+      How {s.how === "connect" ? s.label : "this"} works
+    </a>
+  );
+
   const step = (s: PlannedSource, i: number) => {
     if (s.how === "connect") {
       const mine = connections.filter((c) => c.adapter_key === s.adapterKey);
@@ -136,7 +150,7 @@ export default async function Sources({ params, searchParams }: {
         <li key={i} className="source-step">
           <PlugZap size={20} aria-hidden />
           <div className="grow">
-            <strong>{s.label}</strong>
+            <span className="source-title"><strong>{s.label}</strong>{howItWorks(s)}</span>
             {mine.map(connectionCard)}
             {owner && mine.some((c) => c.status === "needs_reauth") && keyFields(s.adapterKey) && keyForm(s.adapterKey, s.label, keyFields(s.adapterKey)!, true)}
             {mine.length === 0 && (
@@ -158,7 +172,7 @@ export default async function Sources({ params, searchParams }: {
       <li key={i} className="source-step">
         <Icon size={20} aria-hidden />
         <div className="grow">
-          <strong>{s.label}</strong>
+          <span className="source-title"><strong>{s.label}</strong>{howItWorks(s)}</span>
           <p className="hint">{s.hint}</p>
           {s.how === "upload" && (s.purpose === "history"
             ? <Link className="button small" href={`${base}/import/history`}>Bring in your history</Link>
@@ -184,6 +198,10 @@ export default async function Sources({ params, searchParams }: {
       {q.disconnected && <p className="notice ok" role="status">Disconnected. Its stored sign-in was deleted; everything already imported stays.</p>}
       {q.error && <p className="error" role="alert">{q.error}</p>}
       <PageHeader title="Money sources" description="Where balance gets payments, deposits and bank lines, based on how you said your business takes money." />
+      <p className="hint">
+        Which sources sync by themselves, which need a report uploaded, and what each one needs:{" "}
+        <a href={`${docsUrl()}/sources/`} target="_blank" rel="noopener noreferrer">Money sources in the docs</a>.
+      </p>
       {sample && (
         <p className="notice ok" role="status">
           In this sample business, card payments, deposits and bank lines came from made-up sources, so nothing below is connected.

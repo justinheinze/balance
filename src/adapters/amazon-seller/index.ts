@@ -110,6 +110,7 @@ export function readAmazonSettlement(file: UploadedFile, currency: string): Mark
 export const amazonSellerAdapter = marketplaceAdapter({
   key: "amazon_seller",
   label: LABEL,
+  docsPage: "amazon-seller",
   description: "Import settlement reports: each order, refund, Amazon fee and charge, and the deposit to your bank.",
   howToDownload:
     "In Seller Central, open Reports, then Payments, then All Statements. For each settlement, choose Download Flat File V2 (a .txt file). " +

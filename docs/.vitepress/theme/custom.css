@@ -1,0 +1,17 @@
+/* The app's colors (src/app/globals.css): one blue accent, lighter in dark mode. */
+:root {
+  --vp-c-brand-1: #2b6aa6;
+  --vp-c-brand-2: #225a8f;
+  --vp-c-brand-3: #2b6aa6;
+  --vp-c-brand-soft: rgb(43 106 166 / 0.10);
+  --vp-home-hero-name-color: #2b6aa6;
+}
+.dark {
+  --vp-c-brand-1: #5b9ad6;
+  --vp-c-brand-2: #7db4e6;
+  --vp-c-brand-3: #2b6aa6;
+  --vp-c-brand-soft: rgb(91 154 214 / 0.15);
+  --vp-home-hero-name-color: #5b9ad6;
+}
+.VPNavBarTitle .logo { height: 26px; width: 26px; }
+.VPNavBarTitle .title { font-weight: 600; letter-spacing: -0.01em; }

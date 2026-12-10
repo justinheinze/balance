@@ -73,6 +73,7 @@ export function createSquareAdapter(deps: SquareDeps): Adapter {
   return {
     key: SOURCE,
     displayName: "Square",
+    docsPage: "square",
     capabilities: ["payments", "refunds", "fees", "payouts", "gift_cards"],
     setup: {
       kind: "card_processor",

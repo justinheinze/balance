@@ -255,6 +255,8 @@ export interface Adapter {
   history?: HistorySetup;
   /** Present on adapters that read a store's monthly financial reports. */
   storeReports?: StoreReportSetup;
+  /** The page under docs/sources/ that explains this source to the people using it, without ".md". */
+  docsPage?: string;
 
   /** Starts authorization and returns what to store on the connection. */
   connect(business: BusinessContext, options?: ConnectOptions): Promise<ConnectResult>;

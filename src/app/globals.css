@@ -688,6 +688,8 @@ details > form { padding: var(--space-2) 0 var(--space-3); }
 .source-step:last-child { border-bottom: 0; padding-bottom: 0; }
 .source-step > svg { flex: none; margin-top: 2px; color: var(--accent); }
 .source-step .grow { flex: 1; min-width: 0; display: grid; gap: var(--space-2); justify-items: start; }
+.source-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-3); }
+.source-docs { font-size: var(--text-sm); }
 .source-step .hint { margin: 0; }
 .source-conn { width: 100%; display: flex; flex-wrap: wrap; gap: var(--space-3); justify-content: space-between; align-items: center;
   padding: var(--space-3) 0; }

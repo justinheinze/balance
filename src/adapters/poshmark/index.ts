@@ -54,6 +54,7 @@ export function readPoshmark(file: UploadedFile, currency: string): MarketEvent[
 export const poshmarkAdapter = marketplaceAdapter({
   key: "poshmark",
   label: LABEL,
+  docsPage: "poshmark",
   description: "Import the My Sales Report: each sale, the fee Poshmark kept and any shipping discount you paid.",
   howToDownload:
     "In the Poshmark app or website, open Account Info, then My Sales Report, and pick the dates. Poshmark emails you a link to a .csv. " +

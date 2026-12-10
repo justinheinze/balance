@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, ExternalLink } from "lucide-react";
 import { requireMembership } from "@/lib/session";
 import { PageHeader } from "@/components/ui";
 import { FALLBACK_ICON, SETTINGS_ICONS } from "./icons";
@@ -25,16 +25,21 @@ export default async function Settings({ params }: { params: Promise<{ businessI
           <ul className="card settings-list">
             {items.map((s) => {
               const { icon: Icon, tint } = SETTINGS_ICONS[s.key] ?? FALLBACK_ICON;
+              const inner = (
+                <>
+                  <span className={`settings-icon tint-${tint}`} aria-hidden><Icon size={18} strokeWidth={2} /></span>
+                  <span className="settings-text">
+                    <span className="title">{s.title}</span>
+                    <span className="hint">{s.description}</span>
+                  </span>
+                  {s.external ? <ExternalLink size={16} aria-label="Opens in a new tab" className="chev" /> : <ChevronRight size={18} aria-hidden className="chev" />}
+                </>
+              );
               return (
                 <li key={s.key}>
-                  <Link href={s.href}>
-                    <span className={`settings-icon tint-${tint}`} aria-hidden><Icon size={18} strokeWidth={2} /></span>
-                    <span className="settings-text">
-                      <span className="title">{s.title}</span>
-                      <span className="hint">{s.description}</span>
-                    </span>
-                    <ChevronRight size={18} aria-hidden className="chev" />
-                  </Link>
+                  {s.external
+                    ? <a href={s.href} target="_blank" rel="noopener noreferrer">{inner}</a>
+                    : <Link href={s.href}>{inner}</Link>}
                 </li>
               );
             })}

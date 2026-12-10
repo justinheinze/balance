@@ -6,6 +6,7 @@ import { ledger } from "@/lib/db";
 import { requireMembership, keptRead } from "@/lib/session";
 import { BackLink, PageHeader } from "@/components/ui";
 import { StoreMonthImport } from "./StoreMonthImport";
+import { sourceDocsUrl } from "@/core/docs";
 
 export default async function StoreReports({ params }: { params: Promise<{ businessId: string }> }) {
   const { businessId } = await params;
@@ -61,7 +62,13 @@ export default async function StoreReports({ params }: { params: Promise<{ busin
           {ordered.map((a) => (
             <li className="source-step" key={a.key}>
               <FileUp size={20} aria-hidden />
-              <div className="grow"><strong>{a.displayName}</strong><p className="hint">{a.storeReports!.howToDownload}</p></div>
+              <div className="grow">
+                <span className="source-title">
+                  <strong>{a.displayName}</strong>
+                  <a className="source-docs" href={sourceDocsUrl({ docsPage: a.docsPage })} target="_blank" rel="noopener noreferrer">Step by step</a>
+                </span>
+                <p className="hint">{a.storeReports!.howToDownload}</p>
+              </div>
             </li>
           ))}
         </ul>

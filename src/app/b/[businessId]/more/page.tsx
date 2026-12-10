@@ -1,9 +1,10 @@
 import Link from "next/link";
 import {
-  ArrowLeftRight, Car, ChevronRight, Contact, Download, FileText, Gift, Inbox, Landmark, LogOut, Package, PiggyBank, Search, Settings, Ticket, Upload,
+  ArrowLeftRight, BookOpen, Car, ChevronRight, Contact, Download, FileText, Gift, Inbox, Landmark, LogOut, Package, PiggyBank, Search, Settings, Ticket, Upload,
   type LucideIcon,
 } from "lucide-react";
 import { signOut } from "@/lib/auth";
+import { docsUrl } from "@/core/docs";
 import { homeFor, requireMembership } from "@/lib/session";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { loadMenu } from "../nav";
@@ -56,6 +57,11 @@ export default async function More({ params }: { params: Promise<{ businessId: s
               <ChevronRight size={18} aria-hidden className="row-chev" />
             </Link>
           ))}
+          <a href={docsUrl()} target="_blank" rel="noopener noreferrer" className="group-row">
+            <span className="row-tile"><BookOpen size={18} aria-hidden /></span>
+            <span className="row-label">Help and docs</span>
+            <ChevronRight size={18} aria-hidden className="row-chev" />
+          </a>
           <div className="group-row static">
             <span className="row-label">Appearance</span>
             <ThemeToggle compact />

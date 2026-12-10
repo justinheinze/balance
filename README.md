@@ -30,6 +30,7 @@ until someone connects one. All of it lives in one place: **Settings, AI**.
 
 - [What balance does](#what-balance-does): a quick tour
 - [Get started](#get-started): step-by-step guides for people new to all of this
+- [Where your money comes from](#where-your-money-comes-from): what syncs by itself and what you upload
 - [Work on the code](#work-on-the-code)
 - [Settings reference](.env.example)
 - [How it works](#how-it-works)
@@ -156,6 +157,23 @@ The first account on a new copy is let in and becomes its owner, and owners
 add others under Settings, Members. See
 [Who can sign up](docs/setup/host-it-online.md#who-can-sign-up).
 
+## Where your money comes from
+
+The [balance docs site](https://justinheinze.github.io/balance/) has the setup
+guides and a page for each money source (the same pages live in `docs/`).
+[Money sources](docs/sources/index.md) explains every place balance can bring
+money in from: which ones sync by themselves, which ones need a report
+uploaded (and how to download it), what you need to set each one up, and how
+often. In short:
+
+- **Syncs by itself:** Square, a bank and card feed (Plaid), Stripe, Paddle,
+  the App Store, and eBay and Etsy with your own free developer keys.
+- **Upload a report, usually monthly:** Amazon KDP, Amazon Seller Central,
+  Google Play, Poshmark, Mercari, and bank or card CSV files. These companies
+  don't offer a feed balance can use, so a two-minute monthly upload is the
+  way in. Nothing is ever counted twice.
+- **Once, when you switch:** Microsoft Money, Quicken and QuickBooks history.
+
 ## Work on the code
 
 For developers changing balance itself. Everyone else, see
@@ -246,6 +264,8 @@ Invite-only is checked by email address for every method, so a Google
 account that isn't invited is turned away too.
 
 ### Money sources
+
+For what each source needs and how often, written for the people using it, see [Money sources](docs/sources/index.md). This section covers how they work inside.
 
 Onboarding asks how the business takes payments (card processor, booking
 platform, cash and checks, transfers) and whether it wants an automatic bank
@@ -689,6 +709,15 @@ that writes outside the ledger calls `businessChanged` or `userChanged`
 itself. Row-level security asks the role question once per query instead of
 once per row on the busiest tables (`0041_cheap_row_checks`); see
 `db/README.md` before writing a policy for a table that holds many rows.
+
+### Docs site
+
+`docs/` is a [VitePress](https://vitepress.dev) site: `cd docs && pnpm install && pnpm dev`
+to preview it. `.github/workflows/docs.yml` builds it on pull requests and
+publishes it to GitHub Pages from `main`. In the app, Settings, Help and docs,
+the phone's More tab and each money source link to it; set `DOCS_URL` to
+point them at another address. Each adapter names its page with `docsPage`,
+and a test checks that the page exists.
 
 ### Tests
 
