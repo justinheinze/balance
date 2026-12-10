@@ -1,4 +1,5 @@
 "use server";
+import { userChanged } from "@/lib/kept";
 import { redirect } from "next/navigation";
 import { amountToMinor, ASK, percentToBps, OnboardingInput, resolveTaxAnswers, TAX_QUESTIONS } from "@/core/onboarding";
 import { pool } from "@/lib/db";
@@ -170,5 +171,7 @@ export async function createBusiness(_prev: OnboardingState, form: FormData): Pr
   } finally {
     db.release();
   }
+  // The launch screen's kept list of this person's businesses is out of date now.
+  userChanged(userId);
   redirect(demo ? `/b/${businessId}?sample=1` : `/b/${businessId}/settings/sources?welcome=1`);
 }

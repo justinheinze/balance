@@ -4,6 +4,9 @@ import { redirect, notFound } from "next/navigation";
 import { auth } from "./auth";
 import { pool } from "./db";
 import { beginAs, type Actor } from "@/core/ledger";
+import { keptForBusiness, keptForUser, userTag } from "./kept";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 import type { Role } from "@/core/roles";
 
 // A screen's frame and the screen itself both ask who is signed in and which
@@ -22,8 +25,8 @@ export interface Membership {
   role: Role;
 }
 
-/** Businesses the signed-in user belongs to (read through app.my_businesses under RLS). */
-export const myBusinesses = cache(async (userId: string): Promise<Membership[]> => {
+/** Asks the database which businesses this user belongs to (through app.my_businesses under RLS). */
+async function readBusinesses(userId: string): Promise<Membership[]> {
   const db = await pool.connect();
   try {
     await db.query(beginAs(userId));
@@ -36,16 +39,28 @@ export const myBusinesses = cache(async (userId: string): Promise<Membership[]> 
   } finally {
     db.release();
   }
-});
+}
 
-/** The signed-in user's membership in the business in the URL, or 404. */
-export async function requireMembership(businessId: string): Promise<Membership & { actor: Actor; businesses: Membership[] }> {
+/**
+ * Businesses the signed-in user belongs to, for the launch screen. Kept for a
+ * few minutes (src/lib/kept.ts). Nothing is decided on this alone: opening a
+ * business checks membership again with requireMembership.
+ */
+export const myBusinesses = cache((userId: string): Promise<Membership[]> => keptForUser(userId, ["businesses"], () => readBusinesses(userId)));
+
+/**
+ * The signed-in user's membership in the business in the URL, or 404. The
+ * answer is kept until anything in that business changes, which includes
+ * every invite, role change and removal, so a removed member is out at once.
+ */
+export const requireMembership = cache(async (businessId: string): Promise<Membership & { actor: Actor; businesses: Membership[] }> => {
   const userId = await requireUserId();
-  const businesses = await myBusinesses(userId);
+  if (!UUID.test(businessId)) notFound();
+  const businesses = await keptForBusiness(businessId, ["membership", userId], () => readBusinesses(userId), [userTag(userId)]);
   const m = businesses.find((b) => b.businessId === businessId);
   if (!m) notFound();
   return { ...m, actor: { userId, businessId }, businesses };
-}
+});
 
 /** Where a member lands in a business: accountants on Reports, everyone else on Today. */
 export function homeFor(m: Membership): string {

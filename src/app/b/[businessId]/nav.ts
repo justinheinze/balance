@@ -4,6 +4,7 @@ import { sendsInvoices } from "@/core/invoices";
 import { businessTypeInfo, headingTerms } from "@/core/business-types";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
+import { keptForBusiness } from "@/lib/kept";
 import type { requireMembership } from "@/lib/session";
 import { planFor, PROFILE_SOURCE_COLUMNS } from "@/lib/sources";
 import { settingsSections } from "./settings/sections";
@@ -24,28 +25,27 @@ type Member = Awaited<ReturnType<typeof requireMembership>>;
 export async function loadMenu(m: Member, businessId: string) {
   const base = `/b/${businessId}`;
   const r = m.role;
+  // One question to the database for the whole menu, and the answer is kept
+  // until anything in the business changes (src/lib/kept.ts): the frame around
+  // every screen then needs no database at all. Kept per role, since what a
+  // person may see of the business differs by role.
+  const p = await keptForBusiness(businessId, ["menu", r], () => ledger.tx(m.actor, async (db) => (await db.query(
+    `SELECT ${PROFILE_SOURCE_COLUMNS}, ${MENU_PROFILE_COLUMNS}, sends_invoices,
+            EXISTS (SELECT 1 FROM demo_businesses d WHERE d.business_id = $1) AS menu_sample,
+            (SELECT b.currency FROM businesses b WHERE b.id = $1) AS menu_currency,
+            EXISTS (SELECT 1 FROM invoices i WHERE i.business_id = $1) AS menu_has_invoices
+       FROM (SELECT $1::uuid AS id) one LEFT JOIN business_profiles bp ON bp.business_id = one.id`,
+    [businessId],
+  )).rows[0]));
   // Deposits and Bank only show when the onboarding answers call for them.
-  const { features, shape, sample, terms, currency, invoices } = await ledger.tx(m.actor, async (db) => {
-    // One question to the database for the whole menu: it is asked on every screen.
-    const p = (await db.query(
-      `SELECT ${PROFILE_SOURCE_COLUMNS}, ${MENU_PROFILE_COLUMNS}, sends_invoices,
-              EXISTS (SELECT 1 FROM demo_businesses d WHERE d.business_id = $1) AS menu_sample,
-              (SELECT b.currency FROM businesses b WHERE b.id = $1) AS menu_currency,
-              EXISTS (SELECT 1 FROM invoices i WHERE i.business_id = $1) AS menu_has_invoices
-         FROM (SELECT $1::uuid AS id) one LEFT JOIN business_profiles bp ON bp.business_id = one.id`,
-      [businessId],
-    )).rows[0];
-    return {
-      ...planFor(p),
-      // Which pages fit this business, from its onboarding answers (src/core/menu.ts).
-      shape: businessShape(p),
-      sample: Boolean(p.menu_sample),
-      terms: businessTypeInfo(p.business_type).terms,
-      currency: p.menu_currency as string,
-      // Invoices show when onboarding said the business bills clients, or once it has any.
-      invoices: sendsInvoices(p, Boolean(p.menu_has_invoices)),
-    };
-  });
+  const { features } = planFor(p);
+  // Which pages fit this business, from its onboarding answers (src/core/menu.ts).
+  const shape = businessShape(p);
+  const sample = Boolean(p.menu_sample);
+  const terms = businessTypeInfo(p.business_type).terms;
+  const currency = p.menu_currency as string;
+  // Invoices show when onboarding said the business bills clients, or once it has any.
+  const invoices = sendsInvoices(p, Boolean(p.menu_has_invoices));
   const reports = can(r, "viewReports");
   const settings = settingsSections(base, r);
   const item = (key: string, path: string, label: string): NavItem => ({ key, href: path ? `${base}/${path}` : base, label });

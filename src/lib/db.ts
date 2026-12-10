@@ -1,6 +1,7 @@
 import "server-only";
 import pg from "pg";
 import { Ledger } from "@/core/ledger";
+import { businessChanged } from "./kept";
 
 // DATABASE_URL is the Neon connection string for ledger_app_login (never the
 // owner role), set by hand in Vercel. See db/README.md.
@@ -17,4 +18,5 @@ if (!globalForDb.pool) {
 }
 if (process.env.NODE_ENV !== "production") globalForDb.pool = pool;
 
-export const ledger = new Ledger(pool);
+// Every transaction that changed something drops the answers kept about that business.
+export const ledger = new Ledger(pool, { onWrite: businessChanged });

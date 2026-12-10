@@ -63,7 +63,11 @@ const RECORD_TABLE = {
 } as const;
 
 export class Ledger {
-  constructor(private readonly pool: pg.Pool) {}
+  /**
+   * onWrite is told the business whenever a transaction changed anything, so
+   * whoever keeps answers about that business (src/lib/kept.ts) can drop them.
+   */
+  constructor(private readonly pool: pg.Pool, private readonly opts: { onWrite?: (businessId: string) => void } = {}) {}
 
   /** Runs fn in a transaction with the actor's RLS context. */
   async tx<T>(actor: Actor, fn: (db: Db) => Promise<T>): Promise<T> {
@@ -72,7 +76,19 @@ export class Ledger {
       // One trip to the database, not two: every screen opens several of these.
       await db.query(beginAs(actor.userId, actor.businessId));
       const out = await fn(db);
-      await db.query("COMMIT");
+      // The database says whether this transaction changed anything (it only
+      // hands out a transaction number on the first change), in the same trip as the commit.
+      let wrote = false;
+      try {
+        const done = (await db.query("SELECT txid_current_if_assigned() IS NOT NULL AS wrote; COMMIT")) as unknown as pg.QueryResult[];
+        wrote = Boolean(done[0]?.rows[0]?.wrote);
+      } catch (e) {
+        // fn caught a failed statement itself: the transaction is already
+        // lost, and committing it only ends it, as it always has. Nothing was written.
+        if ((e as { code?: string }).code !== "25P02") throw e;
+        await db.query("COMMIT");
+      }
+      if (wrote) this.opts.onWrite?.(actor.businessId);
       return out;
     } catch (e) {
       await db.query("ROLLBACK").catch(() => {});
