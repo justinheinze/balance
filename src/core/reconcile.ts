@@ -66,6 +66,35 @@ const DEPOSITS = `
     FROM payouts p LEFT JOIN accounts a ON a.id = p.destination_account_id
    WHERE p.business_id = $1 AND p.voided_at IS NULL`;
 
+/**
+ * Per deposit, what its linked payments, fees and refunds add up to, for one
+ * business ($1). One pass over the links: the per-deposit sums above read every
+ * payment once for each deposit, which gets slow as the books grow.
+ */
+export const LINKED_TO_PAYOUTS = `
+  SELECT i.payout_id, count(*)::int AS linked_count,
+         coalesce(sum(pm.gross_minor) FILTER (WHERE pm.voided_at IS NULL), 0)::bigint AS l_payments,
+         coalesce(sum(f.amount_minor) FILTER (WHERE f.voided_at IS NULL), 0)::bigint AS l_fees,
+         coalesce(sum(r.amount_minor) FILTER (WHERE r.voided_at IS NULL), 0)::bigint AS l_refunds
+    FROM payout_items i
+    LEFT JOIN payments pm ON pm.id = i.payment_id
+    LEFT JOIN fees f ON f.id = i.fee_id
+    LEFT JOIN refunds r ON r.id = i.refund_id
+   WHERE i.business_id = $1
+   GROUP BY i.payout_id`;
+
+/** The same columns as DEPOSITS, for the whole list. */
+const DEPOSIT_LIST = `
+  WITH linked AS (${LINKED_TO_PAYOUTS})
+  SELECT p.id, to_char(p.arrival_on, 'YYYY-MM-DD') AS arrival_on, p.external_id, p.currency,
+         p.gross_minor::bigint AS gross, p.fees_minor::bigint AS fees, p.refunds_minor::bigint AS refunds, p.net_minor::bigint AS net, p.sold_for_you,
+         a.nickname AS account,
+         coalesce(l.l_payments, 0)::bigint AS l_payments, coalesce(l.l_fees, 0)::bigint AS l_fees, coalesce(l.l_refunds, 0)::bigint AS l_refunds,
+         coalesce(l.linked_count, 0) AS linked_count,
+         (SELECT t.id FROM bank_transactions t WHERE t.matched_payout_id = p.id AND t.voided_at IS NULL ORDER BY t.posted_on LIMIT 1) AS bank_id
+    FROM payouts p LEFT JOIN accounts a ON a.id = p.destination_account_id LEFT JOIN linked l ON l.payout_id = p.id
+   WHERE p.business_id = $1 AND p.voided_at IS NULL`;
+
 function summary(r: any): DepositSummary {
   return {
     id: r.id, arrivalOn: r.arrival_on, reference: r.external_id, netMinor: Number(r.net),
@@ -78,7 +107,7 @@ const BANK_LINE = `t.id, to_char(t.posted_on, 'YYYY-MM-DD') AS posted_on, t.desc
 const bankLine = (r: any): BankLine => ({ id: r.id, postedOn: r.posted_on, description: r.description, amountMinor: Number(r.amount), account: r.account });
 
 export async function listDeposits(db: pg.ClientBase, businessId: string): Promise<DepositSummary[]> {
-  const { rows } = await db.query(`${DEPOSITS} ORDER BY p.arrival_on DESC, p.created_at DESC LIMIT 200`, [businessId]);
+  const { rows } = await db.query(`${DEPOSIT_LIST} ORDER BY p.arrival_on DESC, p.created_at DESC LIMIT 200`, [businessId]);
   return rows.map(summary);
 }
 

@@ -45,25 +45,56 @@ export function manualConnection(businessId: string): Connection {
 }
 
 type Db = pg.PoolClient;
+
+/**
+ * Opens a transaction and sets who is asking, as one statement batch. The
+ * values are written into the SQL, so they must be ids and nothing else.
+ */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export function beginAs(userId: string, businessId?: string): string {
+  for (const id of [userId, businessId]) if (id !== undefined && !UUID.test(id)) throw new Error("Not an id");
+  return businessId === undefined
+    ? `BEGIN; SELECT set_config('app.user_id', '${userId}', true)`
+    : `BEGIN; SELECT set_config('app.user_id', '${userId}', true), set_config('app.business_id', '${businessId}', true)`;
+}
 const RECORD_TABLE = {
   party: "parties", gift_card: "gift_cards", payment: "payments", refund: "refunds", fee: "fees", payout: "payouts",
   expense: "expenses", bank_transaction: "bank_transactions",
 } as const;
 
 export class Ledger {
-  constructor(private readonly pool: pg.Pool) {}
+  /**
+   * onWrite is told the business whenever a transaction changed anything, so
+   * whoever keeps answers about that business (src/lib/kept.ts) can drop them.
+   */
+  constructor(private readonly pool: pg.Pool, private readonly opts: { onWrite?: (businessId: string) => void } = {}) {}
 
   /** Runs fn in a transaction with the actor's RLS context. */
   async tx<T>(actor: Actor, fn: (db: Db) => Promise<T>): Promise<T> {
+    return (await this.txInfo(actor, fn)).out;
+  }
+
+  /** tx, and whether the transaction changed anything in the database. */
+  async txInfo<T>(actor: Actor, fn: (db: Db) => Promise<T>): Promise<{ out: T; wrote: boolean }> {
     const db = await this.pool.connect();
     try {
-      await db.query("BEGIN");
-      await db.query("SELECT set_config('app.user_id', $1, true), set_config('app.business_id', $2, true)", [
-        actor.userId, actor.businessId,
-      ]);
+      // One trip to the database, not two: every screen opens several of these.
+      await db.query(beginAs(actor.userId, actor.businessId));
       const out = await fn(db);
-      await db.query("COMMIT");
-      return out;
+      // The database says whether this transaction changed anything (it only
+      // hands out a transaction number on the first change), in the same trip as the commit.
+      let wrote = false;
+      try {
+        const done = (await db.query("SELECT txid_current_if_assigned() IS NOT NULL AS wrote; COMMIT")) as unknown as pg.QueryResult[];
+        wrote = Boolean(done[0]?.rows[0]?.wrote);
+      } catch (e) {
+        // fn caught a failed statement itself: the transaction is already
+        // lost, and committing it only ends it, as it always has. Nothing was written.
+        if ((e as { code?: string }).code !== "25P02") throw e;
+        await db.query("COMMIT");
+      }
+      if (wrote) this.opts.onWrite?.(actor.businessId);
+      return { out, wrote };
     } catch (e) {
       await db.query("ROLLBACK").catch(() => {});
       // An entry dated in a locked period: a named error, so screens can say so.

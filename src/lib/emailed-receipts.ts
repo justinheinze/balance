@@ -2,6 +2,7 @@ import "server-only";
 import { inboundEmailFromEnv, type InboundEmail } from "@/adapters/inbound-email";
 import { keepEmail } from "@/core/emailed-receipts";
 import { pool } from "./db";
+import { businessChanged } from "./kept";
 import { files } from "./files";
 
 /** The service that receives mail, or null when this copy of balance has none set up. */
@@ -14,5 +15,5 @@ export const emailedReceiptsReady = () => Boolean(inbound && files);
 export async function keepArrived(email: InboundEmail, domain: string): Promise<number> {
   if (!files) return 0;
   const store = files;
-  return keepEmail({ query: (sql, params) => pool.query(sql, params), put: (p, b, t) => store.put(p, b, { contentType: t }), remove: (p) => store.remove(p) }, email, domain);
+  return keepEmail({ query: (sql, params) => pool.query(sql, params), put: (p, b, t) => store.put(p, b, { contentType: t }), remove: (p) => store.remove(p), changed: businessChanged }, email, domain);
 }

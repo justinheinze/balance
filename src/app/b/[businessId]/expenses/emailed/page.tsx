@@ -7,7 +7,7 @@ import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
 import { emailedReceiptsReady, inbound } from "@/lib/emailed-receipts";
 import { files } from "@/lib/files";
-import { requireMembership } from "@/lib/session";
+import { requireMembership, keptRead } from "@/lib/session";
 import { BackLink, PageHeader } from "@/components/ui";
 import { attachTo, makeAddress, notAReceipt, replaceAddress } from "./actions";
 
@@ -22,7 +22,7 @@ export default async function Emailed({ params, searchParams }: { params: Promis
   const m = await requireMembership(businessId);
   if (!can(m.role, "viewReports")) notFound();
   const editable = can(m.role, "recordExpense");
-  const { key, waiting, currency, tz } = await ledger.tx(m.actor, async (db) => {
+  const { key, waiting, currency, tz } = await keptRead(m, "/expenses/emailed#1", [await params, await searchParams], async (db) => {
     const b = (await db.query("SELECT currency, time_zone FROM businesses WHERE id = $1", [businessId])).rows[0];
     return { key: editable ? await mailboxKey(db, businessId, false) : null, waiting: await waitingReceipts(db, businessId), currency: b.currency as string, tz: b.time_zone as string };
   });

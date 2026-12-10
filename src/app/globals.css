@@ -1298,3 +1298,11 @@ input.switch:disabled { opacity: 0.5; cursor: not-allowed; }
   .pay-form.can-short .submit-bar button.primary { width: 100%; min-height: 54px; font-size: 1.0625rem; }
   .pay-form.can-short .pay-more { margin-top: var(--space-2); }
 }
+
+/* A tap is answered at once (AppNav.tsx): the tapped tab lights up straight
+   away, and if the screen takes more than a beat, a thin line runs along the
+   top until it arrives. Only transform and opacity move, which phones draw cheaply. */
+.going-bar { position: fixed; top: 0; left: 0; right: 0; z-index: 60; height: 3px; pointer-events: none; background: var(--accent);
+  transform-origin: left; transform: scaleX(0); opacity: 0; animation: going 4s cubic-bezier(0.1, 0.7, 0.2, 1) 150ms forwards; }
+@keyframes going { 0% { transform: scaleX(0); opacity: 1; } 100% { transform: scaleX(0.92); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .going-bar { animation: none; transform: none; opacity: 0.6; } }

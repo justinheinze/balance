@@ -5,7 +5,7 @@ import { formatMoney } from "@/core/money";
 import { cadenceLabel, loadRecurring, type Flag, type RecurringCost } from "@/core/recurring";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
-import { requireMembership } from "@/lib/session";
+import { requireMembership, keptRead } from "@/lib/session";
 import { BackLink, PageHeader, Stat } from "@/components/ui";
 
 const short = (iso: string) => DateTime.fromISO(iso).toFormat("LLL d");
@@ -17,7 +17,7 @@ export default async function Recurring({ params }: { params: Promise<{ business
   const { businessId } = await params;
   const m = await requireMembership(businessId);
   if (!can(m.role, "viewReports")) notFound();
-  const r = await ledger.tx(m.actor, (db) => loadRecurring(db, businessId));
+  const r = await keptRead(m, "/expenses/recurring#1", [await params], (db) => loadRecurring(db, businessId));
   const money = (v: number) => formatMoney(v, r.currency);
   const base = `/b/${businessId}`;
   const active = r.costs.filter((c) => !c.stopped);

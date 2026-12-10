@@ -1,3 +1,4 @@
+import { keptRead } from "@/lib/session";
 import Link from "next/link";
 import { DateTime } from "luxon";
 import { randomUUID } from "node:crypto";
@@ -23,7 +24,7 @@ export default async function PractitionerDetail({ params, searchParams }: {
   if (!UUID.test(partyId)) notFound();
   const q = await searchParams;
   const { m, ctx, period, range } = await reportPage(businessId, q, "year");
-  const data = await ledger.tx(m.actor, async (db) => {
+  const data = await keptRead(m, "/practitioners/[partyId]#1", [await params, await searchParams], async (db) => {
     const p = await payee(db, businessId, partyId);
     if (!p) return null;
     const tz = (await db.query("SELECT time_zone FROM businesses WHERE id = $1", [businessId])).rows[0].time_zone as string;
@@ -43,7 +44,7 @@ export default async function PractitionerDetail({ params, searchParams }: {
   const money = (v: number) => formatMoney(v, data.currency);
   const manage = can(m.role, "managePayees");
   const practitioner = p.type === "practitioner";
-  const contractCategory = await ledger.tx(m.actor, async (db) =>
+  const contractCategory = await keptRead(m, "/practitioners/[partyId]#2", [await params, await searchParams], async (db) =>
     (await db.query("SELECT id FROM categories WHERE business_id = $1 AND template_key = 'exp_contractors'", [businessId])).rows[0]?.id as string | undefined);
   const contractorLink = `/b/${businessId}/expenses/new?vendor=${p.id}${contractCategory ? `&category=${contractCategory}` : ""}&memo=${encodeURIComponent(`${p.name}, ${period.label}`)}`;
 

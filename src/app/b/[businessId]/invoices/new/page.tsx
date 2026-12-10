@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { notFound } from "next/navigation";
 import { can } from "@/core/roles";
-import { requireMembership } from "@/lib/session";
+import { requireMembership, keptCall } from "@/lib/session";
 import { BackLink, PageHeader } from "@/components/ui";
 import { saveInvoice } from "../actions";
 import { InvoiceForm } from "./InvoiceForm";
@@ -14,7 +14,7 @@ export default async function NewInvoice({ params, searchParams }: { params: Pro
   const q = await searchParams;
   const m = await requireMembership(businessId);
   if (!can(m.role, "manageInvoices")) notFound();
-  const d = await invoiceFormData(m.actor);
+  const d = await keptCall(m, "invoiceFormData", [], () => invoiceFormData(m.actor));
   const client = d.clients.some((c) => c.id === q.client) ? q.client! : "";
   return (
     <>

@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { listAdapters } from "@/adapters/registry";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
-import { requireMembership } from "@/lib/session";
+import { requireMembership, keptRead } from "@/lib/session";
 import { BackLink, PageHeader } from "@/components/ui";
 import { StoreMonthImport } from "./StoreMonthImport";
 
@@ -13,7 +13,7 @@ export default async function StoreReports({ params }: { params: Promise<{ busin
   if (!can(m.role, "importCsv")) notFound();
   const stores = listAdapters().filter((a) => a.storeReports && a.parseFiles);
   if (stores.length === 0) notFound();
-  const { currency, commissionBps, picked, waiting, feeds } = await ledger.tx(m.actor, async (db) => {
+  const { currency, commissionBps, picked, waiting, feeds } = await keptRead(m, "/import/store-reports#1", [await params], async (db) => {
     const p = (await db.query(
       `SELECT b.currency, p.store_commission_bps, array_append(coalesce(p.app_store_keys, '{}'), p.reseller_key) || coalesce(p.marketplace_keys, '{}') AS app_store_keys FROM businesses b
          LEFT JOIN business_profiles p ON p.business_id = b.id WHERE b.id = $1`, [businessId],

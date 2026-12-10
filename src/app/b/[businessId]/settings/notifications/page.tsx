@@ -1,7 +1,7 @@
 import { can } from "@/core/roles";
 import { ledger, pool } from "@/lib/db";
 import { pushPublicKey } from "@/lib/push";
-import { requireMembership } from "@/lib/session";
+import { requireMembership, keptRead } from "@/lib/session";
 import { PageHeader } from "@/components/ui";
 import Link from "next/link";
 import { SettingToggle } from "@/components/settings/SettingToggle";
@@ -16,7 +16,7 @@ export default async function Notifications({ params }: { params: Promise<{ busi
   const m = await requireMembership(businessId);
   const key = pushPublicKey();
   const email: string = (await pool.query("SELECT email FROM auth.users WHERE id = $1", [m.actor.userId])).rows[0]?.email ?? "your email";
-  const { prefs, devices } = await ledger.tx(m.actor, async (db) => ({
+  const { prefs, devices } = await keptRead(m, "/settings/notifications#1", [await params], async (db) => ({
     prefs: (await db.query("SELECT inbox, year_end, weekly_summary, period_reminders FROM notification_prefs WHERE business_id = $1 AND user_id = $2", [businessId, m.actor.userId])).rows[0],
     devices: (await db.query("SELECT endpoint, device FROM push_subscriptions ORDER BY created_at")).rows as { endpoint: string; device: string }[],
   }));

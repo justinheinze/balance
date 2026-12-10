@@ -5,7 +5,7 @@ import { inventoryYear, listItems, onHand, salesWithoutItems, STATUS_LABELS, typ
 import { formatMoney } from "@/core/money";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
-import { requireMembership } from "@/lib/session";
+import { requireMembership, keptRead } from "@/lib/session";
 import { PageHeader } from "@/components/ui";
 import { createItem, createLot } from "./actions";
 
@@ -25,7 +25,7 @@ export default async function Items({ params, searchParams }: {
   const filter: ItemFilter = FILTERS.some(([f]) => f === sp.show) ? (sp.show as ItemFilter) : "in_stock";
   const q = (sp.q ?? "").slice(0, 80);
   const expenseId = /^[0-9a-f-]{36}$/.test(sp.expense ?? "") ? sp.expense! : null;
-  const data = await ledger.tx(m.actor, async (db) => {
+  const data = await keptRead(m, "/items#1", [await params, await searchParams], async (db) => {
     const b = (await db.query("SELECT currency, time_zone FROM businesses WHERE id = $1", [businessId])).rows[0] as { currency: string; time_zone: string };
     const today = DateTime.now().setZone(b.time_zone);
     const expense = expenseId

@@ -5,7 +5,7 @@ import { describeHomeFacts, loadHomeAndMileage, logsMileage, worksFromHome } fro
 import { formatMoney } from "@/core/money";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
-import { requireMembership } from "@/lib/session";
+import { requireMembership, keptRead } from "@/lib/session";
 import { MonthNav, PageHeader } from "@/components/ui";
 import { logTrip, removeTrip, saveFacts } from "./actions";
 
@@ -20,7 +20,7 @@ export default async function HomeAndMileage({ params, searchParams }: {
   const m = await requireMembership(businessId);
   if (!can(m.role, "viewReports")) notFound();
   const q = await searchParams;
-  const data = await ledger.tx(m.actor, async (db) => {
+  const data = await keptRead(m, "/home-and-mileage#1", [await params, await searchParams], async (db) => {
     const tz = (await db.query("SELECT time_zone FROM businesses WHERE id = $1", [businessId])).rows[0].time_zone as string;
     const now = DateTime.now().setZone(tz);
     const asked = Number(q.year);

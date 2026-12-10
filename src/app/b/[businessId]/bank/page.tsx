@@ -5,7 +5,7 @@ import { formatMoney } from "@/core/money";
 import { listBankLines } from "@/core/reconcile";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
-import { requireMembership } from "@/lib/session";
+import { requireMembership, keptRead } from "@/lib/session";
 import { confirmMatch, removeMatch } from "./actions";
 import { Check } from "lucide-react";
 import { MonthNav, PageHeader } from "@/components/ui";
@@ -15,7 +15,7 @@ export default async function Bank({ params, searchParams }: { params: Promise<{
   const m = await requireMembership(businessId);
   if (!can(m.role, "viewReports")) notFound();
   const q = await searchParams;
-  const { lines, currency, month } = await ledger.tx(m.actor, async (db) => {
+  const { lines, currency, month } = await keptRead(m, "/bank#1", [await params, await searchParams], async (db) => {
     const b = (await db.query("SELECT currency, time_zone FROM businesses WHERE id = $1", [businessId])).rows[0];
     // Default to the latest month that has any lines, so the page isn't empty after an import.
     const latest = (await db.query("SELECT to_char(max(posted_on), 'YYYY-MM') AS m FROM bank_transactions WHERE business_id = $1 AND voided_at IS NULL", [businessId])).rows[0].m;

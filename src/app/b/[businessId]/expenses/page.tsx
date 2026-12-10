@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { waitingCount } from "@/core/emailed-receipts";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
-import { requireMembership } from "@/lib/session";
+import { requireMembership, keptRead } from "@/lib/session";
 import { Plus } from "lucide-react";
 import { DayList, groupRows, PageHeader, Money } from "@/components/ui";
 import { formatMoney } from "@/core/money";
@@ -17,7 +17,7 @@ export default async function Expenses({ params, searchParams }: { params: Promi
   if (!can(m.role, "viewReports") && !can(m.role, "recordExpense")) notFound();
   const q = await searchParams;
   const missingOnly = q.missing === "1";
-  const rows = await ledger.tx(m.actor, async (db) =>
+  const rows = await keptRead(m, "/expenses#1", [await params, await searchParams], async (db) =>
     (
       await db.query(
         `SELECT e.id, to_char(e.incurred_on, 'Mon FMDD, YYYY') AS day, e.amount_minor, e.currency, e.memo, pa.display_name AS vendor,
@@ -30,7 +30,7 @@ export default async function Expenses({ params, searchParams }: { params: Promi
       )
     ).rows,
   );
-  const emailed = can(m.role, "viewReports") ? await ledger.tx(m.actor, (db) => waitingCount(db, businessId)) : 0;
+  const emailed = can(m.role, "viewReports") ? await keptRead(m, "/expenses#2", [await params, await searchParams], (db) => waitingCount(db, businessId)) : 0;
   // Phones: two-line rows under each day, the newest 40 first.
   const phoneRows = q.older === "1" ? rows : rows.slice(0, PHONE_FIRST);
   const groups = groupRows(phoneRows, (r) => r.day as string).map((g) => ({

@@ -1,3 +1,4 @@
+import { INVOICE_VIEWS } from "@/lib/kept";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DateTime } from "luxon";
@@ -6,7 +7,7 @@ import { formatMoney } from "@/core/money";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
 import { businessToday } from "@/lib/invoices";
-import { requireMembership } from "@/lib/session";
+import { requireMembership, keptRead, keptCall } from "@/lib/session";
 import { PageHeader, Stat } from "@/components/ui";
 import { StatusBadge } from "./StatusBadge";
 
@@ -24,11 +25,11 @@ export default async function Invoices({ params, searchParams }: { params: Promi
   if (!can(m.role, "viewReports")) notFound();
   const show = FILTERS.find((f) => f.key === q.show)?.key ?? "owed";
   const client = q.client && /^[0-9a-f-]{36}$/.test(q.client) ? q.client : undefined;
-  const today = await businessToday(m.actor);
-  const { owed, list } = await ledger.tx(m.actor, async (db) => ({
+  const today = await keptCall(m, "businessToday", [], () => businessToday(m.actor));
+  const { owed, list } = await keptRead(m, "/invoices#1", [await params, await searchParams], async (db) => ({
     owed: await moneyOwed(db, businessId, today),
     list: await listInvoices(db, businessId, show, today, client),
-  }));
+  }), [INVOICE_VIEWS]);
   const money = (v: number) => formatMoney(v, owed.currency);
   const base = `/b/${businessId}/invoices`;
   const day = (iso: string) => DateTime.fromISO(iso).toFormat("LLL d");

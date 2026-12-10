@@ -6,7 +6,7 @@ import { can } from "@/core/roles";
 import { historyPrograms, NONE, OTHER } from "@/core/sources";
 import { ledger } from "@/lib/db";
 import { formOptions } from "@/lib/queries";
-import { requireMembership } from "@/lib/session";
+import { requireMembership, keptRead, keptCall } from "@/lib/session";
 import { BackLink, PageHeader } from "@/components/ui";
 import { HistoryImport } from "./HistoryImport";
 
@@ -19,8 +19,8 @@ export default async function ImportHistory({ params }: { params: Promise<{ busi
   if (!can(m.role, "importCsv")) notFound();
   const adapters = listAdapters().filter((a) => a.history);
   if (adapters.length === 0) notFound();
-  const options = await formOptions(m.actor);
-  const { previous, waiting } = await ledger.tx(m.actor, async (db) => ({
+  const options = await keptCall(m, "formOptions", [], () => formOptions(m.actor));
+  const { previous, waiting } = await keptRead(m, "/import/history#1", [await params], async (db) => ({
     previous: (await db.query("SELECT previous_software FROM business_profiles WHERE business_id = $1", [businessId])).rows[0]?.previous_software as string | null,
     // Imported lines still open: an earlier import that didn't finish recording, or ones left to sort.
     waiting: (await db.query(

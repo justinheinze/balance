@@ -5,7 +5,7 @@ import { getItem, LEAVE_STATUSES, STATUS_LABELS } from "@/core/items";
 import { formatMoney } from "@/core/money";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
-import { requireMembership } from "@/lib/session";
+import { requireMembership, keptRead } from "@/lib/session";
 import { BackLink, PageHeader } from "@/components/ui";
 import { leaveItem, removeItem, restockItem, saveItem } from "../actions";
 
@@ -17,7 +17,7 @@ export default async function ItemPage({ params, searchParams }: {
   const m = await requireMembership(businessId);
   if (!can(m.role, "viewReports") || !/^[0-9a-f-]{36}$/.test(itemId)) notFound();
   const sp = await searchParams;
-  const data = await ledger.tx(m.actor, async (db) => {
+  const data = await keptRead(m, "/items/[itemId]#1", [await params, await searchParams], async (db) => {
     const item = await getItem(db, businessId, itemId);
     if (!item) return null;
     const b = (await db.query("SELECT currency, time_zone FROM businesses WHERE id = $1", [businessId])).rows[0] as { currency: string; time_zone: string };

@@ -6,7 +6,7 @@ import { clientPackage } from "@/core/liabilities";
 import { formatMoney } from "@/core/money";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
-import { requireMembership } from "@/lib/session";
+import { requireMembership, keptRead } from "@/lib/session";
 import { BackLink, PageHeader } from "@/components/ui";
 import { recordSessionUse, undoSession } from "../actions";
 import { AdjustForm } from "../AdjustForm";
@@ -23,7 +23,7 @@ export default async function PackageDetail({ params, searchParams }: {
   const m = await requireMembership(businessId);
   if (!can(m.role, "useSessions") || !UUID.test(packageId)) notFound();
   const q = await searchParams;
-  const { p, practitioners, today, terms } = await ledger.tx(m.actor, async (db) => {
+  const { p, practitioners, today, terms } = await keptRead(m, "/packages/[packageId]#1", [await params, await searchParams], async (db) => {
     const p = await clientPackage(db, businessId, packageId);
     const practitioners = (await db.query(
       "SELECT id, display_name AS name FROM parties WHERE business_id = $1 AND type = 'practitioner' AND voided_at IS NULL ORDER BY lower(display_name)",

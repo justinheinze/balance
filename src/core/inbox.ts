@@ -5,7 +5,7 @@
 // Every function must run inside a transaction with the user's RLS context set.
 
 import type pg from "pg";
-import { STORE_WINDOW_DAYS } from "./reconcile";
+import { LINKED_TO_PAYOUTS, STORE_WINDOW_DAYS } from "./reconcile";
 import { firstMatch, rowToRule, suggestPhrase, suggestVendorName, type Rule } from "./rules";
 import { categorySuggestionsFor, settleCategorySuggestion, type CategorySuggestion } from "./suggestions";
 
@@ -160,17 +160,14 @@ export async function loadInbox(db: pg.ClientBase, businessId: string, opts: Inb
 
   if (opts.deposits) {
     const deposits = await db.query(
-      `SELECT p.id, to_char(p.arrival_on, 'YYYY-MM-DD') AS arrival_on, p.external_id, p.net_minor::bigint AS net, p.status,
-              (SELECT count(*) FROM payout_items i WHERE i.payout_id = p.id)::int AS linked,
-              (coalesce((SELECT sum(pm.gross_minor) FROM payout_items i JOIN payments pm ON pm.id = i.payment_id
-                          WHERE i.payout_id = p.id AND pm.voided_at IS NULL), 0)
-               - coalesce((SELECT sum(f.amount_minor) FROM payout_items i JOIN fees f ON f.id = i.fee_id
-                          WHERE i.payout_id = p.id AND f.voided_at IS NULL), 0)
-               - coalesce((SELECT sum(r.amount_minor) FROM payout_items i JOIN refunds r ON r.id = i.refund_id
-                          WHERE i.payout_id = p.id AND r.voided_at IS NULL), 0))::bigint AS linked_net,
+      // What each deposit is made of is added up in one pass over the links, not once per deposit.
+      `WITH linked AS (${LINKED_TO_PAYOUTS})
+       SELECT p.id, to_char(p.arrival_on, 'YYYY-MM-DD') AS arrival_on, p.external_id, p.net_minor::bigint AS net, p.status,
+              coalesce(l.linked_count, 0) AS linked,
+              (coalesce(l.l_payments, 0) - coalesce(l.l_fees, 0) - coalesce(l.l_refunds, 0))::bigint AS linked_net,
               EXISTS (SELECT 1 FROM bank_transactions t WHERE t.matched_payout_id = p.id AND t.voided_at IS NULL) AS has_bank,
               p.arrival_on < (app.local_date($1, now()) - $2::int) AS overdue
-         FROM payouts p
+         FROM payouts p LEFT JOIN linked l ON l.payout_id = p.id
         WHERE p.business_id = $1 AND p.voided_at IS NULL AND p.status <> 'failed'
         ORDER BY p.arrival_on LIMIT 500`,
       [businessId, DEPOSIT_GRACE_DAYS],

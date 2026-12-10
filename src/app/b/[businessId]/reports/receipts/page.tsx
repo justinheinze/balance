@@ -1,3 +1,4 @@
+import { keptRead } from "@/lib/session";
 import Link from "next/link";
 import { DateTime } from "luxon";
 import { formatMoney } from "@/core/money";
@@ -11,7 +12,7 @@ import { BackLink, PageHeader, PeriodNav } from "@/components/ui";
 export default async function MissingReceipts({ params, searchParams }: { params: Promise<{ businessId: string }>; searchParams: Promise<ReportSearch> }) {
   const { businessId } = await params;
   const { m, ctx, period, range } = await reportPage(businessId, await searchParams);
-  const r = await ledger.tx(m.actor, (db) => missingReceipts(db, businessId, range));
+  const r = await keptRead(m, "/reports/receipts#1", [await params, await searchParams], (db) => missingReceipts(db, businessId, range));
   const money = (v: number) => formatMoney(v, r.currency);
   const day = (d: string) => DateTime.fromISO(d).toFormat(period.kind === "month" ? "LLL d" : "LLL d, yyyy");
   const canAttach = can(m.role, "recordExpense");

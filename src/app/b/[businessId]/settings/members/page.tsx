@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { listMembers, ROLES } from "@/core/members";
 import { can, ROLE_LABELS } from "@/core/roles";
 import { ledger } from "@/lib/db";
-import { requireMembership } from "@/lib/session";
+import { requireMembership, keptRead } from "@/lib/session";
 import { AddMember, MemberRow } from "./MemberForms";
 import { PageHeader } from "@/components/ui";
 
@@ -17,7 +17,7 @@ export default async function Members({ params }: { params: Promise<{ businessId
   const { businessId } = await params;
   const m = await requireMembership(businessId);
   if (!can(m.role, "manageMembers")) notFound();
-  const members = await ledger.tx(m.actor, (db) => listMembers(db, businessId));
+  const members = await keptRead(m, "/settings/members#1", [await params], (db) => listMembers(db, businessId));
   const roles: [string, string][] = ROLES.map((r) => [r, ROLE_LABELS[r]]);
   return (
     <>

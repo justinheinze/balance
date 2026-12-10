@@ -1,3 +1,4 @@
+import { keptRead } from "@/lib/session";
 import Link from "next/link";
 import { randomUUID } from "node:crypto";
 import { formatMoney } from "@/core/money";
@@ -21,7 +22,7 @@ export default async function Practitioners({ params, searchParams }: {
   const { businessId } = await params;
   const q = await searchParams;
   const { m, ctx, period, range } = await reportPage(businessId, q, "year");
-  const { r, arrangement, terms } = await ledger.tx(m.actor, async (db) => ({
+  const { r, arrangement, terms } = await keptRead(m, "/practitioners#1", [await params, await searchParams], async (db) => ({
     terms: await loadTerms(db, businessId),
     r: await practitionerSummary(db, businessId, range),
     arrangement: (await db.query("SELECT practitioner_arrangement FROM business_profiles WHERE business_id = $1", [businessId])).rows[0]?.practitioner_arrangement as string | null,

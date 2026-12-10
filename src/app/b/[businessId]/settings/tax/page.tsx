@@ -8,7 +8,7 @@ import { DateTime } from "luxon";
 import { addPreparerNote, loadPreparerQuestions, preparerNotes, setPreparerConfirmed, withdrawPreparerNote } from "@/core/preparer";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
-import { requireMembership } from "@/lib/session";
+import { requireMembership, keptCall } from "@/lib/session";
 import { SettingGroup, SettingSheet } from "@/components/settings/SettingSheet";
 import { OpenFoldsForPrint } from "@/components/settings/OpenFoldsForPrint";
 import { PageHeader } from "@/components/ui";
@@ -28,7 +28,7 @@ export default async function TaxSettings({ params, searchParams }: { params: Pr
   const { businessId } = await params;
   const m = await requireMembership(businessId);
   if (!can(m.role, "viewReports")) notFound();
-  const { t, p, rates, questions, notes } = await load(m.actor);
+  const { t, p, rates, questions, notes } = await keptCall(m, "/settings/tax#load", [], () => load(m.actor));
   const sp = await searchParams;
   const salesTax = p.collects_sales_tax !== false;
   const values: Record<string, string> = Object.fromEntries(TAX_QUESTIONS.map((q) => [q.key, String(q.key === "entity_type" ? t.entity_type : t[q.key])]));
