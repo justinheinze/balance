@@ -2,8 +2,9 @@
 
 Tax-ready bookkeeping for small businesses: wellness centers, massage
 studios, salons and barbers, nail and lash studios, fitness studios,
-photographers and designers, home-based practices, and people who sell apps
-or other digital products. Record payments and expenses, sort bank lines,
+photographers and designers, home-based practices, people who sell apps
+or other digital products, and people who sell on marketplaces such as
+eBay, Etsy, Poshmark and Amazon. Record payments and expenses, sort bank lines,
 send invoices, and hand your tax preparer clean reports at year end.
 Onboarding asks how the business works and turns features on or off to
 match, so you only see what fits.
@@ -21,7 +22,8 @@ until someone connects one. All of it lives in one place: **Settings, AI**.
 > your own risk; see [LICENSE](LICENSE).
 
 > **Not yet tried with real keys:** the automatic connections (Square and
-> Stripe for card payments, Paddle, the App Store, and Plaid for bank feeds)
+> Stripe for card payments, Paddle, the App Store, eBay, Etsy, and Plaid for
+> bank feeds)
 > and the AI helpers are built and tested against fake data only. Expect
 > rough edges if you turn them on. Entering money yourself and importing
 > files don't depend on them.
@@ -43,14 +45,15 @@ without AI and without connecting any outside service.
 
 | On a phone | Profit and loss |
 | --- | --- |
-| <img src="docs/images/phone-today-light.webp" width="280" alt="Today on a phone: one question from the inbox, what came in today, and the Go to bar at the bottom"> | ![Profit and loss for a month in dark mode: what you kept, what came in and what went out](docs/images/desktop-pnl-dark.webp) |
+| <img src="docs/images/phone-today-light.webp" width="280" alt="Today on a phone: a swipeable card with the first of the things that need you, what came in today, and the tabs and plus button at the bottom"> | ![Profit and loss for a month in dark mode: what you kept, what came in and what went out](docs/images/desktop-pnl-dark.webp) |
 
 <sub>Every name and number in these pictures is made-up sample data.</sub>
 
 - **Fits your business.** Onboarding asks what kind of business it is:
   massage, spa or wellness; hair salon or barber; nails, skin, lashes or
   brows; fitness, yoga or pilates; photography, design or creative work;
-  another personal service; or apps, software and digital products. It then
+  another personal service; apps, software and digital products; or selling
+  on online marketplaces. It then
   asks what else the business does, because one business can do several
   kinds of work (say, a company that sells apps and also does photography).
   The menu, categories and questions cover every kind you pick. Separate
@@ -70,6 +73,13 @@ without AI and without connecting any outside service.
   split out, and each payout ties to your bank. **Profit and loss by app**
   shows what each app made and cost. App businesses open on a "month so far"
   home screen.
+- **Marketplace sales.** Reports from Amazon KDP, Amazon Seller Central,
+  Poshmark, Mercari, eBay and Etsy come in with each marketplace's fees,
+  shipping labels and the sales tax it collected split out, and each payout
+  ties to your bank. eBay and Etsy can also come in on their own. Track
+  **Items** you buy or make with what they cost, so cost of goods sold counts
+  when each one sells. **Profit by marketplace**, **Profit by item** and a
+  1099-K tie-out show where the money came from.
 - **Reports.** Profit and loss (beside the last period or the same period
   last year, or month by month), sales tax by place, payouts, balances owed,
   a **cash forecast** with what's "safe to spend", **recurring costs**, and
@@ -82,9 +92,9 @@ without AI and without connecting any outside service.
   [Receipts by email](#receipts-by-email)).
 - **On your phone.** balance installs as an app, saves entries when you're
   offline and sends them later, and can notify you when something needs you.
-  A single bar at the bottom gets you anywhere: tap **Go to** and type a
-  page, or find a payment or expense by name or amount; tap **+** for a new
-  payment or expense.
+  Four tabs at the bottom (**Today**, **Activity**, **Reports** and **More**)
+  and a **+** for a new payment or expense. Today's "needs you" cards swipe
+  from one to the next, and a new payment starts with the amount.
 - **Light or dark.** Choose **Light**, **Dark** or **Auto** (follow your
   device) under **Settings, Appearance**. On a computer, **Search** at the
   top, or Ctrl+K (Cmd+K on a Mac), jumps to any page.
@@ -111,7 +121,7 @@ accounts to make, where to click, and what you should see when a step worked.
 | Also | Passkeys (Face ID, Touch ID); Google if you add it | Passkeys; Google if you add it (free, about 10 minutes) |
 | Opens from | That computer only, while it's on | Anywhere, on any device, and installs as an app |
 | Square and Plaid feeds | Once a day or on "Sync now" | Within minutes |
-| Stripe, Paddle and App Store feeds | Once a day or on "Sync now" | Once a day or on "Sync now" |
+| Stripe, Paddle, App Store, eBay and Etsy feeds | Once a day or on "Sync now" | Once a day or on "Sync now" |
 | Backups | Up to you (the guide shows how) | Your database provider keeps a recent history |
 | Updates ([guide](docs/setup/updating.md)) | Two commands; the database updates itself on start | A button on GitHub; the database updates itself on deploy |
 
@@ -202,7 +212,8 @@ as Practitioners, Stylists or Contractors) only when someone besides the owner
 does the work, the Tips report only for appointment work with a team, Packages and Gift
 cards only when they're sold, Home and mileage only for work at home or on
 the road, Invoices for creative and app work or anyone paid by transfer
-(or anyone who has sent one), and the app reports for app businesses. The side menu, the Reports list and the
+(or anyone who has sent one), the app reports for app businesses, and Items with the marketplace reports
+for marketplace sellers who buy or make what they sell. The side menu, the Reports list and the
 year-end package all use it. A page left off the menu keeps its records and
 still opens by its address.
 
@@ -298,6 +309,45 @@ shows each app's
 income and costs plus what's shared, built from the same entries as profit
 and loss so the columns add up. An expense, or every expense from a vendor,
 can be tied to an app.
+
+### Marketplace sellers
+
+For people who sell on online marketplaces, as their main work or beside
+another kind of work. Onboarding asks which marketplaces, what's sold there
+(things bought to resell, things made, or work a marketplace pays royalties
+on) and whether personal things go through the same accounts, and skips the
+front-desk questions. Its categories include items sold, shipping charged,
+royalties, marketplace fees, shipping labels and packaging, with inventory
+purchases kept off the profit and loss (migration `0038_marketplace`).
+
+- **Report uploads** under Import, Bring in store or reseller reports: the
+  Amazon KDP Payment Report (spreadsheet or CSV; royalties count when paid,
+  with tax withheld noted for the preparer), the Amazon Flat File V2
+  settlement report, the Poshmark My Sales Report, the Mercari sales report,
+  the eBay transaction report and the Etsy monthly statement. Each order,
+  refund, charge and payout is kept once, so overlapping reports add nothing
+  twice.
+- **eBay and Etsy feeds** (`src/adapters/ebay`, `src/adapters/etsy`): the
+  seller makes their own developer app with eBay (Finances API) or Etsy (Open
+  API v3), enters its keys under Settings, Money sources, and signs in there;
+  the page shows the callback address to register. A feed starts the day
+  after the last report already brought in. eBay sellers in the EU and UK
+  keep using the report. **Not yet tried with real accounts.**
+- **Items and cost of goods sold** (Items, migrations `0039_items` and
+  `0040_listings`): items and lots with what they cost (a lot's price split
+  by weight). A sale keeps its listing title and code and takes the oldest
+  item on hand with that code, or the seller picks the item. Its cost counts
+  in the month it sells; what's on hand stays off the profit and loss.
+  Personal items and sales stay off the books and are listed for the
+  preparer.
+- **Reports**: Profit by marketplace and Profit by item (columns add up to
+  the profit and loss), and the Payouts report as a 1099-K tie-out per
+  marketplace, with the sales tax it collected shown apart. The year-end
+  package adds both tables and an inventory table (Schedule C, Part III).
+  Assistants get `get_profit_by_marketplace` and `get_profit_by_item`.
+
+Sales tax a marketplace collected is held apart and never counted as the
+seller's income or sales tax owed.
 
 ### Invoices and money owed
 
@@ -479,20 +529,24 @@ The design is called "Glow": a calm ground with a soft colored glow in one
 corner, rounded cards, and Inter with Inter Tight for titles and numbers,
 both served from balance itself. It comes in light and dark. Each person
 picks Light, Dark or Auto (follow the device) under Settings, Appearance,
-from the More card in the desktop menu, or at the foot of the Go to sheet;
+from the More card in the desktop menu, or on the More tab on a phone;
 the choice is kept in a cookie so the first paint is already right
 (`src/lib/theme.ts`).
 
 - **Computers:** an icon menu down the left side and a top bar with the
   business switcher, Search (Ctrl+K or Cmd+K) and buttons for a new payment
   or expense. Pages sit in one centered column.
-- **Phones:** one floating bar at the bottom. **Go to** opens a sheet with
-  every page the business uses, narrowed as you type, and finds payments and
-  expenses by name, note or amount; **+** adds a payment or expense. Today
-  leads with what needs you, lists are grouped by day, the Inbox asks one
-  question at a time, a new payment starts as a short form (with "Same as
-  before" to repeat a recent one), and profit and loss opens with a sentence
-  and the largest lines.
+- **Phones:** four tabs at the bottom (Today, Activity, Reports, More) and a
+  **+** beside them for a new payment or expense. Today leads with a card
+  for each thing that needs you: swipe between them, and a card only goes
+  away once you pick one of its buttons. Activity lists payments, expenses
+  and deposits by day, with Money in and Money out filters. More holds every
+  other page the business uses, grouped, plus Appearance; its search button
+  finds a page, or a payment or expense by name, note or amount. A new
+  payment opens as a sheet that starts with a large amount, with "Same as
+  before" to repeat a recent one. Settings is a list of rows, each opening a
+  small sheet. The Inbox asks one question at a time, and profit and loss
+  opens with a sentence and the largest lines.
 
 The logo is a rounded tile with two half circles cut out, beside the word
 "balance" (always lowercase). [DESIGN.md](DESIGN.md) has the colors, type
@@ -623,6 +677,18 @@ marked as a sample, in the same transaction onboarding creates it
 business can be filled or deleted, and the no-delete guards on financial
 records still refuse every other delete. Turn `DEMO_MODE` off before real
 people use the app; existing samples keep working and can still be deleted.
+
+### Speed
+
+Screens are drawn on the server. To keep moving between them quick, and to
+avoid waking a database that sleeps when idle (as Neon's free plan does),
+who you are, your businesses, your role and the menu are kept on the server
+per business (`src/lib/kept.ts`) until something in that business is saved.
+Every write through the ledger clears what's kept for its business. Code
+that writes outside the ledger calls `businessChanged` or `userChanged`
+itself. Row-level security asks the role question once per query instead of
+once per row on the busiest tables (`0041_cheap_row_checks`); see
+`db/README.md` before writing a policy for a table that holds many rows.
 
 ### Tests
 

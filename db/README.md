@@ -51,6 +51,22 @@ SELECT set_config('app.user_id', $1, true), set_config('app.business_id', $2, tr
 Policies read these through `app.current_user_id()` / `app.current_business_id()`.
 With nothing set, every tenant table reads as empty.
 
+## Writing a policy
+
+`app.can_read(business_id)` and its siblings (`can_write`, `is_owner`,
+`can_enter`, `is_member`) are plain SQL that Postgres folds into the query
+(`0041_cheap_row_checks`). They are fine for small tables. The role lookup
+inside them still runs once per row of the selected business, so for a table
+that will hold many rows per business, write the SELECT policy so it runs
+once per query:
+
+```sql
+USING (business_id = app.current_business_id() AND (SELECT app.role_in('{owner,bookkeeper}')))
+```
+
+The payments, expenses, bank lines, raw events and audit log tables already
+use this form.
+
 ## Tests
 
 `db/tests/rls_and_integrity.sql` runs against a scratch database after all

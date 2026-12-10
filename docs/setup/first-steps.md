@@ -14,15 +14,17 @@ showing everything:
 - what the business is called and what kind of business it is (massage,
   spa or wellness; a hair salon or barber; nails, skin, lashes or brows;
   fitness, yoga or pilates; photography, design or creative work; another
-  personal service; or apps, software and digital products), which picks
+  personal service; apps, software and digital products; or selling on
+  online marketplaces), which picks
   the starting categories and wording;
 - **what else the business does**, if anything. One company can do several
   kinds of work, such as selling apps and doing photography, and balance
   covers all of them in one set of books. A separate company is a separate
   business in balance;
 - how clients pay (card processor, cash and checks, transfers, invoices), or
-  for an app business, which app stores and resellers you sell through, and
-  whether you want an automatic bank feed;
+  for an app business, which app stores and resellers you sell through, or
+  for a marketplace seller, which marketplaces you sell on and what you sell
+  there; and whether you want an automatic bank feed;
 - whether you sell products and collect sales tax;
 - how the business is set up for tax, which decides the questions balance
   saves for your tax preparer;
@@ -87,14 +89,18 @@ CSV file comes in through **Import**, **Import a file**.
 ## Day to day
 
 - **Payment** and **Expense** record money in and out. On a computer they're
-  the buttons at the top; on a phone, tap **+** in the bar at the bottom.
-  Expenses can have a receipt photo or PDF attached.
-- **Getting around:** on a phone, tap **Go to** in the bottom bar and type
-  the page you want, or the name or amount of a payment or expense. On a
-  computer, use the menu on the left, or **Search** at the top (Ctrl+K, or
-  Cmd+K on a Mac).
-- **Today** starts with what needs you. **Inbox** collects things that need
-  a decision: bank lines to sort, receipts to attach, imports to check.
+  the buttons at the top; on a phone, tap **+** at the bottom right. A new
+  payment on a phone starts with the amount. Expenses can have a receipt
+  photo or PDF attached.
+- **Getting around:** on a phone, use the tabs at the bottom: **Today**,
+  **Activity** (payments, expenses and deposits by day), **Reports** and
+  **More** (every other page, and a search button that finds a page or a
+  payment or expense by name or amount). On a computer, use the menu on the
+  left, or **Search** at the top (Ctrl+K, or Cmd+K on a Mac).
+- **Today** starts with what needs you. On a phone, swipe the card to move
+  between them; a card only goes away when you pick one of its buttons.
+  **Inbox** collects things that need a decision: bank lines to sort,
+  receipts to attach, imports to check.
 - **Invoices** (if your business sends them) bills a client. Each invoice
   has a private link your client opens without signing in, with a PDF to
   download. The Invoices page shows what's owed and how late.
@@ -104,7 +110,8 @@ CSV file comes in through **Import**, **Import a file**.
   package for your tax preparer, and lets the owner lock a finished year.
 - **Settings, Members** adds people: a bookkeeper, front desk staff, or your
   tax preparer with read-only access. They sign in with their own email.
-- **Light or dark:** choose under **Settings, Appearance**.
+- **Light or dark:** choose under **Settings, Appearance** (on a phone, also
+  on the **More** tab).
 
 ## If you sell apps or digital products
 
@@ -117,6 +124,26 @@ the tax it kept are split out, and each payout matches the deposit in your
 bank. **Reports**, **Profit and loss by app** shows what each app made and cost. The screens
 explain where to find each key or file. **These connections haven't been
 tried with real keys yet**, so expect rough edges.
+
+## If you sell on marketplaces
+
+Bring in each marketplace's reports under **Import**, **Bring in store or
+reseller reports**: Amazon KDP payment reports, Amazon settlement reports,
+Poshmark, Mercari, eBay transaction reports and Etsy monthly statements.
+Each marketplace's fees, shipping labels and the sales tax it collected are
+split out, and each payout matches the deposit in your bank. Bringing in a
+report that overlaps an earlier one adds nothing twice.
+
+eBay and Etsy can also come in by themselves: under **Settings, Money
+sources**, enter the keys of your own developer app with that marketplace
+(the screen explains how to make one) and sign in. **These haven't been
+tried with real accounts yet.**
+
+If you buy or make what you sell, **Items** keeps each item or lot with what
+it cost, so the cost counts in the month it sells. **Reports** has **Profit
+by marketplace**, **Profit by item**, and **Payouts**, which lines up each
+marketplace's sales with its 1099-K. Your own personal things sold on the
+same accounts stay off the books.
 
 balance records and organizes numbers. Anything that depends on a tax rule
 is saved as a question for your tax preparer, not answered.
