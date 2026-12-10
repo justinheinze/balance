@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { listCategories, type CategoryType } from "@/core/categories";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
-import { requireMembership } from "@/lib/session";
+import { requireMembership, keptRead } from "@/lib/session";
 import { AddCategory, CategoryEditor } from "./CategoryForms";
 import { PageHeader } from "@/components/ui";
 
@@ -18,7 +18,7 @@ export default async function Categories({ params }: { params: Promise<{ busines
   const { businessId } = await params;
   const m = await requireMembership(businessId);
   if (!can(m.role, "viewReports")) notFound();
-  const categories = await ledger.tx(m.actor, (db) => listCategories(db, businessId, true));
+  const categories = await keptRead(m, "/settings/categories#1", [await params], (db) => listCategories(db, businessId, true));
   const canEdit = can(m.role, "editCategories");
   const unconfirmed = categories.filter((c) => !c.archived && c.taxLineIsPlaceholder && (c.taxLineCode || c.taxLineLabel)).length;
   return (

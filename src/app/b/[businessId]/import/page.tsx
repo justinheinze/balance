@@ -3,7 +3,7 @@ import { TENDERS } from "@/core/canonical";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
 import { formOptions } from "@/lib/queries";
-import { requireMembership } from "@/lib/session";
+import { requireMembership, keptRead, keptCall } from "@/lib/session";
 import { ImportWizard } from "./ImportWizard";
 import { LinkList, PageHeader } from "@/components/ui";
 import { TARGETS, type Target } from "@/core/import-fields";
@@ -25,8 +25,8 @@ export default async function Import({ params, searchParams }: {
   const q = await searchParams;
   const m = await requireMembership(businessId);
   if (!can(m.role, "importCsv")) notFound();
-  const options = await formOptions(m.actor);
-  const formats = await ledger.tx(m.actor, async (db) =>
+  const options = await keptCall(m, "formOptions", [], () => formOptions(m.actor));
+  const formats = await keptRead(m, "/import#1", [await params, await searchParams], async (db) =>
     (
       await db.query(
         `SELECT id, display_name AS name, settings->>'target' AS target FROM connections
@@ -35,7 +35,7 @@ export default async function Import({ params, searchParams }: {
       )
     ).rows as { id: string; name: string; target: string }[],
   );
-  const canGuess = await ledger.tx(m.actor, async (db) => !(await whyUnavailable(db, aiDeps().adapters, businessId, "import_mapping", "choose")));
+  const canGuess = await keptRead(m, "/import#2", [await params, await searchParams], async (db) => !(await whyUnavailable(db, aiDeps().adapters, businessId, "import_mapping", "choose")));
   return (
     <>
       {q.formatSaved && <p className="notice ok" role="status">Format saved. Files you import from now on are read with the new choices.</p>}

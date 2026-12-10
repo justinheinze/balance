@@ -5,7 +5,7 @@ import { auth } from "./auth";
 import { DateTime } from "luxon";
 import { ledger, pool } from "./db";
 import { beginAs, type Actor } from "@/core/ledger";
-import { keptForBusiness, keptForUser, userTag } from "./kept";
+import { keptForBusiness, keptForUser, NotKept, userTag, watched } from "./kept";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 import type { Role } from "@/core/roles";
@@ -87,4 +87,41 @@ export async function keptScreen<T>(m: { actor: Actor }, key: string[], fn: (tod
   const { timeZone } = await businessBasics(m);
   const today = DateTime.now().setZone(timeZone).toISODate()!;
   return keptForBusiness(m.actor.businessId, ["screen", m.actor.userId, today, ...key], () => fn(today));
+}
+
+type Db = Parameters<Parameters<typeof ledger.tx>[1]>[0];
+const warned = new Set<string>();
+
+/**
+ * ledger.tx for a screen that only reads: what it read is kept until anything
+ * in the business changes (keptScreen), so showing the screen again asks the
+ * database nothing. `label` names the place in the code; `inputs` is everything
+ * from the address that the read depends on (the route's ids and the query).
+ *
+ * It never keeps an answer it can't stand behind: if the transaction turned
+ * out to save something, or read something that isn't plain data, the fresh
+ * answer is used and nothing is kept, so it runs in full every time, as before.
+ */
+export function keptRead<T>(m: { actor: Actor }, label: string, inputs: unknown[], fn: (db: Db) => Promise<T>): Promise<T> {
+  return keptCall(m, label, inputs, () => ledger.tx(m.actor, fn));
+}
+
+/** keptRead for a loader that opens its own transactions. The same promises hold. */
+export async function keptCall<T>(m: { actor: Actor }, label: string, inputs: unknown[], fn: () => Promise<T>): Promise<T> {
+  let fresh: { value: T } | undefined;
+  try {
+    return await keptScreen(m, [label, JSON.stringify(inputs)], async () => {
+      const { out, saved } = await watched(fn);
+      fresh = { value: out };
+      if (saved) throw new NotKept("the read also saved something");
+      return out;
+    });
+  } catch (e) {
+    if (!fresh || !(e instanceof NotKept)) throw e;
+    if (process.env.NODE_ENV !== "production" || process.env.KEPT_DEBUG) {
+      if (!warned.has(label)) console.warn(`[balance] ${label} isn't kept: ${e.message}`);
+      warned.add(label);
+    }
+    return fresh.value;
+  }
 }

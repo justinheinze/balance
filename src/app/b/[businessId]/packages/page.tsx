@@ -5,7 +5,7 @@ import { Check } from "lucide-react";
 import { openPackages } from "@/core/liabilities";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
-import { requireMembership } from "@/lib/session";
+import { requireMembership, keptRead } from "@/lib/session";
 import { PageHeader } from "@/components/ui";
 import { recordSessionUse } from "./actions";
 
@@ -20,7 +20,7 @@ export default async function Packages({ params, searchParams }: {
   if (!can(m.role, "useSessions")) notFound();
   const q = await searchParams;
   const clientId = q.client && /^[0-9a-f-]{36}$/.test(q.client) ? q.client : undefined;
-  const { items, clients } = await ledger.tx(m.actor, async (db) => {
+  const { items, clients } = await keptRead(m, "/packages#1", [await params, await searchParams], async (db) => {
     const all = await openPackages(db, businessId);
     const clients = [...new Map(all.filter((p) => p.clientId).map((p) => [p.clientId!, p.client ?? "Client"])).entries()]
       .sort((a, b) => a[1].localeCompare(b[1]));

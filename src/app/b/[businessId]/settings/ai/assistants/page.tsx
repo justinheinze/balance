@@ -4,7 +4,7 @@ import { canWrite, listGrants, WRITE_ROLES } from "@/core/grants";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
 import { appOrigin } from "@/lib/feeds";
-import { requireMembership } from "@/lib/session";
+import { requireMembership, keptRead } from "@/lib/session";
 import { PageHeader } from "@/components/ui";
 import { createTokenAction, revokeAction, undoAction } from "./actions";
 import { TokenForm } from "./TokenForm";
@@ -20,7 +20,7 @@ export default async function ConnectedAssistants({ params, searchParams }: {
   if (!can(m.role, "connectAssistants")) notFound();
   const q = await searchParams;
   const canRecord = WRITE_ROLES.includes(m.role);
-  const { grants, changes, timeZone } = await ledger.tx(m.actor, async (db) => ({
+  const { grants, changes, timeZone } = await keptRead(m, "/settings/ai/assistants#1", [await params, await searchParams], async (db) => ({
     grants: await listGrants(db, businessId),
     changes: await listChanges(db, businessId, { limit: 50 }),
     timeZone: (await db.query("SELECT time_zone FROM businesses WHERE id = $1", [businessId])).rows[0].time_zone as string,

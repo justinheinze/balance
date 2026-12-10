@@ -3,7 +3,7 @@ import { loadInvoiceSettings } from "@/core/invoices";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
 import { emailConfigured } from "@/lib/email";
-import { requireMembership } from "@/lib/session";
+import { requireMembership, keptRead } from "@/lib/session";
 import { BackLink, PageHeader } from "@/components/ui";
 import { saveSettings } from "../actions";
 import { SettingsForm } from "./SettingsForm";
@@ -14,7 +14,7 @@ export default async function InvoiceSettingsPage({ params }: { params: Promise<
   const { businessId } = await params;
   const m = await requireMembership(businessId);
   if (!can(m.role, "manageInvoices")) notFound();
-  const s = await ledger.tx(m.actor, (db) => loadInvoiceSettings(db, businessId));
+  const s = await keptRead(m, "/invoices/settings#1", [await params], (db) => loadInvoiceSettings(db, businessId));
   return (
     <>
       <BackLink href={`/b/${businessId}/invoices`}>Invoices</BackLink>

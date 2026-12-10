@@ -5,7 +5,7 @@ import { formatMoney } from "@/core/money";
 import { listDeposits } from "@/core/reconcile";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
-import { requireMembership } from "@/lib/session";
+import { requireMembership, keptRead } from "@/lib/session";
 import { DayList, Money, PageHeader } from "@/components/ui";
 
 /** How many deposits a phone shows before "Show older". */
@@ -16,7 +16,7 @@ export default async function Deposits({ params, searchParams }: { params: Promi
   const older = (await searchParams).older === "1";
   const m = await requireMembership(businessId);
   if (!can(m.role, "viewReports")) notFound();
-  const { deposits, currency } = await ledger.tx(m.actor, async (db) => ({
+  const { deposits, currency } = await keptRead(m, "/deposits#1", [await params, await searchParams], async (db) => ({
     deposits: await listDeposits(db, businessId),
     currency: (await db.query("SELECT currency FROM businesses WHERE id = $1", [businessId])).rows[0].currency as string,
   }));

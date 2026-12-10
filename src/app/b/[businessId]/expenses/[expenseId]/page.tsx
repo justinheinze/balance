@@ -4,7 +4,7 @@ import { formatMoney } from "@/core/money";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
 import { RECEIPT_ACCEPT } from "@/lib/receipts";
-import { requireMembership } from "@/lib/session";
+import { requireMembership, keptRead, keptCall } from "@/lib/session";
 import { chooseApp, decideReceiptCheck, removeReceipt } from "./actions";
 import { CheckReceipt } from "./CheckReceipt";
 import { receiptCheck } from "@/core/receipt-reading";
@@ -20,7 +20,7 @@ export default async function Expense({ params }: { params: Promise<{ businessId
   const m = await requireMembership(businessId);
   if (!can(m.role, "viewReports") && !can(m.role, "recordExpense")) notFound();
   if (!/^[0-9a-f-]{36}$/.test(expenseId)) notFound();
-  const data = await ledger.tx(m.actor, async (db) => {
+  const data = await keptRead(m, "/expenses/[expenseId]#1", [await params], async (db) => {
     const expense = (
       await db.query(
         `SELECT to_char(e.incurred_on, 'FMMonth FMDD, YYYY') AS day, e.amount_minor, e.currency, e.memo, e.app_id,
@@ -65,7 +65,7 @@ export default async function Expense({ params }: { params: Promise<{ businessId
   if (!data) notFound();
   const { expense, apps, lines, receipts, categories, check, stock, linkedItems, inventoryCategory } = data;
   const onPnlStock = lines.some((l) => l.template_key === "cogs_retail");
-  const canRead = receipts.length > 0 && can(m.role, "recordExpense") && (await canReadReceipts(m.actor));
+  const canRead = receipts.length > 0 && can(m.role, "recordExpense") && (await keptCall(m, "canReadReceipts", [], () => canReadReceipts(m.actor)));
   const readable = (t: string) => ["image/jpeg", "image/png", "image/webp", "application/pdf"].includes(t);
   const day = (iso: string) => DateTime.fromISO(iso).toFormat("LLLL d, yyyy");
   const canFix = can(m.role, "editCategories");

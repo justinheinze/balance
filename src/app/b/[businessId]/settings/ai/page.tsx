@@ -3,7 +3,7 @@ import { AI_FEATURE_KEYS, loadAssistance } from "@/core/assistance";
 import { listGrants } from "@/core/grants";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
-import { requireMembership } from "@/lib/session";
+import { requireMembership, keptRead } from "@/lib/session";
 import { LinkList, PageHeader } from "@/components/ui";
 
 // Every AI setting in one place: the helpers inside Balance, and assistants
@@ -14,7 +14,7 @@ export default async function AiSettings({ params }: { params: Promise<{ busines
   const helpers = can(m.role, "viewAssistance");
   const assistants = can(m.role, "connectAssistants");
   if (!helpers && !assistants) notFound();
-  const { on, keys, connected } = await ledger.tx(m.actor, async (db) => {
+  const { on, keys, connected } = await keptRead(m, "/settings/ai#1", [await params], async (db) => {
     const a = helpers ? await loadAssistance(db, businessId) : null;
     return {
       on: a ? AI_FEATURE_KEYS.filter((f) => a.settings.features[f]).length : 0,

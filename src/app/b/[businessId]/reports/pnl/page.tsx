@@ -1,3 +1,4 @@
+import { keptRead } from "@/lib/session";
 import Link from "next/link";
 import { DateTime } from "luxon";
 import { formatMoney } from "@/core/money";
@@ -23,7 +24,7 @@ export default async function Pnl({ params, searchParams }: { params: Promise<{ 
   const trend = trailingMonths(period);
   // Phones say how this period did against the one before it.
   const earlier = otherPeriod(period, ctx, "prev");
-  const reports = await ledger.tx(m.actor, (db) => pnlSeries(db, businessId, [period, ...others, ...trend, earlier].map(range)));
+  const reports = await keptRead(m, "/reports/pnl#1", [await params, await searchParams], (db) => pnlSeries(db, businessId, [period, ...others, ...trend, earlier].map(range)));
   const earlierTotals = reports[reports.length - 1]!.totals;
   const r = reports[0]!;
   const otherReports = reports.slice(1, 1 + others.length);

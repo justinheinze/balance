@@ -6,7 +6,7 @@ import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
 import { formOptions } from "@/lib/queries";
 import { canReadReceipts } from "@/lib/receipt-reading";
-import { requireMembership } from "@/lib/session";
+import { requireMembership, keptRead, keptCall } from "@/lib/session";
 import { ExpenseForm } from "./ExpenseForm";
 import { PageHeader } from "@/components/ui";
 
@@ -18,10 +18,10 @@ export default async function NewExpense({ params, searchParams }: {
   const q = await searchParams;
   const m = await requireMembership(businessId);
   if (!can(m.role, "recordExpense")) notFound();
-  const [options, canRead] = await Promise.all([formOptions(m.actor), canReadReceipts(m.actor)]);
+  const [options, canRead] = await Promise.all([keptCall(m, "formOptions", [], () => formOptions(m.actor)), keptCall(m, "canReadReceipts", [], () => canReadReceipts(m.actor))]);
   // A receipt that came by email: start the expense from what was read off it.
   const emailed = /^[0-9a-f-]{36}$/.test(q.emailed ?? "")
-    ? await ledger.tx(m.actor, async (db) => (await db.query(
+    ? await keptRead(m, "/expenses/new#1", [await params, await searchParams], async (db) => (await db.query(
         `SELECT id, subject, file_name, guessed_total_minor::bigint AS total, to_char(guessed_on, 'YYYY-MM-DD') AS guessed_on, guessed_vendor
            FROM emailed_receipts WHERE id = $1 AND business_id = $2 AND filed_at IS NULL AND dismissed_at IS NULL`, [q.emailed, businessId])).rows[0])
     : null;

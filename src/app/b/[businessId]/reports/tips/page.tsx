@@ -1,3 +1,4 @@
+import { keptRead } from "@/lib/session";
 import Link from "next/link";
 import { formatMoney } from "@/core/money";
 import { practitionerSummary } from "@/core/practitioners";
@@ -11,7 +12,7 @@ export default async function Tips({ params, searchParams }: { params: Promise<{
   const { businessId } = await params;
   const q = await searchParams;
   const { m, ctx, period, range } = await reportPage(businessId, q);
-  const { r, terms } = await ledger.tx(m.actor, async (db) => ({ r: await practitionerSummary(db, businessId, range), terms: await loadTerms(db, businessId) }));
+  const { r, terms } = await keptRead(m, "/reports/tips#1", [await params, await searchParams], async (db) => ({ r: await practitionerSummary(db, businessId, range), terms: await loadTerms(db, businessId) }));
   const { Person } = headingTerms(terms);
   const money = (v: number) => formatMoney(v, r.currency);
   const rows = r.rows.filter((x) => x.tipsCollectedMinor || x.tipsPaidMinor || x.tipsOwedMinor);

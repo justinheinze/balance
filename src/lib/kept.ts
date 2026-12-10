@@ -1,5 +1,9 @@
 import "server-only";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { revalidateTag, unstable_cache } from "next/cache";
+import { NotKept, pack, unpack } from "@/core/keep";
+
+export { NotKept };
 
 // Answers the server keeps between taps, so that moving around the app
 // doesn't ask the database the same thing again (and doesn't wake it when it
@@ -17,8 +21,20 @@ const BUILD = process.env.NEXT_PUBLIC_BUILD_ID ?? "dev";
 export const businessTag = (businessId: string) => `business:${businessId}`;
 export const userTag = (userId: string) => `user:${userId}`;
 
+// A read that is about to be kept is watched: if anything is saved while it
+// runs, it is not a plain read after all and its answer is not kept.
+const watch = new AsyncLocalStorage<{ saved: boolean }>();
+/** Runs fn and says whether anything was saved while it ran. */
+export async function watched<T>(fn: () => Promise<T>): Promise<{ out: T; saved: boolean }> {
+  const scope = { saved: false };
+  const out = await watch.run(scope, fn);
+  return { out, saved: scope.saved };
+}
+
 /** Something in this business changed: drop every answer kept about it. */
 export function businessChanged(businessId: string) {
+  const scope = watch.getStore();
+  if (scope) scope.saved = true;
   forget(businessTag(businessId));
 }
 /** The businesses this person belongs to changed (they set one up, or left one). */
@@ -35,21 +51,6 @@ function forget(tag: string) {
     // place, so it is said out loud.
     if (process.env.NEXT_RUNTIME) console.warn(`[balance] couldn't drop kept answers for ${tag}:`, (e as Error).message);
   }
-}
-
-// Kept answers are stored as text. Dates would come back as plain strings, so
-// they are marked on the way in and turned back into dates on the way out.
-// Anything else that text can't hold is refused, loudly, rather than kept wrong.
-function pack(value: unknown): string {
-  return JSON.stringify(value, function (this: Record<string, unknown>, k, v) {
-    const raw = this[k];
-    if (raw instanceof Date) return { $date: raw.toISOString() };
-    if (raw instanceof Map || raw instanceof Set || typeof raw === "function" || typeof raw === "bigint") throw new Error(`Can't keep a ${raw.constructor?.name ?? typeof raw} (at "${k}")`);
-    return v;
-  });
-}
-function unpack<T>(text: string): T {
-  return JSON.parse(text, (_k, v) => (v && typeof v === "object" && typeof v.$date === "string" && Object.keys(v).length === 1 ? new Date(v.$date) : v)) as T;
 }
 
 /**

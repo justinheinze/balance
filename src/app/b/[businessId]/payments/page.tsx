@@ -5,7 +5,7 @@ import { formatMoney } from "@/core/money";
 import { listPayments } from "@/core/payments";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
-import { requireMembership } from "@/lib/session";
+import { requireMembership, keptRead } from "@/lib/session";
 import { DayList, groupRows, MonthNav, PageHeader, Initials, Money } from "@/components/ui";
 
 export default async function Payments({ params, searchParams }: { params: Promise<{ businessId: string }>; searchParams: Promise<{ month?: string; voided?: string }> }) {
@@ -13,7 +13,7 @@ export default async function Payments({ params, searchParams }: { params: Promi
   const m = await requireMembership(businessId);
   if (!can(m.role, "viewReports")) notFound();
   const q = await searchParams;
-  const { payments, currency, month } = await ledger.tx(m.actor, async (db) => {
+  const { payments, currency, month } = await keptRead(m, "/payments#1", [await params, await searchParams], async (db) => {
     const b = (await db.query("SELECT currency, time_zone FROM businesses WHERE id = $1", [businessId])).rows[0];
     const month = q.month && /^\d{4}-(0[1-9]|1[0-2])$/.test(q.month) ? q.month : DateTime.now().setZone(b.time_zone).toFormat("yyyy-MM");
     return { payments: await listPayments(db, businessId, month), currency: b.currency as string, month };

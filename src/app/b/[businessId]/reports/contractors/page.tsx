@@ -1,3 +1,4 @@
+import { keptRead } from "@/lib/session";
 import { loadTerms } from "@/core/business-types";
 import Link from "next/link";
 import { formatMoney } from "@/core/money";
@@ -13,7 +14,7 @@ export default async function Contractors({ params, searchParams }: { params: Pr
   const { businessId } = await params;
   const q = await searchParams;
   const { m, ctx, period, range } = await reportPage(businessId, q, "year");
-  const { r, terms } = await ledger.tx(m.actor, async (db) => ({ r: await contractorPayments(db, businessId, range), terms: await loadTerms(db, businessId) }));
+  const { r, terms } = await keptRead(m, "/reports/contractors#1", [await params, await searchParams], async (db) => ({ r: await contractorPayments(db, businessId, range), terms: await loadTerms(db, businessId) }));
   const money = (v: number) => formatMoney(v, r.currency);
   const person = (id: string) => `/b/${businessId}/practitioners/${id}?${period.query}`;
   const total = (k: "paidMinor" | "paidByCardMinor" | "tipsPaidMinor") => r.contractors.reduce((t, c) => t + c[k], 0);

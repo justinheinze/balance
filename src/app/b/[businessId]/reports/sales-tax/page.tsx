@@ -1,3 +1,4 @@
+import { keptRead } from "@/lib/session";
 import Link from "next/link";
 import { DateTime } from "luxon";
 import { formatMoney } from "@/core/money";
@@ -29,7 +30,7 @@ export default async function SalesTax({ params, searchParams }: { params: Promi
   const period = chosen ? page.period : adjacent(currentPeriod(filing ? KIND[filing as Filing] : "month", ctx), ctx).prev;
   const range = { from: period.from, to: period.to };
 
-  const r = await ledger.tx(m.actor, (db) => salesTaxReport(db, businessId, range));
+  const r = await keptRead(m, "/reports/sales-tax#1", [await params, await searchParams], (db) => salesTaxReport(db, businessId, range));
   const money = (v: number) => formatMoney(v, r.currency);
   const detail = (key: string) => `/b/${businessId}/reports/sales-tax/detail?${period.query}&key=${encodeURIComponent(key)}`;
   const row = (label: React.ReactNode, key: string, v: number, cls?: string) => (

@@ -11,7 +11,7 @@ import { itemsSoldIn, saleCandidates } from "@/core/items";
 import { markPersonalSale, sellItem, unsellItem } from "../../items/actions";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
-import { requireMembership } from "@/lib/session";
+import { requireMembership, keptRead } from "@/lib/session";
 import { CategoryPicker, VoidForm } from "../../_components/Fixes";
 import { RefundForm } from "./RefundForm";
 import { BackLink, PageHeader } from "@/components/ui";
@@ -32,7 +32,7 @@ export default async function Payment({ params, searchParams }: {
   const sp = await searchParams;
   const m = await requireMembership(businessId);
   if (!can(m.role, "viewReports") || !/^[0-9a-f-]{36}$/.test(paymentId)) notFound();
-  const data = await ledger.tx(m.actor, async (db) => {
+  const data = await keptRead(m, "/payments/[paymentId]#1", [await params, await searchParams], async (db) => {
     const p = await paymentDetail(db, businessId, paymentId);
     if (!p) return null;
     const tz = (await db.query("SELECT time_zone FROM businesses WHERE id = $1", [businessId])).rows[0].time_zone as string;

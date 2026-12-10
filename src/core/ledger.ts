@@ -71,6 +71,11 @@ export class Ledger {
 
   /** Runs fn in a transaction with the actor's RLS context. */
   async tx<T>(actor: Actor, fn: (db: Db) => Promise<T>): Promise<T> {
+    return (await this.txInfo(actor, fn)).out;
+  }
+
+  /** tx, and whether the transaction changed anything in the database. */
+  async txInfo<T>(actor: Actor, fn: (db: Db) => Promise<T>): Promise<{ out: T; wrote: boolean }> {
     const db = await this.pool.connect();
     try {
       // One trip to the database, not two: every screen opens several of these.
@@ -89,7 +94,7 @@ export class Ledger {
         await db.query("COMMIT");
       }
       if (wrote) this.opts.onWrite?.(actor.businessId);
-      return out;
+      return { out, wrote };
     } catch (e) {
       await db.query("ROLLBACK").catch(() => {});
       // An entry dated in a locked period: a named error, so screens can say so.

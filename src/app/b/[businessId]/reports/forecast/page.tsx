@@ -6,7 +6,7 @@ import { HORIZONS, loadForecast, parseHorizon } from "@/core/forecast";
 import { formatMoney } from "@/core/money";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
-import { requireMembership } from "@/lib/session";
+import { requireMembership, keptRead } from "@/lib/session";
 import { BackLink, PageHeader, Stat } from "@/components/ui";
 import { saveBalance } from "./actions";
 
@@ -22,7 +22,7 @@ export default async function Forecast({ params, searchParams }: { params: Promi
   if (!can(m.role, "viewReports")) notFound();
   const days = parseHorizon(q.days);
   const names = Object.fromEntries(listAdapters().map((a) => [a.key, a.displayName]));
-  const f = await ledger.tx(m.actor, (db) => loadForecast(db, businessId, days, undefined, names));
+  const f = await keptRead(m, "/reports/forecast#1", [await params, await searchParams], (db) => loadForecast(db, businessId, days, undefined, names));
   const money = (v: number) => formatMoney(v, f.currency);
   const base = `/b/${businessId}`;
   const editable = can(m.role, "recordExpense");

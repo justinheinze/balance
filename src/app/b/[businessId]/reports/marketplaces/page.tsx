@@ -1,3 +1,4 @@
+import { keptRead } from "@/lib/session";
 import Link from "next/link";
 import { formatMoney } from "@/core/money";
 import { rowKey, type PnlRow } from "@/core/reports/pnl";
@@ -11,7 +12,7 @@ import { BackLink, PageHeader, PeriodNav } from "@/components/ui";
 export default async function MarketplacesReport({ params, searchParams }: { params: Promise<{ businessId: string }>; searchParams: Promise<ReportSearch> }) {
   const { businessId } = await params;
   const { m, ctx, period, range } = await reportPage(businessId, await searchParams);
-  const r = await ledger.tx(m.actor, (db) => marketplacesPnl(db, businessId, range));
+  const r = await keptRead(m, "/reports/marketplaces#1", [await params, await searchParams], (db) => marketplacesPnl(db, businessId, range));
   const money = (v: number) => formatMoney(v, r.currency);
 
   const line = (mk: MarketplacePnl, section: "income" | "expenses", row: PnlRow) => (

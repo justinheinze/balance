@@ -4,7 +4,7 @@ import { CheckCircle2, CircleDashed, FileUp, HandCoins, PlugZap, RefreshCw, Tria
 import { can } from "@/core/roles";
 import type { PlannedSource } from "@/core/sources";
 import { ledger } from "@/lib/db";
-import { requireMembership } from "@/lib/session";
+import { requireMembership, keptRead } from "@/lib/session";
 import { planFor, PROFILE_SOURCE_COLUMNS, sourceChoices } from "@/lib/sources";
 import { PageHeader } from "@/components/ui";
 import { SourcesQuestions } from "@/components/SourcesQuestions";
@@ -30,7 +30,7 @@ export default async function Sources({ params, searchParams }: {
   const q = await searchParams;
   const m = await requireMembership(businessId);
   if (!can(m.role, "viewReports")) notFound();
-  const { profile, connections, tz, sample } = await ledger.tx(m.actor, async (db) => ({
+  const { profile, connections, tz, sample } = await keptRead(m, "/settings/sources#1", [await params, await searchParams], async (db) => ({
     sample: await isDemoBusiness(db, businessId),
     profile: (await db.query(`SELECT ${PROFILE_SOURCE_COLUMNS}, business_type::text AS business_type, also_does::text[] AS also_does FROM business_profiles WHERE business_id = $1`, [businessId])).rows[0],
     connections: (await db.query(

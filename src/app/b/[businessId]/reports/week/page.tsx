@@ -6,7 +6,7 @@ import { periodContext } from "@/core/reports/period";
 import { can } from "@/core/roles";
 import { periodsJustEnded, summaryLines } from "@/core/summary";
 import { ledger } from "@/lib/db";
-import { requireMembership } from "@/lib/session";
+import { requireMembership, keptRead, keptCall } from "@/lib/session";
 import { reminderSettings, weekFor } from "@/lib/summary";
 import { BackLink, PageHeader, Stat } from "@/components/ui";
 
@@ -17,8 +17,8 @@ export default async function Week({ params }: { params: Promise<{ businessId: s
   const m = await requireMembership(businessId);
   if (!can(m.role, "viewReports")) notFound();
   const base = `/b/${businessId}`;
-  const { summary: s, waiting } = await weekFor(m.actor, m.role);
-  const reminders = await ledger.tx(m.actor, async (db) => {
+  const { summary: s, waiting } = await keptCall(m, "weekFor", [], () => weekFor(m.actor, m.role));
+  const reminders = await keptRead(m, "/reports/week#1", [await params], async (db) => {
     const ctx = await periodContext(db, businessId);
     const today = DateTime.now().setZone(ctx.timeZone);
     return periodsJustEnded(today.minus({ days: 15 }).toISODate(), today.toISODate()!, ctx, await reminderSettings(db, businessId));

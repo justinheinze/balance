@@ -4,7 +4,7 @@ import { AI_FEATURE_KEYS, AI_FEATURES, loadAssistance } from "@/core/assistance"
 import { formatMoney, minorDigits } from "@/core/money";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
-import { requireMembership } from "@/lib/session";
+import { requireMembership, keptRead } from "@/lib/session";
 import { PageHeader } from "@/components/ui";
 import { SettingToggle } from "@/components/settings/SettingToggle";
 import { removeKeyAction, saveKeyAction, saveSettingsAction } from "./actions";
@@ -17,7 +17,7 @@ export default async function AiHelpers({ params, searchParams }: {
   const m = await requireMembership(businessId);
   if (!can(m.role, "viewAssistance")) notFound();
   const q = await searchParams;
-  const { a, currency } = await ledger.tx(m.actor, async (db) => ({
+  const { a, currency } = await keptRead(m, "/settings/ai/helpers#1", [await params, await searchParams], async (db) => ({
     a: await loadAssistance(db, businessId),
     currency: (await db.query("SELECT currency FROM businesses WHERE id = $1", [businessId])).rows[0].currency as string,
   }));

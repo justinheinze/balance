@@ -1,3 +1,4 @@
+import { keptRead } from "@/lib/session";
 import Link from "next/link";
 import { DateTime } from "luxon";
 import { notFound } from "next/navigation";
@@ -26,7 +27,7 @@ export default async function PnlDetail({ params, searchParams }: {
   const appId = q.from_report === "apps" && q.app && (q.app === SHARED || /^[0-9a-f-]{36}$/.test(q.app)) ? q.app : null;
   // Or from one marketplace's column of the by-marketplace report.
   const market = !appId && q.from_report === "marketplaces" && q.marketplace && /^[a-z0-9_:-]{1,60}$/.test(q.marketplace) ? q.marketplace : null;
-  const { entries, appName } = await ledger.tx(m.actor, async (db) => {
+  const { entries, appName } = await keptRead(m, "/reports/pnl/detail#1", [await params, await searchParams], async (db) => {
     if (market) {
       const x = await marketplaceEntries(db, businessId, range, market, section, q.row!);
       return { entries: x.entries, appName: x.name };

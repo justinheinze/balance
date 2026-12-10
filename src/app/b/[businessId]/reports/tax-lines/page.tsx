@@ -1,3 +1,4 @@
+import { keptRead } from "@/lib/session";
 import Link from "next/link";
 import { formatMoney } from "@/core/money";
 import { taxLineSummary, type TaxLine } from "@/core/reports/tax-lines";
@@ -10,7 +11,7 @@ import { BackLink, PageHeader, PeriodNav } from "@/components/ui";
 export default async function TaxLines({ params, searchParams }: { params: Promise<{ businessId: string }>; searchParams: Promise<ReportSearch> }) {
   const { businessId } = await params;
   const { m, ctx, period, range } = await reportPage(businessId, await searchParams, "year");
-  const r = await ledger.tx(m.actor, (db) => taxLineSummary(db, businessId, range));
+  const r = await keptRead(m, "/reports/tax-lines#1", [await params, await searchParams], (db) => taxLineSummary(db, businessId, range));
   const money = (v: number) => formatMoney(v, r.currency);
   const detail = (section: string, rowKey: string) =>
     `/b/${businessId}/reports/pnl/detail?${period.query}&section=${section}&row=${encodeURIComponent(rowKey)}&from_report=tax-lines`;

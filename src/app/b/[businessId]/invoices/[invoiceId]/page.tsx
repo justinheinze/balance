@@ -10,7 +10,7 @@ import { ledger } from "@/lib/db";
 import { emailConfigured } from "@/lib/email";
 import { appOrigin } from "@/lib/feeds";
 import { businessToday } from "@/lib/invoices";
-import { requireMembership } from "@/lib/session";
+import { requireMembership, keptRead, keptCall } from "@/lib/session";
 import { BackLink, PageHeader } from "@/components/ui";
 import {
   issueDraft, linkExistingPayment, recordPaymentOnInvoice, sendInvoice, undoWriteOff, unlinkInvoicePayment, voidOne, writeOffInvoice,
@@ -26,8 +26,8 @@ export default async function Invoice({ params, searchParams }: { params: Promis
   const q = await searchParams;
   const m = await requireMembership(businessId);
   if (!can(m.role, "viewReports") || !/^[0-9a-f-]{36}$/.test(invoiceId)) notFound();
-  const today = await businessToday(m.actor);
-  const data = await ledger.tx(m.actor, async (db) => {
+  const today = await keptCall(m, "businessToday", [], () => businessToday(m.actor));
+  const data = await keptRead(m, "/invoices/[invoiceId]#1", [await params, await searchParams], async (db) => {
     const d = await invoiceDetail(db, businessId, invoiceId, today);
     if (!d) return null;
     return { d, candidates: d.owedMinor > 0 ? await paymentCandidates(db, businessId, invoiceId, today) : [] };

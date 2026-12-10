@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { parsePeriod, periodContext, type Period, type PeriodContext, type PeriodKind } from "@/core/reports/period";
 import { can } from "@/core/roles";
 import { ledger } from "./db";
-import { requireMembership } from "./session";
+import { keptRead, requireMembership } from "./session";
 
 type Kind = Exclude<PeriodKind, "custom">;
 
@@ -23,7 +23,8 @@ export async function reportPage(
 ) {
   const m = await requireMembership(businessId);
   if (!can(m.role, "viewReports")) notFound();
-  const { ctx, kind } = await ledger.tx(m.actor, async (db) => ({
+  // Kept until anything in the business changes: every report starts here.
+  const { ctx, kind } = await keptRead(m, "reportPage", [typeof fallback === "function" ? fallback.toString() : fallback], async (db) => ({
     ctx: (await periodContext(db, businessId)) as PeriodContext & { currency: string },
     kind: typeof fallback === "function" ? await fallback(db) : fallback,
   }));

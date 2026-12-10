@@ -4,7 +4,7 @@ import { formatMoney } from "@/core/money";
 import { formatQuantity, invoiceDetail } from "@/core/invoices";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
-import { requireMembership } from "@/lib/session";
+import { requireMembership, keptRead, keptCall } from "@/lib/session";
 import { BackLink, PageHeader } from "@/components/ui";
 import { saveInvoice } from "../../actions";
 import { InvoiceForm } from "../../new/InvoiceForm";
@@ -16,8 +16,8 @@ export default async function EditInvoice({ params }: { params: Promise<{ busine
   const { businessId, invoiceId } = await params;
   const m = await requireMembership(businessId);
   if (!can(m.role, "manageInvoices") || !/^[0-9a-f-]{36}$/.test(invoiceId)) notFound();
-  const d = await invoiceFormData(m.actor);
-  const inv = await ledger.tx(m.actor, (db) => invoiceDetail(db, businessId, invoiceId, d.today));
+  const d = await keptCall(m, "invoiceFormData", [], () => invoiceFormData(m.actor));
+  const inv = await keptRead(m, "/invoices/[invoiceId]/edit#1", [await params], (db) => invoiceDetail(db, businessId, invoiceId, d.today));
   if (!inv) notFound();
   if (inv.issued || inv.voided) redirect(`/b/${businessId}/invoices/${invoiceId}`);
   // Two-decimal currencies: the price box takes the plain amount.

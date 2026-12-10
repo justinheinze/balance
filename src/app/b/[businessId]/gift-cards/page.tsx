@@ -5,7 +5,7 @@ import { liabilityBalances } from "@/core/liabilities";
 import { formatMoney } from "@/core/money";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
-import { requireMembership } from "@/lib/session";
+import { requireMembership, keptRead } from "@/lib/session";
 import { PageHeader } from "@/components/ui";
 import { AdjustForm } from "../packages/AdjustForm";
 
@@ -19,7 +19,7 @@ export default async function GiftCards({ params, searchParams }: {
   const m = await requireMembership(businessId);
   if (!can(m.role, "viewReports")) notFound();
   const q = await searchParams;
-  const { b, today } = await ledger.tx(m.actor, async (db) => {
+  const { b, today } = await keptRead(m, "/gift-cards#1", [await params, await searchParams], async (db) => {
     const tz = (await db.query("SELECT time_zone FROM businesses WHERE id = $1", [businessId])).rows[0].time_zone as string;
     const now = DateTime.now().setZone(tz);
     return { b: await liabilityBalances(db, businessId, now.plus({ days: 1 }).toISODate()!), today: now.toISODate()! };

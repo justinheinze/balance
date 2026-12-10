@@ -5,7 +5,7 @@ import { payoutReconciliation, setReportedCardTotal, type PayoutSourceRow } from
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
 import { reportPage, type ReportSearch } from "@/lib/reports";
-import { requireMembership } from "@/lib/session";
+import { requireMembership, keptRead } from "@/lib/session";
 import { BackLink, PageHeader, PeriodNav } from "@/components/ui";
 
 // Card payments, refunds and fees against the deposits that arrived, per
@@ -17,7 +17,7 @@ export default async function Payouts({ params, searchParams }: {
   const { businessId } = await params;
   const q = await searchParams;
   const { m, ctx, period, range } = await reportPage(businessId, q);
-  const r = await ledger.tx(m.actor, (db) => payoutReconciliation(db, businessId, range));
+  const r = await keptRead(m, "/reports/payouts#1", [await params, await searchParams], (db) => payoutReconciliation(db, businessId, range));
   const money = (v: number) => formatMoney(v, r.currency);
   const less = (v: number) => (v === 0 ? money(0) : money(-v));
   const editable = can(m.role, "enterReportedTotals");

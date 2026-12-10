@@ -5,7 +5,7 @@ import { formatMoney } from "@/core/money";
 import { depositDetail } from "@/core/reconcile";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
-import { requireMembership } from "@/lib/session";
+import { requireMembership, keptRead } from "@/lib/session";
 import { confirmMatch, removeMatch } from "../../bank/actions";
 import { BackLink, PageHeader } from "@/components/ui";
 
@@ -15,7 +15,7 @@ export default async function Deposit({ params }: { params: Promise<{ businessId
   const { businessId, payoutId } = await params;
   const m = await requireMembership(businessId);
   if (!can(m.role, "viewReports") || !/^[0-9a-f-]{36}$/.test(payoutId)) notFound();
-  const d = await ledger.tx(m.actor, (db) => depositDetail(db, businessId, payoutId));
+  const d = await keptRead(m, "/deposits/[payoutId]#1", [await params], (db) => depositDetail(db, businessId, payoutId));
   if (!d) notFound();
   const money = (v: number) => formatMoney(v, d.currency);
   const day = (iso: string) => DateTime.fromISO(iso).toFormat("LLL d");

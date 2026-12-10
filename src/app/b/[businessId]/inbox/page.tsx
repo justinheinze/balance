@@ -7,7 +7,7 @@ import { DISMISS_REASONS, loadInbox, recentDismissals, type InboxItem } from "@/
 import { formatMoney } from "@/core/money";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
-import { requireMembership } from "@/lib/session";
+import { requireMembership, keptRead } from "@/lib/session";
 import { planFor, PROFILE_SOURCE_COLUMNS } from "@/lib/sources";
 import { PageHeader } from "@/components/ui";
 import {
@@ -48,7 +48,7 @@ export default async function Inbox({ params, searchParams }: {
   const m = await requireMembership(businessId);
   if (!can(m.role, "viewReports")) notFound();
   const act = can(m.role, "reviewInbox");
-  const { inbox, categories, currency, dismissed, canSuggest } = await ledger.tx(m.actor, async (db) => {
+  const { inbox, categories, currency, dismissed, canSuggest } = await keptRead(m, "/inbox#1", [await params, await searchParams], async (db) => {
     const profile = (await db.query(`SELECT ${PROFILE_SOURCE_COLUMNS} FROM business_profiles WHERE business_id = $1`, [businessId])).rows[0];
     const { features } = planFor(profile);
     return {
@@ -86,7 +86,7 @@ export default async function Inbox({ params, searchParams }: {
     ),
   }));
 
-  const emailed = can(m.role, "viewReports") ? await ledger.tx(m.actor, (db) => waitingCount(db, businessId)) : 0;
+  const emailed = can(m.role, "viewReports") ? await keptRead(m, "/inbox#2", [await params, await searchParams], (db) => waitingCount(db, businessId)) : 0;
   return (
     <>
       {q.done && <p className="notice ok" role="status">{q.done === "matches" ? `Confirmed ${q.n ?? 0} match${q.n === "1" ? "" : "es"}.`

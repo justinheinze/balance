@@ -1,3 +1,4 @@
+import { keptRead } from "@/lib/session";
 import Link from "next/link";
 import { formatMoney } from "@/core/money";
 import { rowKey, type PnlRow } from "@/core/reports/pnl";
@@ -13,7 +14,7 @@ import { letGoOfVendor, move, rename } from "./actions";
 export default async function AppsReport({ params, searchParams }: { params: Promise<{ businessId: string }>; searchParams: Promise<ReportSearch> }) {
   const { businessId } = await params;
   const { m, ctx, period, range } = await reportPage(businessId, await searchParams);
-  const { r, apps } = await ledger.tx(m.actor, async (db) => ({ r: await appsPnl(db, businessId, range), apps: await listApps(db, businessId) }));
+  const { r, apps } = await keptRead(m, "/reports/apps#1", [await params, await searchParams], async (db) => ({ r: await appsPnl(db, businessId, range), apps: await listApps(db, businessId) }));
   const money = (v: number) => formatMoney(v, r.currency);
   const editable = can(m.role, "editCategories");
   const active = apps.filter((a) => !a.archived);

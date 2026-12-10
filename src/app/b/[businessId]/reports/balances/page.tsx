@@ -6,7 +6,7 @@ import { owedAt } from "@/core/invoices";
 import { formatMoney } from "@/core/money";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
-import { requireMembership } from "@/lib/session";
+import { requireMembership, keptRead } from "@/lib/session";
 import { BackLink, PageHeader } from "@/components/ui";
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
@@ -22,7 +22,7 @@ export default async function Balances({ params, searchParams }: {
   const m = await requireMembership(businessId);
   if (!can(m.role, "viewReports")) notFound();
   const q = await searchParams;
-  const { b, end, today, receivable } = await ledger.tx(m.actor, async (db) => {
+  const { b, end, today, receivable } = await keptRead(m, "/reports/balances#1", [await params, await searchParams], async (db) => {
     const tz = (await db.query("SELECT time_zone FROM businesses WHERE id = $1", [businessId])).rows[0].time_zone as string;
     const today = DateTime.now().setZone(tz).toISODate()!;
     const end = q.asOf && ISO.test(q.asOf) && DateTime.fromISO(q.asOf).isValid ? q.asOf : today;

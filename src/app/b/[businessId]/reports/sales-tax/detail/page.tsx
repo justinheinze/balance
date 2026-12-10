@@ -1,3 +1,4 @@
+import { keptRead } from "@/lib/session";
 import Link from "next/link";
 import { DateTime } from "luxon";
 import { notFound } from "next/navigation";
@@ -19,7 +20,7 @@ export default async function SalesTaxDetail({ params, searchParams }: {
   const q = await searchParams;
   if (!q.key || !KEY.test(q.key)) notFound();
   const { m, ctx, period, range } = await reportPage(businessId, q);
-  const r = await ledger.tx(m.actor, (db) => salesTaxEntries(db, businessId, range, q.key!));
+  const r = await keptRead(m, "/reports/sales-tax/detail#1", [await params, await searchParams], (db) => salesTaxEntries(db, businessId, range, q.key!));
   const money = (v: number) => formatMoney(v, r.currency);
   const total = r.entries.reduce((t, e) => t + e.amountMinor, 0);
   const day = (d: string) => DateTime.fromISO(d).toFormat(period.kind === "month" ? "LLL d" : "LLL d, yyyy");

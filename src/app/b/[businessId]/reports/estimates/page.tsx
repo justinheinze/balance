@@ -6,7 +6,7 @@ import { currentEstimateYear, estimateWorksheet, type EstimatePeriods } from "@/
 import { periodContext } from "@/core/reports/period";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
-import { requireMembership } from "@/lib/session";
+import { requireMembership, keptRead } from "@/lib/session";
 import { BackLink, MonthNav, PageHeader } from "@/components/ui";
 
 // Quarterly estimate worksheet: profit by estimate period and year to date,
@@ -17,7 +17,7 @@ export default async function Estimates({ params, searchParams }: { params: Prom
   const q = await searchParams;
   const m = await requireMembership(businessId);
   if (!can(m.role, "viewReports")) notFound();
-  const w = await ledger.tx(m.actor, async (db) => {
+  const w = await keptRead(m, "/reports/estimates#1", [await params, await searchParams], async (db) => {
     const ctx = await periodContext(db, businessId);
     const kind: EstimatePeriods = (await db.query("SELECT estimate_periods FROM business_tax_settings WHERE business_id = $1", [businessId])).rows[0].estimate_periods;
     const year = /^\d{4}$/.test(q.year ?? "") ? Number(q.year) : currentEstimateYear(kind, ctx);

@@ -5,7 +5,7 @@ import { businessShape, MENU_PROFILE_COLUMNS } from "@/core/menu";
 import { teamChoices } from "@/core/onboarding-steps";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
-import { requireMembership } from "@/lib/session";
+import { requireMembership, keptRead } from "@/lib/session";
 import { PageHeader } from "@/components/ui";
 import { SettingGroup, SettingSheet } from "@/components/settings/SettingSheet";
 import { saveAboutBusiness } from "./actions";
@@ -25,7 +25,7 @@ export default async function AboutBusiness({ params, searchParams }: {
   const m = await requireMembership(businessId);
   if (!can(m.role, "viewReports")) notFound();
   const owner = can(m.role, "editTaxSettings");
-  const p = await ledger.tx(m.actor, async (db) =>
+  const p = await keptRead(m, "/settings/business#1", [await params, await searchParams], async (db) =>
     (await db.query(`SELECT ${MENU_PROFILE_COLUMNS}, sells_retail, sends_invoices, sells_personal_items FROM business_profiles WHERE business_id = $1`, [businessId])).rows[0],
   );
   const shape = businessShape(p);
