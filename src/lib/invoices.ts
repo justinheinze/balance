@@ -1,4 +1,6 @@
 import "server-only";
+import { after } from "next/server";
+import { invoiceViewed } from "./kept";
 import { DateTime } from "luxon";
 import { manualAdapter } from "@/adapters/manual";
 import { AdapterInputError } from "@/core/adapter";
@@ -60,7 +62,12 @@ export async function invoiceByLink(key: string, seen: boolean): Promise<Invoice
   if (!/^[a-z0-9]{24,40}$/.test(key)) return null;
   const { rows } = await pool.query("SELECT app.invoice_by_link($1) AS v", [key]);
   if (!rows[0]?.v) return null;
-  if (seen) await pool.query("SELECT app.invoice_link_viewed($1)", [key]);
+  if (seen) {
+    await pool.query("SELECT app.invoice_link_viewed($1)", [key]);
+    // Once the page has gone out, drop the kept invoice screens so "opened by
+    // the client" shows on the member's next look (it can't be done mid-page).
+    after(invoiceViewed);
+  }
   return toView(rows[0].v);
 }
 

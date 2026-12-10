@@ -37,6 +37,15 @@ export function businessChanged(businessId: string) {
   if (scope) scope.saved = true;
   forget(businessTag(businessId));
 }
+/**
+ * A client opened an invoice through their link. That happens with no member
+ * and no business at hand, so the screens that show "opened by the client"
+ * carry this mark and are dropped together.
+ */
+export const INVOICE_VIEWS = "invoice-views";
+export function invoiceViewed() {
+  forget(INVOICE_VIEWS);
+}
 /** The businesses this person belongs to changed (they set one up, or left one). */
 export function userChanged(userId: string) {
   forget(userTag(userId));

@@ -1,3 +1,4 @@
+import { INVOICE_VIEWS } from "@/lib/kept";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DateTime } from "luxon";
@@ -28,7 +29,7 @@ export default async function Invoices({ params, searchParams }: { params: Promi
   const { owed, list } = await keptRead(m, "/invoices#1", [await params, await searchParams], async (db) => ({
     owed: await moneyOwed(db, businessId, today),
     list: await listInvoices(db, businessId, show, today, client),
-  }));
+  }), [INVOICE_VIEWS]);
   const money = (v: number) => formatMoney(v, owed.currency);
   const base = `/b/${businessId}/invoices`;
   const day = (iso: string) => DateTime.fromISO(iso).toFormat("LLL d");

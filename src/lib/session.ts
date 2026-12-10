@@ -83,10 +83,10 @@ export function businessBasics(m: { actor: Actor }): Promise<{ currency: string;
  * entries, and per day in the business's time zone, because "today",
  * "overdue" and "this month" move with the calendar even when nothing is saved.
  */
-export async function keptScreen<T>(m: { actor: Actor }, key: string[], fn: (today: string) => Promise<T>): Promise<T> {
+export async function keptScreen<T>(m: { actor: Actor }, key: string[], fn: (today: string) => Promise<T>, alsoDroppedBy: string[] = []): Promise<T> {
   const { timeZone } = await businessBasics(m);
   const today = DateTime.now().setZone(timeZone).toISODate()!;
-  return keptForBusiness(m.actor.businessId, ["screen", m.actor.userId, today, ...key], () => fn(today));
+  return keptForBusiness(m.actor.businessId, ["screen", m.actor.userId, today, ...key], () => fn(today), alsoDroppedBy);
 }
 
 type Db = Parameters<Parameters<typeof ledger.tx>[1]>[0];
@@ -102,12 +102,12 @@ const warned = new Set<string>();
  * out to save something, or read something that isn't plain data, the fresh
  * answer is used and nothing is kept, so it runs in full every time, as before.
  */
-export function keptRead<T>(m: { actor: Actor }, label: string, inputs: unknown[], fn: (db: Db) => Promise<T>): Promise<T> {
-  return keptCall(m, label, inputs, () => ledger.tx(m.actor, fn));
+export function keptRead<T>(m: { actor: Actor }, label: string, inputs: unknown[], fn: (db: Db) => Promise<T>, alsoDroppedBy: string[] = []): Promise<T> {
+  return keptCall(m, label, inputs, () => ledger.tx(m.actor, fn), alsoDroppedBy);
 }
 
 /** keptRead for a loader that opens its own transactions. The same promises hold. */
-export async function keptCall<T>(m: { actor: Actor }, label: string, inputs: unknown[], fn: () => Promise<T>): Promise<T> {
+export async function keptCall<T>(m: { actor: Actor }, label: string, inputs: unknown[], fn: () => Promise<T>, alsoDroppedBy: string[] = []): Promise<T> {
   let fresh: { value: T } | undefined;
   try {
     return await keptScreen(m, [label, JSON.stringify(inputs)], async () => {
@@ -115,7 +115,7 @@ export async function keptCall<T>(m: { actor: Actor }, label: string, inputs: un
       fresh = { value: out };
       if (saved) throw new NotKept("the read also saved something");
       return out;
-    });
+    }, alsoDroppedBy);
   } catch (e) {
     if (!fresh || !(e instanceof NotKept)) throw e;
     if (process.env.NODE_ENV !== "production" || process.env.KEPT_DEBUG) {

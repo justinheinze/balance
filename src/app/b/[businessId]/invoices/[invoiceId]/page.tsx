@@ -1,3 +1,4 @@
+import { INVOICE_VIEWS } from "@/lib/kept";
 import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -31,7 +32,7 @@ export default async function Invoice({ params, searchParams }: { params: Promis
     const d = await invoiceDetail(db, businessId, invoiceId, today);
     if (!d) return null;
     return { d, candidates: d.owedMinor > 0 ? await paymentCandidates(db, businessId, invoiceId, today) : [] };
-  });
+  }, [INVOICE_VIEWS]);
   if (!data) notFound();
   const { d, candidates } = data;
   const base = `/b/${businessId}`;
