@@ -1,7 +1,6 @@
 ---
 layout: home
 hero:
-  name: balance
   text: Bookkeeping for small businesses, kept by you.
   tagline: Free and open source. Run it online or on your own computer.
   image:
