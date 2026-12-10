@@ -714,7 +714,10 @@ once per row on the busiest tables (`0041_cheap_row_checks`); see
 
 `docs/` is a [VitePress](https://vitepress.dev) site: `cd docs && pnpm install && pnpm dev`
 to preview it. `.github/workflows/docs.yml` builds it on pull requests and
-publishes it to GitHub Pages from `main`. In the app, Settings, Help and docs,
+publishes it to GitHub Pages from `main`. The build also writes
+[`llms.txt`](https://justinheinze.github.io/balance/llms.txt) (an index for
+AI agents), `llms-full.txt` (every page in one file) and a `.md` copy of each
+page. In the app, Settings, Help and docs,
 the phone's More tab and each money source link to it; set `DOCS_URL` to
 point them at another address. Each adapter names its page with `docsPage`,
 and a test checks that the page exists.
