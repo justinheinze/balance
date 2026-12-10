@@ -3,10 +3,6 @@ layout: home
 hero:
   text: Bookkeeping for small businesses, kept by you.
   tagline: Free and open source. Run it online or on your own computer.
-  image:
-    light: /logo-light.svg
-    dark: /logo-dark.svg
-    alt: balance
   actions:
     - theme: brand
       text: Put balance online
