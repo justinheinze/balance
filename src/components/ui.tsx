@@ -101,9 +101,9 @@ export function PeriodNav({ period, ctx, keep = "" }: { period: Period; ctx: Per
         ))}
       </nav>
       <nav className="month-nav" aria-label={`Change ${noun}`}>
-        <Link href={href(prev.query)} aria-label={`Previous ${noun}, ${prev.label}`}><ChevronLeft size={18} aria-hidden />{prevShort}</Link>
+        <Link href={href(prev.query)} aria-label={`Previous ${noun}, ${prev.label}`}><ChevronLeft size={18} aria-hidden /><span>{prevShort}</span></Link>
         <strong aria-current="page">{period.label}</strong>
-        <Link href={href(next.query)} aria-label={`Next ${noun}, ${next.label}`}>{nextShort}<ChevronRight size={18} aria-hidden /></Link>
+        <Link href={href(next.query)} aria-label={`Next ${noun}, ${next.label}`}><span>{nextShort}</span><ChevronRight size={18} aria-hidden /></Link>
       </nav>
       {period.kind === "custom" && (
         <form className="period-custom" method="get">

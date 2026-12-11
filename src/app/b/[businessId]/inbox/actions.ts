@@ -24,9 +24,12 @@ async function writer(businessId: string) {
 }
 
 /** Where an action returns to: the inbox, or Today when the item was answered there. */
-export type ReturnTo = "inbox" | "today";
+export type ReturnTo = "inbox" | "today" | "review";
 /** Forms on Today's "needs you" cards carry returnTo=today. */
-const from = (form?: FormData): ReturnTo => (form instanceof FormData && form.get("returnTo") === "today" ? "today" : "inbox");
+function from(form?: FormData): ReturnTo {
+  const value = form instanceof FormData && form.get("returnTo");
+  return value === "today" || value === "review" ? value : "inbox";
+}
 
 async function run(businessId: string, done: string, fn: () => Promise<unknown>, returnTo: ReturnTo = "inbox") {
   try {
@@ -38,7 +41,7 @@ async function run(businessId: string, done: string, fn: () => Promise<unknown>,
   revalidatePath(`/b/${businessId}`, "layout");
   // Answered on Today: stay there, where the next item is already waiting.
   if (returnTo === "today") redirect(`/b/${businessId}`);
-  back(businessId, "done=" + done);
+  back(businessId, "done=" + done + (returnTo === "review" ? "&view=review" : ""));
 }
 
 export async function addExpenseFromLine(businessId: string, bankTransactionId: string, form: FormData) {
@@ -77,16 +80,20 @@ export async function confirmSuggestedMatch(businessId: string, bankTransactionI
   await run(businessId, "match", async () => {
     const ok = await ledger.tx(m.actor, (db) => matchBankLine(db, businessId, bankTransactionId, { type, id }));
     if (!ok) throw new BankActionError("That match no longer fits. Check it on the Bank screen.");
-  }, returnTo === "today" ? "today" : "inbox");
+  }, returnTo);
 }
 
-/** Confirms every suggestion that has exactly one exact candidate. */
-export async function confirmAllMatches(businessId: string) {
+/** Only confirm pairs shown in the list, even if the inbox changed since rendering. */
+export async function confirmAllMatches(businessId: string, shown: string[]) {
+  const reviewed = new Set(shown);
   const m = await writer(businessId);
   let n = 0;
   await ledger.tx(m.actor, async (db) => {
     const inbox = await loadInbox(db, businessId, { bank: true, deposits: true });
-    for (const i of inbox.items) if (i.kind === "match_suggestion" && (await matchBankLine(db, businessId, i.id, i.target))) n++;
+    for (const i of inbox.items) {
+      if (i.kind !== "match_suggestion" || !reviewed.has(`${i.id}:${i.target.type}:${i.target.id}`)) continue;
+      if (await matchBankLine(db, businessId, i.id, i.target)) n++;
+    }
   });
   revalidatePath(`/b/${businessId}`, "layout");
   back(businessId, `done=matches&n=${n}`);
@@ -117,7 +124,7 @@ export async function retryConnection(businessId: string, connectionId: string, 
   });
   revalidatePath(`/b/${businessId}`, "layout");
   if (from(form) === "today" && !result.failed.length) redirect(`/b/${businessId}`);
-  back(businessId, result.failed.length ? "error=" + encodeURIComponent(`${result.failed.length} still couldn't be added.`) : "done=retry");
+  back(businessId, result.failed.length ? "error=" + encodeURIComponent(`${result.failed.length} still couldn't be added.`) : from(form) === "review" ? "done=retry&view=review" : "done=retry");
 }
 
 /** Asks the category helper about open spending no rule catches. Nothing is recorded until a person adds each expense. */

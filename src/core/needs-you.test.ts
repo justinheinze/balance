@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { InboxItem } from "./inbox";
-import { firstToAnswer, needsLine, questionFor } from "./needs-you";
+import { firstToAnswer, inboxSummary, questionFor } from "./needs-you";
 
 const money = (minor: number) => `$${(minor / 100).toFixed(2)}`;
 const match = (type: "deposit" | "expense", label: string, amountMinor: number): InboxItem => ({
@@ -11,15 +11,10 @@ const out: InboxItem = {
   suggestion: null, aiSuggestion: null, phrase: "CORNER CAFE", vendorName: "Corner Cafe",
 };
 
-describe("needsLine", () => {
-  it("writes small counts as words", () => {
-    expect(needsLine(1)).toBe("One thing needs you.");
-    expect(needsLine(2)).toBe("Two things need you.");
-    expect(needsLine(11)).toBe("Eleven things need you.");
-  });
-  it("writes counts past twelve as figures", () => {
-    expect(needsLine(13)).toBe("13 things need you.");
-    expect(needsLine(100)).toBe("100 things need you.");
+describe("inboxSummary", () => {
+  it("counts only waiting groups in review order", () => {
+    expect(inboxSummary([out, match("expense", "Cafe", -1500), out])).toBe("Matches to confirm (1) · Spending to sort (2)");
+    expect(inboxSummary([])).toBe("");
   });
 });
 

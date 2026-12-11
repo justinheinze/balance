@@ -21,7 +21,7 @@
   --ink: #121c26;             /* 16:1 on the canvas */
   --ink-muted: #556270;       /* secondary text, 5.9:1 */
   --ink-faint: #667382;       /* placeholders, 4.6:1 */
-  --ink-soft: #a3afbb;        /* the cents in a big amount, decoration only */
+  --ink-soft: #a3afbb;        /* decorative icons */
   /* Lines */
   --card-line: rgb(18 28 38 / 0.06);   /* the edge of a card on the ground */
   --line: #e4e9ef;
@@ -167,7 +167,7 @@ td .hint, li .hint, span.hint { margin: 0; }
 /* The big number of a page: light, large, with the cents stepped back. */
 .stat { font-family: var(--font-display); font-size: var(--text-stat); font-weight: var(--w-display); line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 /* Cents small and raised to the top of the figures, so the dollars read first. */
-.stat .cents { color: var(--ink-soft); font-size: 0.45em; vertical-align: top; line-height: 1; position: relative; top: 0.14em;
+.stat .cents { color: var(--ink-muted); font-size: 0.45em; vertical-align: top; line-height: 1; position: relative; top: 0.14em;
   margin-left: 0.06em; letter-spacing: 0; }
 @media (max-width: 520px) { .stat { font-size: 3rem; } }
 
@@ -390,7 +390,13 @@ td a:hover { text-decoration: underline; }
 /* ---------- Report period switcher ---------- */
 .period-nav { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin: 0 0 var(--space-4); }
 .period-nav .month-nav { margin: 0; max-width: 100%; }
-@media (max-width: 520px) { .period-nav .month-nav strong { white-space: normal; text-align: center; } }
+@media (max-width: 520px) {
+  .period-nav .month-nav strong { white-space: normal; text-align: center; }
+  .period-nav .month-nav a span { display: none; }
+  .period-nav .month-nav a { min-width: 44px; min-height: 44px; justify-content: center; }
+  .period-nav .period-kinds { flex-wrap: wrap; border-radius: 24px; }
+  .period-nav .period-kinds a { padding-inline: var(--space-2); }
+}
 .period-kinds { display: inline-flex; gap: 2px; background: var(--surface-sunk); border-radius: 999px; padding: 4px; }
 .period-kinds a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 999px;
   text-decoration: none; color: var(--ink-muted); font-weight: var(--w-ui); font-size: var(--text-sm); }
@@ -580,8 +586,8 @@ button.nav-link:hover { background: var(--surface-sunk); color: var(--ink); }
   .rail-ic svg { stroke-width: 1.8; }
   .rail-link:hover { color: var(--ink); text-decoration: none; }
   .rail-link:hover .rail-ic { background: var(--quiet); }
-  .rail-link[aria-current="page"] { color: var(--ink); }
-  .rail-link[aria-current="page"] .rail-ic { background: var(--quiet-hover); box-shadow: var(--shadow); }
+  .rail-link[aria-current="page"] { color: var(--ink); font-weight: var(--w-strong); }
+  .rail-link[aria-current="page"] .rail-ic { background: var(--accent); color: var(--accent-ink); }
   /* More: the occasional tools, appearance and sign out, in a card beside the rail. */
   .rail-more { position: relative; }
   .rail-more > summary { flex-wrap: nowrap; gap: 3px; }
@@ -696,6 +702,15 @@ details > form { padding: var(--space-2) 0 var(--space-3); }
 .source-conn .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
 
 /* Review inbox */
+.match-confirm { display: flex; justify-content: flex-end; border-top: 1px solid var(--line); padding-top: var(--space-3); }
+.inbox-item .grow strong, .inbox-item .item-actions .hint { overflow-wrap: anywhere; }
+.inbox-item details[open] summary { margin-bottom: var(--space-3); }
+@media (max-width: 959px) {
+  .inbox-item .item-actions .hint { flex-basis: 100%; }
+  .inbox-item .item-actions button, .inbox-item .item-actions .button, .inbox-item summary { min-height: 44px; }
+  .inbox-item .aside-form { flex-wrap: wrap; }
+  .inbox-item .aside-form select { max-width: 100%; }
+}
 .inbox-group h2 { display: flex; align-items: center; gap: var(--space-2); }
 .inbox-items { list-style: none; margin: 0; padding: 0; }
 .inbox-item { padding: var(--space-4) 0; border-top: 1px solid var(--line); display: grid; gap: var(--space-3); }
@@ -967,7 +982,19 @@ input.pay-amount { display: block; min-width: 1.5ch; max-width: 100%; border: 0;
   color: var(--ink); border-radius: 0; caret-color: var(--accent); }
 input.pay-amount:focus { box-shadow: none; outline: none; }
 .pay-amount-wrap:focus-within .pay-cur { color: var(--accent); }
-input.pay-amount::placeholder { color: var(--ink-soft); opacity: 1; }
+.pay-amount-wrap:focus-within { outline: 2px solid var(--focus); border-radius: var(--radius); }
+.pay-rows .split-action { min-height: 44px; }
+.split-status { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); justify-content: space-between;
+  margin: 0 0 var(--space-3); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.pay-form:has(.split-methods) .submit-bar { background: var(--ground); border-top: 1px solid var(--line-strong); padding-top: var(--space-3); }
+.split-methods .row input { scroll-margin-bottom: 9rem; }
+.split-methods .entry-line { scroll-margin-top: var(--space-4); }
+@media (max-width: 959px) {
+  .split-methods .row > div { min-width: 0; }
+  .pay-form.can-short .split-methods { margin-top: var(--space-2); }
+  .pay-form.can-short .pay-more { margin-bottom: var(--space-2); }
+}
+input.pay-amount::placeholder { color: var(--ink-muted); opacity: 1; }
 /* The answers as one rounded card of rows, the same as Settings and More. */
 .pay-rows { background: var(--surface); border-radius: var(--radius); box-shadow: 0 0 0 1px var(--card-line), var(--shadow); padding: 0 var(--space-4); }
 .pay-row { display: flex; align-items: center; gap: var(--space-3); min-height: 54px; border-bottom: 1px solid var(--line); }
@@ -983,18 +1010,17 @@ input.pay-amount::placeholder { color: var(--ink-soft); opacity: 1; }
 .pay-repeat button.day-row:last-child { border-bottom: 0; }
 .pay-more { margin: var(--space-4) 0 0; text-align: center; }
 .pay-more button.link { min-height: 44px; }
-@media (max-width: 959px) {
-  .page-head .actions button.inbox-all { background: var(--accent-soft); color: var(--accent); }
-}
 
-/* Phones and tablets: Today leads with what needs you, the first item put as a question. */
+/* Phones and tablets: one review question below the day's total. */
 .needs-you { display: none; }
 @media (max-width: 959px) {
-  .needs-you { display: block; margin: var(--space-2) 0 var(--space-6); }
+  .needs-you { display: block; margin: 0 0 var(--space-4); }
   .wide-shell-only { display: none !important; }
 }
-.needs-you .say { font-family: var(--font-display); font-size: 2rem; font-weight: var(--w-display); letter-spacing: -0.02em; line-height: 1.15; margin: 0 0 var(--space-5); text-wrap: balance; }
-/* Every inbox item as a card side by side. A swipe moves between them; a card leaves only when it's answered. */
+.needs-heading { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); margin: 0 var(--space-4) var(--space-1); }
+.needs-heading h2 { display: flex; align-items: center; gap: var(--space-2); margin: 0 auto 0 0; }
+.needs-heading a, .needs-heading button.link { display: inline-flex; align-items: center; min-height: 44px; font-size: var(--text-sm); font-weight: var(--w-ui); }
+.needs-heading button.link { gap: 2px; }
 .needs-deck { margin: 0 calc(var(--space-4) * -1); }
 .needs-track { display: flex; align-items: flex-start; transition: height 200ms var(--ease); overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain;
   scrollbar-width: none; outline: none; -webkit-overflow-scrolling: touch; }
@@ -1002,8 +1028,6 @@ input.pay-amount::placeholder { color: var(--ink-soft); opacity: 1; }
 .needs-track:focus-visible { box-shadow: inset 0 0 0 2px var(--focus); border-radius: var(--radius); }
 .needs-slide { flex: 0 0 100%; min-width: 0; padding: 0 var(--space-4) var(--space-3); scroll-snap-align: center; scroll-snap-stop: always; box-sizing: border-box; }
 .needs-card { background: var(--surface); border-radius: var(--radius); box-shadow: 0 0 0 1px var(--card-line), var(--shadow-raised); padding: var(--space-4) var(--space-4) var(--space-4); }
-.needs-count { display: flex; justify-content: space-between; margin: 0 0 var(--space-2); font-size: var(--text-xs); font-weight: var(--w-strong); color: var(--warn-ink); }
-.needs-count span + span { font-weight: var(--w-body); color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 .needs-q { font-size: 1.25rem; font-weight: var(--w-strong); letter-spacing: -0.015em; line-height: 1.3; margin: 0 0 var(--space-1); overflow-wrap: anywhere; text-wrap: balance; }
 .needs-card > .hint { margin: 0; overflow-wrap: anywhere; }
 .needs-answer { margin-top: var(--space-4); }
@@ -1017,14 +1041,22 @@ input.pay-amount::placeholder { color: var(--ink-soft); opacity: 1; }
 .needs-answer .sort-form .row { display: grid; grid-template-columns: 1fr; gap: var(--space-3); }
 .needs-answer .aside-form { grid-template-columns: 1fr auto; }
 .needs-answer .aside-form > * { width: auto; }
-.needs-dots { display: flex; justify-content: center; gap: 6px; min-height: 20px; align-items: center; margin-top: var(--space-1); color: var(--ink-muted); font-size: var(--text-xs); }
-.needs-dots i { width: 6px; height: 6px; border-radius: 3px; background: var(--line-strong); transition: width 200ms var(--ease), background 200ms var(--ease); }
-.needs-dots i.on { width: 18px; background: var(--accent); }
-@media (prefers-reduced-motion: reduce) { .needs-dots i, .needs-track { transition: none; } }
-.needs-rest { display: flex; align-items: center; justify-content: space-between; min-height: 48px; margin-top: var(--space-2); padding: 0 var(--space-1);
-  color: var(--ink-muted); font-size: var(--text-sm); text-decoration: none; }
-.needs-rest:hover { color: var(--ink); text-decoration: none; }
-.needs-rest svg { color: var(--ink-soft); }
+@media (prefers-reduced-motion: reduce) { .needs-track { transition: none; } }
+@media (min-width: 960px) {
+  .today-overview, .pnl-overview { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: var(--space-6); }
+  .today-overview { align-items: center; }
+  .pnl-overview { align-items: start; }
+  .today-overview > :only-child, .pnl-overview > :only-child { grid-column: 1 / -1; }
+}
+.today-next .hint { margin-top: var(--space-1); text-wrap: balance; }
+.today-next .badge { margin-left: var(--space-1); }
+.today-list tbody tr { position: relative; }
+.today-list .who a::after { content: ""; position: absolute; inset: 0; }
+.today-list tr:is(:hover, :focus-within) .who a { color: var(--accent); text-decoration: underline; }
+.pnl-questions summary { color: inherit; font-size: 1rem; font-weight: var(--w-strong); }
+.pnl-questions ul { padding-left: var(--space-5); }
+.pnl-questions li + li { margin-top: var(--space-2); }
+.pnl-questions p { margin: var(--space-2) 0; }
 .today-head { margin: var(--space-2) 0 var(--space-6); }
 /* What's waiting: quiet rows that open a screen, not tinted boxes. */
 .today-next { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); margin: 0 0 var(--space-5); }
@@ -1295,9 +1327,9 @@ input.switch:disabled { opacity: 0.5; cursor: not-allowed; }
   .compose-cancel:hover { background: var(--quiet-hover); color: var(--accent); }
   .tabbar[hidden] { display: none; }
   .app:has(.topbar.composing) .app-main { padding-bottom: var(--space-5); }
-  .pay-form.can-short .submit-bar { position: sticky; bottom: 0; z-index: 5; margin: var(--space-5) calc(var(--space-4) * -1) 0;
-    padding: var(--space-3) var(--space-4) max(env(safe-area-inset-bottom), var(--space-3)); background: linear-gradient(to top, var(--ground) 70%, transparent); }
-  .pay-form.can-short .submit-bar button.primary { width: 100%; min-height: 54px; font-size: 1.0625rem; }
+  .pay-form .submit-bar { position: sticky; bottom: 0; z-index: 5; margin: var(--space-5) calc(var(--space-4) * -1) 0;
+    padding: var(--space-3) var(--space-4) max(env(safe-area-inset-bottom), var(--space-3)); background: var(--ground); }
+  .pay-form .submit-bar button.primary { width: 100%; min-height: 54px; font-size: 1.0625rem; }
   .pay-form.can-short .pay-more { margin-top: var(--space-2); }
 }
 

@@ -139,6 +139,7 @@ export default async function Pnl({ params, searchParams }: { params: Promise<{ 
     { key: "year", label: "A year earlier" },
     { key: "months", label: "Month by month" },
   ];
+  const questions = r.unconfirmedSettings.map((k) => TAX_QUESTIONS.find((x) => x.key === k)?.question ?? k);
   const keep = compare ? `compare=${compare}` : "";
 
   // The trend: what was kept in each of the twelve months ending with this period.
@@ -172,28 +173,37 @@ export default async function Pnl({ params, searchParams }: { params: Promise<{ 
           {against && <p className="today-sub">{against}</p>}
         </section>
       )}
-      <section className={compare ? "kept" : "kept wide-shell-only"} aria-label="Bottom line">
-        <p className="today-label">{netMinor >= 0 ? "You kept" : "You spent more than came in by"}</p>
-        <Stat amount={Math.abs(netMinor)} currency={r.currency} />
-        {before && <p className="today-sub">{delta(netMinor, before.netMinor)} against {others[0]!.label}</p>}
-        {!before && incomeMinor > 0 && netMinor >= 0 && (
-          <>
-            <p className="today-sub">{keptShare}% of the {money(incomeMinor)} that came in</p>
-            <div className="meter" aria-hidden><i style={{ width: `${Math.min(100, keptShare)}%` }} /></div>
-          </>
+      <div className="pnl-overview">
+        <section className={compare ? "kept" : "kept wide-shell-only"} aria-label="Bottom line">
+          <p className="today-label">{netMinor >= 0 ? "You kept" : "You spent more than came in by"}</p>
+          <Stat amount={Math.abs(netMinor)} currency={r.currency} />
+          {before && <p className="today-sub">{delta(netMinor, before.netMinor)} against {others[0]!.label}</p>}
+          {!before && incomeMinor > 0 && netMinor >= 0 && (
+            <>
+              <p className="today-sub">{keptShare}% of the {money(incomeMinor)} that came in</p>
+              <div className="meter" aria-hidden><i style={{ width: `${Math.min(100, keptShare)}%` }} /></div>
+            </>
+          )}
+          <div className="tiles">
+            <div><span>Came in</span><strong className="num">{money(incomeMinor)}</strong>{before && <span className="num">{delta(incomeMinor, before.incomeMinor)}</span>}</div>
+            <div><span>Went out</span><strong className="num">{money(expensesMinor)}</strong>{before && <span className="num">{delta(expensesMinor, before.expensesMinor)}</span>}</div>
+          </div>
+        </section>
+        {questions.length > 0 && (
+          <aside className="notice pnl-questions">
+            <details className="no-print">
+              <summary>{questions.length} {questions.length === 1 ? "question" : "questions"} for your preparer</summary>
+              <ul>{questions.map((question) => <li key={question}>{question}</li>)}</ul>
+            </details>
+            <div className="print-only">
+              <strong>Not yet confirmed with your preparer</strong>
+              <ul>{questions.map((question) => <li key={question}>{question}</li>)}</ul>
+            </div>
+            <p className="no-print">These settings are unconfirmed and may affect this report.</p>
+            <Link className="no-print" href={`/b/${businessId}/settings/tax`}>Review settings</Link>
+          </aside>
         )}
-        <div className="tiles">
-          <div><span>Came in</span><strong className="num">{money(incomeMinor)}</strong>{before && <span className="num">{delta(incomeMinor, before.incomeMinor)}</span>}</div>
-          <div><span>Went out</span><strong className="num">{money(expensesMinor)}</strong>{before && <span className="num">{delta(expensesMinor, before.expensesMinor)}</span>}</div>
-        </div>
-      </section>
-      {r.unconfirmedSettings.length > 0 && (
-        <p className="notice">
-          Not yet confirmed with your preparer:{" "}
-          {r.unconfirmedSettings.map((k) => TAX_QUESTIONS.find((x) => x.key === k)?.question ?? k).join(" ")}{" "}
-          <Link href={`/b/${businessId}/settings/tax`}>Review</Link>
-        </p>
-      )}
+      </div>
       {r.notes.map((n) => <p className="hint" key={n}>{n}</p>)}
       {compare === "months" && others.length === 6 && !monthsTotal && <p className="hint">The six months ending with {period.label}.</p>}
       {!compare && lines("income", "Came in", r.income, incomeMinor)}

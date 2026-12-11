@@ -36,7 +36,7 @@ export default async function Reports({ params }: { params: Promise<{ businessId
       <PageHeader title="Reports" description="Every number links to the entries behind it. Pick a month, quarter, year or your own dates on each report." />
       {asking && <AskBooks businessId={businessId} />}
       <section className="card">
-        <h2>Every month</h2>
+        <h2>Performance</h2>
         <LinkList
           items={[
             { href: `${base}/pnl`, title: "Profit and loss", description: "Income and expenses by category, on their own or beside an earlier period." },
@@ -49,6 +49,13 @@ export default async function Reports({ params }: { params: Promise<{ businessId
               ? [{ href: `${base}/marketplaces/items`, title: "Profit by item", description: "Each item sold: what it brought in, its share of the fees, what it cost and what was left." }]
               : []),
             { href: `${base}/forecast`, title: "Cash forecast", description: "What's safe to spend after the costs that are coming and the money held for taxes." },
+          ]}
+        />
+      </section>
+      <section className="card">
+        <h2>Bookkeeping checks</h2>
+        <LinkList
+          items={[
             { href: `/b/${businessId}/expenses/recurring`, title: "Recurring costs", description: "What comes back every week, month or year, what it adds up to, and anything that changed or went missing." },
             { href: `${base}/receipts`, title: "Missing receipts", description: "Expenses with no receipt attached." },
             ...(shape.tips

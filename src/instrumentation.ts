@@ -3,7 +3,8 @@
 // login and secrets worked out here (scripts/derived-env.mjs), and the owner
 // connection is then removed from the environment so app code never holds it.
 export async function register() {
-  if (process.env.NEXT_RUNTIME !== "nodejs") return;
-  const { applyDerivedEnv } = await import("../scripts/derived-env.mjs");
-  applyDerivedEnv(process.env);
+  if (process.env.NEXT_RUNTIME === "nodejs") {
+    const { applyDerivedEnv } = await import("../scripts/derived-env.mjs");
+    applyDerivedEnv(process.env);
+  }
 }

@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "createdAt": "2026-12-11T22:20:57.297Z",
+        "reason": "Codex review: DESIGN.md specifies self-hosted Inter for body text and Inter Tight for display figures. Both existing declarations in src/app/globals.css implement that pairing."
+      }
+    ]
+  }
+}

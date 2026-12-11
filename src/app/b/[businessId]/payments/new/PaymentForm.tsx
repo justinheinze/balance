@@ -1,19 +1,20 @@
 "use client";
 import { headingTerms } from "@/core/business-types";
 import { useMemo, useState, useTransition } from "react";
-import { formatMoney, parseAmount } from "@/core/money";
+import { formatMoney, minorDigits, parseAmount } from "@/core/money";
 import { repeatLine, type RepeatPayment } from "@/core/payments";
 import type { FormOptions } from "@/lib/queries";
 import { formatRate, taxAt } from "@/core/sales-tax";
 import { Plus, X } from "lucide-react";
 import { addEntry, isConnectionError } from "@/lib/offline-queue";
+import { splitAmounts } from "./split";
 import { recordPayment, type PaymentSubmission, type SubmitResult } from "./actions";
 
 type Line = {
   kind: string; amount: string; practitionerId: string; categoryId: string; taxable: boolean; rateId: string;
   giftCardReference: string; giftCardId: string; packageName: string; packageSessions: string; packageKind: "package" | "membership";
 };
-type TenderRow = { tender: string; amount: string; cardLastFour: string; giftCardId?: string };
+type TenderRow = { tender: string; amount: string; cardLastFour: string; giftCardId?: string; remainder?: boolean };
 
 const KIND_LABELS: Record<string, string> = {
   service: "Service", product: "Product", tip: "Tip", sales_tax: "Sales tax", discount: "Discount",
@@ -26,7 +27,7 @@ const TENDER_LABELS: Record<string, string> = {
 const TAXABLE_KINDS = ["service", "product", "discount"];
 /** Kinds the short phone form can't be about: they are extras on a sale, or need more fields. */
 const NOT_SHORT = ["tip", "sales_tax", "discount", "gift_card_sale", "package_sale"];
-const fromMinor = (v: number) => (Math.abs(v) / 100).toFixed(2);
+
 
 function toMinor(v: string, currency: string): number | null {
   if (!v.trim()) return 0;
@@ -35,6 +36,11 @@ function toMinor(v: string, currency: string): number | null {
 
 export function PaymentForm({ businessId, userId, options, nowLocal, repeats = [] }: { businessId: string; userId: string; options: FormOptions; nowLocal: string; repeats?: RepeatPayment[] }) {
   const { currency, profile } = options;
+  const digits = minorDigits(currency);
+  const fromMinor = (v: number) => {
+    const value = String(Math.abs(v)).padStart(digits + 1, "0");
+    return digits ? `${value.slice(0, -digits)}.${value.slice(-digits)}` : value;
+  };
   // Features follow onboarding answers; "not sure" (null) keeps them available.
   const rentsRooms = [null, undefined, "room_renters", "mixed"].includes(profile.practitioner_arrangement);
   const kinds = ["service", "product", "tip", "sales_tax", "discount", "gift_card_sale", "package_sale", "room_rent"].filter(
@@ -75,8 +81,29 @@ export function PaymentForm({ businessId, userId, options, nowLocal, repeats = [
   });
   const total = lineMinor.every((v) => v !== null) ? (lineMinor as number[]).reduce((s, v) => s + v, 0) : null;
   const singleTender = tenderRows.length === 1;
-  const tenderMinor = singleTender ? [total ?? 0] : tenderRows.map((t) => toMinor(t.amount, currency));
-  const tenderTotal = tenderMinor.every((v) => v !== null) ? (tenderMinor as number[]).reduce((s, v) => s + v, 0) : null;
+  const automatic = tenderRows.at(-1)?.remainder === true;
+  const { values: tenderMinor, difference } = splitAmounts(total, tenderRows.map((t) => toMinor(t.amount, currency)), automatic);
+  const splitIssue = singleTender ? null
+    : difference === null ? "Check the amounts."
+    : difference > 0 ? `${formatMoney(difference, currency)} left`
+    : difference < 0 ? `${formatMoney(-difference, currency)} over`
+    : tenderMinor.includes(0) ? "Enter an amount for each method." : null;
+
+  function splitPayment() {
+    const entered = tenderRows.map((row, i) => {
+      if (singleTender) return { ...row, amount: "", remainder: false };
+      if (row.remainder) return { ...row, amount: fromMinor(tenderMinor[i] ?? 0), remainder: false };
+      return row;
+    });
+    const tender = tenderRows[0]!.tender === "cash" ? "card" : "cash";
+    setTenderRows([...entered, { tender, amount: "", cardLastFour: "", remainder: true }]);
+    requestAnimationFrame(() => {
+      const field = document.getElementById(`tamt-${singleTender ? 0 : tenderRows.length - 1}`) as HTMLInputElement | null;
+      field?.closest(".entry-line")?.scrollIntoView({ block: "center" });
+      field?.focus({ preventScroll: true });
+      field?.select();
+    });
+  }
   // Taxable amount per rate (discounts marked taxable reduce it).
   const taxableByRate = useMemo(() => {
     const m = new Map<string, number>();
@@ -100,7 +127,7 @@ export function PaymentForm({ businessId, userId, options, nowLocal, repeats = [
       for (const [rateId, base] of taxableByRate) {
         const rate = rates.find((r) => r.id === rateId);
         if (!rate || base <= 0) continue;
-        const amount = (taxAt(base, rate.milliPct) / 100).toFixed(2);
+        const amount = fromMinor(taxAt(base, rate.milliPct));
         const i = out.findIndex((l) => l.kind === "sales_tax" && (l.rateId === rateId || (!l.rateId && rates.length === 1)));
         if (i >= 0) out = out.map((l, j) => (j === i ? { ...l, amount, rateId } : l));
         else out.push({ ...newLine("sales_tax"), amount, rateId, taxable: false });
@@ -112,8 +139,8 @@ export function PaymentForm({ businessId, userId, options, nowLocal, repeats = [
   function submit(e: React.FormEvent) {
     e.preventDefault();
     setMessage(null);
-    if (total === null || tenderTotal === null) return setMessage({ ok: false, text: "Check the amounts: one isn't a number." });
-    if (total !== tenderTotal) return setMessage({ ok: false, text: `Payment methods total ${formatMoney(tenderTotal, currency)} but the lines total ${formatMoney(total, currency)}.` });
+    if (splitIssue) return;
+    if (total === null || difference === null) return setMessage({ ok: false, text: "Check the amounts: one isn't a number." });
     const badSessions = lines.find((l) => l.kind === "package_sale" && l.packageName.trim() && !/^\d+$/.test(l.packageSessions));
     if (badSessions) return setMessage({ ok: false, text: "Enter how many sessions the package includes." });
     startTransition(async () => {
@@ -177,9 +204,9 @@ export function PaymentForm({ businessId, userId, options, nowLocal, repeats = [
   const tip = lines[1]?.kind === "tip" ? lines[1] : null;
   const firstTender = tenderRows[0]!;
   const short =
-    !full && singleTender && (lines.length === 1 || (lines.length === 2 && tip !== null)) && !NOT_SHORT.includes(main.kind) &&
+    !full && (lines.length === 1 || (lines.length === 2 && tip !== null)) && !NOT_SHORT.includes(main.kind) &&
     !(showTax && main.taxable && rates.length > 0) &&
-    !(firstTender.tender === "gift_card" && perCard && options.giftCards.length > 0);
+    !(singleTender && firstTender.tender === "gift_card" && perCard && options.giftCards.length > 0);
   const hasPerson = ["service", "room_rent"].includes(main.kind) && options.practitioners.length > 0;
 
   function setTip(amount: string) {
@@ -215,9 +242,9 @@ export function PaymentForm({ businessId, userId, options, nowLocal, repeats = [
   }
 
   return (
-    <form onSubmit={submit} className={short ? "pay-form can-short" : "pay-form"}>
+    <form onChange={() => { if (message && !message.ok) setMessage(null); }} onSubmit={submit} className={short ? "pay-form can-short" : "pay-form"}>
       {/* Phones: the result sits above the amount, where the next payment starts. */}
-      {message && <p className={message.ok ? "notice ok phone-shell-only" : "error phone-shell-only"} role="status">{message.text}</p>}
+      {message?.ok && <p className="notice ok phone-shell-only" role="status">{message.text}</p>}
       <section className="pay-short">
         <label htmlFor="s-amt" className="pay-amount-label">Amount</label>
         <div className="pay-amount-wrap">
@@ -264,12 +291,17 @@ export function PaymentForm({ businessId, userId, options, nowLocal, repeats = [
                 onChange={(e) => setTip(e.target.value)} aria-invalid={tip !== null && lineMinor[1] === null} />
             </div>
           )}
-          <div className="pay-row">
-            <label htmlFor="s-tender">Paid by</label>
-            <select id="s-tender" value={firstTender.tender} onChange={(e) => setTender(0, { tender: e.target.value })}>
-              {tenders.map((k) => <option key={k} value={k}>{TENDER_LABELS[k]}</option>)}
-            </select>
-          </div>
+          {singleTender && (
+            <>
+              <div className="pay-row">
+                <label htmlFor="s-tender">Paid by</label>
+                <select id="s-tender" value={firstTender.tender} onChange={(e) => setTender(0, { tender: e.target.value, cardLastFour: "", giftCardId: undefined })}>
+                  {tenders.map((k) => <option key={k} value={k}>{TENDER_LABELS[k]}</option>)}
+                </select>
+              </div>
+              <button type="button" className="link split-action" onClick={splitPayment}><Plus size={16} aria-hidden />Split payment</button>
+            </>
+          )}
           <div className="pay-row">
             <label htmlFor="s-when">When</label>
             <input id="s-when" type="datetime-local" value={occurredLocal} onChange={(e) => setOccurredLocal(e.target.value)} />
@@ -278,24 +310,6 @@ export function PaymentForm({ businessId, userId, options, nowLocal, repeats = [
         {tip !== null && total !== null && <p className="day-total"><span>Total</span><span>{formatMoney(total, currency)}</span></p>}
         <p className="pay-more"><button type="button" className="link" onClick={() => setFull(true)}>More options</button></p>
       </section>
-      {repeats.length > 0 && (
-        <section className="pay-repeat group phone-shell-only" aria-label="Same as before">
-          <h2 className="group-label">Same as before</h2>
-          <div className="group-list">
-          {repeats.map((r) => (
-            <button type="button" className="day-row" key={r.id} onClick={() => fill(r)}>
-              <span className="day-main">
-                <span className="day-title">{r.client}</span>
-                <span className="day-sub"><span className="day-sub-text">{repeatLine(r, (k) => (k === "room_rent" ? options.terms.rentLabel : KIND_LABELS[k] ?? k), (t) => TENDER_LABELS[t] ?? t)}</span></span>
-              </span>
-              <span className="day-right">{formatMoney(r.grossMinor, currency)}</span>
-            </button>
-          ))}
-          </div>
-        </section>
-      )}
-
-
       <div className="pay-full">
       <section className="card">
         <label htmlFor="when">Date and time</label>
@@ -397,23 +411,26 @@ export function PaymentForm({ businessId, userId, options, nowLocal, repeats = [
         </div>
         <div className="total"><span>Total</span><span>{total === null ? "—" : formatMoney(total, currency)}</span></div>
       </section>
-
-      <section className="card">
+      </div>
+      <section className={singleTender ? "card pay-full" : "card split-methods"}>
         <h2>How they paid</h2>
+        {!singleTender && automatic && <p className="hint">The last method covers the rest unless you edit it.</p>}
         {tenderRows.map((t, i) => (
           <div className="entry-line" key={i}>
             <div className="row">
               <div>
                 <label htmlFor={`tender-${i}`}>Method</label>
-                <select id={`tender-${i}`} value={t.tender} onChange={(e) => setTender(i, { tender: e.target.value })}>
+                <select id={`tender-${i}`} value={t.tender} onChange={(e) => setTender(i, { tender: e.target.value, cardLastFour: "", giftCardId: undefined })}>
                   {tenders.map((k) => <option key={k} value={k}>{TENDER_LABELS[k]}</option>)}
                 </select>
               </div>
               <div>
                 <label htmlFor={`tamt-${i}`}>Amount</label>
                 <input id={`tamt-${i}`} className="num" inputMode="decimal" disabled={singleTender}
-                  value={singleTender ? (total === null ? "" : (total / 100).toFixed(2)) : t.amount}
-                  onChange={(e) => setTender(i, { amount: e.target.value })} />
+                  value={singleTender || t.remainder ? (tenderMinor[i] == null ? "" : fromMinor(tenderMinor[i])) : t.amount}
+                  aria-invalid={!singleTender && tenderMinor[i] === null}
+                  onFocus={(e) => { if (t.remainder) e.target.select(); }}
+                  onChange={(e) => setTender(i, { amount: e.target.value, remainder: false })} />
               </div>
               <button type="button" className="remove" onClick={() => setTenderRows((ts) => ts.filter((_, j) => j !== i))} disabled={singleTender} aria-label={`Remove method ${i + 1}`}><X size={20} aria-hidden /></button>
             </div>
@@ -436,16 +453,37 @@ export function PaymentForm({ businessId, userId, options, nowLocal, repeats = [
         ))}
         {singleTender && <p className="hint">One method pays the whole total. Split it to enter amounts.</p>}
         <div className="add-row">
-          <button type="button" onClick={() => setTenderRows((ts) => [...ts.map((x, j) => (ts.length === 1 && j === 0 ? { ...x, amount: total === null ? "" : (total / 100).toFixed(2) } : x)), { tender: "cash", amount: "", cardLastFour: "" }])}>
-            <Plus size={18} aria-hidden />Split payment
+          <button type="button" onClick={splitPayment}>
+            <Plus size={18} aria-hidden />{singleTender ? "Split payment" : "Add method"}
           </button>
         </div>
       </section>
-      </div>
-
-      {message && <p className={message.ok ? "notice ok wide-shell-only" : "error wide-shell-only"} role="status">{message.text}</p>}
+      {repeats.length > 0 && (
+        <section className="pay-repeat group phone-shell-only" aria-label="Same as before">
+          <h2 className="group-label">Same as before</h2>
+          <div className="group-list">
+          {repeats.map((r) => (
+            <button type="button" className="day-row" key={r.id} onClick={() => fill(r)}>
+              <span className="day-main">
+                <span className="day-title">{r.client}</span>
+                <span className="day-sub"><span className="day-sub-text">{repeatLine(r, (k) => (k === "room_rent" ? options.terms.rentLabel : KIND_LABELS[k] ?? k), (t) => TENDER_LABELS[t] ?? t)}</span></span>
+              </span>
+              <span className="day-right">{formatMoney(r.grossMinor, currency)}</span>
+            </button>
+          ))}
+          </div>
+        </section>
+      )}
+      {message?.ok && <p className="notice ok wide-shell-only" role="status">{message.text}</p>}
       <div className="submit-bar">
-        <button className="primary" type="submit" disabled={pending}>{pending ? "Saving…" : "Save payment"}</button>
+        {message && !message.ok && <p className="error" role="alert">{message.text}</p>}
+        {!singleTender && (
+          <p className="split-status" role="status">
+            <span>Total {total === null ? "—" : formatMoney(total, currency)}</span>
+            <strong>{splitIssue ?? "Paid in full"}</strong>
+          </p>
+        )}
+        <button className="primary" type="submit" disabled={pending || !!splitIssue}>{pending ? "Saving…" : "Save payment"}</button>
       </div>
     </form>
   );

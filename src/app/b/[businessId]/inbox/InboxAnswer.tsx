@@ -9,11 +9,11 @@ const IN_REASONS = ["not_income", "transfer", "owner_draw"] as const;
 
 /**
  * The ways to answer one inbox item: its buttons and, for spending, the
- * category form. Used by the Inbox page (as a list on computers, one at a time
- * on phones) and by the swipeable "needs you" cards on Today.
+ * category form. Used by the Inbox page (as a list or one at a time
+ * in Review) and by the swipeable "needs you" cards on Today.
  *
  * `at` keeps field ids apart, since a page can render the same item twice, and
- * says how the buttons read: "list" is the computer list, "deck" and "today"
+ * says how the buttons read: "list" is the grouped list, "deck" and "today"
  * are the phone cards. Answers given on Today return to Today.
  */
 export function InboxAnswer({ item: i, at, businessId, act, categories }: {
@@ -27,7 +27,7 @@ export function InboxAnswer({ item: i, at, businessId, act, categories }: {
 }) {
   const base = `/b/${businessId}`;
   const card = at !== "list";
-  const returnTo = at === "today" ? <input type="hidden" name="returnTo" value="today" /> : null;
+  const returnTo = card ? <input type="hidden" name="returnTo" value={at === "today" ? "today" : "review"} /> : null;
   const aside = (reasons: readonly (keyof typeof DISMISS_REASONS)[]) => act && (
     <form action={setAside.bind(null, businessId, i.kind, i.id)} className="aside-form">
       {returnTo}
@@ -66,7 +66,7 @@ export function InboxAnswer({ item: i, at, businessId, act, categories }: {
           {!card && <span className="hint"><Link2 size={14} aria-hidden /> {i.target.label}</span>}
           {card && <Link className="button small" href={`${base}/bank?month=${i.when.slice(0, 7)}`}>No</Link>}
           {act && (
-            <form action={confirmSuggestedMatch.bind(null, businessId, i.id, i.target.type, i.target.id, at === "today" ? "today" : "inbox")}>
+            <form action={confirmSuggestedMatch.bind(null, businessId, i.id, i.target.type, i.target.id, at === "today" ? "today" : card ? "review" : "inbox")}>
               <button className="small primary" type="submit">{card ? "Yes, same one" : <><Check size={16} aria-hidden />Confirm</>}</button>
             </form>
           )}
