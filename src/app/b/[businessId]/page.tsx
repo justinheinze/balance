@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { loadInbox, type InboxItem } from "@/core/inbox";
-import { ANSWER_ORDER, firstToAnswer, needsLine, questionFor } from "@/core/needs-you";
+import { ANSWER_ORDER, firstToAnswer, inboxSummary, questionFor } from "@/core/needs-you";
 import { listCategories } from "@/core/categories";
 import { formatMoney } from "@/core/money";
 import { InboxAnswer } from "./inbox/InboxAnswer";
@@ -108,40 +108,40 @@ export default async function Today({ params, searchParams }: {
   const base = `/b/${businessId}`;
   return (
     <>
+      <div className="today-overview">
+        <header className="today-head">
+          <p className="today-label">Taken today, {now.toFormat("cccc LLL d")}</p>
+          <Stat amount={total} currency={currency} />
+          <dl className="mini-stats">
+            <div><dt>Payments</dt><dd>{rows.length}</dd></div>
+            {lastWeek > 0 && <div><dt>Last {now.toFormat("cccc")} by now</dt><dd><Money amount={lastWeek} currency={currency} /></dd></div>}
+          </dl>
+        </header>
+        {(waiting > 0 || history || owed) && (
+          <nav className={first && !owed && !history ? "today-next wide-shell-only" : "today-next"} aria-label="Waiting for you">
+            {waiting > 0 && (
+              <Link href={`${base}/inbox`} className={first ? "wide-shell-only" : undefined}>
+                <span><strong>Inbox <span className="badge warn">{waiting}</span></strong><span className="hint block">{inboxSummary(items)}</span></span>
+                <ChevronRight size={18} aria-hidden />
+              </Link>
+            )}
+            {owed && <OwedLink base={base} owed={owed} />}
+            {history && (
+              <Link href={`${base}/import/history`}>
+                <span><strong>Bring in your history</strong><span className="hint block">{history}, whenever you're ready</span></span>
+                <ChevronRight size={18} aria-hidden />
+              </Link>
+            )}
+          </nav>
+        )}
+      </div>
       {first && <NeedsYou businessId={businessId} items={items} categories={categories} currency={currency} act={can(m.role, "reviewInbox")} />}
-      {/* The day's number and one line of context. Payment and Expense already sit in the
-          tab bar and the sidebar, so the page doesn't repeat them. */}
-      <header className="today-head">
-        <p className="today-label">Taken today, {now.toFormat("cccc LLL d")}</p>
-        <Stat amount={total} currency={currency} />
-        <dl className="mini-stats">
-          <div><dt>Payments</dt><dd>{rows.length}</dd></div>
-          {lastWeek > 0 && <div><dt>Last {now.toFormat("cccc")} by now</dt><dd><Money amount={lastWeek} currency={currency} /></dd></div>}
-        </dl>
-      </header>
       {justFilled && (
         <p className="notice ok" role="status">
           Your sample business is ready, with made-up books from January to today that follow your answers. Try{" "}
           <Link href={`${base}/inbox`}>the inbox</Link>, <Link href={`${base}/reports`}>Reports</Link> and{" "}
           <Link href={`${base}/payments`}>Payments</Link>.
         </p>
-      )}
-      {(waiting > 0 || history || owed) && (
-        <nav className="today-next" aria-label="Waiting for you">
-          {waiting > 0 && (
-            <Link href={`${base}/inbox`} className={first ? "wide-shell-only" : undefined}>
-              <span><strong>Inbox</strong><span className="hint block">{waiting === 1 ? "Something" : "Things"} to look at</span></span>
-              <span className="badge warn">{waiting}</span><ChevronRight size={18} aria-hidden />
-            </Link>
-          )}
-          {owed && <OwedLink base={base} owed={owed} />}
-          {history && (
-            <Link href={`${base}/import/history`}>
-              <span><strong>Bring in your history</strong><span className="hint block">{history}, whenever you're ready</span></span>
-              <ChevronRight size={18} aria-hidden />
-            </Link>
-          )}
-        </nav>
       )}
       <section className="card">
         <h2>Payments</h2>
@@ -181,7 +181,7 @@ export default async function Today({ params, searchParams }: {
 }
 
 /**
- * Phones and tablets: Today leads with what's waiting, said in words, then
+ * Phones and tablets: below the daily total, show
  * every inbox item as a card. A swipe moves between the cards; a card only
  * leaves when it's answered with one of its buttons, and the answer returns here.
  */
@@ -202,9 +202,7 @@ function NeedsYou({ businessId, items, categories, currency, act }: {
   }));
   return (
     <section className="needs-you" aria-label="Waiting for you">
-      <h2 className="say">{needsLine(items.length)}</h2>
-      <NeedsDeck cards={cards} />
-      <Link className="needs-rest" href={`${base}/inbox`}>See them all as a list<ChevronRight size={18} aria-hidden /></Link>
+      <NeedsDeck cards={cards} href={`${base}/inbox`} />
     </section>
   );
 }

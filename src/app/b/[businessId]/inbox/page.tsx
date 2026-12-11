@@ -16,7 +16,7 @@ import {
 import { whyUnavailable } from "@/core/assistance";
 import { linesWaitingForSuggestions } from "@/core/category-suggestions";
 import { aiDeps } from "@/lib/assistance";
-import { ANSWER_ORDER, questionFor } from "@/core/needs-you";
+import { ANSWER_ORDER, INBOX_GROUPS, questionFor } from "@/core/needs-you";
 import { InboxDeck } from "./InboxDeck";
 import { InboxAnswer } from "./InboxAnswer";
 
@@ -28,16 +28,6 @@ const DONE: Record<string, string> = {
   undo: "Back in the inbox.",
   retry: "Everything from that source was read again.",
 };
-
-const GROUPS: { title: string; kinds: InboxItem["kind"][] }[] = [
-  { title: "Connections", kinds: ["connection_problem", "unreadable"] },
-  { title: "Confirm these matches", kinds: ["match_suggestion"] },
-  { title: "Spending to sort", kinds: ["money_out"] },
-  { title: "Money in to explain", kinds: ["money_in"] },
-  { title: "Deposits", kinds: ["deposit_off", "deposit_no_bank_line"] },
-  { title: "Check these", kinds: ["source_flag", "uncategorized_expense"] },
-];
-
 
 export default async function Inbox({ params, searchParams }: {
   params: Promise<{ businessId: string }>;
@@ -64,7 +54,9 @@ export default async function Inbox({ params, searchParams }: {
   const money = (v: number) => formatMoney(v, currency);
   const base = `/b/${businessId}`;
   const day = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
-  const matchCount = inbox.counts.match_suggestion ?? 0;
+  const reviewing = q.view === "review";
+  const matches = inbox.items.flatMap((item) => item.kind === "match_suggestion"
+    ? [`${item.id}:${item.target.type}:${item.target.id}`] : []);
 
   const answer = { businessId, act, categories };
   const body = (i: InboxItem, at: "list" | "deck" = "list") => <InboxAnswer item={i} at={at} {...answer} />;
@@ -96,22 +88,25 @@ export default async function Inbox({ params, searchParams }: {
       <PageHeader
         title="Inbox"
         description="Everything that needs a person: matches to confirm, spending to sort, and anything a source couldn't add."
-        actions={act && matchCount > 1 && (
-          <form action={confirmAllMatches.bind(null, businessId)}><button className="primary inbox-all" type="submit"><CheckCheck size={18} aria-hidden />Confirm all {matchCount} matches</button></form>
-        )}
       />
+      {inbox.items.length > 0 && (
+        <nav className="seg phone-shell-only" aria-label="Inbox view">
+          <Link href={`${base}/inbox`} aria-current={!reviewing}>All items ({inbox.items.length})</Link>
+          <Link href={`${base}/inbox?view=review`} aria-current={reviewing}>Review</Link>
+        </nav>
+      )}
       {emailed > 0 && (
         <p className="notice ok"><Link href={`/b/${businessId}/expenses/emailed`}>{emailed === 1 ? "1 receipt came by email" : `${emailed} receipts came by email`}</Link> and {emailed === 1 ? "needs" : "need"} an expense.</p>
       )}
       {inbox.items.length === 0 && emailed === 0 && (
         <section className="card"><p className="empty"><Check size={20} aria-hidden /> Nothing needs you right now.</p></section>
       )}
-      <InboxDeck items={deck} />
-      {GROUPS.map((g) => {
+      {reviewing && <InboxDeck items={deck} />}
+      {INBOX_GROUPS.map((g) => {
         const items = inbox.items.filter((i) => g.kinds.includes(i.kind));
         if (items.length === 0) return null;
         return (
-          <section className="card inbox-group wide-shell-only" key={g.title}>
+          <section className={reviewing ? "card inbox-group wide-shell-only" : "card inbox-group"} key={g.title}>
             <h2>{g.title} <span className="badge">{items.length}</span></h2>
             {g.kinds.includes("money_out") && canSuggest > 0 && (
               <form action={suggestCategoriesAction.bind(null, businessId)} className="item-actions">
@@ -126,16 +121,23 @@ export default async function Inbox({ params, searchParams }: {
                     <div className="item-head">
                       {icon(i)}
                       <div className="grow">
-                        <strong>{i.title}</strong>
+                        <strong>{i.kind === "money_out" && i.vendorName ? i.vendorName : i.title}</strong>
                         <p className="hint">{"when" in i && <span className="nowrap">{day(i.when)} · </span>}{i.detail}</p>
                       </div>
                       {amount !== null && <span className="num amount">{money(amount)}</span>}
                     </div>
-                    {body(i)}
+                    {i.kind === "money_out" && act ? (
+                      <details><summary>Sort spending</summary>{body(i)}</details>
+                    ) : body(i)}
                   </li>
                 );
               })}
             </ul>
+            {act && g.kinds.includes("match_suggestion") && matches.length > 1 && (
+              <form className="match-confirm" action={confirmAllMatches.bind(null, businessId, matches)}>
+                <button type="submit"><CheckCheck size={18} aria-hidden />Confirm all {matches.length} matches above</button>
+              </form>
+            )}
           </section>
         );
       })}

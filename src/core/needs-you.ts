@@ -1,20 +1,25 @@
-// What the phone's Today screen leads with: how many things are waiting, said
-// in words, and the first one put as a question. Pure, so it can be tested.
-
 import type { InboxItem, InboxKind } from "./inbox";
 
-/** The order items are offered in, the same as the Inbox page's groups. */
-export const ANSWER_ORDER: InboxKind[] = [
-  "connection_problem", "unreadable", "match_suggestion", "money_out", "money_in",
-  "deposit_off", "deposit_no_bank_line", "source_flag", "uncategorized_expense",
+export const INBOX_GROUPS: { title: string; kinds: InboxKind[] }[] = [
+  { title: "Connections", kinds: ["connection_problem", "unreadable"] },
+  { title: "Matches to confirm", kinds: ["match_suggestion"] },
+  { title: "Spending to sort", kinds: ["money_out"] },
+  { title: "Money in to explain", kinds: ["money_in"] },
+  { title: "Deposits", kinds: ["deposit_off", "deposit_no_bank_line"] },
+  { title: "Other checks", kinds: ["source_flag", "uncategorized_expense"] },
 ];
 
-const WORDS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve"];
+export const ANSWER_ORDER = INBOX_GROUPS.flatMap((group) => group.kinds);
 
-/** "Eleven things need you." Counts past twelve are written as figures. */
-export function needsLine(count: number): string {
-  if (count === 1) return "One thing needs you.";
-  return `${WORDS[count] ?? String(count)} things need you.`;
+export function inboxSummary(items: InboxItem[]) {
+  const groups = INBOX_GROUPS.flatMap(({ title, kinds }) => {
+    const count = items.filter((item) => kinds.includes(item.kind)).length;
+    return count ? [{ title, count }] : [];
+  });
+  const preview = groups.slice(0, 2).map(({ title, count }) => `${title} (${count})`);
+  const remaining = groups.slice(2).reduce((sum, group) => sum + group.count, 0);
+  if (remaining) preview.push(`${remaining} more`);
+  return preview.join(" · ");
 }
 
 /** The item to put first: the earliest kind in ANSWER_ORDER, keeping the inbox's own order within a kind. */

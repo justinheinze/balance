@@ -46,7 +46,7 @@ without AI and without connecting any outside service.
 
 | On a phone | Profit and loss |
 | --- | --- |
-| <img src="docs/images/phone-today-light.webp" width="280" alt="Today on a phone: a swipeable card with the first of the things that need you, what came in today, and the tabs and plus button at the bottom"> | ![Profit and loss for a month in dark mode: what you kept, what came in and what went out](docs/images/desktop-pnl-dark.webp) |
+| <img src="docs/images/phone-today-light.webp" width="280" alt="Today on a phone: what came in today, a swipeable Inbox question, and the tabs and plus button at the bottom"> | ![Profit and loss for a month in dark mode: what you kept, what came in and what went out](docs/images/desktop-pnl-dark.webp) |
 
 <sub>Every name and number in these pictures is made-up sample data.</sub>
 
@@ -94,8 +94,8 @@ without AI and without connecting any outside service.
 - **On your phone.** balance installs as an app, saves entries when you're
   offline and sends them later, and can notify you when something needs you.
   Four tabs at the bottom (**Today**, **Activity**, **Reports** and **More**)
-  and a **+** for a new payment or expense. Today's "needs you" cards swipe
-  from one to the next, and a new payment starts with the amount.
+  and a **+** for a new payment or expense. Swipe between Inbox questions
+  on Today. Choose **Split payment** under **Paid by** to use two methods.
 - **Light or dark.** Choose **Light**, **Dark** or **Auto** (follow your
   device) under **Settings, Appearance**. On a computer, **Search** at the
   top, or Ctrl+K (Cmd+K on a Mac), jumps to any page.
@@ -557,9 +557,9 @@ the choice is kept in a cookie so the first paint is already right
   business switcher, Search (Ctrl+K or Cmd+K) and buttons for a new payment
   or expense. Pages sit in one centered column.
 - **Phones:** four tabs at the bottom (Today, Activity, Reports, More) and a
-  **+** beside them for a new payment or expense. Today leads with a card
-  for each thing that needs you: swipe between them, and a card only goes
-  away once you pick one of its buttons. Activity lists payments, expenses
+  **+** beside them for a new payment or expense. Today leads with the day's
+  total. Swipe between Inbox questions or tap Next. View all opens the
+  grouped list. Activity lists payments, expenses
   and deposits by day, with Money in and Money out filters. More holds every
   other page the business uses, grouped, plus Appearance; its search button
   finds a page, or a payment or expense by name, note or amount. A new

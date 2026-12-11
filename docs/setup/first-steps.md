@@ -90,17 +90,19 @@ CSV file comes in through **Import**, **Import a file**.
 
 - **Payment** and **Expense** record money in and out. On a computer they're
   the buttons at the top; on a phone, tap **+** at the bottom right. A new
-  payment on a phone starts with the amount. Expenses can have a receipt
+  payment on a phone starts with the amount. For two methods, choose
+  **Split payment** under **Paid by** and enter the first amount. The other
+  method covers the rest until you edit it. Expenses can have a receipt
   photo or PDF attached.
 - **Getting around:** on a phone, use the tabs at the bottom: **Today**,
   **Activity** (payments, expenses and deposits by day), **Reports** and
   **More** (every other page, and a search button that finds a page or a
   payment or expense by name or amount). On a computer, use the menu on the
   left, or **Search** at the top (Ctrl+K, or Cmd+K on a Mac).
-- **Today** starts with what needs you. On a phone, swipe the card to move
-  between them; a card only goes away when you pick one of its buttons.
-  **Inbox** collects things that need a decision: bank lines to sort,
-  receipts to attach, imports to check.
+- **Today** starts with the day's total and payment count. On a phone,
+  swipe or tap **Next** to move through questions without answering them.
+  **View all** opens the grouped Inbox. Choose **Review** to work through
+  one item at a time. Check the proposed matches before confirming them together.
 - **Invoices** (if your business sends them) bills a client. Each invoice
   has a private link your client opens without signing in, with a PDF to
   download. The Invoices page shows what's owed and how late.

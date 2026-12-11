@@ -1,4 +1,6 @@
 "use client";
+import Link from "next/link";
+import { ChevronRight } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 const KEY = "balance.today.card";
@@ -8,7 +10,7 @@ const KEY = "balance.today.card";
  * only moves between them. A card leaves only when one of its buttons is used,
  * and the page then comes back to the same place, which now holds the next item.
  */
-export function NeedsDeck({ cards }: { cards: { key: string; node: React.ReactNode }[] }) {
+export function NeedsDeck({ cards, href }: { href: string; cards: { key: string; node: React.ReactNode }[] }) {
   const track = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState(0);
   const total = cards.length;
@@ -53,6 +55,13 @@ export function NeedsDeck({ cards }: { cards: { key: string; node: React.ReactNo
 
   return (
     <div className="needs-deck">
+      <div className="needs-heading">
+        <h2>Inbox <span className="badge warn" aria-live="polite">{at + 1} of {total}</span></h2>
+        <Link href={href}>View all</Link>
+        {total > 1 && <button type="button" className="link" onClick={() => go((at + 1) % total)}>
+          {at === total - 1 ? "First" : "Next"}<ChevronRight size={16} aria-hidden />
+        </button>}
+      </div>
       <div className="needs-track" ref={track} onScroll={onScroll} tabIndex={0} role="group" aria-roledescription="carousel" aria-label="Things that need you"
         onKeyDown={(e) => {
           if (e.target !== e.currentTarget) return;
@@ -62,19 +71,11 @@ export function NeedsDeck({ cards }: { cards: { key: string; node: React.ReactNo
         {cards.map((c, n) => (
           <div className="needs-slide" key={c.key} role="group" aria-roledescription="card" aria-label={`${n + 1} of ${total}`} inert={n !== at ? true : undefined}>
             <article className="needs-card">
-              <p className="needs-count"><span>Needs you</span><span aria-hidden>{n + 1} of {total}</span></p>
               {c.node}
             </article>
           </div>
         ))}
       </div>
-      {total > 1 && (
-        <div className="needs-dots" aria-hidden>
-          {cards.length <= 12
-            ? cards.map((c, n) => <i key={c.key} className={n === at ? "on" : undefined} />)
-            : <span>Swipe for the next one</span>}
-        </div>
-      )}
     </div>
   );
 }
