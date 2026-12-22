@@ -1,10 +1,11 @@
 import { defineConfig } from "vitepress";
 import llmstxt from "vitepress-plugin-llms";
 
-// The site is served from GitHub Pages at https://justinheinze.github.io/balance/.
-// With a custom domain (a CNAME file in docs/public and the domain set under the
-// repo's Settings, Pages), build with DOCS_BASE=/ instead.
-const base = process.env.DOCS_BASE ?? "/balance/";
+// The site is served from GitHub Pages at https://balance.marluni.com. The domain is
+// set under the repo's Settings, Pages (a CNAME file does nothing when Pages is
+// published by a workflow). To publish a copy at <you>.github.io/<repo>/, build
+// with DOCS_BASE=/<repo>/ instead.
+const base = process.env.DOCS_BASE ?? "/";
 const repo = "https://github.com/justinheinze/balance";
 
 const sources = [

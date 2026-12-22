@@ -1,8 +1,8 @@
 // Links to the docs site (docs/ in the repo, published by .github/workflows/docs.yml).
 // DOCS_URL points a copy of balance at another docs address, such as one on its own
-// domain; the default is the project's site on GitHub Pages.
+// domain; the default is the project's own docs site.
 
-const DEFAULT_DOCS_URL = "https://justinheinze.github.io/balance";
+const DEFAULT_DOCS_URL = "https://balance.marluni.com";
 
 /** The docs site's address with no trailing slash. */
 export function docsUrl(env: Record<string, string | undefined> = process.env): string {
