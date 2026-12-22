@@ -159,7 +159,7 @@ add others under Settings, Members. See
 
 ## Where your money comes from
 
-The [balance docs site](https://justinheinze.github.io/balance/) has the setup
+The [balance docs site](https://balance.marluni.com/) has the setup
 guides and a page for each money source (the same pages live in `docs/`).
 [Money sources](docs/sources/index.md) explains every place balance can bring
 money in from: which ones sync by themselves, which ones need a report
@@ -715,7 +715,7 @@ once per row on the busiest tables (`0041_cheap_row_checks`); see
 `docs/` is a [VitePress](https://vitepress.dev) site: `cd docs && pnpm install && pnpm dev`
 to preview it. `.github/workflows/docs.yml` builds it on pull requests and
 publishes it to GitHub Pages from `main`. The build also writes
-[`llms.txt`](https://justinheinze.github.io/balance/llms.txt) (an index for
+[`llms.txt`](https://balance.marluni.com/llms.txt) (an index for
 AI agents), `llms-full.txt` (every page in one file) and a `.md` copy of each
 page. In the app, Settings, Help and docs,
 the phone's More tab and each money source link to it; set `DOCS_URL` to
