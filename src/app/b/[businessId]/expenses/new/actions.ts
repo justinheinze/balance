@@ -5,7 +5,7 @@ import { manualAdapter } from "@/adapters/manual";
 import { AdapterInputError } from "@/core/adapter";
 import { FilingError, fileEmailedReceipt } from "@/core/emailed-receipts";
 import { manualConnection } from "@/core/ledger";
-import { minorDigits, parseAmount } from "@/core/money";
+import { minorDigits, parseAmount, MoneyParseError } from "@/core/money";
 import { AI_ERROR_MESSAGES, AiError } from "@/core/assist";
 import { AssistanceError } from "@/core/assistance";
 import { readReceipt, settleReceiptSuggestion, SURE } from "@/core/receipt-reading";
@@ -97,7 +97,8 @@ export async function recordExpense(businessId: string, prev: ExpenseState, form
     }
     return { ...next, ok: true, expenseId, message: file ? "Expense and receipt saved." : "Expense saved. No receipt attached." };
   } catch (e) {
-    if (e instanceof AdapterInputError || (e instanceof Error && e.name === "MoneyParseError")) return { ...prev, error: e.message };
+    if (e instanceof MoneyParseError) return { ...prev, error: "Enter amounts like 25.00." };
+    if (e instanceof AdapterInputError) return { ...prev, error: e.message };
     if (e instanceof Error && /amount/i.test(e.message)) return { ...prev, error: e.message };
     throw e;
   }

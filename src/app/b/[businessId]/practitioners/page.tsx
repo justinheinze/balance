@@ -50,6 +50,7 @@ export default async function Practitioners({ params, searchParams }: {
       )}
       <section className="card">
         <h2>{People}</h2>
+        <div className="table-wrap">
         <table>
           <thead><tr><th>Name</th><th>How they&apos;re paid</th><th className="num">Services</th><th className="num">Tips owed</th></tr></thead>
           <tbody>
@@ -70,6 +71,7 @@ export default async function Practitioners({ params, searchParams }: {
             )}
           </tbody>
         </table>
+        </div>
         <p className="hint">Tips owed are as of the end of {period.label}. Services count by payment date, less refunds.</p>
       </section>
 

@@ -24,7 +24,7 @@ async function load(actor: { userId: string; businessId: string }) {
   });
 }
 
-export default async function TaxSettings({ params, searchParams }: { params: Promise<{ businessId: string }>; searchParams: Promise<{ welcome?: string; rateError?: string; rateSaved?: string; saved?: string }> }) {
+export default async function TaxSettings({ params, searchParams }: { params: Promise<{ businessId: string }>; searchParams: Promise<{ welcome?: string; rateError?: string; rateSaved?: string; saved?: string; problem?: string }> }) {
   const { businessId } = await params;
   const m = await requireMembership(businessId);
   if (!can(m.role, "viewReports")) notFound();
@@ -73,6 +73,11 @@ export default async function TaxSettings({ params, searchParams }: { params: Pr
     });
     const rawThreshold = String(form.get("receiptThreshold") ?? "").trim().replace(/^\$/, "");
     const thresholdMinor = /^\d{1,7}(\.\d{1,2})?$/.test(rawThreshold) ? amountToMinor(rawThreshold) : null;
+    const rawSetAside = String(form.get("setAsidePercent") ?? "").trim().replace(/%$/, "").trim();
+    // Blank means "ask my preparer". Anything else has to be a number, or nothing is saved.
+    const unread = rawThreshold && thresholdMinor === null ? "The receipt amount should look like 75.00."
+      : rawSetAside && !/^(100|\d{1,2}(\.\d{1,2})?)$/.test(rawSetAside) ? "The set-aside rate should be a percentage from 0 to 100, like 25." : null;
+    if (unread) redirect(`/b/${businessId}/settings/tax?problem=${encodeURIComponent(unread)}`);
     const v = (k: string) => (answers[k] === ASK ? TAX_QUESTIONS.find((q) => q.key === k)!.safeDefault : answers[k]!);
     await ledger.tx(mm.actor, async (db) => {
       // Keep the open questions that aren't edited on this form (taxable items, tax lines).
@@ -151,6 +156,7 @@ export default async function TaxSettings({ params, searchParams }: { params: Pr
     <>
       {sp.welcome && <p className="notice ok">You're set up. This page has everything to confirm with your tax preparer, and you can print it for them.</p>}
       {sp.saved && <p className="notice ok" role="status">Saved.</p>}
+      {sp.problem && <p className="error" role="alert">{sp.problem} Nothing was saved.</p>}
       <PageHeader title="Tax settings" />
       <form action={save} className={editable ? "no-print setting-autosave" : "no-print"}>
         <SettingGroup title="Your answers">

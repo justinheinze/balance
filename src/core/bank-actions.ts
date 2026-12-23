@@ -58,6 +58,7 @@ export async function expenseFromBankLine(
     categoryId: string; vendorPartyId?: string | null; vendorName?: string;
     /** Several categories (a split), adding up to the money out. Defaults to one line in categoryId. */
     lines?: { categoryId: string; amountMinor: number }[];
+    memo?: string;
   },
 ): Promise<string> {
   const line = await openLine(db, actor.businessId, bankTransactionId);
@@ -73,6 +74,7 @@ export async function expenseFromBankLine(
     incurredOn: line.postedOn,
     ...(vendorId ? { vendorRef: `db:${vendorId}` } : { vendor: { name: vendorName } }),
     paymentAccountId: line.accountId,
+    ...(opts.memo ? { memo: opts.memo } : {}),
     lines,
   };
   const expenseId = await ingestEntry(db, deps, actor, body, "expense", entryId);

@@ -156,7 +156,7 @@ export interface CategoryOption {
 // in the business's own category names, so renamed categories still match.
 const SPENDING: [RegExp, RegExp][] = [
   [/auto|car\b|vehicle|gasoline|\bgas\b|fuel|parking|tolls?\b|mileage/, /vehicle/],
-  [/tele?phone|cell|mobile|internet|cable|broadband/, /phone/],
+  [/tele?phone|\bcell|mobile|internet|cable|broadband/, /phone/],
   [/electric|utilit|water|sewer|trash|garbage|heating/, /^utilities/],
   [/card processing|merchant|processing fee/, /card processing/],
   [/bank charge|bank fee|service charge|overdraft|atm fee/, /bank fees/],
@@ -180,9 +180,11 @@ const SPENDING: [RegExp, RegExp][] = [
   [/estimated tax/, /estimated tax/],
   [/suppl(y|ies)/, /^(?!office).*supplies/],
 ];
-const PERSONAL_SPENDING = /grocer|household|clothing|personal|child|kids|pets?\b|entertainment|recreation|vacation|hobb|gifts?\b|charit|donation|mortgage|home (repair|improvement)|health|medical|dental|doctor|pharmacy|tuition|leisure|alcohol|tobacco|income tax|federal tax|state tax/;
-const PERSONAL_INCOME = /salary|wages|paycheck|bonus|tax refund|gift|child support|alimony|pension|social security|unemployment/;
-const OWNER = /owner|draw|contribution|capital/;
+const PERSONAL_SPENDING = /grocer|household|clothing|personal|child|kids|pets?\b|entertainment|recreation|vacation|hobb|gifts?\b|charit|donation|mortgage|homeowner|renter|home (repair|improvement)|health|medical|dental|doctor|pharmacy|tuition|leisure|alcohol|tobacco|income tax|federal tax|state tax/;
+// "Gift certificates" and "gift cards" are sales, not presents.
+const PERSONAL_INCOME = /salary|wages|paycheck|bonus|tax refund|\bgifts?\b(?! (cards?|certificates?))|child support|alimony|pension|social security|unemployment/;
+// Whole words: "homeowner" and "withdrawal" are not the owner's draw.
+const OWNER = /\bowner|\bdraws?\b|\b(capital|owner'?s?) contributions?\b/;
 const BUSINESS_INCOME = /sales|service|client|business income|fees|gross receipts|revenue|session|treatment|massage|hair|class/;
 
 /** A guess at what to do with one of the other program's categories. The person always confirms. */
@@ -194,8 +196,8 @@ export function guessChoice(c: HistoryCategorySummary, options: CategoryOption[]
   const named = options.find((o) => o.name.toLowerCase() === leaf || o.name.toLowerCase() === full);
   if (named) return `cat:${named.id}`;
 
-  const business = /^business\b/.test(full);
-  const words = business ? full.replace(/^business( expenses?| income)?\s*:?\s*/, "") : full;
+  const business = /^business\b/.test(full) || /\b(clients?|customers?)\b/.test(full);
+  const words = full.replace(/^business( expenses?| income)?\s*:?\s*/, "");
   if (OWNER.test(words)) return "owner_draw";
   const find = (re: RegExp, types: CategoryOption["type"][]) => options.find((o) => types.includes(o.type) && re.test(o.name.toLowerCase()));
 
@@ -211,9 +213,11 @@ export function guessChoice(c: HistoryCategorySummary, options: CategoryOption[]
     }
     return "leave";
   }
-  if (!business && PERSONAL_SPENDING.test(words)) return "not_business";
-  for (const [money, balance] of SPENDING) {
-    if (!money.test(words)) continue;
+  const known = SPENDING.filter(([money]) => money.test(words));
+  // A name that reads as both personal and business ("Meals & Entertainment",
+  // "Insurance:Health") is the person's call.
+  if (!business && PERSONAL_SPENDING.test(words)) return known.length ? "leave" : "not_business";
+  for (const [, balance] of known) {
     const hit = find(balance, ["expense", "asset", "equity", "liability"]);
     if (hit) return `cat:${hit.id}`;
   }
@@ -312,7 +316,12 @@ export async function recordHistory(
     await db.query("SAVEPOINT history_line");
     try {
       if (plan.kind === "expense") {
-        await expenseFromBankLine(db, deps, actor, row.id, { categoryId: plan.lines[0]!.categoryId, lines: plan.lines, vendorName: entry.data!.payee?.slice(0, 120) });
+        const was = [...new Set(partsOf(entry.data!).map((p) => p.category).filter(Boolean))].join(", ");
+        await expenseFromBankLine(db, deps, actor, row.id, {
+          categoryId: plan.lines[0]!.categoryId, lines: plan.lines, vendorName: entry.data!.payee?.slice(0, 120),
+          // What the other program called it, so the original classification can still be read.
+          ...(was ? { memo: `Imported as: ${was}`.slice(0, 140) } : {}),
+        });
         out.expenses++;
       } else if (plan.kind === "payment") {
         await paymentFromBankLine(db, deps, actor, row.id, { lines: plan.lines });

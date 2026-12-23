@@ -203,6 +203,16 @@ describe.skipIf(!hasDb)("assistant grants and MCP", () => {
     expect((await call("get_entry", { type: "expense", id: expense_id })).structuredContent.voided).toBe(true);
     expect((await call("undo_change", { change_id })).isError).toBe(true);
 
+    // A retry with the same request_id (new vendor the first time, known vendor the second) is one expense and one change.
+    const once = { date: "2026-11-07", vendor: "Retry Linen", amount: "12.34", category_id: cats[0].id, request_id: "7b0e9c1e-5d0a-4c7e-9a43-2f1d6c8b9a10" };
+    const first = (await call("record_expense", once)).structuredContent;
+    const second = await call("record_expense", once);
+    expect(second.isError).toBeUndefined();
+    expect(second.structuredContent).toMatchObject({ change_id: first.change_id, expense_id: first.expense_id });
+    expect((await call("record_expense", once)).structuredContent.change_id).toBe(first.change_id);
+    const retried = (await owner().query("SELECT count(*)::int AS n FROM assistant_changes WHERE target_id = $1", [first.expense_id])).rows[0].n;
+    expect(retried).toBe(1);
+
     // A new client's name goes in, but never comes back out.
     const pay = await call("record_payment", { when: "2026-11-06T15:30", new_client_name: "Rowan Sample", lines: [{ kind: "service", amount: "95" }], paid_by: "card" });
     expect(JSON.stringify(pay)).not.toContain("Rowan");

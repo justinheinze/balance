@@ -51,6 +51,7 @@ export default async function Balances({ params, searchParams }: {
 
       <section className="card">
         <h2>Gift cards</h2>
+        <div className="table-wrap">
         <table>
           <tbody>
             {b.tracking === "per_card" && b.giftCards.cards.filter((c) => c.balanceMinor !== 0).map((c) => (
@@ -59,10 +60,12 @@ export default async function Balances({ params, searchParams }: {
             <tr className="sum"><td>Unspent gift cards</td><td className="num">{money(b.giftCards.totalMinor)}</td></tr>
           </tbody>
         </table>
+        </div>
       </section>
 
       <section className="card">
         <h2>Packages and memberships</h2>
+        <div className="table-wrap">
         <table>
           <thead><tr><th>Client and package</th><th className="num">Sessions left</th><th className="num">Owed</th></tr></thead>
           <tbody>
@@ -77,11 +80,13 @@ export default async function Balances({ params, searchParams }: {
             <tr className="sum"><td colSpan={2}>Unused packages</td><td className="num">{money(b.packages.totalMinor)}</td></tr>
           </tbody>
         </table>
+        </div>
       </section>
 
       {b.other.length > 0 && (
         <section className="card">
           <h2>Held for others</h2>
+          <div className="table-wrap">
           <table>
             <thead><tr><th>Category</th><th className="num">In</th><th className="num">Paid out</th><th className="num">Owed</th></tr></thead>
             <tbody>
@@ -91,27 +96,32 @@ export default async function Balances({ params, searchParams }: {
               <tr className="sum"><td colSpan={3}>Held for others</td><td className="num">{money(otherTotal)}</td></tr>
             </tbody>
           </table>
+          </div>
         </section>
       )}
 
       {b.paidAheadMinor !== 0 && (
         <section className="card">
           <h2>Paid ahead by subscribers</h2>
+          <div className="table-wrap">
           <table>
             <tbody>
               <tr><td>Subscriptions paid for several months at once, not yet counted as income</td><td className="num">{money(b.paidAheadMinor)}</td></tr>
             </tbody>
           </table>
+          </div>
           <p className="hint">On an accrual basis these count a month at a time on the profit and loss.</p>
         </section>
       )}
 
       <section className="card">
+        <div className="table-wrap">
         <table>
           <tbody>
             <tr className="sum net"><td>Total owed as of {label}</td><td className="num">{money(total)}</td></tr>
           </tbody>
         </table>
+        </div>
         <p className="hint">
           balance never writes off unused gift cards or packages on its own. When they can count as income, and whether any have to be
           reported to the state, is a question for your preparer. Record one as expired from its gift card or package page.
@@ -121,11 +131,13 @@ export default async function Balances({ params, searchParams }: {
       {receivable !== null && (
         <section className="card">
           <h2>Owed to you</h2>
+          <div className="table-wrap">
           <table>
             <tbody>
               <tr className="sum"><td>Unpaid on invoices issued by {label}</td><td className="num">{money(receivable)}</td></tr>
             </tbody>
           </table>
+          </div>
           <p className="hint">The other way round: money clients owe the business. <Link href={`/b/${businessId}/invoices`}>See who owes what</Link>.</p>
         </section>
       )}

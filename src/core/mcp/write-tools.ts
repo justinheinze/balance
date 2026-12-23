@@ -42,6 +42,13 @@ async function ingest(c: McpCtx, body: Record<string, unknown>, type: "expense" 
   if (res.failed.length) throw new ToolError(res.failed[0]!.error);
   const rec = res.records.find((r) => r.type === type);
   if (rec) return rec.id;
+  // The same request_id again (a retry): hand back the entry it made the first time.
+  const { rows } = await db(c).query(
+    `SELECT id FROM ${type === "expense" ? "expenses" : "payments"}
+      WHERE business_id = $1 AND source = $2 AND external_id = $3 AND voided_at IS NULL`,
+    [c.businessId, c.entry.adapter.key, body.entryId],
+  );
+  if (rows[0]) return rows[0].id;
   throw new ToolError("This entry was already saved with that request_id.");
 }
 
@@ -120,7 +127,7 @@ export const WRITE_TOOLS: Tool<McpCtx>[] = [
         lines: [{ amountMinor, categoryId: a.category_id, businessUseBps: (a.business_use_percent ?? 100) * 100 }],
       }, "expense");
       const changeId = await recordChange(db(c), { userId: c.userId, businessId: c.businessId }, {
-        grantId: c.grantId, tool: "record_expense", targetTable: "expenses", targetId: expenseId,
+        grantId: c.grantId, tool: "record_expense", targetTable: "expenses", targetId: expenseId, once: true,
         summary: `Recorded a ${a.amount} expense at ${a.vendor} on ${a.date} (${category})`,
       });
       return out(c, { change_id: changeId, expense_id: expenseId, amountMinor, category });
@@ -169,7 +176,7 @@ export const WRITE_TOOLS: Tool<McpCtx>[] = [
       }, "payment");
       const shown = (total / 10 ** minorDigits(cur)).toFixed(minorDigits(cur));
       const changeId = await recordChange(db(c), { userId: c.userId, businessId: c.businessId }, {
-        grantId: c.grantId, tool: "record_payment", targetTable: "payments", targetId: paymentId,
+        grantId: c.grantId, tool: "record_payment", targetTable: "payments", targetId: paymentId, once: true,
         summary: `Recorded a ${shown} payment by ${a.paid_by} on ${when.toFormat("yyyy-MM-dd")}${a.client ? ` from ${a.client}` : ""}`,
       });
       return out(c, { change_id: changeId, payment_id: paymentId, totalMinor: total });

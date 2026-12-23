@@ -157,6 +157,24 @@ describe("matching categories", () => {
     });
   });
 
+  it("leaves look-alike and two-way names for the person instead of guessing", () => {
+    const guess = (label: string, money: "in" | "out" = "out") =>
+      guessChoice({ key: `c:${label.toLowerCase()}`, label, transfer: false, rows: 1, inMinor: money === "in" ? 100 : 0, outMinor: money === "out" ? 100 : 0 }, options);
+    // "miscellaneous" holds "cell", "homeowner" holds "owner", "withdrawal" holds "draw".
+    expect(guess("Miscellaneous")).toBe("leave");
+    expect(guess("Insurance:Homeowner's/Renter's")).toBe("leave");
+    expect(guess("Cash Withdrawal")).toBe("leave");
+    expect(guess("Bills:Cell Phone")).toBe(id("Phone and internet"));
+    expect(guess("Owner Draw")).toBe("owner_draw");
+    // Personal in most homes, deductible in some businesses: not ours to pick.
+    expect(guess("Meals & Entertainment")).toBe("leave");
+    expect(guess("Home Repair")).toBe("leave");
+    expect(guess("Client Gifts")).toBe("leave");
+    expect(guess("Gifts")).toBe("not_business");
+    expect(guess("Gift Certificates", "in")).toBe("leave");
+    expect(guess("Other Income:Gifts Received", "in")).toBe("not_business");
+  });
+
   it("summarizes accounts and categories", async () => {
     const s = summarizeHistory((await entries("Business Checking.qif")).entries);
     expect(s.accounts).toEqual([{ key: "qif:business checking", name: "Business Checking", type: "checking", rows: 11, firstOn: "2024-01-03", lastOn: "2024-01-31" }]);
@@ -214,6 +232,10 @@ describe.skipIf(!hasDb)("recording history in the books", () => {
       `SELECT p.display_name FROM expenses e JOIN parties p ON p.id = e.vendor_party_id
         WHERE e.business_id = $1 ORDER BY p.display_name`, [b.businessId]);
     expect(rows.map((r) => r.display_name)).toContain("Example Phone Co (fake)");
+    // Each expense keeps what the other program called it.
+    const memos = (await owner().query("SELECT memo FROM expenses WHERE business_id = $1", [b.businessId])).rows.map((r) => r.memo);
+    expect(memos).toContain("Imported as: Bills:Telephone");
+    expect(memos.every((m) => /^Imported as: /.test(m))).toBe(true);
 
     // Running it again changes nothing: matched and set-aside lines aren't open any more.
     const again = await ledger.tx(actor, (db) => recordHistory(db, deps, actor, connection, null));
