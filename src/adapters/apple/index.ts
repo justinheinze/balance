@@ -6,12 +6,14 @@
 // nothing. normalize() turns it into a payment per product, its returns, the
 // store's commission and the tax it kept, and the deposit (normalize.ts).
 // The automatic feed (api.ts, a team API key entered on Money sources)
-// downloads each closed month's report. A month with sales only in the
-// business's currency is recorded with a guessed deposit date. A month with
-// other currencies waits, stored as is, until the payments file (which has
-// the exchange rates) is brought in on the Store reports page. The feed also
-// downloads the month's sales summary, which names the app each in-app
-// purchase and subscription belongs to, so they land under their app.
+// downloads each closed month's report. Months here go by their calendar name
+// ("2026-10" is Apple's October, which may start or end a few days off the
+// calendar's); only api.ts knows Apple's own period numbers. A month with
+// sales only in the business's currency is recorded with a guessed deposit
+// date. A month with other currencies waits, stored as is, until the payments
+// file (which has the exchange rates) is brought in on the Store reports page.
+// The feed also downloads the month's sales summary, which names the app each
+// in-app purchase and subscription belongs to, so they land under their app.
 
 import { DateTime } from "luxon";
 import { z } from "zod";
@@ -27,6 +29,12 @@ const LABEL = "Apple";
 const DEPOSIT_GUESS_DAYS = 33;
 /** A month still has no report this long after it ends: it had no sales. */
 const NO_REPORT_AFTER_DAYS = 45;
+/**
+ * Days after a calendar month ends before asking for it. The sales summary
+ * comes out five days after, and Apple's fiscal month can end that much later
+ * than the calendar's. Asking sooner could record a month without its summary.
+ */
+const SETTLE_DAYS = 5;
 const MONTHS_PER_SYNC = 14;
 const MAX_WAITING_BYTES = 4 * 1024 * 1024;
 
@@ -41,7 +49,13 @@ const FeedSettings = z.object({
   currency: z.string().regex(/^[A-Z]{3}$/),
   startMonth: Month,
 });
-const Cursor = z.object({ through: Month });
+/**
+ * The last month asked for. Cursors without `fiscal` are from before the feed
+ * asked for Apple's fiscal periods, when each request got the month three
+ * months earlier, so their real place is three months back.
+ */
+const Cursor = z.object({ through: Month, fiscal: z.literal(true).optional() });
+const OLD_CURSOR_MONTHS_AHEAD = 3;
 const Keys = z.object({ issuerId: z.string(), keyId: z.string(), privateKey: z.string(), vendorNumber: z.string() });
 
 /**
@@ -63,6 +77,8 @@ export type WaitingMonth = z.infer<typeof WaitingMonth>;
 
 const monthOf = (d: DateTime) => d.toFormat("yyyy-MM");
 const parseMonth = (m: string) => DateTime.fromFormat(m, "yyyy-MM", { zone: "utc" });
+/** The latest month whose reports can be asked for. */
+const lastClosedMonth = (today: DateTime) => monthOf(today.minus({ days: SETTLE_DAYS }).minus({ months: 1 }));
 
 export interface AppleDeps {
   fetch: typeof fetch;
@@ -133,7 +149,7 @@ export function createAppleAdapter(deps: AppleDeps): Adapter {
       const keys = checkKeys(values);
       const today = DateTime.fromJSDate(now(), { zone: "utc" });
       // A test call: any answer but a refusal means the key works.
-      await financialReport(deps.fetch, keys, monthOf(today.minus({ months: 1 })), now());
+      await financialReport(deps.fetch, keys, lastClosedMonth(today), now());
       return {
         credentials: keys,
         externalAccountRef: `vendor:${keys.vendorNumber}`,
@@ -147,9 +163,12 @@ export function createAppleAdapter(deps: AppleDeps): Adapter {
       if (!keys.success) throw new AdapterInputError("This connection has no key. Connect it again.");
       const s = FeedSettings.parse(connection.settings);
       const today = DateTime.fromJSDate(now(), { zone: "utc" });
-      const lastClosed = monthOf(today.minus({ months: 1 }));
+      const lastClosed = lastClosedMonth(today);
       const c = Cursor.safeParse(cursor);
-      let through = c.success ? c.data.through : monthOf(parseMonth(s.startMonth).minus({ months: 1 }));
+      let through = !c.success ? monthOf(parseMonth(s.startMonth).minus({ months: 1 }))
+        : c.data.fiscal ? c.data.through
+        // A month brought in by hand meanwhile isn't added twice (skipIfStored).
+        : monthOf(parseMonth(c.data.through).minus({ months: OLD_CURSOR_MONTHS_AHEAD }));
       const events: RawEventInput[] = [];
       for (let i = 0; i < MONTHS_PER_SYNC; i++) {
         const month = monthOf(parseMonth(through).plus({ months: 1 }));
@@ -164,7 +183,7 @@ export function createAppleAdapter(deps: AppleDeps): Adapter {
         }
         through = month;
       }
-      return { events, nextCursor: { through } };
+      return { events, nextCursor: { through, fiscal: true } };
     },
 
     async disconnect() {

@@ -5,7 +5,11 @@
 // GET /v1/financeReports?filter[reportType]=FINANCIAL&filter[regionCode]=ZZ
 // returns one month's report for all regions, gzipped, in the same
 // tab-separated format as the files downloaded from Payments and Financial
-// Reports. A 404 means there's no report for that month (yet, or no sales).
+// Reports. filter[reportDate] looks like a calendar month but is Apple's fiscal
+// year and period: the fiscal year starts at the end of September, so period
+// 01 is October and "2027-01" is October 2026 (see fiscalPeriod). The rest of
+// the feed names each month by its calendar month. A 404 means there's no
+// report for that month (yet, or no sales).
 // The API has no payments file, so it doesn't give the exchange rates.
 
 import { createPrivateKey, sign, type KeyObject } from "node:crypto";
@@ -59,11 +63,22 @@ export function token(keys: AppleKeys, now: Date): string {
   return `${body}.${sig.toString("base64url")}`;
 }
 
-/** One fiscal month's report (YYYY-MM) as text, or null when there's none. */
+/**
+ * Apple's fiscal year and period (YYYY-MM) for the month it calls by this
+ * calendar name (YYYY-MM): three months on, so October 2026 is 2027-01.
+ */
+export function fiscalPeriod(month: string): string {
+  const m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(month);
+  if (!m) throw new Error(`Not a month: ${month}`);
+  const n = Number(m[1]) * 12 + Number(m[2]) - 1 + 3;
+  return `${Math.floor(n / 12)}-${String((n % 12) + 1).padStart(2, "0")}`;
+}
+
+/** The report for one month, by its calendar name (YYYY-MM), as text, or null when there's none. */
 export async function financialReport(f: typeof fetch, keys: AppleKeys, month: string, now: Date): Promise<string | null> {
   const q = new URLSearchParams({
     "filter[reportType]": "FINANCIAL", "filter[regionCode]": "ZZ",
-    "filter[reportDate]": month, "filter[vendorNumber]": keys.vendorNumber,
+    "filter[reportDate]": fiscalPeriod(month), "filter[vendorNumber]": keys.vendorNumber,
   });
   const res = await f(`${API_BASE}/v1/financeReports?${q}`, {
     headers: { authorization: `Bearer ${token(keys, now)}`, accept: "application/a-gzip" },
@@ -83,9 +98,11 @@ export async function financialReport(f: typeof fetch, keys: AppleKeys, month: s
 }
 
 /**
- * One calendar month's sales summary (YYYY-MM) as text: it names the app each
- * in-app purchase belongs to. Null when there's none or the key can't read
- * it; grouping purchases under their app is a help, never a reason to fail.
+ * One month's sales summary (YYYY-MM) as text. Sales and Trends goes by the
+ * calendar month, not Apple's fiscal periods, so the month is sent as is. It
+ * names the app each in-app purchase belongs to. Null when there's none or the
+ * key can't read it; grouping purchases under their app is a help, never a
+ * reason to fail.
  */
 export async function salesSummary(f: typeof fetch, keys: AppleKeys, month: string, now: Date): Promise<string | null> {
   const q = new URLSearchParams({

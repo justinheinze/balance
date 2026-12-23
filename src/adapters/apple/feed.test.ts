@@ -13,7 +13,7 @@ import { Ledger, manualConnection, type Actor } from "@/core/ledger";
 import { manualAdapter } from "../manual";
 import { listApps, moveProduct, renameApp } from "@/core/reports/apps";
 import { app, closePools, hasDb, newBusiness, owner } from "../../../tests/helpers/db";
-import { API_BASE, checkKeys, token } from "./api";
+import { API_BASE, checkKeys, fiscalPeriod, token } from "./api";
 import { createAppleAdapter, WaitingMonth } from "./index";
 
 const fixture = (name: string) => fs.readFileSync(path.join(__dirname, "fixtures", name), "utf8");
@@ -40,16 +40,19 @@ const SUMMARY = [
 ].join("\n");
 
 function fakeApi(opts: { status?: number; summary?: boolean } = {}) {
-  const calls: { month: string; auth: string }[] = [];
+  const calls: { period: string; auth: string }[] = [];
+  const summaryMonths: string[] = [];
+  // Keyed as Apple does, by fiscal year and period: 2027-01 is October 2026.
   const reports: Record<string, string> = {
-    "2026-10": shift(fixture("report_US.txt"), NOV, OCT),
-    "2026-11": fixture("report_US.txt") + "\n" + fixture("report_EU.txt").split(/\r?\n/).slice(1).join("\n"),
+    "2027-01": shift(fixture("report_US.txt"), NOV, OCT),
+    "2027-02": fixture("report_US.txt") + "\n" + fixture("report_EU.txt").split(/\r?\n/).slice(1).join("\n"),
   };
   const f: typeof fetch = async (input, init) => {
     const url = new URL(String(input));
     if (url.pathname === "/v1/salesReports") {
       expect(url.searchParams.get("filter[frequency]")).toBe("MONTHLY");
       expect(url.searchParams.get("filter[reportSubType]")).toBe("SUMMARY");
+      summaryMonths.push(url.searchParams.get("filter[reportDate]")!);
       if (!opts.summary) return new Response("{}", { status: 403 });
       return new Response(Buffer.from(gzipSync(strToU8(SUMMARY))), { status: 200 });
     }
@@ -57,14 +60,14 @@ function fakeApi(opts: { status?: number; summary?: boolean } = {}) {
     expect(url.searchParams.get("filter[reportType]")).toBe("FINANCIAL");
     expect(url.searchParams.get("filter[regionCode]")).toBe("ZZ");
     expect(url.searchParams.get("filter[vendorNumber]")).toMatch(/^\d{8,9}$/);
-    const month = url.searchParams.get("filter[reportDate]")!;
-    calls.push({ month, auth: String((init?.headers as Record<string, string>).authorization) });
+    const period = url.searchParams.get("filter[reportDate]")!;
+    calls.push({ period, auth: String((init?.headers as Record<string, string>).authorization) });
     if (opts.status) return new Response("{}", { status: opts.status });
-    const text = reports[month];
+    const text = reports[period];
     if (!text) return new Response(JSON.stringify({ errors: [{ status: "404", code: "NOT_FOUND" }] }), { status: 404 });
     return new Response(Buffer.from(gzipSync(strToU8(text))), { status: 200, headers: { "content-type": "application/a-gzip" } });
   };
-  return { fetch: f, calls };
+  return { fetch: f, calls, summaryMonths };
 }
 
 const biz = { businessId: "00000000-0000-4000-8000-00000000b12f", currency: "USD", timeZone: "America/Chicago" };
@@ -95,11 +98,21 @@ describe("App Store keys", () => {
   });
 
   it("connects only when the store accepts the key", async () => {
-    const good = createAppleAdapter({ fetch: fakeApi().fetch, now: () => NOW });
+    const api = fakeApi();
+    const good = createAppleAdapter({ fetch: api.fetch, now: () => NOW });
     const done = await good.connectWithKeys!(KEYS, biz);
     expect(done).toMatchObject({ externalAccountRef: "vendor:80000000", settings: { currency: "USD", startMonth: "2025-12" } });
+    expect(api.calls.map((c) => c.period)).toEqual(["2027-02"]); // November 2026
     await expect(createAppleAdapter({ fetch: fakeApi({ status: 401 }).fetch, now: () => NOW }).connectWithKeys!(KEYS, biz)).rejects.toThrow(/didn't accept/);
     await expect(createAppleAdapter({ fetch: fakeApi({ status: 403 }).fetch, now: () => NOW }).connectWithKeys!(KEYS, biz)).rejects.toThrow(/Finance role/);
+  });
+});
+
+describe("Apple's fiscal periods", () => {
+  it("counts periods from October, in the fiscal year that ends the next September", () => {
+    expect(["2026-09", "2026-10", "2026-11", "2026-12", "2027-01", "2027-09", "2027-10"].map(fiscalPeriod))
+      .toEqual(["2026-12", "2027-01", "2027-02", "2027-03", "2027-04", "2027-12", "2028-01"]);
+    expect(() => fiscalPeriod("2026-13")).toThrow(/Not a month/);
   });
 });
 
@@ -108,12 +121,14 @@ describe("monthly downloads", () => {
     const api = fakeApi();
     const apple = createAppleAdapter({ fetch: api.fetch, now: () => NOW });
     const r = await apple.sync(conn(), null);
-    // Dec 2025 through Nov 2026; no-report months long past count as no sales.
-    expect(api.calls.map((c) => c.month)).toEqual([
-      "2025-12", "2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11",
+    // Dec 2025 through Nov 2026, as Apple's periods; no-report months long past count as no sales.
+    expect(api.calls.map((c) => c.period)).toEqual([
+      "2026-03", "2026-04", "2026-05", "2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12", "2027-01", "2027-02",
     ]);
+    // The sales summary goes by the calendar month.
+    expect(api.summaryMonths).toEqual(["2026-10", "2026-11"]);
     expect(api.calls[0]!.auth).toMatch(/^Bearer [\w-]+\.[\w-]+\.[\w-]+$/);
-    expect(r.nextCursor).toEqual({ through: "2026-11" });
+    expect(r.nextCursor).toEqual({ through: "2026-11", fiscal: true });
     expect(r.events.map((e) => [e.externalId, e.skipIfStored])).toEqual([
       ["month:2026-10-31", ["month:2026-10-31"]],
       ["report:2026-11-29", ["month:2026-11-29", "report:2026-11-29"]],
@@ -140,16 +155,42 @@ describe("monthly downloads", () => {
 
   it("picks up from the cursor and waits for a month that isn't out yet", async () => {
     const api = fakeApi();
-    const early = new Date("2026-12-02T12:00:00Z");
-    const r = await createAppleAdapter({ fetch: api.fetch, now: () => early }).sync(conn({ through: "2026-11" }), { through: "2026-11" });
+    const at = (iso: string, cursor: unknown) => createAppleAdapter({ fetch: api.fetch, now: () => new Date(iso) }).sync(conn(cursor), cursor);
+    const nov = { through: "2026-11", fiscal: true };
+    expect(await at("2026-12-10T12:00:00Z", nov)).toEqual({ events: [], nextCursor: nov });
     expect(api.calls).toEqual([]);
-    expect(r).toMatchObject({ events: [], nextCursor: { through: "2026-11" } });
 
-    // December 2026's report isn't out on Jan 3, 2027: stop there and try again next time.
-    const jan = new Date("2027-01-03T12:00:00Z");
-    const r2 = await createAppleAdapter({ fetch: api.fetch, now: () => jan }).sync(conn(), { through: "2026-11" });
-    expect(api.calls.map((c) => c.month)).toEqual(["2026-12"]);
-    expect(r2.nextCursor).toEqual({ through: "2026-11" });
+    // December 2026's report isn't out on Jan 6, 2027: stop there and try again next time.
+    expect((await at("2027-01-06T12:00:00Z", nov)).nextCursor).toEqual(nov);
+    expect(api.calls.map((c) => c.period)).toEqual(["2027-03"]);
+
+    // Still none 45 days after December ended: it had no sales. January isn't given up yet.
+    expect((await at("2027-02-16T12:00:00Z", nov)).nextCursor).toEqual({ through: "2026-12", fiscal: true });
+  });
+
+  it("leaves a month alone until its sales summary is due", async () => {
+    const api = fakeApi({ summary: true });
+    const oct = { through: "2026-10", fiscal: true };
+    const at = (iso: string) => createAppleAdapter({ fetch: api.fetch, now: () => new Date(iso) }).sync(conn(oct), oct);
+    // The financial report can be out before the summary, which comes five days after the month.
+    expect(await at("2026-12-05T12:00:00Z")).toEqual({ events: [], nextCursor: oct });
+    expect(api.calls).toEqual([]);
+    expect((await at("2026-12-06T12:00:00Z")).events.map((e) => e.externalId)).toEqual(["report:2026-11-29"]);
+  });
+
+  it("goes back three months, once, for a cursor from before it asked by fiscal period", async () => {
+    const api = fakeApi();
+    const apple = createAppleAdapter({ fetch: api.fetch, now: () => NOW });
+    const old = { through: "2026-11" };
+    const r = await apple.sync(conn(old), old);
+    // Up to August 2026 was really asked for. September, October and November weren't.
+    expect(api.calls.map((c) => c.period)).toEqual(["2026-12", "2027-01", "2027-02"]);
+    expect(r.events.map((e) => e.externalId)).toEqual(["month:2026-10-31", "report:2026-11-29"]);
+    expect(r.nextCursor).toEqual({ through: "2026-11", fiscal: true });
+
+    api.calls.length = 0;
+    await apple.sync(conn(r.nextCursor), r.nextCursor);
+    expect(api.calls).toEqual([]);
   });
 
   it("asks for new keys when the store stops accepting them", async () => {
