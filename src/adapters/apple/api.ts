@@ -105,9 +105,13 @@ export async function financialReport(f: typeof fetch, keys: AppleKeys, month: s
  * reason to fail.
  */
 export async function salesSummary(f: typeof fetch, keys: AppleKeys, month: string, now: Date): Promise<string | null> {
+  // Version 1_0 is the only one Apple takes for this report. Keep the date as
+  // YYYY-MM: Apple's API reference asks for YYYY-MM-DD, but the API refuses that
+  // with "For daily and weekly reports, use format YYYY-MM-DD. For monthly, use
+  // YYYY-MM. For yearly, use YYYY."
   const q = new URLSearchParams({
     "filter[frequency]": "MONTHLY", "filter[reportType]": "SALES", "filter[reportSubType]": "SUMMARY",
-    "filter[version]": "1_1", "filter[reportDate]": month, "filter[vendorNumber]": keys.vendorNumber,
+    "filter[version]": "1_0", "filter[reportDate]": month, "filter[vendorNumber]": keys.vendorNumber,
   });
   try {
     const res = await f(`${API_BASE}/v1/salesReports?${q}`, {
