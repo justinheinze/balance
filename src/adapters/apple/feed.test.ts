@@ -13,7 +13,7 @@ import { Ledger, manualConnection, type Actor } from "@/core/ledger";
 import { manualAdapter } from "../manual";
 import { listApps, moveProduct, renameApp } from "@/core/reports/apps";
 import { app, closePools, hasDb, newBusiness, owner } from "../../../tests/helpers/db";
-import { API_BASE, checkKeys, fiscalPeriod, token } from "./api";
+import { API_BASE, checkKeys, fiscalPeriod, salesSummary, token } from "./api";
 import { createAppleAdapter, WaitingMonth } from "./index";
 
 const fixture = (name: string) => fs.readFileSync(path.join(__dirname, "fixtures", name), "utf8");
@@ -52,7 +52,13 @@ function fakeApi(opts: { status?: number; summary?: boolean } = {}) {
     if (url.pathname === "/v1/salesReports") {
       expect(url.searchParams.get("filter[frequency]")).toBe("MONTHLY");
       expect(url.searchParams.get("filter[reportSubType]")).toBe("SUMMARY");
-      summaryMonths.push(url.searchParams.get("filter[reportDate]")!);
+      expect(url.searchParams.get("filter[reportType]")).toBe("SALES");
+      const date = url.searchParams.get("filter[reportDate]")!;
+      summaryMonths.push(date);
+      // Apple refuses any other version, and a monthly date with a day in it.
+      const refuse = (detail: string) => new Response(JSON.stringify({ errors: [{ status: "400", detail }] }), { status: 400 });
+      if (url.searchParams.get("filter[version]") !== "1_0") return refuse("The latest version for this report is 1_0.");
+      if (!/^\d{4}-\d{2}$/.test(date)) return refuse("Invalid combination of date type and date.");
       if (!opts.summary) return new Response("{}", { status: 403 });
       return new Response(Buffer.from(gzipSync(strToU8(SUMMARY))), { status: 200 });
     }
@@ -74,6 +80,16 @@ const biz = { businessId: "00000000-0000-4000-8000-00000000b12f", currency: "USD
 const conn = (cursor: unknown = null): Connection => ({
   id: "00000000-0000-4000-8000-0000000000c1", businessId: biz.businessId, adapterKey: "apple_app_store",
   settings: { commissionBps: 1500, currency: "USD", startMonth: "2025-12" }, syncCursor: cursor, credentials: KEYS,
+});
+
+describe("the sales summary request", () => {
+  it("asks for the version and date form Apple accepts", async () => {
+    const api = fakeApi({ summary: true });
+    expect(await salesSummary(api.fetch, KEYS, "2026-11", NOW)).toBe(SUMMARY);
+    expect(api.summaryMonths).toEqual(["2026-11"]);
+    // A refused request gives no summary.
+    expect(await salesSummary(api.fetch, KEYS, "2026-11-01", NOW)).toBeNull();
+  });
 });
 
 describe("App Store keys", () => {
