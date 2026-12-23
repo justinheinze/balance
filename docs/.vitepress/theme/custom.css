@@ -15,3 +15,32 @@
 }
 .VPNavBarTitle .logo { height: 26px; width: 26px; }
 .VPNavBarTitle .title { font-weight: 600; letter-spacing: -0.01em; }
+
+/* Home page. The headline wraps evenly, so "you." never sits alone on its line. */
+.VPHero .heading .text { text-wrap: balance; }
+/* Touch targets on phones and tablets are 48px, as in the app. */
+@media (max-width: 959px) {
+  .VPHero .VPButton.medium { line-height: 46px; border-radius: 24px; }
+}
+
+/* Home page picture (HomeShots.vue). Filling the theme's image slot centers the text and
+   boxes the picture into a square; this undoes both. */
+.VPHome .VPHero.VPHomeHero.has-image .container { flex-direction: column; text-align: left; }
+.VPHome .VPHero.VPHomeHero.has-image .main { order: 1; width: auto; max-width: none; }
+.VPHome .VPHero.VPHomeHero.has-image .heading .text, .VPHome .VPHero.VPHomeHero.has-image .tagline { margin: 0; }
+.VPHome .VPHero.VPHomeHero.has-image .actions { justify-content: flex-start; }
+.VPHome .VPHero.VPHomeHero.has-image .image { order: 2; margin: 0; min-height: 0; }
+.VPHome .VPHero.VPHomeHero.has-image .image-container { display: block; width: auto; height: auto; transform: none; }
+.VPHome .VPHero.VPHomeHero.has-image .image-bg { display: none; }
+@media (min-width: 1024px) {
+  .VPHome .VPHero.VPHomeHero.has-image { padding-bottom: 48px; }
+  .VPHome .VPHero.VPHomeHero.has-image .container { flex-direction: row; align-items: center; gap: 48px; }
+  .VPHome .VPHero.VPHomeHero.has-image .main { flex: 0 0 480px; }
+  .VPHome .VPHero.VPHomeHero.has-image .image { flex: 1 1 0; min-width: 0; }
+}
+/* Here the picture is taller than the words: start higher, so the cards below stay on the first screen. */
+@media (min-width: 1200px) {
+  .VPHome .VPHero.VPHomeHero.has-image { padding-top: calc(var(--vp-nav-height) + var(--vp-layout-top-height, 0px) + 40px); padding-bottom: 40px; }
+  .VPHome .VPHero.VPHomeHero.has-image .container { gap: 104px; }
+  .VPHome .VPHero.VPHomeHero.has-image .main { flex-basis: 528px; }
+}
