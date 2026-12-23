@@ -35,6 +35,7 @@ export default async function Contractors({ params, searchParams }: { params: Pr
       )}
       <section className="card">
         <h2>Contractors</h2>
+        <div className="table-wrap">
         <table>
           <thead><tr><th>Contractor</th><th className="num">Paid for work</th><th className="num">Of that, by credit card</th><th className="num">Tips paid out</th></tr></thead>
           <tbody>
@@ -56,6 +57,7 @@ export default async function Contractors({ params, searchParams }: { params: Pr
             )}
           </tbody>
         </table>
+        </div>
         <p className="hint">
           Counts expenses that name the contractor as the payee, by expense date. &quot;By credit card&quot; is paid from an account set up as a credit card.
           Who needs a 1099-NEC, the amount that triggers one, and whether card payments and tips count are questions for your preparer.

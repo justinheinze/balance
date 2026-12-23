@@ -59,6 +59,7 @@ export default async function PnlDetail({ params, searchParams }: {
       <PageHeader title={entries[0]?.name ?? "No entries"} description={`${appName ? `${appName} · ` : ""}${SECTIONS[section]} · ${period.label}`} />
       <PeriodNav period={period} ctx={ctx} keep={keep} />
       <div className="card">
+        <div className="table-wrap">
         <table>
           <thead><tr><th>Date</th><th>Entry</th><th>Type</th>{showFull && <th className="num">Full amount</th>}<th className="num">Amount</th></tr></thead>
           <tbody>
@@ -79,6 +80,7 @@ export default async function PnlDetail({ params, searchParams }: {
             {entries.length > 0 && <tr className="sum"><td colSpan={showFull ? 4 : 3}>Total</td><td className="num">{money(total)}</td></tr>}
           </tbody>
         </table>
+        </div>
       </div>
     </>
   );

@@ -28,6 +28,7 @@ export default async function Tips({ params, searchParams }: { params: Promise<{
       )}
       <section className="card">
         <h2>Tips</h2>
+        <div className="table-wrap">
         <table>
           <thead><tr><th>{Person}</th><th className="num">Collected</th><th className="num">Paid out</th><th className="num">Owed at end</th></tr></thead>
           <tbody>
@@ -45,6 +46,7 @@ export default async function Tips({ params, searchParams }: { params: Promise<{
             )}
           </tbody>
         </table>
+        </div>
         <p className="hint">
           Collected counts tip lines by payment date, less refunds. Paid out is expenses in Tips owed to {terms.people} that name them.
           Whether tips are business income is a setting on Tax settings, for you and your preparer.

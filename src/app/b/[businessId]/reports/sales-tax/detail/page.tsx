@@ -31,6 +31,7 @@ export default async function SalesTaxDetail({ params, searchParams }: {
       <PageHeader title={r.title} description={period.label} />
       <PeriodNav period={period} ctx={ctx} keep={`key=${encodeURIComponent(q.key)}`} />
       <div className="card">
+        <div className="table-wrap">
         <table>
           <thead><tr><th>Date</th><th>Entry</th><th>Type</th><th className="num">Amount</th></tr></thead>
           <tbody>
@@ -47,6 +48,7 @@ export default async function SalesTaxDetail({ params, searchParams }: {
             {r.entries.length > 0 && <tr className="sum"><td colSpan={3}>Total</td><td className="num">{money(total)}</td></tr>}
           </tbody>
         </table>
+        </div>
       </div>
     </>
   );

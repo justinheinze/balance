@@ -19,6 +19,8 @@ export interface ChangeInput {
   targetTable: ChangeTable;
   targetId: string;
   undo?: { bankLineId?: string; previousCategoryId?: string | null };
+  /** For a tool that creates its target: a repeat of the same request returns the first record instead of adding another. */
+  once?: boolean;
 }
 
 export interface AssistantChange {
@@ -34,6 +36,15 @@ export interface AssistantChange {
 }
 
 export async function recordChange(db: pg.ClientBase, actor: Actor, c: ChangeInput): Promise<string> {
+  if (c.once) {
+    const before = await db.query(
+      `SELECT id FROM assistant_changes
+        WHERE business_id = $1 AND grant_id = $2 AND tool = $3 AND target_table = $4 AND target_id = $5 AND undone_at IS NULL
+        ORDER BY created_at LIMIT 1`,
+      [actor.businessId, c.grantId, c.tool, c.targetTable, c.targetId],
+    );
+    if (before.rows[0]) return before.rows[0].id;
+  }
   const { rows } = await db.query(
     `INSERT INTO assistant_changes (business_id, grant_id, user_id, tool, summary, target_table, target_id, undo)
      VALUES ($1, $2, $3, $4, left($5, 300), $6, $7, $8) RETURNING id`,
