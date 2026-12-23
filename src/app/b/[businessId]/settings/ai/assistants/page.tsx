@@ -96,7 +96,7 @@ export default async function ConnectedAssistants({ params, searchParams }: {
       {changes.length > 0 && (
         <section className="card">
           <h2>What assistants changed</h2>
-          <p className="hint">The newest 50. Undoing voids a payment or expense, or puts a category back; nothing is deleted.</p>
+          <p className="hint">The newest 50. Undoing voids a payment, expense or invoice, takes a receipt off its expense, or puts a category back; nothing is deleted.</p>
           {changes.map((ch) => (
             <div className="member" key={ch.id}>
               <div className="who">

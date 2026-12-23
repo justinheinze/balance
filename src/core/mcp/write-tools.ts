@@ -2,7 +2,8 @@
 // directly, like a person entering them, through the same entry adapter and
 // pipeline as the app's own forms. Each one is listed in assistant_changes
 // with what undoing it needs, and returns a change id the assistant can pass
-// to undo_change. There are no tools for tax settings, category mappings,
+// to undo_change. Invoices are in invoice-tools.ts and receipts in
+// receipt-tools.ts. There are no tools for tax settings, category mappings,
 // members or connections.
 
 import { randomUUID } from "node:crypto";
@@ -248,7 +249,7 @@ export const WRITE_TOOLS: Tool<McpCtx>[] = [
   tool({
     name: "undo_change",
     title: "Undo a change",
-    description: "Undoes something this connection recorded or changed: a payment or expense is voided, a category goes back to what it was.",
+    description: "Undoes something this connection recorded or changed: a payment, expense or invoice is voided (a draft is discarded), a receipt is taken off its expense, a category goes back to what it was.",
     input: z.object({ change_id: z.guid() }),
     write: true,
     available: writes,

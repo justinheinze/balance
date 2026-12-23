@@ -409,35 +409,42 @@ export function paymentLinesFor(d: Pick<InvoiceDetail, "lines" | "salesTax">, sh
  * invoice's lines (and its sales tax) in proportion to what each still
  * needs, then linked to the invoice. `entryId` makes a double-tapped Save one payment.
  */
-export async function recordInvoicePaymentWith(ledger: Ledger, adapter: Adapter, actor: Actor, invoiceId: string, p: { entryId: string; on: string; amountMinor: number; tender: string }, today: string): Promise<void> {
+export async function recordInvoicePaymentWith(ledger: Ledger, adapter: Adapter, actor: Actor, invoiceId: string, p: InvoicePaymentInput, today: string): Promise<void> {
+  await ledger.tx(actor, (db) => recordInvoicePaymentIn(db, ledger, adapter, actor, invoiceId, p, today));
+}
+
+export interface InvoicePaymentInput { entryId: string; on: string; amountMinor: number; tender: string }
+
+/** recordInvoicePaymentWith() inside a transaction the caller already opened. Returns the payment's id. */
+export async function recordInvoicePaymentIn(db: pg.ClientBase, ledger: Ledger, adapter: Adapter, actor: Actor, invoiceId: string, p: InvoicePaymentInput, today: string): Promise<string> {
   if (!(TENDERS as readonly string[]).includes(p.tender) || p.tender === "gift_card") throw new InvoiceError("Pick how they paid.");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(p.on)) throw new InvoiceError("Pick the day the money came in.");
   if (p.on > today) throw new InvoiceError("That day hasn't happened yet.");
-  await ledger.tx(actor, async (db) => {
-    // Saved already (a double-tapped Save): one payment, not two.
-    if ((await db.query("SELECT 1 FROM payments WHERE business_id = $1 AND source = 'manual' AND external_id = $2", [actor.businessId, p.entryId])).rows[0]) return;
-    const d = await invoiceDetail(db, actor.businessId, invoiceId, today);
-    if (!d || !d.issued || d.voided) throw new InvoiceError("Only an issued invoice can be paid.");
-    if (p.amountMinor > d.owedMinor) throw new InvoiceError(`That's more than the ${d.owedMinor > 0 ? "amount still owed" : "invoice needs"}.`);
-    const shares = splitPayment(paymentParts(d), await coveredSoFar(db, invoiceId), p.amountMinor);
-    const tz = (await db.query("SELECT time_zone FROM businesses WHERE id = $1", [actor.businessId])).rows[0].time_zone as string;
-    // Noon on the day, so the day stays the day whatever the clock says.
-    const at = DateTime.fromISO(`${p.on}T12:00`, { zone: tz }).toISO()!;
-    const conn = manualConnection(actor.businessId);
-    const inputs = await adapter.handleWebhook!({
-      headers: {}, authenticatedUserId: actor.userId,
-      body: {
-        entryType: "payment", entryId: p.entryId, occurredAt: at, clientRef: `db:${d.partyId}`,
-        lines: paymentLinesFor(d, shares),
-        tenders: [{ tender: p.tender, amountMinor: p.amountMinor }],
-      },
-    }, conn);
-    const res = await ledger.ingestIn(db, actor, adapter, conn, inputs);
-    if (res.failed.length) throw new InvoiceError(res.failed[0]!.error);
-    const rec = res.records.find((r) => r.type === "payment");
-    if (!rec) return; // already recorded: a double-tapped Save
-    await linkPayment(db, actor.businessId, invoiceId, rec.id, shares);
-  });
+  // Saved already (a double-tapped Save): one payment, not two.
+  const before = (await db.query("SELECT id FROM payments WHERE business_id = $1 AND source = 'manual' AND external_id = $2", [actor.businessId, p.entryId])).rows[0];
+  if (before) return before.id as string;
+  const d = await invoiceDetail(db, actor.businessId, invoiceId, today);
+  if (!d || !d.issued || d.voided) throw new InvoiceError("Only an issued invoice can be paid.");
+  if (p.amountMinor > d.owedMinor) throw new InvoiceError(`That's more than the ${d.owedMinor > 0 ? "amount still owed" : "invoice needs"}.`);
+  const shares = splitPayment(paymentParts(d), await coveredSoFar(db, invoiceId), p.amountMinor);
+  const tz = (await db.query("SELECT time_zone FROM businesses WHERE id = $1", [actor.businessId])).rows[0].time_zone as string;
+  // Noon on the day, so the day stays the day whatever the clock says.
+  const at = DateTime.fromISO(`${p.on}T12:00`, { zone: tz }).toISO()!;
+  const conn = manualConnection(actor.businessId);
+  const inputs = await adapter.handleWebhook!({
+    headers: {}, authenticatedUserId: actor.userId,
+    body: {
+      entryType: "payment", entryId: p.entryId, occurredAt: at, clientRef: `db:${d.partyId}`,
+      lines: paymentLinesFor(d, shares),
+      tenders: [{ tender: p.tender, amountMinor: p.amountMinor }],
+    },
+  }, conn);
+  const res = await ledger.ingestIn(db as pg.PoolClient, actor, adapter, conn, inputs);
+  if (res.failed.length) throw new InvoiceError(res.failed[0]!.error);
+  const rec = res.records.find((r) => r.type === "payment");
+  if (!rec) throw new InvoiceError("That payment was already recorded.");
+  await linkPayment(db, actor.businessId, invoiceId, rec.id, shares);
+  return rec.id;
 }
 
 /** Links a payment to an invoice. `lineAmounts` only for a payment made from the invoice here. */

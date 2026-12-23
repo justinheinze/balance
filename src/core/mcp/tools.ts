@@ -41,6 +41,8 @@ export interface McpCtx {
   entry: { adapter: Adapter; connection: Connection };
   /** Set inside the call's transaction. */
   db: pg.ClientBase | null;
+  /** The address a receipt is sent to for an upload key, or left out when this copy of balance has no file storage. */
+  receiptUploadUrl?: (token: string) => string;
   /** Which helpers the business uses, for the review inbox. */
   inboxOptions: (db: pg.ClientBase, businessId: string) => Promise<InboxOptions>;
 }
@@ -322,7 +324,7 @@ export const READ_TOOLS: Tool<McpCtx>[] = [
   tool({
     name: "get_money_owed",
     title: "Money owed on invoices",
-    description: "What clients owe the business on issued invoices today: the total, how much is late, by age (not due yet, 1-30, 31-60, 61-90, over 90 days late), by client, and each open invoice with its number, due date and what's left. Clients appear as codes.",
+    description: "What clients owe the business on issued invoices today: the total, how much is late, by age (not due yet, 1-30, 31-60, 61-90, over 90 days late), by client, and each open invoice with its id, number, due date and what's left. Clients appear as codes.",
     input: z.object({}),
     available: reads,
     run: async (c) => {
@@ -330,7 +332,7 @@ export const READ_TOOLS: Tool<McpCtx>[] = [
       const today = DateTime.now().setZone(tz).toISODate()!;
       const owed = await moneyOwed(db(c), c.businessId, today);
       const open = (await listInvoices(db(c), c.businessId, "owed", today)).map((i) => ({
-        number: i.number, client: i.client, issuedOn: i.issuedOn, dueOn: i.dueOn, totalMinor: i.totalMinor, paidMinor: i.paidMinor, owedMinor: i.owedMinor, daysLate: i.daysLate,
+        id: i.id, number: i.number, client: clientCode(i.partyId), issuedOn: i.issuedOn, dueOn: i.dueOn, totalMinor: i.totalMinor, paidMinor: i.paidMinor, owedMinor: i.owedMinor, daysLate: i.daysLate,
       }));
       return out(c, { today, ...owed, byClient: owed.byClient.map(({ partyId: _, ...x }) => x), invoices: open.slice(0, 100) }, owed.currency);
     },
@@ -363,6 +365,7 @@ export const SERVER_INFO = {
   instructions:
     "balance is the bookkeeping ledger for one wellness business. These tools work on its books as the member who connected you. " +
     "If you were allowed to record, confirm each entry with the person before saving it; every change you make is listed for them and can be undone. " +
+    "An invoice starts as a draft; issuing one gives it a number and fixes it, so issue only when the person says to. balance sends nothing to clients for you. " +
     "Totals come from balance's own reports: quote them, don't add them up yourself. Tax rules are questions for the business's tax preparer. " +
     "Clients appear only as codes; use find_client to look one up by name.",
 };

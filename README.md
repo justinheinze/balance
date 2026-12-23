@@ -512,10 +512,23 @@ staff can't connect one. Client names come back only as codes such as
 
 - A connection reads, or reads and records (owners and bookkeepers only, chosen
   on the consent screen or when making a token). Recording tools add expenses
-  and payments, turn bank lines into expenses and change categories. Each change
-  is listed in `assistant_changes` and in Settings, AI, Connected assistants, where
-  a person can undo it (payments and expenses are voided, categories put back).
+  and payments, turn bank lines into expenses, change categories, make and
+  issue invoices, record money received on an invoice and attach receipts. Each
+  change is listed in `assistant_changes` and in Settings, AI, Connected
+  assistants, where a person can undo it (payments, expenses and invoices are
+  voided, a receipt is taken off its expense, categories put back).
   There are no tools for tax settings, mappings, members or connections.
+- Invoices: `list_invoices` and `get_invoice` read them; `create_invoice` saves
+  a draft (or issues it when asked), `issue_invoice` numbers a draft, and
+  `record_invoice_payment` records money in. An assistant can't email an
+  invoice or see its client link: sending stays with a person. Writing one off
+  and voiding one it didn't make are left to a person too.
+- Receipts: a file doesn't fit in a tool call, so `attach_receipt` returns an
+  address to send it to (`curl -T receipt.jpg "<upload_url>"`,
+  `/api/mcp/receipts/<key>`). The address works once, for one expense, for 15
+  minutes, and only its SHA-256 is stored. The file's kind is read from its own
+  bytes (JPEG, PNG, HEIC, WebP or PDF, up to 10 MB; hosting may cap a request
+  lower, 4.5 MB on Vercel). Needs file storage to be set up.
 - Ready-made prompts (month-end review, sorting bank lines, chasing receipts, a
   summary for the preparer) are offered through MCP prompts.
 - Limits: 120 calls a minute per connection (30 that record), 20 client
