@@ -57,6 +57,13 @@ export const STORE_COMMISSION_CHOICES = [
   { value: "1500", label: "15%, through a small business program or on subscriptions after the first year" },
   { value: "3000", label: "30%, the standard rate" },
 ] as const;
+/** The rate a store starts with when the question is still open. */
+export const DEFAULT_STORE_COMMISSION_BPS = 1500;
+
+/** True for a connected store whose months are split with a commission rate kept on its connection. A store whose reports show its fees has none. */
+export function usesCommissionRate(a: Adapter): boolean {
+  return a.setup?.kind === "app_store" && (a.storeReports?.asks?.includes("commission") ?? true);
+}
 
 /** Channels where someone else collects for the business, pays the sales tax, and pays out the rest. */
 export const SELLS_FOR_YOU: readonly PaymentChannel[] = ["app_store", "reseller", "marketplace"];

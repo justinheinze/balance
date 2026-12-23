@@ -13,6 +13,7 @@ import {
 } from "./adapter";
 import { applyAutoRules } from "./bank-actions";
 import type { Actor, IngestResult, Ledger } from "./ledger";
+import { STORE_COMMISSION_CHOICES, usesCommissionRate } from "./sources";
 
 export interface SecretKey {
   id: string; // stored next to the ciphertext, so keys can be rotated
@@ -220,6 +221,28 @@ async function createAccounts(db: pg.ClientBase, business: BusinessContext, acco
       )).rows[0].id;
   }
   return map;
+}
+
+/**
+ * Changes the commission rate a connected store's feed uses. Each recorded
+ * month keeps the rate it was recorded with, so only later months follow it.
+ * The caller checks the member may manage connections: the database also lets
+ * a bookkeeper update one, for imports and syncs.
+ */
+export async function setCommissionRate(
+  db: pg.ClientBase, adapterFor: (key: string) => Adapter, businessId: string, connectionId: string, rate: string,
+): Promise<void> {
+  if (!STORE_COMMISSION_CHOICES.some((c) => c.value === rate)) throw new ConnectionError("Choose one of the commission rates.");
+  const { rows } = await db.query(
+    `SELECT adapter_key FROM connections
+      WHERE id = $1 AND business_id = $2 AND status IN ('active', 'needs_reauth') AND credentials_ref IS NOT NULL`,
+    [connectionId, businessId],
+  );
+  if (!rows[0]) throw new ConnectionError("Connection not found.");
+  if (!usesCommissionRate(adapterFor(rows[0].adapter_key))) throw new ConnectionError("That source doesn't use a commission rate.");
+  await db.query("UPDATE connections SET settings = settings || $3::jsonb WHERE id = $1 AND business_id = $2", [
+    connectionId, businessId, { commissionBps: Number(rate) },
+  ]);
 }
 
 // ---------------------------------------------------------------------------

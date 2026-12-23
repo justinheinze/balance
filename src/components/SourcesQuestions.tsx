@@ -45,7 +45,7 @@ function Pick({ name, legend, help, options, current, otherLabel }: {
   );
 }
 
-export function SourcesQuestions({ choices, defaults, disabled, businessType = null, alsoDoes = [] }: {
+export function SourcesQuestions({ choices, defaults, disabled, businessType = null, alsoDoes = [], storeConnected = false }: {
   choices: {
     cardProcessors: SourceOption[]; bookingPlatforms: SourceOption[]; bankFeeds: SourceOption[];
     appStores?: SourceOption[]; resellers?: SourceOption[]; marketplaces?: SourceOption[]; historyPrograms?: HistoryProgramOption[];
@@ -55,6 +55,8 @@ export function SourcesQuestions({ choices, defaults, disabled, businessType = n
   businessType?: string | null;
   /** Other kinds of work the business also does; their ways to get paid are listed too. */
   alsoDoes?: string[];
+  /** A connected store keeps its own commission rate, so the question says where that one is. */
+  storeConnected?: boolean;
 }) {
   const apps = businessType === "software";
   const selling = apps || businessType === "marketplace";
@@ -105,6 +107,9 @@ export function SourcesQuestions({ choices, defaults, disabled, businessType = n
           <fieldset disabled={disabled}>
             <legend>What commission do the stores take?</legend>
             <p className="hint">The rate splits what customers paid, less what you earned, into commission and the tax the store kept.</p>
+            {storeConnected && (
+              <p className="hint">This is only the starting rate for a store you haven't set up yet. A connected store uses the rate shown under Your sources, and changing this answer doesn't change it.</p>
+            )}
             <div className="options">
               {STORE_COMMISSION_CHOICES.map((c) => (
                 <label className="choice" key={c.value}>

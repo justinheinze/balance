@@ -1,8 +1,9 @@
+import { Fragment } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CheckCircle2, CircleDashed, FileUp, HandCoins, PlugZap, RefreshCw, TriangleAlert, Unplug } from "lucide-react";
 import { can } from "@/core/roles";
-import type { PlannedSource } from "@/core/sources";
+import { DEFAULT_STORE_COMMISSION_BPS, STORE_COMMISSION_CHOICES, usesCommissionRate, type PlannedSource } from "@/core/sources";
 import { ledger } from "@/lib/db";
 import { requireMembership, keptRead } from "@/lib/session";
 import { planFor, PROFILE_SOURCE_COLUMNS, sourceChoices } from "@/lib/sources";
@@ -13,11 +14,11 @@ import { getAdapter } from "@/adapters/registry";
 import type { KeyField } from "@/core/adapter";
 import { appOrigin } from "@/lib/feeds";
 import { docsUrl, sourceDocsUrl } from "@/core/docs";
-import { connectKeys, connectSource, disconnectSource, finishPending, saveSourceAnswers, syncNow } from "./actions";
+import { changeCommissionRate, connectKeys, connectSource, disconnectSource, finishPending, saveSourceAnswers, syncNow } from "./actions";
 
 interface ConnectionRow {
   id: string; adapter_key: string; display_name: string; status: string;
-  last_synced_at: Date | null; last_sync_error: string | null; accounts: number;
+  last_synced_at: Date | null; last_sync_error: string | null; accounts: number; commission_bps: number | null;
 }
 
 const when = (d: Date | null, tz: string) =>
@@ -36,7 +37,8 @@ export default async function Sources({ params, searchParams }: {
     profile: (await db.query(`SELECT ${PROFILE_SOURCE_COLUMNS}, business_type::text AS business_type, also_does::text[] AS also_does FROM business_profiles WHERE business_id = $1`, [businessId])).rows[0],
     connections: (await db.query(
       `SELECT id, adapter_key, display_name, status, last_synced_at, last_sync_error,
-              (SELECT count(*) FROM jsonb_object_keys(coalesce(settings->'accountMap', '{}'))) ::int AS accounts
+              (SELECT count(*) FROM jsonb_object_keys(coalesce(settings->'accountMap', '{}'))) ::int AS accounts,
+              (settings->>'commissionBps')::int AS commission_bps
          FROM connections
         WHERE business_id = $1 AND (status = 'pending' OR (status <> 'disconnected' AND credentials_ref IS NOT NULL))
         ORDER BY created_at`,
@@ -56,6 +58,15 @@ export default async function Sources({ params, searchParams }: {
       return getAdapter(adapterKey).setup?.keyFields;
     } catch {
       return undefined;
+    }
+  };
+  /** The rate a connected store's feed uses, in basis points; null for a source without one. */
+  const rateOf = (c: ConnectionRow): number | null => {
+    if (c.status === "pending") return null;
+    try {
+      return usesCommissionRate(getAdapter(c.adapter_key)) ? c.commission_bps ?? DEFAULT_STORE_COMMISSION_BPS : null;
+    } catch {
+      return null;
     }
   };
   const docsPageOf = (adapterKey: string) => {
@@ -105,8 +116,29 @@ export default async function Sources({ params, searchParams }: {
   const canSync = can(m.role, "syncConnections");
   const base = `/b/${businessId}`;
 
-  const connectionCard = (c: ConnectionRow) => (
-    <div className="source-conn" key={c.id}>
+  // Keyed by the rate, so it closes and shows the new one after saving.
+  const rateForm = (c: ConnectionRow, rate: number) => (
+    <details className="key-connect" key={rate}>
+      <summary className="button small">Change commission rate</summary>
+      <form action={changeCommissionRate.bind(null, businessId, c.id)}>
+        <fieldset>
+          <legend>What commission does {c.display_name} take?</legend>
+          <p className="hint">Months recorded from now on use the new rate; months already recorded keep theirs.</p>
+          <div className="options">
+            {STORE_COMMISSION_CHOICES.map((o) => (
+              <label className="choice" key={o.value}>
+                <input type="radio" name="commissionBps" value={o.value} defaultChecked={String(rate) === o.value} required /> {o.label}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <div className="submit-bar"><button className="primary" type="submit">Save rate</button></div>
+      </form>
+    </details>
+  );
+
+  const connectionRow = (c: ConnectionRow, rate: number | null) => (
+    <div className="source-conn">
       <div>
         <strong>{c.display_name}</strong>
         <div className="hint">
@@ -114,6 +146,7 @@ export default async function Sources({ params, searchParams }: {
             : c.status === "needs_reauth" ? "Needs reconnecting."
             : `Last synced ${when(c.last_synced_at, tz)}${c.accounts ? ` · ${c.accounts} account${c.accounts === 1 ? "" : "s"}` : ""}`}
         </div>
+        {rate !== null && <div className="hint">Commission rate: {rate / 100}%</div>}
         {c.last_sync_error && c.status === "active" && <p className="error" role="alert">{c.last_sync_error}</p>}
       </div>
       <div className="actions">
@@ -136,6 +169,11 @@ export default async function Sources({ params, searchParams }: {
       </div>
     </div>
   );
+
+  const connectionCard = (c: ConnectionRow) => {
+    const rate = rateOf(c);
+    return <Fragment key={c.id}>{connectionRow(c, rate)}{rate !== null && owner && rateForm(c, rate)}</Fragment>;
+  };
 
   const howItWorks = (s: PlannedSource) => s.how === "manual" ? null : (
     <a className="source-docs" href={sourceDocsUrl({ docsPage: s.adapterKey ? docsPageOf(s.adapterKey) : undefined, purpose: s.purpose })} target="_blank" rel="noopener noreferrer">
@@ -195,6 +233,7 @@ export default async function Sources({ params, searchParams }: {
         </p>
       )}
       {q.saved && <p className="notice ok" role="status">Saved. The list below follows your answers.</p>}
+      {q.rate && <p className="notice ok" role="status">Commission rate saved. Months recorded from now on use it.</p>}
       {q.disconnected && <p className="notice ok" role="status">Disconnected. Its stored sign-in was deleted; everything already imported stays.</p>}
       {q.error && <p className="error" role="alert">{q.error}</p>}
       <PageHeader title="Money sources" description="Where balance gets payments, deposits and bank lines, based on how you said your business takes money." />
@@ -233,6 +272,7 @@ export default async function Sources({ params, searchParams }: {
             businessType={profile?.business_type ?? null}
             alsoDoes={profile?.also_does ?? []}
             disabled={!owner}
+            storeConnected={connections.some((c) => rateOf(c) !== null)}
             defaults={{
               paymentChannels: profile?.payment_channels ?? [],
               cardProcessor: profile?.card_processor_key ?? null,

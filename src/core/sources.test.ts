@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Adapter } from "./adapter";
-import { channelsFor, planSources, SourcesInput, sourceOptions, toProfileColumns } from "./sources";
+import { channelsFor, planSources, SourcesInput, sourceOptions, toProfileColumns, usesCommissionRate } from "./sources";
 
 const fake = (key: string, kind?: "card_processor" | "booking_platform" | "bank_feed" | "app_store" | "reseller", env: string[] = []): Adapter =>
   ({ key, displayName: key.toUpperCase(), capabilities: ["payments"], setup: kind ? { kind, description: `${key} desc`, requiredEnv: env } : undefined } as unknown as Adapter);
@@ -13,6 +13,16 @@ describe("source plan from onboarding answers", () => {
     expect(sourceOptions(ADAPTERS, "card_processor", {})).toEqual([{ key: "proc_a", label: "PROC_A", description: "proc_a desc", available: false }]);
     expect(sourceOptions(ADAPTERS, "card_processor", { PROC_A_KEY: "x" })[0]!.available).toBe(true);
     expect(sourceOptions(ADAPTERS, "booking_platform", {})).toEqual([]);
+  });
+
+  it("knows which connected sources use a commission rate", () => {
+    const store = (asks?: string[]) => ({ ...fake("store_a", "app_store"), storeReports: { asks } } as unknown as Adapter);
+    expect(usesCommissionRate(fake("store_a", "app_store"))).toBe(true);
+    expect(usesCommissionRate(store())).toBe(true);
+    expect(usesCommissionRate(store(["commission"]))).toBe(true);
+    expect(usesCommissionRate(store([]))).toBe(false); // its reports show the fees
+    expect(usesCommissionRate(fake("proc_a", "card_processor"))).toBe(false);
+    expect(usesCommissionRate(fake("csv"))).toBe(false);
   });
 
   it("keeps every screen on while questions are unanswered", () => {

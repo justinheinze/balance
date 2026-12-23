@@ -4,9 +4,9 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { getAdapter } from "@/adapters/registry";
 import { AdapterInputError, NeedsReauthError } from "@/core/adapter";
-import { ConnectionError, connectWithKeys, disconnect, finishConnect, startConnect, syncConnection } from "@/core/connections";
+import { ConnectionError, connectWithKeys, disconnect, finishConnect, setCommissionRate, startConnect, syncConnection } from "@/core/connections";
 import { can } from "@/core/roles";
-import { toProfileColumns } from "@/core/sources";
+import { DEFAULT_STORE_COMMISSION_BPS, toProfileColumns } from "@/core/sources";
 import { ledger } from "@/lib/db";
 import { appOrigin, CONNECT_COOKIE, feedDeps, secretKeys } from "@/lib/feeds";
 import { requireMembership } from "@/lib/session";
@@ -79,7 +79,7 @@ export async function connectKeys(businessId: string, adapterKey: string, form: 
       );
       // The commission rate for a store; the kind of business for a processor, so its sales land as the right kind.
       const settings = adapter.setup?.kind === "app_store"
-        ? { commissionBps: rows[0]?.bps ?? 1500 }
+        ? { commissionBps: rows[0]?.bps ?? DEFAULT_STORE_COMMISSION_BPS }
         : { businessType: rows[0]?.business_type ?? undefined };
       return connectWithKeys(db, secretKeys(), adapter, await ledger.businessContext(db, m.actor), values, settings);
     });
@@ -164,6 +164,19 @@ export async function syncNow(businessId: string, connectionId: string) {
   }
   revalidatePath(`/b/${businessId}`, "layout");
   redirect(page(businessId, q));
+}
+
+/** Changes the commission rate a connected store's feed uses for the months it records from now on. */
+export async function changeCommissionRate(businessId: string, connectionId: string, form: FormData) {
+  const m = await requireMembership(businessId);
+  if (!can(m.role, "manageConnections") || !UUID.test(connectionId)) return;
+  try {
+    await ledger.tx(m.actor, (db) => setCommissionRate(db, getAdapter, businessId, connectionId, String(form.get("commissionBps") ?? "")));
+  } catch (e) {
+    redirect(page(businessId, "error=" + encodeURIComponent(msg(e, "Couldn't change the commission rate. Try again."))));
+  }
+  revalidatePath(`/b/${businessId}`, "layout");
+  redirect(page(businessId, "rate=1"));
 }
 
 export async function disconnectSource(businessId: string, connectionId: string) {
