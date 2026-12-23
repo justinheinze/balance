@@ -13,6 +13,8 @@ In App Store Connect, open **Users and Access**, then **Integrations**, then **A
 
 Each month's financial report and sales summary then download on their own once Apple publishes them. A month with sales in other currencies waits until you upload that month's payments file, which has the exchange rates.
 
+The connection shows the commission rate it uses under **Settings, Money sources**, and an owner can change it there with **Change commission rate**. Months recorded from then on use the new rate, and months already recorded keep theirs, so change it once the last month at the old rate is in your books. Bringing in a month by hand with a different rate also changes the rate the connection uses.
+
 ## Option 2: Upload the reports
 
 In App Store Connect, open **Payments and Financial Reports**, pick the month, download the financial reports for all regions, and use **Download** on the payments page to get `financial_report.csv`. Bring them in together under **Import**, **Bring in store or reseller reports**, one month at a time. Add the month's Summary Sales Report from Sales and Trends to put in-app purchases under their app.

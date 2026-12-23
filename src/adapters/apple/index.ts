@@ -19,6 +19,7 @@ import { DateTime } from "luxon";
 import { z } from "zod";
 import type { Adapter, Connection, RawEvent, RawEventInput, UploadedFile, BusinessContext } from "@/core/adapter";
 import { AdapterInputError } from "@/core/adapter";
+import { DEFAULT_STORE_COMMISSION_BPS } from "@/core/sources";
 import { checkKeys, financialReport, salesSummary, type AppleKeys } from "./api";
 import { buildMonth, compactSummary, isReportFile, readReport, StoreMonth } from "./reports";
 import { normalizeStoreMonth } from "./normalize";
@@ -45,7 +46,7 @@ const Answers = z.object({
 
 const Month = z.string().regex(/^\d{4}-\d{2}$/);
 const FeedSettings = z.object({
-  commissionBps: z.number().int().min(0).max(5000).default(1500),
+  commissionBps: z.number().int().min(0).max(5000).default(DEFAULT_STORE_COMMISSION_BPS),
   currency: z.string().regex(/^[A-Z]{3}$/),
   startMonth: Month,
 });

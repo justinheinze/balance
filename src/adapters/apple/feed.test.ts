@@ -8,7 +8,7 @@ import { generateKeyPairSync, randomBytes, randomUUID, verify } from "node:crypt
 import { gzipSync, strToU8 } from "fflate";
 import { afterAll, describe, expect, it } from "vitest";
 import type { Connection } from "@/core/adapter";
-import { connectWithKeys, syncConnection, type SecretKey } from "@/core/connections";
+import { connectWithKeys, setCommissionRate, syncConnection, type SecretKey } from "@/core/connections";
 import { Ledger, manualConnection, type Actor } from "@/core/ledger";
 import { manualAdapter } from "../manual";
 import { listApps, moveProduct, renameApp } from "@/core/reports/apps";
@@ -39,13 +39,13 @@ const SUMMARY = [
   "APPLE\tSAMPLESUB\tSample Notes Plus (fake)\tIAY\t3\tSAMPLEAPP1\tNew\t1 Year",
 ].join("\n");
 
-function fakeApi(opts: { status?: number; summary?: boolean } = {}) {
+function fakeApi(opts: { status?: number; summary?: boolean; usOnly?: boolean } = {}) {
   const calls: { period: string; auth: string }[] = [];
   const summaryMonths: string[] = [];
   // Keyed as Apple does, by fiscal year and period: 2027-01 is October 2026.
   const reports: Record<string, string> = {
     "2027-01": shift(fixture("report_US.txt"), NOV, OCT),
-    "2027-02": fixture("report_US.txt") + "\n" + fixture("report_EU.txt").split(/\r?\n/).slice(1).join("\n"),
+    "2027-02": opts.usOnly ? fixture("report_US.txt") : fixture("report_US.txt") + "\n" + fixture("report_EU.txt").split(/\r?\n/).slice(1).join("\n"),
   };
   const f: typeof fetch = async (input, init) => {
     const url = new URL(String(input));
@@ -262,6 +262,40 @@ describe.skipIf(!hasDb)("App Store feed in the books", () => {
     api.calls.length = 0;
     expect(await syncConnection(deps, actor, id)).toMatchObject({ ok: true, ingest: { inserted: 0 } });
     expect(api.calls).toEqual([]);
+  });
+
+  it("uses a changed commission rate for the months it records next, and leaves recorded months alone", async () => {
+    const b = await newBusiness("Sample Apps (fake)", "software");
+    const ledger = new Ledger(app());
+    const actor: Actor = { userId: b.ownerUserId, businessId: b.businessId };
+    const keys: SecretKey[] = [{ id: "test", key: randomBytes(32) }];
+    const ctx = { businessId: b.businessId, currency: "USD", timeZone: "America/Chicago" };
+    let today = new Date("2026-11-20T12:00:00Z");
+    const apple = createAppleAdapter({ fetch: fakeApi({ usOnly: true }).fetch, now: () => today });
+    const deps = { ledger, keys, adapterFor: () => apple, entry: { adapter: manualAdapter, connection: manualConnection(b.businessId) } };
+    const vendor = String(10_000_000 + Math.floor(Math.random() * 89_999_999));
+    const id = await ledger.tx(actor, (db) => connectWithKeys(db, keys, apple, ctx, { ...KEYS, vendorNumber: vendor }, { commissionBps: 1500 }));
+    // Each month as stored, with the rate it was recorded with and the commission in the books.
+    const months = async () => (await owner().query(
+      `SELECT r.id, r.external_id AS month, (r.payload->>'commissionBps')::int AS bps, sum(f.amount_minor)::int AS commission
+         FROM raw_events r JOIN fees f ON f.raw_event_id = r.id AND f.external_id LIKE '%:commission:%' AND f.voided_at IS NULL
+        WHERE r.business_id = $1 GROUP BY r.id ORDER BY r.external_id`, [b.businessId])).rows;
+
+    expect(await syncConnection(deps, actor, id)).toMatchObject({ ok: true, ingest: { inserted: 1, failed: 0 } });
+    const before = await months();
+    expect(before).toEqual([{ id: expect.any(String), month: "month:2026-10-31", bps: 1500, commission: 1740 }]);
+
+    await ledger.tx(actor, (db) => setCommissionRate(db, () => apple, b.businessId, id, "3000"));
+    // The rest of the connection's settings stay, and nothing is recorded by the change itself.
+    const settings = (await owner().query("SELECT settings FROM connections WHERE id = $1", [id])).rows[0].settings;
+    expect(settings).toMatchObject({ commissionBps: 3000, currency: "USD", startMonth: "2025-11" });
+    expect(await months()).toEqual(before);
+    expect(await syncConnection(deps, actor, id)).toMatchObject({ ok: true, ingest: { inserted: 0 } });
+
+    // November comes out: same sales, recorded with the new rate. October is as it was.
+    today = NOW;
+    expect(await syncConnection(deps, actor, id)).toMatchObject({ ok: true, ingest: { inserted: 1, failed: 0 } });
+    expect(await months()).toEqual([...before, { id: expect.any(String), month: "month:2026-11-29", bps: 3000, commission: 4227 }]);
   });
 
   it("puts in-app purchases under their app once the sales summary names it", async () => {
