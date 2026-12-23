@@ -32,12 +32,14 @@ export const ASSISTANT_ROLES: readonly Role[] = ["owner", "bookkeeper", "account
 
 export const ACCESS_TOKEN_SECONDS = 3600;
 const TOKEN = /^bal_[a-z]{2}_[A-Za-z0-9_-]{43}$/;
+/** The key in a receipt upload address (see mcp/receipt-tools.ts). */
+export const UPLOAD_TOKEN = /^bal_ru_[A-Za-z0-9_-]{43}$/;
 
 export const sha256 = (s: string) => createHash("sha256").update(s).digest();
 const random = () => randomBytes(32).toString("base64url");
 
-/** bal_at_… (OAuth access), bal_rt_… (refresh), bal_pt_… (personal), bal_ac_… (authorization code). */
-export function newToken(kind: "at" | "rt" | "pt" | "ac"): string {
+/** bal_at_… (OAuth access), bal_rt_… (refresh), bal_pt_… (personal), bal_ac_… (authorization code), bal_ru_… (one receipt upload). */
+export function newToken(kind: "at" | "rt" | "pt" | "ac" | "ru"): string {
   return `bal_${kind}_${random()}`;
 }
 export const tokenHint = (t: string) => t.slice(-4);

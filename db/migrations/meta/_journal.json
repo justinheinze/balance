@@ -295,6 +295,13 @@
       "when": 1798597698103,
       "tag": "0041_cheap_row_checks",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1798684098103,
+      "tag": "0042_assistant_invoices_receipts",
+      "breakpoints": true
     }
   ]
 }

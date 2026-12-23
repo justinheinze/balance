@@ -1,16 +1,17 @@
 // What assistants changed in the books, so a person can see each change and
 // undo it. Assistant writes land directly (a product decision), are marked
 // "assistant:<grant>" in the audit log, and are listed here. Undoing never
-// deletes: a payment or expense is voided, and a category goes back to what it
-// was before.
+// deletes: a payment, expense or invoice is voided, a receipt is taken off its
+// expense, and a category goes back to what it was before.
 //
 // Every function must run inside a transaction with the user's RLS context set.
 
 import type pg from "pg";
 import { CorrectionError, setCategory, voidRecord, type LineTable } from "./corrections";
+import { InvoiceError, voidInvoice } from "./invoices";
 import type { Actor } from "./ledger";
 
-export type ChangeTable = "payments" | "expenses" | LineTable;
+export type ChangeTable = "payments" | "expenses" | "invoices" | "receipts" | LineTable;
 
 export interface ChangeInput {
   grantId: string;
@@ -18,7 +19,7 @@ export interface ChangeInput {
   summary: string;
   targetTable: ChangeTable;
   targetId: string;
-  undo?: { bankLineId?: string; previousCategoryId?: string | null };
+  undo?: { bankLineId?: string; previousCategoryId?: string | null; /** The assistant's request_id, so a retry finds what it made. */ requestId?: string };
   /** For a tool that creates its target: a repeat of the same request returns the first record instead of adding another. */
   once?: boolean;
 }
@@ -86,6 +87,22 @@ export async function undoChange(db: pg.ClientBase, actor: Actor, changeId: stri
     }
     const voided = (await db.query(`SELECT voided_at FROM ${c.target_table} WHERE id = $1 AND business_id = $2`, [c.target_id, actor.businessId])).rows[0];
     if (voided && !voided.voided_at) await voidRecord(db, actor.businessId, actor.userId, c.target_table, c.target_id, "Undone: entered by an assistant");
+    // A payment recorded on an invoice: the invoice is owed that money again.
+    if (c.target_table === "payments") {
+      await db.query("UPDATE invoice_payments SET voided_at = now(), voided_by = $3 WHERE business_id = $1 AND payment_id = $2 AND voided_at IS NULL",
+        [actor.businessId, c.target_id, actor.userId]);
+    }
+  } else if (c.target_table === "invoices") {
+    // A draft is discarded; an issued invoice is voided and keeps its number.
+    try {
+      await voidInvoice(db, actor.businessId, c.target_id, "Undone: made by an assistant");
+    } catch (e) {
+      if (e instanceof InvoiceError) throw new CorrectionError(e.message);
+      throw e;
+    }
+  } else if (c.target_table === "receipts") {
+    await db.query("UPDATE receipts SET voided_at = now(), voided_by = $3 WHERE business_id = $1 AND id = $2 AND voided_at IS NULL",
+      [actor.businessId, c.target_id, actor.userId]);
   } else if (undo.previousCategoryId) {
     await setCategory(db, actor.businessId, actor.userId, c.target_table, c.target_id, undo.previousCategoryId);
   } else {

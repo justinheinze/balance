@@ -8,6 +8,7 @@ import { ledger, pool } from "./db";
 import { overLimit, tooMany } from "./rate-limit";
 import { appOrigin } from "./feeds";
 import { planFor, PROFILE_SOURCE_COLUMNS } from "./sources";
+import { files } from "./files";
 
 // Glue between the MCP endpoint and the ledger: who the bearer token is, and
 // running each tool call as that member with the grant noted for the audit log.
@@ -75,6 +76,7 @@ export async function mcpPost(req: Request): Promise<Response> {
     ledger,
     entry: { adapter: manualAdapter, connection: manualConnection(grant.actor.businessId) },
     db: null,
+    ...(files ? { receiptUploadUrl: (ticket: string) => `${origin}/api/mcp/receipts/${ticket}` } : {}),
     inboxOptions: async (db, businessId) => {
       const p = (await db.query(`SELECT ${PROFILE_SOURCE_COLUMNS} FROM business_profiles WHERE business_id = $1`, [businessId])).rows[0];
       const { features } = planFor(p);
