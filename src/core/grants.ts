@@ -62,7 +62,7 @@ export interface OAuthClient {
 }
 
 /**
- * A redirect URI Balance will send codes to: https anywhere, http only on this
+ * A redirect URI two pans will send codes to: https anywhere, http only on this
  * computer (loopback, for desktop apps), or an app's own scheme such as
  * com.example.app:/callback (RFC 8252). No fragments.
  */
@@ -120,9 +120,9 @@ export async function checkAuthorizeRequest(
   q: Record<string, string | undefined>,
 ): Promise<{ ok: AuthorizeRequest } | { redirect: string }> {
   const client = q.client_id ? await getClient(db, q.client_id) : null;
-  if (!client) throw new GrantError("This assistant isn't registered with balance. Try connecting again from the assistant.");
+  if (!client) throw new GrantError("This assistant isn't registered with two pans. Try connecting again from the assistant.");
   const redirectUri = q.redirect_uri ?? (client.redirectUris.length === 1 ? client.redirectUris[0]! : "");
-  if (!client.redirectUris.includes(redirectUri)) throw new GrantError("The assistant sent an address balance doesn't recognize, so it won't be sent your code.");
+  if (!client.redirectUris.includes(redirectUri)) throw new GrantError("The assistant sent an address two pans doesn't recognize, so it won't be sent your code.");
   const back = (error: string, description: string) => {
     const u = new URL(redirectUri);
     u.searchParams.set("error", error);
@@ -133,9 +133,9 @@ export async function checkAuthorizeRequest(
   if (q.response_type !== "code") return back("unsupported_response_type", "Only the code flow is supported.");
   if (q.code_challenge_method !== "S256" || !q.code_challenge || !CHALLENGE.test(q.code_challenge))
     return back("invalid_request", "PKCE with S256 is required.");
-  // No scope asked for means everything Balance offers; the person decides on the consent screen.
+  // No scope asked for means everything two pans offers; the person decides on the consent screen.
   const scopes = (q.scope ?? "read write").split(" ").filter(Boolean);
-  if (!scopes.every((s) => s === "read" || s === "write")) return back("invalid_scope", "balance offers the read and write scopes.");
+  if (!scopes.every((s) => s === "read" || s === "write")) return back("invalid_scope", "two pans offers the read and write scopes.");
   const scope: Scope = scopes.includes("write") ? "read write" : "read";
   return { ok: { client, redirectUri, state: q.state ?? null, codeChallenge: q.code_challenge, scope } };
 }

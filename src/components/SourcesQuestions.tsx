@@ -30,7 +30,7 @@ function Pick({ name, legend, help, options, current, otherLabel }: {
         {options.map((o) => (
           <label className="choice" key={o.key}>
             <input type="radio" name={name} value={o.key} defaultChecked={current === o.key} />
-            <span>{o.label}<span className="hint block">{o.description}{!o.available && " Not switched on for balance yet; you can still pick it."}</span></span>
+            <span>{o.label}<span className="hint block">{o.description}{!o.available && " Not switched on for two pans yet; you can still pick it."}</span></span>
           </label>
         ))}
         <label className="choice">
@@ -75,7 +75,7 @@ export function SourcesQuestions({ choices, defaults, disabled, businessType = n
     }}>
       <fieldset disabled={disabled}>
         <legend>{selling ? "Where do customers buy?" : "How do clients pay you?"}</legend>
-        <p className="hint">Pick all that apply. This decides what balance connects to and which screens you see.</p>
+        <p className="hint">Pick all that apply. This decides what two pans connects to and which screens you see.</p>
         <div className="options">
           {offered.map((c) => (
             <label className="choice" key={c}>
@@ -90,7 +90,7 @@ export function SourcesQuestions({ choices, defaults, disabled, businessType = n
         <>
           <fieldset disabled={disabled}>
             <legend>Which app stores do you sell in?</legend>
-            <p className="hint">balance reads each month's sales, the store's commission and its deposit.</p>
+            <p className="hint">two pans reads each month's sales, the store's commission and its deposit.</p>
             <div className="options">
               {(choices.appStores ?? []).map((o) => (
                 <label className="choice" key={o.key}>
@@ -127,7 +127,7 @@ export function SourcesQuestions({ choices, defaults, disabled, businessType = n
       {channels.includes("marketplace") && (
         <fieldset disabled={disabled}>
           <legend>Which marketplaces do you sell on?</legend>
-          <p className="hint">balance reads each one's sales, fees, shipping labels and payouts. The sales tax it collected stays off your profit.</p>
+          <p className="hint">two pans reads each one's sales, fees, shipping labels and payouts. The sales tax it collected stays off your profit.</p>
           <div className="options">
             {(choices.marketplaces ?? []).map((o) => (
               <label className="choice" key={o.key}>
@@ -159,14 +159,14 @@ export function SourcesQuestions({ choices, defaults, disabled, businessType = n
 
       {channels.includes("card_processor") && (
         <Pick name="sources.cardProcessor" legend={apps ? "Which payment processor does your site use?" : "Which card processor do you use?"} current={defaults?.cardProcessor ?? null}
-          help="balance reads payments, refunds, fees and deposits from it. It never sees card numbers."
+          help="two pans reads payments, refunds, fees and deposits from it. It never sees card numbers."
           options={choices.cardProcessors} otherLabel="Another one" />
       )}
 
       {channels.includes("booking_platform") && (
         <>
           <Pick name="sources.bookingPlatform" legend="Which booking software takes your payments?" current={booking}
-            help="balance reads payments and deposits from it, not appointments or client notes."
+            help="two pans reads payments and deposits from it, not appointments or client notes."
             options={choices.bookingPlatforms} otherLabel="It's not listed" />
           {booking === OTHER && (
             <>
@@ -196,7 +196,7 @@ export function SourcesQuestions({ choices, defaults, disabled, businessType = n
 
       <fieldset disabled={disabled}>
         <legend>Are you bringing records over from another program?</legend>
-        <p className="hint">balance can bring in past years from personal finance and bookkeeping programs, with the categories you already gave them.</p>
+        <p className="hint">two pans can bring in past years from personal finance and bookkeeping programs, with the categories you already gave them.</p>
         <div className="options">
           {(choices.historyPrograms ?? []).map((p) => (
             <label className="choice" key={p.key}>

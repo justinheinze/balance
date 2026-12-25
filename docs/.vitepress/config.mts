@@ -6,7 +6,7 @@ import llmstxt from "vitepress-plugin-llms";
 // published by a workflow). To publish a copy at <you>.github.io/<repo>/, build
 // with DOCS_BASE=/<repo>/ instead.
 const base = process.env.DOCS_BASE ?? "/";
-const repo = "https://github.com/justinheinze/balance";
+const repo = "https://github.com/justinheinze/twopans";
 
 const sources = [
   ["Overview", "/sources/"],
@@ -28,8 +28,8 @@ const sources = [
 ].map(([text, link]) => ({ text, link }));
 
 export default defineConfig({
-  title: "balance docs",
-  description: "How to set up and use balance, open source bookkeeping for small businesses.",
+  title: "two pans docs",
+  description: "How to set up and use two pans, open source bookkeeping for small businesses.",
   base,
   lang: "en-US",
   cleanUrls: true,
@@ -46,7 +46,7 @@ export default defineConfig({
   vite: {
     plugins: [
       llmstxt({
-        title: "balance docs",
+        title: "two pans docs",
         description: "Open source bookkeeping for small businesses: setup guides and how each money source works (feed or upload, what it needs, how often).",
         ignoreFiles: ["index.md"],
       }),
@@ -69,7 +69,7 @@ export default defineConfig({
   },
   themeConfig: {
     logo: { light: "/logo-light.svg", dark: "/logo-dark.svg", alt: "" },
-    siteTitle: "balance",
+    siteTitle: "two pans",
     nav: [
       { text: "Get started", link: "/setup/host-it-online" },
       { text: "Money sources", link: "/sources/" },
@@ -79,10 +79,10 @@ export default defineConfig({
       {
         text: "Get started",
         items: [
-          { text: "Put balance online", link: "/setup/host-it-online" },
+          { text: "Put two pans online", link: "/setup/host-it-online" },
           { text: "Run it on your own computer", link: "/setup/run-on-your-computer" },
           { text: "Your first steps", link: "/setup/first-steps" },
-          { text: "Updating balance", link: "/setup/updating" },
+          { text: "Updating two pans", link: "/setup/updating" },
           { text: "Charging for a hosted copy", link: "/setup/charge-for-it" },
         ],
       },
@@ -98,6 +98,6 @@ export default defineConfig({
     search: { provider: "local" },
     outline: { level: [2, 3], label: "On this page" },
     editLink: { pattern: `${repo}/edit/main/docs/:path`, text: "Suggest a change to this page" },
-    footer: { message: `balance is open source under the MIT license. For AI agents: <a href="${base}llms.txt">llms.txt</a>.` },
+    footer: { message: `two pans is open source under the MIT license. For AI agents: <a href="${base}llms.txt">llms.txt</a>.` },
   },
 });

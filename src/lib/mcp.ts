@@ -29,7 +29,7 @@ export async function oauthMetadata() {
       authorization_servers: [origin],
       scopes_supported: ["read", "write"],
       bearer_methods_supported: ["header"],
-      resource_name: "balance",
+      resource_name: "two pans",
     },
     server: {
       issuer: origin,
@@ -56,7 +56,7 @@ export async function mcpPost(req: Request): Promise<Response> {
     });
   const header = req.headers.get("authorization") ?? "";
   const token = header.match(/^Bearer\s+(\S+)$/i)?.[1];
-  if (!token) return unauthorized("Connect this assistant to balance first.");
+  if (!token) return unauthorized("Connect this assistant to two pans first.");
   const grant = await grantForToken(pool, token);
   if (!grant) return unauthorized("This connection has expired or was removed.");
   if (await overLimit(`mcp:${grant.grantId}`, 60, 120)) return tooMany(30, CORS);
@@ -95,6 +95,6 @@ export async function mcpPost(req: Request): Promise<Response> {
   } catch (e) {
     console.error("mcp call failed", e instanceof Error ? e.message : e);
     const id = (msg as { id?: unknown })?.id ?? null;
-    return json({ jsonrpc: "2.0", id, error: { code: -32603, message: "balance couldn't finish that. Try again." } });
+    return json({ jsonrpc: "2.0", id, error: { code: -32603, message: "two pans couldn't finish that. Try again." } });
   }
 }

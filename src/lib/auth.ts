@@ -47,11 +47,11 @@ const showCode = (code: string) => `${code.slice(0, 4)}-${code.slice(4)}`;
 
 const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 function signinEmail(url: string, code: string) {
-  const text = `Sign in to balance:\n${url}\n\nUsing the balance app on your phone or computer? Type this code there instead:\n${showCode(code)}\n\nThe link and code work once and expire in 24 hours. If you didn't ask to sign in, you can ignore this email.\n`;
+  const text = `Sign in to two pans:\n${url}\n\nUsing the two pans app on your phone or computer? Type this code there instead:\n${showCode(code)}\n\nThe link and code work once and expire in 24 hours. If you didn't ask to sign in, you can ignore this email.\n`;
   const html = `<div style="font-family:-apple-system,'Segoe UI',sans-serif;color:#1b2a38;max-width:480px;margin:0 auto;padding:24px">
-<p style="font-size:20px;margin:0 0 24px">balance</p>
-<p style="margin:0 0 24px"><a href="${escapeHtml(url)}" style="display:inline-block;background:#2b5f8e;color:#fff;text-decoration:none;padding:12px 20px;border-radius:999px">Sign in to balance</a></p>
-<p style="margin:0 0 8px;color:#56697c">Using the balance app on your phone or computer? Type this code there instead:</p>
+<p style="font-size:20px;margin:0 0 24px">two pans</p>
+<p style="margin:0 0 24px"><a href="${escapeHtml(url)}" style="display:inline-block;background:#2b5f8e;color:#fff;text-decoration:none;padding:12px 20px;border-radius:999px">Sign in to two pans</a></p>
+<p style="margin:0 0 8px;color:#56697c">Using the two pans app on your phone or computer? Type this code there instead:</p>
 <p style="font-size:28px;letter-spacing:0.12em;margin:0 0 24px;font-family:ui-monospace,Menlo,monospace">${showCode(code)}</p>
 <p style="color:#56697c;font-size:14px;margin:0">The link and code work once and expire in 24 hours. If you didn't ask to sign in, you can ignore this email.</p>
 </div>`;
@@ -94,7 +94,7 @@ const adapter: Adapter = {
     );
     return toUser(rows[0]);
   },
-  // Only which Google account it is. Google's tokens aren't kept: balance
+  // Only which Google account it is. Google's tokens aren't kept: two pans
   // never calls Google on anyone's behalf.
   async linkAccount(a) {
     await pool.query(
@@ -123,7 +123,7 @@ const adapter: Adapter = {
 // that hasn't heard about a change yet catches up within that minute; the
 // one that made the change knows at once (forgetSessionVersion).
 const VERSION_FRESH_MS = 60_000;
-const versions = ((globalThis as unknown as { balanceSessionVersions?: Map<string, { at: number; v: number }> }).balanceSessionVersions ??= new Map());
+const versions = ((globalThis as unknown as { twopansSessionVersions?: Map<string, { at: number; v: number }> }).twopansSessionVersions ??= new Map());
 
 async function sessionVersion(userId: string, fresh = false): Promise<number> {
   const hit = versions.get(userId);
@@ -165,13 +165,13 @@ function providers(): Provider[] {
   if (methods.email) {
     list.push(
       Resend({
-        from: process.env.AUTH_EMAIL_FROM || "balance <onboarding@resend.dev>",
+        from: process.env.AUTH_EMAIL_FROM || "two pans <onboarding@resend.dev>",
         generateVerificationToken: newCode,
         ...(printLinkLocally
           ? {
               apiKey: "local-dev-no-email",
               async sendVerificationRequest({ identifier, url, token }: { identifier: string; url: string; token: string }) {
-                console.log(`\n[balance] Sign-in link for ${identifier} (no AUTH_RESEND_KEY, so it isn't emailed). Open it in your browser:\n${url}\nor type this code in the installed app: ${showCode(token)}\n`);
+                console.log(`\n[twopans] Sign-in link for ${identifier} (no AUTH_RESEND_KEY, so it isn't emailed). Open it in your browser:\n${url}\nor type this code in the installed app: ${showCode(token)}\n`);
               },
             }
           : {
@@ -179,7 +179,7 @@ function providers(): Provider[] {
                 const res = await fetch("https://api.resend.com/emails", {
                   method: "POST",
                   headers: { Authorization: `Bearer ${provider.apiKey}`, "Content-Type": "application/json" },
-                  body: JSON.stringify({ from: provider.from, to: identifier, subject: "Sign in to balance", ...signinEmail(url, token) }),
+                  body: JSON.stringify({ from: provider.from, to: identifier, subject: "Sign in to two pans", ...signinEmail(url, token) }),
                 });
                 if (!res.ok) throw new Error("Resend error: " + JSON.stringify(await res.json().catch(() => res.status)));
               },

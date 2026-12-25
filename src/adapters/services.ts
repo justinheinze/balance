@@ -1,6 +1,6 @@
 // The outside services that handle people's data on a hosted copy, by name,
 // for its privacy page. They are named here, with the other code that knows
-// which services balance can be set up with; the page itself only prints the list.
+// which services two pans can be set up with; the page itself only prints the list.
 
 export interface DataHandler { name: string; does: string }
 
@@ -35,7 +35,7 @@ export function dataHandlers(env: Record<string, string | undefined> = process.e
   for (const item of (env.LEGAL_OTHER_SERVICES ?? "").split(";")) {
     const at = item.indexOf(":");
     const name = (at < 0 ? item : item.slice(0, at)).trim(), does = at < 0 ? "" : item.slice(at + 1).trim();
-    if (name) out.push({ name: name.slice(0, 80), does: (does || "Helps run this copy of balance.").slice(0, 300) });
+    if (name) out.push({ name: name.slice(0, 80), does: (does || "Helps run this copy of two pans.").slice(0, 300) });
   }
   return out;
 }

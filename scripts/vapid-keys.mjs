@@ -1,5 +1,5 @@
 // Makes a VAPID key pair for notifications (Web Push): the key this copy of
-// balance signs its notifications with. Free; no account anywhere.
+// two pans signs its notifications with. Free; no account anywhere.
 //   node scripts/vapid-keys.mjs    prints VAPID_PUBLIC_KEY=... and VAPID_PRIVATE_KEY=...
 // `pnpm env:init` and the Docker start-up use it to fill them in.
 import { createECDH } from "node:crypto";

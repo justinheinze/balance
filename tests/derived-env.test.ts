@@ -65,7 +65,7 @@ describe("settings derived from the owner connection", () => {
     applyDerivedEnv(env);
     expect(new URL(env.DATABASE_URL!).username).toBe("ledger_app_login");
     expect(env.AUTH_RESEND_KEY).toBe("re_fake_key");
-    expect(env.AUTH_EMAIL_FROM).toBe("balance <onboarding@resend.dev>");
+    expect(env.AUTH_EMAIL_FROM).toBe("two pans <onboarding@resend.dev>");
     expect(env.AUTH_SECRET).toBeTruthy();
     // Everything carrying the owner password is gone; harmless ones stay.
     expect(env.DATABASE_URL_UNPOOLED).toBeUndefined();
@@ -76,7 +76,7 @@ describe("settings derived from the owner connection", () => {
   });
 
   it("leave a hand-set app login alone, whatever its name", () => {
-    const d = derivedEnv({ DATABASE_URL: "postgres://balance_app:pw@ep-x-pooler.us-east-1.aws.neon.tech/neondb" });
+    const d = derivedEnv({ DATABASE_URL: "postgres://twopans_app:pw@ep-x-pooler.us-east-1.aws.neon.tech/neondb" });
     expect(d).toEqual({});
   });
 });

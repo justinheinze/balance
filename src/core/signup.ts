@@ -1,4 +1,4 @@
-// Who may create an account on this copy of Balance. Each copy is run by
+// Who may create an account on this copy of two pans. Each copy is run by
 // whoever hosts it, so the host decides with two settings:
 //
 //   SIGNUP=open     anyone can create an account and set up a business.

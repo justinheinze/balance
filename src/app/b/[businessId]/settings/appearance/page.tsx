@@ -11,10 +11,10 @@ export default async function AppearanceSettings({ params }: { params: Promise<{
   await requireMembership(businessId);
   return (
     <>
-      <PageHeader title="Appearance" description="How balance looks on this device. It changes right away and is remembered here, not on your other devices." />
+      <PageHeader title="Appearance" description="How two pans looks on this device. It changes right away and is remembered here, not on your other devices." />
       <section className="card">
         <h2>Light or dark</h2>
-        <p className="hint">Auto follows your phone or computer, so balance turns dark when it does.</p>
+        <p className="hint">Auto follows your phone or computer, so two pans turns dark when it does.</p>
         <ThemeToggle />
       </section>
     </>

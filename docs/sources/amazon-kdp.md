@@ -2,7 +2,7 @@
 
 **Upload, monthly.**
 
-Selling books on Amazon KDP? KDP doesn't offer an API, so no app can pull your royalties automatically. Once a month, download the Payments report from KDP and upload it in balance. It takes about two minutes. Each royalty is recorded when Amazon pays it, broken out by book and store, and flows into your profit and loss and year-end reports.
+Selling books on Amazon KDP? KDP doesn't offer an API, so no app can pull your royalties automatically. Once a month, download the Payments report from KDP and upload it in two pans. It takes about two minutes. Each royalty is recorded when Amazon pays it, broken out by book and store, and flows into your profit and loss and year-end reports.
 
 ## Get the report
 
@@ -11,7 +11,7 @@ Selling books on Amazon KDP? KDP doesn't offer an API, so no app can pull your r
 
 ## Bring it in
 
-In balance, open **Import**, then **Bring in store or reseller reports**, choose **Kindle Direct Publishing**, and upload the file as it is.
+In two pans, open **Import**, then **Bring in store or reseller reports**, choose **Kindle Direct Publishing**, and upload the file as it is.
 
 ## What you'll see
 

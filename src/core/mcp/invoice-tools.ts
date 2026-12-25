@@ -41,7 +41,7 @@ const run = async <T>(fn: () => Promise<T>) => {
   } catch (e) {
     if (e instanceof InvoiceError) throw new ToolError(e.message);
     if (e instanceof MoneyParseError) throw new ToolError("Give prices as amounts, like 125.00.");
-    if (e instanceof AdapterInputError) throw new ToolError(`balance couldn't save that: ${e.message}`);
+    if (e instanceof AdapterInputError) throw new ToolError(`two pans couldn't save that: ${e.message}`);
     throw e;
   }
 };
@@ -84,7 +84,7 @@ async function addClient(c: McpCtx, entryId: string, name: string, email: string
   const rec = res.records.find((r) => r.type === "party");
   if (rec) return rec.id;
   const again = (await db(c).query("SELECT id FROM parties WHERE business_id = $1 AND source = $2 AND external_id = $3", [c.businessId, c.entry.adapter.key, entryId])).rows[0];
-  if (!again) throw new ToolError("balance couldn't add that client. Try again.");
+  if (!again) throw new ToolError("two pans couldn't add that client. Try again.");
   return again.id;
 }
 
@@ -126,10 +126,10 @@ export const INVOICE_WRITE_TOOLS: Tool<McpCtx>[] = [
     title: "Make an invoice",
     description:
       "Makes an invoice for a client, like the New invoice form. It is saved as a draft the person can look over and change, unless issue is true. " +
-      "Confirm the client, lines and dates with the person first. balance doesn't send it: the person sends it from the invoice's screen. Returns a change_id for undo_change.",
+      "Confirm the client, lines and dates with the person first. two pans doesn't send it: the person sends it from the invoice's screen. Returns a change_id for undo_change.",
     input: z.object({
       client: CLIENT.optional().describe("A client code from find_client."),
-      new_client_name: z.string().trim().min(1).max(120).optional().describe("A new client's name, when they aren't in balance yet."),
+      new_client_name: z.string().trim().min(1).max(120).optional().describe("A new client's name, when they aren't in two pans yet."),
       new_client_email: z.email().max(200).optional().describe("The new client's email, if the person gave one."),
       issued_on: DATE.optional().describe("The invoice date, YYYY-MM-DD. Leave out for today."),
       due_on: DATE.optional().describe("Leave out to use the business's usual number of days."),

@@ -6,7 +6,7 @@
 
 1. In Seller Hub, open **Payments**, then **Reports**.
 2. Create a **Transaction report** for the months you want and download the `.csv`.
-3. In balance, open **Import**, then **Bring in store or reseller reports**, choose **eBay**, and upload it as it is.
+3. In two pans, open **Import**, then **Bring in store or reseller reports**, choose **eBay**, and upload it as it is.
 
 Overlapping reports are fine; nothing is counted twice.
 
@@ -15,9 +15,9 @@ Overlapping reports are fine; nothing is counted twice.
 eBay only lets registered developer apps read a seller's finances, so you make your own (it's free):
 
 1. At [developer.ebay.com](https://developer.ebay.com), open **Application Keys** and create a **Production** keyset.
-2. In balance, open **Settings, Money sources**, find eBay, and copy the address it shows.
+2. In two pans, open **Settings, Money sources**, find eBay, and copy the address it shows.
 3. Back at eBay, next to the keyset open **User Tokens**, then **Get a Token from eBay via Your Application**, and add eBay redirect URL settings. Set its **auth accepted URL** to the address from step 2.
-4. Enter the **App ID**, **Cert ID** and the **RuName** eBay gives you in balance, then sign in to eBay when asked.
+4. Enter the **App ID**, **Cert ID** and the **RuName** eBay gives you in two pans, then sign in to eBay when asked.
 
 The feed starts the day after the last report you already brought in, so nothing overlaps. eBay asks for signed requests from sellers in the EU and UK, which the feed doesn't do yet, so those sellers use the report upload.
 

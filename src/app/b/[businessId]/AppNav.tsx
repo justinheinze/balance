@@ -202,8 +202,8 @@ export function AppNav({ base, business, role, actions, groups, utility, tabs, s
       </header>
 
       <nav className="rail" aria-label="Main">
-        <Link href={groups[0]?.items[0]?.href ?? base} className="rail-brand brand" aria-label="balance">
-          <BrandMark />balance
+        <Link href={groups[0]?.items[0]?.href ?? base} className="rail-brand brand" aria-label="two pans">
+          <BrandMark />two pans
         </Link>
         <div className="rail-items">
           {groups.map((g, n) => (

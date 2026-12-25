@@ -11,7 +11,7 @@ describe("local disk file store", () => {
   let dir: string;
   let store: FileStore;
   beforeEach(async () => {
-    dir = await mkdtemp(path.join(os.tmpdir(), "balance-files-"));
+    dir = await mkdtemp(path.join(os.tmpdir(), "twopans-files-"));
     store = localDiskStore(dir);
   });
   afterEach(() => rm(dir, { recursive: true, force: true }));

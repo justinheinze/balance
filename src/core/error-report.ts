@@ -87,7 +87,7 @@ export async function forward(dsn: Dsn, e: ReportedError, opts: { release?: stri
   try {
     const res = await fetch(dsn.url, {
       method: "POST",
-      headers: { "Content-Type": "application/x-sentry-envelope", "X-Sentry-Auth": `Sentry sentry_version=7, sentry_key=${dsn.key}, sentry_client=balance/1` },
+      headers: { "Content-Type": "application/x-sentry-envelope", "X-Sentry-Auth": `Sentry sentry_version=7, sentry_key=${dsn.key}, sentry_client=twopans/1` },
       body: envelope(e, opts),
       signal: AbortSignal.timeout(5000),
     });

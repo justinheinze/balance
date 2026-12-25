@@ -1,4 +1,4 @@
-// Reads receipt text on Balance's own servers. Nothing here calls out:
+// Reads receipt text on two pans' own servers. Nothing here calls out:
 // photos go through Tesseract (an open source OCR engine compiled to
 // WebAssembly, with its English language data shipped in the package), and
 // PDFs are read from their text layer.

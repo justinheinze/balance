@@ -128,7 +128,7 @@ export default async function PackageDetail({ params, searchParams }: {
           </table>
           {books && p.balanceMinor !== 0 && <AdjustForm businessId={businessId} kind="package" targetId={p.id} currency={p.currency} today={today} balance={money(p.balanceMinor)} />}
           <p className="hint">
-            balance never writes off what&apos;s left on its own. Whether and when an unused balance counts as income is a question for your preparer.{" "}
+            two pans never writes off what&apos;s left on its own. Whether and when an unused balance counts as income is a question for your preparer.{" "}
             <Link href={`/b/${businessId}/reports/balances`}>All balances owed</Link>
           </p>
         </section>

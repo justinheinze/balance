@@ -1,4 +1,4 @@
-// What a page may load and where it may be shown. Everything balance needs
+// What a page may load and where it may be shown. Everything two pans needs
 // comes from its own address: no outside scripts, fonts, frames or trackers.
 // Scripts and styles written into the page are allowed because the framework
 // writes its own that way; scripts from anywhere else are not.
@@ -17,7 +17,7 @@ const contentSecurityPolicy = [
   `frame-src 'self'${preview}`,
   "object-src 'none'",
   "base-uri 'self'",
-  // Nobody else's page may show balance inside a frame.
+  // Nobody else's page may show two pans inside a frame.
   "frame-ancestors 'none'",
 ].join("; ");
 const securityHeaders = [

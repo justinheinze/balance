@@ -1,4 +1,4 @@
-# Balance as one container: `docker compose up` (see docker-compose.yml and
+# two pans as one container: `docker compose up` (see docker-compose.yml and
 # docs/setup/run-on-your-computer.md). The hosted Vercel setup doesn't use this.
 FROM node:26-slim AS build
 WORKDIR /app

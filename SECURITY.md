@@ -1,6 +1,6 @@
 # Security
 
-Balance holds financial records, so security problems matter. If you find one,
+two pans holds financial records, so security problems matter. If you find one,
 please report it privately rather than in a public issue:
 
 - Use **Report a vulnerability** on this repository's **Security** tab, where
@@ -12,7 +12,7 @@ give a reasonable chance to fix it before sharing details publicly.
 
 ## Running your own copy
 
-Each copy of Balance is run by whoever deployed it; the maintainers can't see
+Each copy of two pans is run by whoever deployed it; the maintainers can't see
 or reach anyone else's data. If you host one:
 
 - Keep `DATABASE_URL_OWNER` off the deployed app. The app should connect only

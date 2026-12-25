@@ -267,7 +267,7 @@ export function preparerQuestions(opts: {
     out.push({
       topic: "unused_balances",
       question: "When can unused gift card and package balances be counted as income, and do any have to be reported to the state as unclaimed property?",
-      currentSetting: "balance never writes these off on its own. Record an expired balance from Gift cards or Packages when you decide to.",
+      currentSetting: "two pans never writes these off on its own. Record an expired balance from Gift cards or Packages when you decide to.",
     });
   if (p.practitioner_arrangement === null || ["contractors", "room_renters", "mixed"].includes(p.practitioner_arrangement))
     out.push({
@@ -323,7 +323,7 @@ export function preparerQuestions(opts: {
 
 /**
  * Questions for a business that sells on online marketplaces. They ask;
- * balance never picks an inventory method, a reporting threshold or how
+ * two pans never picks an inventory method, a reporting threshold or how
  * personal sales are reported.
  */
 function marketplaceQuestions(sells: readonly string[] | null, personal: boolean | null): PreparerQuestion[] {
@@ -339,12 +339,12 @@ function marketplaceQuestions(sells: readonly string[] | null, personal: boolean
     out.push({
       topic: "inventory_method",
       question: "How should inventory be handled: keep the cost of each item and deduct it when the item sells, or count purchases as costs when they're bought? Which method fits this business?",
-      currentSetting: "Inventory purchases are kept off the profit and loss until items sell. balance doesn't pick a method or apply a gross receipts test on its own.",
+      currentSetting: "Inventory purchases are kept off the profit and loss until items sell. two pans doesn't pick a method or apply a gross receipts test on its own.",
     });
     out.push({
       topic: "marketplace_1099k",
       question: "Which marketplaces sent us a 1099-K this year, and how should each one tie to the sales we report?",
-      currentSetting: "balance doesn't assume a reporting threshold. The payouts report shows each marketplace's sales before fees next to what it paid out.",
+      currentSetting: "two pans doesn't assume a reporting threshold. The payouts report shows each marketplace's sales before fees next to what it paid out.",
     });
   }
   if (goods && personal !== false)
@@ -364,7 +364,7 @@ function marketplaceQuestions(sells: readonly string[] | null, personal: boolean
 
 /**
  * Questions for a business that sells apps, software or digital products.
- * They ask; balance never decides how any of this is reported.
+ * They ask; two pans never decides how any of this is reported.
  */
 function appQuestions(channels: readonly string[]): PreparerQuestion[] {
   const out: PreparerQuestion[] = [];

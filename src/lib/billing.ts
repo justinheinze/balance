@@ -10,7 +10,7 @@ import { ledger, pool } from "./db";
 
 // Billing for a hosted copy: a hosted checkout page to subscribe, the payment
 // service's own portal to change the card or cancel, and a message from it
-// that tells balance what happened. Card numbers never reach this app. The
+// that tells two pans what happened. Card numbers never reach this app. The
 // payment service itself is in src/adapters/billing; nothing here names it.
 //
 // Off unless BILLING_STRIPE_SECRET_KEY, BILLING_STRIPE_PRICE_ID and
@@ -22,9 +22,9 @@ export const billingOn = () => billing !== null;
 export { BillingError };
 
 const half = billingHalfSet();
-if (half.length) console.warn(`[balance] Billing is off: ${half.join(", ")} ${half.length === 1 ? "is" : "are"} not set. Set all three to turn it on.`);
+if (half.length) console.warn(`[twopans] Billing is off: ${half.join(", ")} ${half.length === 1 ? "is" : "are"} not set. Set all three to turn it on.`);
 
-const NOT_SET_UP = "Billing isn't set up on this copy of balance.";
+const NOT_SET_UP = "Billing isn't set up on this copy of two pans.";
 
 // ---------------------------------------------------------------------------
 // Where a business stands
@@ -42,7 +42,7 @@ export interface BillingView {
 // what may be saved on every transaction regardless (app.billing_gate); this
 // only decides what the screens offer, so being a few seconds behind is harmless.
 const FRESH_MS = 15_000;
-const seen = ((globalThis as unknown as { balanceBilling?: Map<string, { at: number; state: BillingState }> }).balanceBilling ??= new Map());
+const seen = ((globalThis as unknown as { twopansBilling?: Map<string, { at: number; state: BillingState }> }).twopansBilling ??= new Map());
 
 function stateFrom(r: Record<string, unknown>): BillingState {
   return {
@@ -107,7 +107,7 @@ export async function syncSubscription(subscriptionId: string, hintBusinessId: s
   const businessId = facts.businessId ?? hintBusinessId
     ?? ((await pool.query("SELECT app.billing_find($1, $2) AS b", [facts.customerId, facts.id])).rows[0]?.b as string | null);
   if (!businessId) {
-    console.warn("[balance] billing: a subscription arrived that no business claims:", facts.id);
+    console.warn("[twopans] billing: a subscription arrived that no business claims:", facts.id);
     return null;
   }
   await pool.query("SELECT app.billing_record($1, $2, $3, $4, $5, $6, $7)", [

@@ -111,7 +111,7 @@ export default async function Invoice({ params, searchParams }: { params: Promis
               </div>
             </form>
           )}
-          {edit && !emailConfigured() && <p className="hint">Email isn&apos;t set up for this copy of balance, so copy the link or send the PDF yourself.</p>}
+          {edit && !emailConfigured() && <p className="hint">Email isn&apos;t set up for this copy of two pans, so copy the link or send the PDF yourself.</p>}
         </section>
       )}
 
@@ -154,7 +154,7 @@ export default async function Invoice({ params, searchParams }: { params: Promis
               <p className="hint">A deposit or part payment is fine: what&apos;s left stays owed. The payment is split across the lines and sales tax, and shows in Payments like any other.</p>
               {candidates.length > 0 && (
                 <>
-                  <h3>Or match a payment already in balance</h3>
+                  <h3>Or match a payment already in two pans</h3>
                   <p className="hint">For money that came in through a card processor, the bank or an import.</p>
                   <form action={linkExistingPayment.bind(null, businessId, d.id)} className="share-row">
                     <select name="paymentId" aria-label="Payment" required>

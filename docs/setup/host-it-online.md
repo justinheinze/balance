@@ -1,28 +1,28 @@
-# Put balance online
+# Put two pans online
 
-This guide takes you from nothing to your own copy of balance on the
+This guide takes you from nothing to your own copy of two pans on the
 internet, at a web address you can open from any phone or computer, with
 sign-in links sent by email. **You make three free accounts, press one
 button, and paste one key.** There's nothing to install and no other settings
 to fill in.
 
-The button sets up everything balance runs on, each in your own name:
+The button sets up everything two pans runs on, each in your own name:
 
-| Service | What it does for balance | Cost to start |
+| Service | What it does for two pans | Cost to start |
 | --- | --- | --- |
-| [GitHub](https://github.com) | Keeps your copy of balance's code | Free |
-| [Vercel](https://vercel.com) | Runs balance on the web, sets up and updates the database, runs the daily sync, and stores receipt photos | Free plan to try it (see the note below) |
+| [GitHub](https://github.com) | Keeps your copy of two pans' code | Free |
+| [Vercel](https://vercel.com) | Runs two pans on the web, sets up and updates the database, runs the daily sync, and stores receipt photos | Free plan to try it (see the note below) |
 | [Neon](https://neon.tech), added through Vercel | The database where your books are kept | Free plan |
 | [Resend](https://resend.com) | Sends the sign-in emails (no domain needed to start) | Free plan |
 
 Your copy and your books are yours alone; nothing is shared with anyone
 else's copy. Plan on 15 to 30 minutes.
 
-If you only want to try balance on one computer, without any accounts,
-[Run balance on your own computer](run-on-your-computer.md) is the other way.
+If you only want to try two pans on one computer, without any accounts,
+[Run two pans on your own computer](run-on-your-computer.md) is the other way.
 
 **About cost.** Every service above has a free plan that's plenty for trying
-balance and for a small business's volume (Resend's free plan, for example,
+two pans and for a small business's volume (Resend's free plan, for example,
 sends 100 emails a day). Vercel's free **Hobby** plan is meant for personal,
 non-commercial use, so if a business relies on your copy, read Vercel's
 [plans](https://vercel.com/docs/plans) and expect to move to their Pro plan.
@@ -47,24 +47,24 @@ Check each service's pricing page for current limits.
 | | |
 | --- | --- |
 | **A computer or tablet with a web browser** | Any recent Chrome, Edge, Safari or Firefox. Nothing gets installed, and your computer doesn't need to stay on afterwards. |
-| **An email address** | For your accounts, and for signing in to balance. Use the same one throughout: at first, balance can only email the address on your Resend account. |
+| **An email address** | For your accounts, and for signing in to two pans. Use the same one throughout: at first, two pans can only email the address on your Resend account. |
 | **A domain name (optional, later)** | To email sign-in links to other people, such as staff, you'll need a domain you own, such as `yoursalon.com`. See [Send sign-in emails to other people](#send-sign-in-emails-to-other-people). |
 
 ## Step 1: Make a GitHub account
 
-The button copies balance into your own GitHub account, and Vercel runs it
+The button copies two pans into your own GitHub account, and Vercel runs it
 from there. Go to [github.com/signup](https://github.com/signup) and make an
 account (free). If you already have one, sign in.
 
 ## Step 2: Make a Resend account and copy its key
 
-Resend sends balance's sign-in emails. You don't need a domain for this.
+Resend sends two pans' sign-in emails. You don't need a domain for this.
 
 1. Go to [resend.com/signup](https://resend.com/signup) and sign up with
-   **the email address you'll sign in to balance with**. Resend's free plan
+   **the email address you'll sign in to two pans with**. Resend's free plan
    is fine. If it asks you to add a domain, skip it.
 2. Open [resend.com/api-keys](https://resend.com/api-keys), click **Create
-   API Key**, name it `balance`, keep **Full access**, and click **Add**.
+   API Key**, name it `twopans`, keep **Full access**, and click **Add**.
 3. Copy the key (it starts with `re_`). Resend shows it only once, so keep
    the tab open until Step 3 is done. If you lose it, delete it and make a
    new one.
@@ -73,7 +73,7 @@ Resend sends balance's sign-in emails. You don't need a domain for this.
 
 ## Step 3: Press the button
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fjustinheinze%2Fbalance&project-name=balance&repository-name=balance&env=RESEND_API_KEY&envDescription=Your%20Resend%20API%20key%2C%20for%20sign-in%20emails.%20The%20free%20plan%20with%20no%20domain%20is%20fine.&envLink=https%3A%2F%2Fresend.com%2Fapi-keys&stores=%5B%7B%22type%22%3A%22integration%22%2C%22integrationSlug%22%3A%22neon%22%2C%22productSlug%22%3A%22neon%22%2C%22protocol%22%3A%22storage%22%7D%2C%7B%22type%22%3A%22blob%22%2C%22access%22%3A%22private%22%7D%5D)
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fjustinheinze%2Ftwopans&project-name=twopans&repository-name=twopans&env=RESEND_API_KEY&envDescription=Your%20Resend%20API%20key%2C%20for%20sign-in%20emails.%20The%20free%20plan%20with%20no%20domain%20is%20fine.&envLink=https%3A%2F%2Fresend.com%2Fapi-keys&stores=%5B%7B%22type%22%3A%22integration%22%2C%22integrationSlug%22%3A%22neon%22%2C%22productSlug%22%3A%22neon%22%2C%22protocol%22%3A%22storage%22%7D%2C%7B%22type%22%3A%22blob%22%2C%22access%22%3A%22private%22%7D%5D)
 
 Then follow Vercel's screens:
 
@@ -81,7 +81,7 @@ Then follow Vercel's screens:
    you're new to Vercel, pick the **Hobby** plan and your name. This makes
    your Vercel account.
 2. **Create the Git repository.** Vercel offers to make a repository named
-   `balance` in your GitHub account. Keep the name. Ticking **Create private
+   `twopans` in your GitHub account. Keep the name. Ticking **Create private
    Git repository** is a good idea. Click **Create**. If GitHub asks to let
    Vercel see your repositories, allow it.
 3. **Add the two services** Vercel lists, one at a time, accepting the
@@ -96,7 +96,7 @@ Then follow Vercel's screens:
 
 **It worked when** Vercel shows a "Congratulations" page with a preview of the
 sign-in page. Click **Continue to Dashboard**. Your site's address is shown
-under **Domains**, something like `balance-abc123.vercel.app`.
+under **Domains**, something like `twopans-abc123.vercel.app`.
 
 If it stops before building with "One or more integration resources failed to
 provision", one of the services was still being set up. Wait a minute or two,
@@ -104,17 +104,17 @@ refresh the page, and click **Redeploy**.
 
 ## Step 4: Sign in
 
-1. Open your site's address. You'll see balance's sign-in page.
+1. Open your site's address. You'll see two pans' sign-in page.
 2. Type **the email address on your Resend account** and click **Email me a
    sign-in link**.
-3. Open the email "Sign in to balance" and click the link, or type its short
+3. Open the email "Sign in to two pans" and click the link, or type its short
    code on the sign-in page. Check your spam folder if it isn't there within a
    minute.
 
 **It worked when** you see **Let's set up your books**. Do this before you
 share the address: the first account on a new copy is always let in, and it
 becomes the owner. Then carry on with
-[Your first steps in balance](first-steps.md).
+[Your first steps in two pans](first-steps.md).
 
 Bookmark the address, and on your phone add it to your home screen (see
 [Install it as an app](first-steps.md#install-it-as-an-app)). Then add a
@@ -143,8 +143,8 @@ nobody can run up your email bill.
 
 At first, emails come from Resend's test sender, which only delivers to your
 own address (the one on your Resend account). That's enough to
-use balance yourself. To add staff or a bookkeeper, who'll each sign in with
-their own email, give balance a sender on a domain you own:
+use two pans yourself. To add staff or a bookkeeper, who'll each sign in with
+their own email, give two pans a sender on a domain you own:
 
 1. Sign in to [resend.com](https://resend.com).
 2. In Resend, **Domains**, **Add Domain**, and type your domain. Resend lists
@@ -153,7 +153,7 @@ their own email, give balance a sender on a domain you own:
    "Manage DNS"), then click **Verify**. It can take from minutes to a few
    hours.
 3. In Vercel, add the setting `AUTH_EMAIL_FROM` with a sender on that domain,
-   such as `balance <signin@yoursalon.com>` (see [Extras](#extras) for how),
+   such as `two pans <signin@yoursalon.com>` (see [Extras](#extras) for how),
    and redeploy.
 
 ## Sign in with a passkey
@@ -186,22 +186,22 @@ the sign-in page shows Google and passkeys only.
 1. Go to [console.cloud.google.com](https://console.cloud.google.com) and sign
    in with your Google account. Accept the terms if asked.
 2. At the top left, click the project picker, then **New project**. Name it
-   `balance` and click **Create**. Make sure it's selected at the top.
+   `twopans` and click **Create**. Make sure it's selected at the top.
 3. Open [Google Auth Platform](https://console.cloud.google.com/auth/overview)
    and click **Get started**.
-   - **App name:** `balance` (or your business's name). **User support
+   - **App name:** `two pans` (or your business's name). **User support
      email:** your address. Click **Next**.
    - **Audience:** choose **External**. Click **Next**.
    - **Contact information:** your address. Click **Next**, tick the
      agreement, and click **Create**.
 4. Click **Audience** on the left, then **Publish app** and **Confirm**, so
-   staff can sign in too, not only you. balance only asks Google for a
+   staff can sign in too, not only you. two pans only asks Google for a
    person's name and email address, so Google doesn't need to review it.
 5. Click **Clients** on the left, then **Create client**.
-   - **Application type:** Web application. **Name:** `balance`.
+   - **Application type:** Web application. **Name:** `twopans`.
    - Under **Authorized redirect URIs**, click **Add URI** and paste your
      site's address followed by `/api/auth/callback/google`, for example
-     `https://balance-yourname.vercel.app/api/auth/callback/google`. If you
+     `https://twopans-yourname.vercel.app/api/auth/callback/google`. If you
      use your own domain, add one for that address too.
    - Click **Create**.
 6. A box shows the **Client ID** and **Client secret**. Copy both now: Google
@@ -224,12 +224,12 @@ extra `/` at the end, then try again a few minutes after saving.
 
 ## Get a newer version
 
-When balance gets new features, you bring them into your copy from GitHub, in
-the browser: back up your database in Neon, then run **Get the latest balance**
+When two pans gets new features, you bring them into your copy from GitHub, in
+the browser: back up your database in Neon, then run **Get the latest two pans**
 in your repository's **Actions** tab, and Vercel deploys it and brings the
 database up to date. Your books carry over unchanged.
 
-[Updating balance](updating.md#if-you-put-balance-online) walks through each
+[Updating two pans](updating.md#if-you-put-two-pans-online) walks through each
 click, including how to go back if an update goes wrong.
 
 ## Extras
@@ -253,7 +253,7 @@ or subdomain you own and follow the DNS instructions. Then set `APP_URL` to it.
 
 **Card payments and bank feeds (Square, Plaid), and AI helpers** are optional
 and need keys of your own; see
-[Your first steps in balance](first-steps.md#optional-extras). They have not
+[Your first steps in two pans](first-steps.md#optional-extras). They have not
 yet been tried with real keys.
 
 **Previews.** Vercel builds a "preview" for any branch other than `main`. Only
@@ -272,7 +272,7 @@ keep yourself.
 
 ## Keep this safe
 
-balance works out its own secret keys from the database password that Neon
+two pans works out its own secret keys from the database password that Neon
 made, so you never have to make or store any. That has one consequence:
 **don't reset or rotate the Neon database password** (Neon's "Rotate
 Secrets" or "Reset password") unless you have to.
@@ -286,7 +286,7 @@ Vercel's settings: values set there always win.
 
 Vercel may show a yellow "Needs Attention" badge on the Neon settings in your
 project. Nothing is broken: it marks any password-like value that project
-members can read. balance never runs as that database user; it makes its own
+members can read. two pans never runs as that database user; it makes its own
 limited login from it.
 
 ## If something goes wrong
@@ -300,7 +300,7 @@ limited login from it.
   keeps running the previous version until a deploy succeeds.
 - **It says the app role "can bypass row-level security":** a login named
   `ledger_app_login` was made by hand in Neon. Delete it in Neon (**Roles**)
-  and redeploy, and balance creates it properly.
+  and redeploy, and two pans creates it properly.
 - **The site shows an error after deploying:** open your project's **Logs**
   tab in Vercel for the actual error.
 - **No sign-in email arrives:** check spam. Until you
@@ -311,7 +311,7 @@ limited login from it.
 - **Receipts won't attach:** the Blob store isn't connected. In Vercel, open
   **Storage**, create a **Blob** store with **private** access, connect it to
   your project, and redeploy.
-- **"Get the latest balance" fails:** open the failed run for its message. If
+- **"Get the latest two pans" fails:** open the failed run for its message. If
   it says workflows are disabled, enable them on the Actions tab and run it
   again.
 
@@ -319,11 +319,11 @@ limited login from it.
 
 If you'd rather create Neon yourself, or use another database
 host: set `DATABASE_URL_OWNER` to the database owner's connection string,
-plus `AUTH_RESEND_KEY` and `AUTH_EMAIL_FROM`, and balance works out the rest
+plus `AUTH_RESEND_KEY` and `AUTH_EMAIL_FROM`, and two pans works out the rest
 the same way. Setting `CRON_SECRET` to a long random value closes the daily
 sync to everyone but Vercel's own call (without it, the sync is open but runs
 at most once an hour and only does work that's due). You can also set every
-secret and run the database setup yourself, as balance's developers do: see
+secret and run the database setup yourself, as two pans' developers do: see
 [Work on the code](../../README.md#work-on-the-code) and
 [.env.example](../../.env.example). Values you set always win over the ones
-balance works out, and `pnpm db:setup` can be run by hand at any time.
+two pans works out, and `pnpm db:setup` can be run by hand at any time.

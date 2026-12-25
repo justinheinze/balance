@@ -1,4 +1,4 @@
-# balance
+# two pans
 
 Tax-ready bookkeeping for small businesses: wellness centers, massage
 studios, salons and barbers, nail and lash studios, fitness studios,
@@ -17,7 +17,7 @@ up on the server. The AI helpers stay off until an owner turns one on and adds
 their own provider key, and nobody can reach the books through an assistant
 until someone connects one. All of it lives in one place: **Settings, AI**.
 
-> **Not tax advice.** balance records and organizes numbers. Anything that
+> **Not tax advice.** two pans records and organizes numbers. Anything that
 > depends on a tax rule is left as a question for your tax preparer. Use it at
 > your own risk; see [LICENSE](LICENSE).
 
@@ -28,14 +28,14 @@ until someone connects one. All of it lives in one place: **Settings, AI**.
 > rough edges if you turn them on. Entering money yourself and importing
 > files don't depend on them.
 
-- [What balance does](#what-balance-does): a quick tour
+- [What two pans does](#what-two-pans-does): a quick tour
 - [Get started](#get-started): step-by-step guides for people new to all of this
 - [Where your money comes from](#where-your-money-comes-from): what syncs by itself and what you upload
 - [Work on the code](#work-on-the-code)
 - [Settings reference](.env.example)
 - [How it works](#how-it-works)
 
-## What balance does
+## What two pans does
 
 A quick tour of what you'll find once you're signed in. All of it works
 without AI and without connecting any outside service.
@@ -58,7 +58,7 @@ without AI and without connecting any outside service.
   asks what else the business does, because one business can do several
   kinds of work (say, a company that sells apps and also does photography).
   The menu, categories and questions cover every kind you pick. Separate
-  companies are separate businesses in balance, each with its own books.
+  companies are separate businesses in two pans, each with its own books.
   Change any of this later under **Settings, About the business**.
 - **Everyday money.** Record payments and expenses (with a receipt photo or
   PDF), match deposits to the bank, and sort whatever is left in the
@@ -89,13 +89,13 @@ without AI and without connecting any outside service.
   ledger** and **journal**, worked out from the same records as the profit
   and loss, so the two can't disagree. Post opening balances and adjustments
   by hand; see [The books](docs/the-books.md).
-- **Year end.** A package for your tax preparer with the questions balance
+- **Year end.** A package for your tax preparer with the questions two pans
   saved for them, and a **lock** on a finished year so nothing changes it by
   accident.
 - **Receipts by email.** Forward receipts to a private address and they wait
-  in balance to become expenses (needs a little setup; see
+  in two pans to become expenses (needs a little setup; see
   [Receipts by email](#receipts-by-email)).
-- **On your phone.** balance installs as an app, saves entries when you're
+- **On your phone.** two pans installs as an app, saves entries when you're
   offline and sends them later, and can notify you when something needs you.
   Four tabs at the bottom (**Today**, **Activity**, **Reports** and **More**)
   and a **+** for a new payment or expense. Swipe between Inbox questions
@@ -109,20 +109,20 @@ without AI and without connecting any outside service.
 
 ## Get started
 
-There are two ways to run balance. Both are free to start, and both have a
+There are two ways to run two pans. Both are free to start, and both have a
 step-by-step guide written for someone who has never installed developer
 tools or put a website online. Each guide says exactly what to install, which
 accounts to make, where to click, and what you should see when a step worked.
 
 | | **On your own computer** | **Online** |
 | --- | --- | --- |
-| Guide | [Run balance on your own computer](docs/setup/run-on-your-computer.md) | [Put balance online](docs/setup/host-it-online.md) |
+| Guide | [Run two pans on your own computer](docs/setup/run-on-your-computer.md) | [Put two pans online](docs/setup/host-it-online.md) |
 | Good for | Trying it out, or one person keeping their own books on one computer | A business where people use it from phones and other computers |
 | You install | Docker Desktop and Git | Nothing. You paste one key, from Resend |
 | Accounts you make | None | GitHub, Vercel and Resend (email, free, no domain needed); the button adds Neon (database) for you |
 | Optional | | A domain name you own, so sign-in emails can go to staff too |
 | Time the first time | About an hour, mostly downloads | 15 to 30 minutes |
-| Sign-in links | Shown in balance's log, not emailed | Emailed, with a short code |
+| Sign-in links | Shown in two pans' log, not emailed | Emailed, with a short code |
 | Also | Passkeys (Face ID, Touch ID); Google if you add it | Passkeys; Google if you add it (free, about 10 minutes) |
 | Opens from | That computer only, while it's on | Anywhere, on any device, and installs as an app |
 | Square and Plaid feeds | Once a day or on "Sync now" | Within minutes |
@@ -130,7 +130,7 @@ accounts to make, where to click, and what you should see when a step worked.
 | Backups | Up to you (the guide shows how) | Your database provider keeps a recent history |
 | Updates ([guide](docs/setup/updating.md)) | Two commands; the database updates itself on start | A button on GitHub; the database updates itself on deploy |
 
-**Limits of running it on your own computer**, in short: balance only runs
+**Limits of running it on your own computer**, in short: two pans only runs
 while that computer is on and Docker Desktop is open; other devices can't
 install it or reach it away from home; nothing is emailed; Square and Plaid
 feeds update daily (11:00 UTC, if it's running then) or when you press Sync
@@ -142,18 +142,18 @@ explains each.
 
 **Online**, you make a GitHub account and a free Resend account (for
 sign-in emails; no domain needed), then press the button below. It makes your
-Vercel account, copies balance into your GitHub account, and adds the
+Vercel account, copies two pans into your GitHub account, and adds the
 database (Neon) and receipt storage for you. The only thing you paste is your
-Resend key. Each deploy sets up the database itself, and balance works out
+Resend key. Each deploy sets up the database itself, and two pans works out
 its own secret keys. [The guide](docs/setup/host-it-online.md) walks
 through each screen.
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fjustinheinze%2Fbalance&project-name=balance&repository-name=balance&env=RESEND_API_KEY&envDescription=Your%20Resend%20API%20key%2C%20for%20sign-in%20emails.%20The%20free%20plan%20with%20no%20domain%20is%20fine.&envLink=https%3A%2F%2Fresend.com%2Fapi-keys&stores=%5B%7B%22type%22%3A%22integration%22%2C%22integrationSlug%22%3A%22neon%22%2C%22productSlug%22%3A%22neon%22%2C%22protocol%22%3A%22storage%22%7D%2C%7B%22type%22%3A%22blob%22%2C%22access%22%3A%22private%22%7D%5D)
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fjustinheinze%2Ftwopans&project-name=twopans&repository-name=twopans&env=RESEND_API_KEY&envDescription=Your%20Resend%20API%20key%2C%20for%20sign-in%20emails.%20The%20free%20plan%20with%20no%20domain%20is%20fine.&envLink=https%3A%2F%2Fresend.com%2Fapi-keys&stores=%5B%7B%22type%22%3A%22integration%22%2C%22integrationSlug%22%3A%22neon%22%2C%22productSlug%22%3A%22neon%22%2C%22protocol%22%3A%22storage%22%7D%2C%7B%22type%22%3A%22blob%22%2C%22access%22%3A%22private%22%7D%5D)
 
-After signing in, [Your first steps in balance](docs/setup/first-steps.md)
+After signing in, [Your first steps in two pans](docs/setup/first-steps.md)
 covers setting up your business, sample data, bringing in your history from
 **Microsoft Money**, Quicken, QuickBooks or bank downloads, and installing it
-as an app. [Updating balance](docs/setup/updating.md) explains how to get
+as an app. [Updating two pans](docs/setup/updating.md) explains how to get
 newer versions later; your books carry over.
 
 Who can sign up: every copy is **invite-only** unless you set `SIGNUP=open`.
@@ -163,9 +163,9 @@ add others under Settings, Members. See
 
 ## Where your money comes from
 
-The [balance docs site](https://balance.marluni.com/) has the setup
+The [two pans docs site](https://balance.marluni.com/) has the setup
 guides and a page for each money source (the same pages live in `docs/`).
-[Money sources](docs/sources/index.md) explains every place balance can bring
+[Money sources](docs/sources/index.md) explains every place two pans can bring
 money in from: which ones sync by themselves, which ones need a report
 uploaded (and how to download it), what you need to set each one up, and how
 often. In short:
@@ -174,13 +174,13 @@ often. In short:
   the App Store, and eBay and Etsy with your own free developer keys.
 - **Upload a report, usually monthly:** Amazon KDP, Amazon Seller Central,
   Google Play, Poshmark, Mercari, and bank or card CSV files. These companies
-  don't offer a feed balance can use, so a two-minute monthly upload is the
+  don't offer a feed two pans can use, so a two-minute monthly upload is the
   way in. Nothing is ever counted twice.
 - **Once, when you switch:** Microsoft Money, Quicken and QuickBooks history.
 
 ## Work on the code
 
-For developers changing balance itself. Everyone else, see
+For developers changing two pans itself. Everyone else, see
 [Get started](#get-started).
 
 
@@ -189,7 +189,7 @@ You need [Node.js](https://nodejs.org) 22, [pnpm](https://pnpm.io/installation)
 any Postgres 16+ you already have; see the note below).
 
 ```sh
-git clone <this repository> balance && cd balance
+git clone <this repository> twopans && cd twopans
 pnpm install
 docker compose up -d db     # Postgres on localhost:5432
 pnpm env:init --local       # writes .env.local with generated secrets and demo mode on
@@ -243,7 +243,7 @@ Settings, About the business changes the type, the other kinds of work, who
 does the work, what's sold and where the work happens. A new kind adds its
 categories and keeps the old ones.
 
-One business in balance is one set of books and one tax return form. A
+One business in two pans is one set of books and one tax return form. A
 company that sells apps and also does photography is one business with two
 kinds of work; two separate companies are two businesses, and the business
 name at the top switches between them.
@@ -381,7 +381,7 @@ free to change and not counted, until it's issued; then it gets its number
 and its lines are fixed (void it and issue a new one to change it).
 
 - Each invoice has a private link (`/i/<key>`) the client opens without
-  signing in, with a PDF to download. With email set up, balance can send it
+  signing in, with a PDF to download. With email set up, two pans can send it
   and, later, a reminder; otherwise copy the link or send the PDF yourself.
 - Invoices show the business's own payment instructions, set under Invoice
   settings with the numbering and usual due date. Paying by card from the
@@ -416,11 +416,11 @@ Import, Bring in your history (`/b/<id>/import/history`). It reads QIF, OFX/QFX 
 
 How it works (`src/adapters/history`, `src/core/history.ts`):
 
-1. balance reads the files and lists every account and every category in them
+1. two pans reads the files and lists every account and every category in them
    (for example "Bills:Telephone"), with how many transactions and the totals.
    It guesses a match from the names; the person confirms each one.
-2. Each account goes to an existing balance account, a new one, or is left out
-   (personal accounts). Each category becomes a balance category, "transfer
+2. Each account goes to an existing two pans account, a new one, or is left out
+   (personal accounts). Each category becomes a two pans category, "transfer
    between my own accounts", "owner draw", "not business", or "leave in the
    inbox". Transfers (`[Account]` in QIF) default to transfers.
 3. Every transaction comes in as a bank line, and then, from those choices, is
@@ -459,10 +459,10 @@ one call. Only the owner adds or removes keys; bookkeepers can use them.
 "Fill in from the receipt" on a new expense, and "Check against expense" on a
 saved one (`src/core/receipt-reading.ts`):
 
-1. balance reads the receipt's text on its own server: OCR for JPEG, PNG and
+1. two pans reads the receipt's text on its own server: OCR for JPEG, PNG and
    WebP photos, the text layer for PDFs (`src/adapters/ocr`). HEIC can be stored
    but not read yet.
-2. The text is redacted, and balance lists every amount, date and name on it
+2. The text is redacted, and two pans lists every amount, date and name on it
    (`src/core/receipt-candidates.ts`).
 3. A `choose` model picks the total, date and vendor among those options, with a
    confidence for each. Picks under 0.7 go to an `extract` model with the same
@@ -498,13 +498,13 @@ helper is on:
 2. A small `extract` model picks up to three of the read-only report tools the
    assistants use (profit and loss, entries, payments, missing receipts, sales
    tax, tax lines, categories) and their period. It doesn't see any data.
-3. balance runs them as the person asking, under row-level security.
+3. two pans runs them as the person asking, under row-level security.
 4. A large `extract` model answers from those rows only, quoting amounts as
    they appear and never adding them up itself.
 5. Every amount in the answer must appear in the rows. If one doesn't, the
    answer is held back and only the rows are shown. Questions that depend on a
    tax rule are pointed to the tax preparer. Client codes are turned back into
-   names on balance's side for the person asking.
+   names on two pans' side for the person asking.
 
 ### Connected assistants (MCP)
 
@@ -538,7 +538,7 @@ staff can't connect one. Client names come back only as codes such as
 - Limits: 120 calls a minute per connection (30 that record), 20 client
   registrations an hour and 60 token requests a minute per address.
 
-- Assistant apps sign in with OAuth 2.1: balance is its own authorization
+- Assistant apps sign in with OAuth 2.1: two pans is its own authorization
   server (`/.well-known/oauth-authorization-server`, dynamic client
   registration at `/api/oauth/register`, PKCE S256 required, consent screen at
   `/oauth/authorize` where the member picks the business). Access tokens last
@@ -555,7 +555,7 @@ Settings, AI, Connected assistants has a "Download the skills pack" zip
 (`src/core/skills.ts`): one folder per skill with a SKILL.md, for assistant
 apps that load skills. They cover closing a month, sorting bank lines,
 chasing receipts, the preparer summary, a sales tax check and recording from
-notes. Each uses only the connector's tools, quotes balance's totals, and
+notes. Each uses only the connector's tools, quotes two pans' totals, and
 lists tax-rule questions for the preparer. The two that record ask the person
 to confirm first and use `request_id`, and a test checks every tool a skill
 names exists.
@@ -564,7 +564,7 @@ names exists.
 
 The design is called "Glow": a calm ground with a soft colored glow in one
 corner, rounded cards, and Inter with Inter Tight for titles and numbers,
-both served from balance itself. It comes in light and dark. Each person
+both served from two pans itself. It comes in light and dark. Each person
 picks Light, Dark or Auto (follow the device) under Settings, Appearance,
 from the More card in the desktop menu, or on the More tab on a phone;
 the choice is kept in a cookie so the first paint is already right
@@ -586,19 +586,19 @@ the choice is kept in a cookie so the first paint is already right
   opens with a sentence and the largest lines.
 
 The logo is a rounded tile with two half circles cut out, beside the word
-"balance" (always lowercase). [DESIGN.md](DESIGN.md) has the colors, type
+"two pans" (always lowercase). [DESIGN.md](DESIGN.md) has the colors, type
 and components for anyone changing screens.
 
 ### Installing it as an app
 
-balance is a progressive web app. Open it in a browser, then:
+two pans is a progressive web app. Open it in a browser, then:
 
 - **iPhone or iPad (Safari):** Share, then Add to Home Screen.
 - **Mac (Safari):** File, then Add to Dock. **Chrome or Edge:** the install
   button at the end of the address bar.
 - **Android (Chrome):** the menu, then Install app.
 
-It then opens in its own window with the balance icon, a launch screen
+It then opens in its own window with the two pans icon, a launch screen
 in light or dark, and shortcuts on a long press of the icon (Record a
 payment, Add an expense, Inbox). An installed app on an iPhone or Mac keeps
 its own sign-in apart from Safari, so every sign-in email also carries a
@@ -631,7 +631,7 @@ free push service, signed with this copy's VAPID keys (`VAPID_PUBLIC_KEY`,
 with only `DATABASE_URL_OWNER` works them out from it, or run
 `node scripts/vapid-keys.mjs`). Without the keys, notifications are simply
 off. They say what kind of thing is waiting, never amounts, clients or
-vendors. On an iPhone or iPad they work once balance is on the Home Screen.
+vendors. On an iPhone or iPad they work once two pans is on the Home Screen.
 
 Icons and launch screens are drawn by
 `node scripts/make-app-icons.mjs` (needs Playwright installed globally).
@@ -696,7 +696,7 @@ is the guide; this is where the code is.
   rule holds for imports, feeds and assistants without any of them knowing
   about it, and reading, exporting and deleting still work. The payment
   service is behind `src/adapters/billing`; its messages are checked by
-  signature and then only name a subscription, which balance looks up for
+  signature and then only name a subscription, which two pans looks up for
   itself.
 - **Fair-use limits** (`src/core/limits.ts`): receipt reads, invoice emails,
   receipt storage and connected feeds, counted in the database.
@@ -722,7 +722,7 @@ is the guide; this is where the code is.
 Under Expenses, Receipts by email, a business gets a
 private address. Forward a receipt to it, or give it to a vendor, and the
 attached PDF or photo (or the email itself, when it has no attachment) waits
-there. balance reads a total, date and vendor off the email's words where it
+there. two pans reads a total, date and vendor off the email's words where it
 can, offers an expense with the same amount and no receipt, and otherwise
 starts a new expense from it. Nothing is recorded until a person says so.
 
@@ -743,7 +743,7 @@ can't receive mail, so the screen says it isn't set up.
 
 ### Demo mode
 
-For showing balance before anyone uses it for real. Set `DEMO_MODE=on` and
+For showing two pans before anyone uses it for real. Set `DEMO_MODE=on` and
 the last onboarding step offers "Fill this business with sample data"
 (checked by default). The new business then gets about a year of made-up
 books: clients, payments, deposits, fees, gift cards, packages, invoices,

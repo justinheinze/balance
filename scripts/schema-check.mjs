@@ -43,13 +43,13 @@ export async function waitForSchema({ url, expected = expectedSchemaVersion(), w
     try {
       have = await read(url);
     } catch (e) {
-      log(`[balance] Couldn't ask the database how up to date it is (${e.message}).`);
+      log(`[twopans] Couldn't ask the database how up to date it is (${e.message}).`);
       return "unknown";
     }
     if (have >= expected) return "ready";
     if (Date.now() >= until) return "behind";
     if (!told) {
-      log("[balance] The database is behind this version of the code. Waiting for its migrations to be applied…");
+      log("[twopans] The database is behind this version of the code. Waiting for its migrations to be applied…");
       told = true;
     }
     await sleep(everySeconds * 1000);

@@ -2,7 +2,7 @@ import { hashToken } from "@/core/yearend/build";
 import { pool } from "@/lib/db";
 import { streamPackage } from "@/lib/yearend";
 
-// A year-end package shared by link, for a preparer without a Balance
+// A year-end package shared by link, for a preparer without a two pans
 // account. Works until the link expires (7 days) or the owner withdraws it.
 // Only the SHA-256 of the token is stored, so the database can't give it out.
 export async function GET(_req: Request, { params }: { params: Promise<{ token: string }> }) {

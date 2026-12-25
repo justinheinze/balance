@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Offline", robots: { index: false } }
 export default function Offline() {
   return (
     <main className="signin offline">
-      <div className="brand standalone"><BrandMark />balance</div>
+      <div className="brand standalone"><BrandMark />two pans</div>
       <h1>You&apos;re offline</h1>
       <OfflineScreen />
     </main>

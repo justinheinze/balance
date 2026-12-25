@@ -60,7 +60,7 @@ export function NotificationsForm({ businessId, publicKey, devices, topics, pref
       try {
         const p = await Notification.requestPermission();
         setPermission(p);
-        if (p !== "granted") return setMessage({ ok: false, text: "Notifications are blocked for balance on this device. Allow them in the device's settings, then try again." });
+        if (p !== "granted") return setMessage({ ok: false, text: "Notifications are blocked for two pans on this device. Allow them in the device's settings, then try again." });
         const reg = await navigator.serviceWorker.ready;
         const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey) }));
         const r = await turnOn(businessId, sub.toJSON(), deviceName());
@@ -95,14 +95,14 @@ export function NotificationsForm({ businessId, publicKey, devices, topics, pref
         <h2>This device</h2>
         {support === "checking" && <p className="hint">Checking…</p>}
         {support === "install-first" && (
-          <p>On an iPhone or iPad, notifications work once balance is on your Home Screen. In Safari, tap Share, then Add to Home Screen, then open balance from there and come back here.</p>
+          <p>On an iPhone or iPad, notifications work once two pans is on your Home Screen. In Safari, tap Share, then Add to Home Screen, then open two pans from there and come back here.</p>
         )}
-        {support === "unsupported" && <p>This browser can&apos;t show notifications from balance. Try Safari, Chrome, Edge or Firefox.</p>}
-        {support === "no-worker" && <p>Notifications need balance&apos;s background helper, which runs only on a secure (https) address or on this computer&apos;s own localhost. Open balance there to turn them on.</p>}
+        {support === "unsupported" && <p>This browser can&apos;t show notifications from two pans. Try Safari, Chrome, Edge or Firefox.</p>}
+        {support === "no-worker" && <p>Notifications need two pans&apos; background helper, which runs only on a secure (https) address or on this computer&apos;s own localhost. Open two pans there to turn them on.</p>}
         {support === "ok" && (
           on ? (
             <>
-              <p><span className="badge ok">On</span> This device gets notifications from balance.</p>
+              <p><span className="badge ok">On</span> This device gets notifications from two pans.</p>
               <div className="actions">
                 <button type="button" disabled={pending} onClick={() => start(async () => {
                   const r = await sendTest(businessId);
@@ -114,7 +114,7 @@ export function NotificationsForm({ businessId, publicKey, devices, topics, pref
           ) : (
             <>
               <p className="hint">{permission === "denied"
-                ? "Notifications are blocked for balance on this device. Allow them in the device's or browser's settings, then come back."
+                ? "Notifications are blocked for two pans on this device. Allow them in the device's or browser's settings, then come back."
                 : "Your device will ask you to allow them."}</p>
               <button type="button" className="primary" disabled={pending || permission === "denied"} onClick={enable}>Turn on notifications</button>
             </>

@@ -10,7 +10,7 @@ In Paddle, open **Developer Tools**, then **Authentication**, and create an API 
 
 ## Option 2: Upload the report
 
-In the Paddle dashboard, open **Reports** and download the **payout reconciliation report** (CSV). In balance, open **Import**, then **Bring in store or reseller reports**, choose Paddle, and upload it.
+In the Paddle dashboard, open **Reports** and download the **payout reconciliation report** (CSV). In two pans, open **Import**, then **Bring in store or reseller reports**, choose Paddle, and upload it.
 
 ## What you'll see
 

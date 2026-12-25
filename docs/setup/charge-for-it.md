@@ -1,10 +1,10 @@
 # Charging for a hosted copy
 
-balance is free to run for your own books, and nothing on this page applies
+two pans is free to run for your own books, and nothing on this page applies
 to that: leave these settings out and nothing is ever limited, charged for or
 published.
 
-This page is for someone who runs one copy of balance online and lets other
+This page is for someone who runs one copy of two pans online and lets other
 businesses sign up and pay for it. It covers the free trial and subscription,
 the terms and privacy pages, the page that shows you who is using your copy,
 and what to check before you take the first payment.
@@ -29,7 +29,7 @@ They are all listed with a short note each in
 - **A free trial for each business**, 30 days unless you change it. No card
   is asked for.
 - **One plan.** They subscribe on Stripe's own checkout page, so a card
-  number never reaches your copy of balance. Subscribing early doesn't cost
+  number never reaches your copy of two pans. Subscribing early doesn't cost
   them the rest of the trial: the first payment is taken when the trial ends.
 - **A page to manage it**, also Stripe's: change the card, download invoices,
   cancel.
@@ -83,7 +83,7 @@ mode** first, try it, then repeat it in live mode.
    portal**. Allow customers to update their payment method, see their
    invoices and cancel. Cancelling at the end of the paid period is the kind
    choice: they keep what they paid for.
-5. **Add three settings** to your copy of balance, then redeploy:
+5. **Add three settings** to your copy of two pans, then redeploy:
 
    | Setting | Value |
    | --- | --- |
@@ -120,7 +120,7 @@ good on the operator page (Step 4): find it and choose **Make free**.
 
 ## Step 3: Say who runs it
 
-People paying for a service are owed its terms and a privacy policy. balance
+People paying for a service are owed its terms and a privacy policy. two pans
 has both written in plain language and fills in who you are:
 
 | Setting | Value |
@@ -134,7 +134,7 @@ With the first two set, `/terms` and `/privacy` are published and linked from
 the sign-in page. The privacy page lists the outside services your copy uses
 (hosting, database, email, Stripe, a bank feed), worked out from your
 settings, so it can't drift from what you've set up. If you use a service
-balance can't see, add it with `LEGAL_OTHER_SERVICES`, as `Name: what it
+two pans can't see, add it with `LEGAL_OTHER_SERVICES`, as `Name: what it
 does`, separated by semicolons.
 
 **These pages are a starting point, not legal advice.** Have a lawyer read
@@ -143,7 +143,7 @@ own country. The wording is in
 [`src/app/terms`](../../src/app/terms/page.tsx) and
 [`src/app/privacy`](../../src/app/privacy/page.tsx) if it needs changing.
 
-balance never gives tax advice, and says so on the sign-in page, the reports
+two pans never gives tax advice, and says so on the sign-in page, the reports
 and the terms. Keep it that way in anything you write about your service.
 
 ## Step 4: Name yourself the operator
@@ -162,7 +162,7 @@ found".
 
 ## Step 5: Keep the database up to date on every deploy
 
-A new version of balance sometimes needs new places in the database. If the
+A new version of two pans sometimes needs new places in the database. If the
 code goes live before the database has them, screens fail. There are two ways
 to make sure that never happens; use one.
 

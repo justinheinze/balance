@@ -27,7 +27,7 @@ export default async function NewEntry({ params, searchParams }: {
       <PageHeader
         title={opening ? "Opening balances" : "New journal entry"}
         description={opening
-          ? "What each account held when your books start in balance, so the balance sheet lines up with your statements."
+          ? "What each account held when your books start in two pans, so the balance sheet lines up with your statements."
           : "For what the records can't know: depreciation, a loan payment's interest and principal, money moved between accounts."}
       />
       <section className="card">

@@ -1,6 +1,6 @@
 # Google Play
 
-**Upload, monthly.** balance doesn't read Google Play earnings automatically yet.
+**Upload, monthly.** two pans doesn't read Google Play earnings automatically yet.
 
 ## Get the report
 

@@ -40,7 +40,7 @@ export default async function Emailed({ params, searchParams }: { params: Promis
 
       {!ready ? (
         <section className="card">
-          <h2>Not set up on this copy of balance</h2>
+          <h2>Not set up on this copy of two pans</h2>
           <p>{!inbound ? "Receiving email needs a mail service that can take mail in." : "Receiving email needs file storage for the receipts."} Whoever runs this copy can turn it on by following <strong>Receipts by email</strong> in the README. Until then, add receipts from the expense itself.</p>
           {!files && inbound && <p className="hint">Mail is set up, but there is nowhere to keep files yet.</p>}
         </section>

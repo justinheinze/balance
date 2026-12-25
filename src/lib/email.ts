@@ -17,7 +17,7 @@ export async function sendEmail(to: string, msg: { subject: string; text: string
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        from: fromAddress(process.env.AUTH_EMAIL_FROM || "balance <onboarding@resend.dev>", msg.fromName), to,
+        from: fromAddress(process.env.AUTH_EMAIL_FROM || "two pans <onboarding@resend.dev>", msg.fromName), to,
         subject: msg.subject, text: msg.text, html: msg.html, ...(msg.replyTo ? { reply_to: msg.replyTo } : {}),
       }),
     });
@@ -32,5 +32,5 @@ export function fromAddress(configured: string, name?: string): string {
   if (!name) return configured;
   const address = /<([^>]+)>/.exec(configured)?.[1] ?? configured.trim();
   const clean = name.replace(/["<>\r\n]/g, "").trim().slice(0, 60);
-  return clean ? `"${clean} via balance" <${address}>` : configured;
+  return clean ? `"${clean} via two pans" <${address}>` : configured;
 }

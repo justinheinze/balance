@@ -1,5 +1,5 @@
 // Links to the docs site (docs/ in the repo, published by .github/workflows/docs.yml).
-// DOCS_URL points a copy of balance at another docs address, such as one on its own
+// DOCS_URL points a copy of two pans at another docs address, such as one on its own
 // domain; the default is the project's own docs site.
 
 const DEFAULT_DOCS_URL = "https://balance.marluni.com";

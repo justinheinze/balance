@@ -18,7 +18,7 @@ export default async function Settings({ params }: { params: Promise<{ businessI
     .filter((x) => x.items.length > 0);
   return (
     <>
-      <PageHeader title="Settings" description="How balance is set up for this business. Most of it comes from your onboarding answers." />
+      <PageHeader title="Settings" description="How two pans is set up for this business. Most of it comes from your onboarding answers." />
       {groups.map(({ g, items }) => (
         <section key={g} className="settings-group" aria-labelledby={`sg-${g}`}>
           <h2 id={`sg-${g}`} className="settings-group-label">{SETTINGS_GROUP_LABELS[g]}</h2>

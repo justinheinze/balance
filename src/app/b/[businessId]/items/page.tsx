@@ -143,7 +143,7 @@ export default async function Items({ params, searchParams }: {
       {write && (
         <section className="card no-print">
           <h2>Add a lot</h2>
-          <p className="hint">Bought several things for one price, like a box of books or a bag of clothes? List them and balance splits the price evenly. Add a weight to give an item a bigger share.</p>
+          <p className="hint">Bought several things for one price, like a box of books or a bag of clothes? List them and two pans splits the price evenly. Add a weight to give an item a bigger share.</p>
           <form action={createLot.bind(null, businessId)}>
             {expense && <input type="hidden" name="expenseId" value={expense.id} />}
             <div className="field-row">

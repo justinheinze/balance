@@ -1,4 +1,4 @@
-// balance's service worker. Registered by src/components/AppShell.tsx as
+// two pans' service worker. Registered by src/components/AppShell.tsx as
 // /sw.js?v=<build>, so every deploy installs a fresh copy and clears the last
 // one's files.
 //
@@ -79,11 +79,11 @@ self.addEventListener("fetch", (event) => {
 });
 
 // Notifications (src/lib/push.ts). They say only what kind of thing is
-// waiting; tapping one opens that screen, in an open balance window if there is one.
+// waiting; tapping one opens that screen, in an open two pans window if there is one.
 self.addEventListener("push", (event) => {
   let msg = {};
   try { msg = event.data ? event.data.json() : {}; } catch {}
-  event.waitUntil(self.registration.showNotification(msg.title || "balance", {
+  event.waitUntil(self.registration.showNotification(msg.title || "two pans", {
     body: msg.body || "",
     tag: msg.tag,
     icon: "/app/icon-192.png",

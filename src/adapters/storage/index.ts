@@ -3,7 +3,7 @@
 // Two stores, picked by environment:
 //   BLOB_READ_WRITE_TOKEN  a private Vercel Blob store (the hosted setup)
 //   FILE_STORAGE_DIR       a folder on the server's own disk (Docker, or any
-//                          single machine you run Balance on)
+//                          single machine you run two pans on)
 // With neither set there's no store, and everything works except files.
 //
 // Nothing here is ever served directly: the app streams a file only after the
@@ -111,7 +111,7 @@ export function localDiskStore(root: string): FileStore {
   };
 }
 
-/** The store this copy of Balance is set up with, or null when it has none. */
+/** The store this copy of two pans is set up with, or null when it has none. */
 export function fileStoreFromEnv(env: Record<string, string | undefined> = process.env): FileStore | null {
   if (env.BLOB_READ_WRITE_TOKEN) return vercelBlobStore;
   if (env.FILE_STORAGE_DIR?.trim()) return localDiskStore(env.FILE_STORAGE_DIR.trim());

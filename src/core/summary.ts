@@ -185,18 +185,18 @@ export function summaryEmail(s: WeekSummary, opts: { base: string; waiting: numb
     ...(top.length ? ["", "Biggest costs of the week:", ...top.map((t) => `  ${t}`)] : []),
     ...(inbox ? ["", inbox] : []),
     ...opts.reminders.flatMap((r) => ["", `${r.title}.`, r.body, `${opts.base}/${r.path}`]),
-    "", `See the week in balance: ${link}`, "", `You asked for this summary. Turn it off here: ${settings}`, "",
+    "", `See the week in two pans: ${link}`, "", `You asked for this summary. Turn it off here: ${settings}`, "",
   ].join("\n");
   const p = (t: string, style = "margin:0 0 8px") => `<p style="${style}">${t}</p>`;
   const html = `<div style="font-family:-apple-system,'Segoe UI',sans-serif;color:#1b2a38;max-width:520px;margin:0 auto;padding:24px">
-${p("balance", "font-size:20px;margin:0 0 24px")}
+${p("two pans", "font-size:20px;margin:0 0 24px")}
 ${p(`${esc(s.business)}, ${esc(s.week.label)}`, "margin:0 0 4px;color:#56697c;font-size:14px")}
 ${p(esc(l.kept), "font-size:20px;margin:0 0 16px")}
 ${(s.quiet ? [] : [l.cameIn, l.wentOut]).concat(l.month).map((t) => p(esc(t))).join("\n")}
 ${top.length ? p("Biggest costs of the week", "margin:20px 0 4px;color:#56697c;font-size:14px") + top.map((t) => p(esc(t), "margin:0 0 4px")).join("") : ""}
 ${opts.waiting ? p(`<a href="${esc(opts.base)}/inbox" style="color:#2b5f8e">${opts.waiting} ${opts.waiting === 1 ? "thing" : "things"} waiting in your Inbox</a>`, "margin:20px 0 8px") : ""}
 ${opts.reminders.map((r) => p(`<a href="${esc(`${opts.base}/${r.path}`)}" style="color:#2b5f8e">${esc(r.title)}</a>`, "margin:20px 0 4px") + p(esc(r.body), "margin:0 0 8px;color:#56697c;font-size:14px")).join("\n")}
-${p(`<a href="${esc(link)}" style="display:inline-block;background:#2b5f8e;color:#fff;text-decoration:none;padding:12px 20px;border-radius:999px">See the week in balance</a>`, "margin:24px 0")}
+${p(`<a href="${esc(link)}" style="display:inline-block;background:#2b5f8e;color:#fff;text-decoration:none;padding:12px 20px;border-radius:999px">See the week in two pans</a>`, "margin:24px 0")}
 ${p(`You asked for this summary. <a href="${esc(settings)}" style="color:#56697c">Turn it off</a>.`, "color:#56697c;font-size:14px;margin:0")}
 </div>`;
   return { subject: `${s.business}: your week, ${s.week.label}`, text, html };
@@ -210,7 +210,7 @@ export function reminderEmail(business: string, reminders: Reminder[], base: str
     "", `You asked for these reminders. Turn them off here: ${settings}`, "",
   ].join("\n");
   const html = `<div style="font-family:-apple-system,'Segoe UI',sans-serif;color:#1b2a38;max-width:520px;margin:0 auto;padding:24px">
-<p style="font-size:20px;margin:0 0 24px">balance</p>
+<p style="font-size:20px;margin:0 0 24px">two pans</p>
 <p style="margin:0 0 4px;color:#56697c;font-size:14px">${esc(business)}</p>
 ${reminders.map((r) => `<p style="margin:16px 0 4px"><a href="${esc(`${base}/${r.path}`)}" style="color:#2b5f8e">${esc(r.title)}</a></p><p style="margin:0 0 8px;color:#56697c;font-size:14px">${esc(r.body)}</p>`).join("\n")}
 <p style="color:#56697c;font-size:14px;margin:24px 0 0">You asked for these reminders. <a href="${esc(settings)}" style="color:#56697c">Turn them off</a>.</p>

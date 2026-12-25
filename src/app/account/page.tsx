@@ -21,7 +21,7 @@ export default async function Account({ searchParams }: { searchParams: Promise<
   ]);
   return (
     <main className="signin picker">
-      <div className="brand standalone"><BrandMark />balance</div>
+      <div className="brand standalone"><BrandMark />two pans</div>
       <h1>Your account</h1>
       {q.gone && <p className="notice ok" role="status">The business and everything in it was deleted.</p>}
       <section className="card">

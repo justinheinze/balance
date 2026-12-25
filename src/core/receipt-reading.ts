@@ -1,8 +1,8 @@
 // Reads a receipt into a suggested total, date and vendor.
 //
-// 1. Balance reads the text itself (a TextReader adapter: OCR for photos, the
-//    text layer for PDFs). The photo stays on Balance's side.
-// 2. The text is redacted, and Balance lists the amounts, dates and names on it.
+// 1. two pans reads the text itself (a TextReader adapter: OCR for photos, the
+//    text layer for PDFs). The photo stays on two pans' side.
+// 2. The text is redacted, and two pans lists the amounts, dates and names on it.
 // 3. A "choose" model picks which amount is the total, which date is the
 //    receipt's and which name is the vendor, with a confidence for each.
 // 4. Anything it isn't sure of goes to an "extract" model with the same
@@ -117,9 +117,9 @@ const EXTRACT_SCHEMA = {
 export async function readReceipt(deps: ReceiptDeps, actor: Actor, file: ReceiptFile, opts: { receiptId?: string } = {}): Promise<ReceiptReading> {
   const ctx = await deps.ledger.tx(actor, (db) => loadContext(db, deps, actor.businessId));
   if (file.contentType === "image/heic") {
-    throw new AssistanceError("balance can't read HEIC photos yet. Save the photo as JPEG and try again.");
+    throw new AssistanceError("two pans can't read HEIC photos yet. Save the photo as JPEG and try again.");
   }
-  if (!deps.reader.types.includes(file.contentType)) throw new AssistanceError("balance can read JPEG, PNG and WebP photos, and PDFs.");
+  if (!deps.reader.types.includes(file.contentType)) throw new AssistanceError("two pans can read JPEG, PNG and WebP photos, and PDFs.");
 
   let text = "";
   let textConfidence: number | null = null;
@@ -137,8 +137,8 @@ export async function readReceipt(deps: ReceiptDeps, actor: Actor, file: Receipt
   if (!legible && !(photo && ctx.canExtract)) {
     throw new AssistanceError(
       ctx.sendPhotos || !(PHOTO_TYPES as readonly string[]).includes(file.contentType)
-        ? "balance couldn't read any text on this receipt. Try a sharper, well lit photo."
-        : "balance couldn't read any text on this photo. Try a sharper, well lit photo, or let the owner allow sending photos in Settings, AI.",
+        ? "two pans couldn't read any text on this receipt. Try a sharper, well lit photo."
+        : "two pans couldn't read any text on this photo. Try a sharper, well lit photo, or let the owner allow sending photos in Settings, AI.",
     );
   }
 
@@ -147,7 +147,7 @@ export async function readReceipt(deps: ReceiptDeps, actor: Actor, file: Receipt
   const fields: Record<Field, FieldReading | null> = { total: null, date: null, vendor: null };
   const models: { adapter: string; model: string }[] = [];
 
-  // Step 3: pick among what Balance found.
+  // Step 3: pick among what two pans found.
   const lists: Record<Field, Candidate[]> = { total: cands.totals, date: cands.dates, vendor: cands.vendors };
   const asked = (Object.keys(lists) as Field[]).filter((f) => lists[f].length > 0);
   if (ctx.canChoose && legible && asked.length > 0) {
@@ -210,7 +210,7 @@ export async function readReceipt(deps: ReceiptDeps, actor: Actor, file: Receipt
 
   const totalMinor = values.total ? Math.abs(parseAmount(values.total, ctx.currency)) : null;
   if (totalMinor === null && !values.date && !values.vendor) {
-    throw new AssistanceError("balance couldn't find a total, date or vendor on this receipt.");
+    throw new AssistanceError("two pans couldn't find a total, date or vendor on this receipt.");
   }
   const vendorId = values.vendor ? ctx.vendors.find((v) => sameVendor(v.name, values.vendor!))?.id ?? null : null;
   const known = Object.values(fields).map((f) => f?.confidence).filter((c): c is number => typeof c === "number");

@@ -243,7 +243,7 @@ export function planSources(p: SourcesProfile, adapters: Adapter[]): SourcePlan 
       else if (!a && key === OTHER)
         steps.push({
           purpose: "app_store", how: "upload", label: "Store financial reports",
-          hint: "Download each month's financial report from the store and import it. balance matches it to the store's deposit.",
+          hint: "Download each month's financial report from the store and import it. two pans matches it to the store's deposit.",
         });
     }
   }

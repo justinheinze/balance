@@ -187,7 +187,7 @@ export function OnboardingForm({ defaultTimeZone, sources, demoMode = false }: {
     <ScreenCtx.Provider value={{ steps, current: step.id, name }}>
     <form ref={formRef} action={action} onSubmit={onSubmit} onChange={refresh} noValidate className="wizard">
       <div className="wizard-top">
-        <div className="brand"><BrandMark />balance</div>
+        <div className="brand"><BrandMark />two pans</div>
         {sectionIndex >= 0 && (
           <p><span>{sections[sectionIndex]!.title}</span><span aria-hidden="true"> · </span><span>{sectionIndex + 1} of {sections.length}</span></p>
         )}
@@ -359,7 +359,7 @@ export function OnboardingForm({ defaultTimeZone, sources, demoMode = false }: {
         <Screen id="finish">
           {forPreparer > 0 && (
             <p className="finish-note">
-              {forPreparer === 1 ? "1 answer is" : `${forPreparer} answers are`} waiting for your preparer. balance uses a safe default
+              {forPreparer === 1 ? "1 answer is" : `${forPreparer} answers are`} waiting for your preparer. two pans uses a safe default
               for each and lists them in Tax settings, ready to print.
             </p>
           )}

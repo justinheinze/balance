@@ -1,6 +1,6 @@
 // Etsy's Open API v3, read with the seller's own Etsy app.
 //
-// The seller makes an app at etsy.com/developers, adds balance's callback as
+// The seller makes an app at etsy.com/developers, adds two pans' callback as
 // its callback URL, and enters its keystring and shared secret. They then
 // sign in at Etsy to let the app read their shop's transactions (scopes
 // transactions_r and shops_r), with PKCE as Etsy requires. The access token

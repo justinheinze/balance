@@ -5,7 +5,7 @@
 //
 // Only the fields bookkeeping needs are read: date (D), amount (T or U),
 // payee (P), memo (M), check number (N), category (L) and splits (S, E, $).
-// Addresses (A) are never read, so they never reach Balance.
+// Addresses (A) are never read, so they never reach two pans.
 
 import { DateTime } from "luxon";
 import { AdapterInputError } from "@/core/adapter";

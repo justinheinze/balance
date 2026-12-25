@@ -1,7 +1,7 @@
-# "Get the latest balance": for a copy made with the Deploy to Vercel button
+# "Get the latest two pans": for a copy made with the Deploy to Vercel button
 # (a separate repository, not a fork). Run it from your repository's Actions
-# tab, "Get the latest balance", "Run workflow". It copies the newest version
-# of balance into your main branch as one new commit; Vercel then deploys it
+# tab, "Get the latest two pans", "Run workflow". It copies the newest version
+# of two pans into your main branch as one new commit; Vercel then deploys it
 # and brings your database up to date.
 #
 # The commit is signed with the GitHub account of whoever runs it, not a robot:
@@ -11,8 +11,8 @@
 # Your own .github folder is kept as it is, because GitHub doesn't let a
 # workflow change workflow files. So a copy keeps the version of this file it
 # was made with; to get a newer one, copy it over by hand. Anything else you
-# changed in your copy is replaced by balance's version.
-name: Get the latest balance
+# changed in your copy is replaced by two pans' version.
+name: Get the latest two pans
 on:
   workflow_dispatch:
 
@@ -21,8 +21,8 @@ permissions:
 
 jobs:
   update:
-    # Only in copies, never in balance's own repository.
-    if: github.repository != 'justinheinze/balance'
+    # Only in copies, never in two pans' own repository.
+    if: github.repository != 'justinheinze/twopans'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -36,16 +36,16 @@ jobs:
           set -eu
           git config user.name "$ACTOR"
           git config user.email "$ACTOR_ID+$ACTOR@users.noreply.github.com"
-          git fetch --depth 1 https://github.com/justinheinze/balance.git main
+          git fetch --depth 1 https://github.com/justinheinze/twopans.git main
           latest=$(git rev-parse FETCH_HEAD)
           git read-tree -u --reset FETCH_HEAD
           rm -rf .github
           git rm -r -q --cached .github || true
           git checkout HEAD -- .github
           if git diff --cached --quiet HEAD; then
-            echo "Already up to date with balance ${latest:0:12}."
+            echo "Already up to date with two pans ${latest:0:12}."
             exit 0
           fi
-          git commit -q -m "Get the latest balance (${latest:0:12})"
+          git commit -q -m "Get the latest two pans (${latest:0:12})"
           git push origin HEAD:${{ github.ref_name }}
-          echo "Updated to balance ${latest:0:12}. Vercel deploys it now."
+          echo "Updated to two pans ${latest:0:12}. Vercel deploys it now."

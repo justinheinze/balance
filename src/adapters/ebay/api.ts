@@ -2,7 +2,7 @@
 //
 // The seller makes an app in the eBay Developers Program and enters its App
 // ID, Cert ID and RuName (the name eBay gives the sign-in settings, whose
-// "auth accepted URL" is balance's callback). They then sign in at eBay to
+// "auth accepted URL" is two pans' callback). They then sign in at eBay to
 // let that app read their finances (scope sell.finances). eBay sends back a
 // code that is traded for a refresh token (good for about 18 months) and an
 // access token (two hours); each sync gets a fresh access token.
@@ -170,7 +170,7 @@ export function ebayFeed(deps: EbayDeps): MarketFeed {
     if (res.status === 403) {
       const text = await res.text().catch(() => "");
       if (/signature/i.test(text))
-        throw new AdapterInputError("eBay asks for signed requests for sellers in the EU and the UK, which balance doesn't send yet. Bring in the transaction report instead.");
+        throw new AdapterInputError("eBay asks for signed requests for sellers in the EU and the UK, which two pans doesn't send yet. Bring in the transaction report instead.");
       throw new AdapterInputError("Your eBay app can't read finances. Sign in again and allow it to view your financial data.");
     }
     if (!res.ok) throw new Error(`eBay answered ${res.status}. Try again later.`);

@@ -24,7 +24,7 @@ function subject(): string {
   const s = process.env.VAPID_SUBJECT?.trim();
   if (s) return s;
   const app = process.env.APP_URL?.trim();
-  return app?.startsWith("https://") ? app : "mailto:notifications@balance.invalid";
+  return app?.startsWith("https://") ? app : "mailto:notifications@twopans.invalid";
 }
 
 export interface PushMessage {

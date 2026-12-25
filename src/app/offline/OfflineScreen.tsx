@@ -4,7 +4,7 @@ import { formatMoney, parseAmount } from "@/core/money";
 import { addEntry, listBusinesses, listEntries, onQueueChange, type OfflineBusiness, type QueuedEntry } from "@/lib/offline-queue";
 
 // The offline screen's working part. With no connection, a person who has
-// used balance on this device can still note a quick payment or expense; it's
+// used two pans on this device can still note a quick payment or expense; it's
 // kept on the device and sent when the connection is back (the business pages
 // send it, src/components/offline/OfflineSync.tsx). Everything here comes from
 // this device: no business data is in the page itself.
@@ -90,10 +90,10 @@ export function OfflineScreen() {
   return (
     <>
       {online ? (
-        <p className="notice ok" role="status">You&apos;re back online. <a href="">Open balance</a></p>
+        <p className="notice ok" role="status">You&apos;re back online. <a href="">Open two pans</a></p>
       ) : (
         <p className="hint">
-          balance needs a connection to open your books.
+          two pans needs a connection to open your books.
           {b && (b.canPayment || b.canExpense) ? " You can still note a payment or an expense here. It stays on this device and is sent as soon as you're back online." : " This page picks up where you were once you're back online."}
         </p>
       )}

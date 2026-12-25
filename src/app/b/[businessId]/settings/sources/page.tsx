@@ -196,7 +196,7 @@ export default async function Sources({ params, searchParams }: {
                 ? owner
                   ? keyFields(s.adapterKey) ? keyForm(s.adapterKey, s.label, keyFields(s.adapterKey)!) : <form action={connectSource.bind(null, businessId, s.adapterKey)}><button className="primary" type="submit"><PlugZap size={18} aria-hidden />Connect {s.label}</button></form>
                   : <p className="hint">An owner can connect this.</p>
-                : <p className="notice">Balance isn't set up to connect to {s.label} yet. Until it is, import its export files from <Link href={`${base}/import`}>Import</Link>.</p>
+                : <p className="notice">two pans isn't set up to connect to {s.label} yet. Until it is, import its export files from <Link href={`${base}/import`}>Import</Link>.</p>
             )}
             {mine.length > 0 && s.purpose === "bank_feed" && owner && ready.has(s.adapterKey) && (
               <form action={connectSource.bind(null, businessId, s.adapterKey)}><button className="small" type="submit">Connect another bank</button></form>
@@ -236,7 +236,7 @@ export default async function Sources({ params, searchParams }: {
       {q.rate && <p className="notice ok" role="status">Commission rate saved. Months recorded from now on use it.</p>}
       {q.disconnected && <p className="notice ok" role="status">Disconnected. Its stored sign-in was deleted; everything already imported stays.</p>}
       {q.error && <p className="error" role="alert">{q.error}</p>}
-      <PageHeader title="Money sources" description="Where balance gets payments, deposits and bank lines, based on how you said your business takes money." />
+      <PageHeader title="Money sources" description="Where two pans gets payments, deposits and bank lines, based on how you said your business takes money." />
       <p className="hint">
         Which sources sync by themselves, which need a report uploaded, and what each one needs:{" "}
         <a href={`${docsUrl()}/sources/`} target="_blank" rel="noopener noreferrer">Money sources in the docs</a>.

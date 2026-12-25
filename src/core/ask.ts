@@ -2,14 +2,14 @@
 // own reports.
 //
 // 1. The question is redacted (a client's name becomes their code).
-// 2. A small "extract" model picks which of Balance's read-only report tools
+// 2. A small "extract" model picks which of two pans' read-only report tools
 //    to run, and with what period. It never sees the data at this step.
-// 3. Balance runs those tools as the person asking, with their row-level
+// 3. two pans runs those tools as the person asking, with their row-level
 //    security. Results are already redacted, with amounts as decimals.
 // 4. A large "extract" model writes a short answer from those rows only.
 // 5. Balance checks that every amount in the answer appears in the rows. If
 //    one doesn't, the answer is held back and only the rows are shown, so the
-//    person never sees a number Balance can't point to.
+//    person never sees a number two pans can't point to.
 
 import { z } from "zod";
 import { AiError } from "./assist";
@@ -37,7 +37,7 @@ export interface AskSource {
 
 export type AskResult =
   | { kind: "answer"; answer: string; sources: AskSource[] }
-  /** The answer had a number Balance couldn't find in the rows, so only the rows are shown. */
+  /** The answer had a number two pans couldn't find in the rows, so only the rows are shown. */
   | { kind: "unchecked"; sources: AskSource[]; unmatched: string[] }
   /** It depends on a tax rule: a question for the preparer. */
   | { kind: "preparer"; message: string }
@@ -94,7 +94,7 @@ export async function askBooks(deps: AskDeps, actor: Actor, question: string): P
     return {
       redacted: redactor({ clients: clients.map((c) => ({ id: c.id, name: c.display_name })), accountNicknames: [] })(q),
       today: today as string,
-      // The person asking may see names, so codes are turned back into names for them, on Balance's side.
+      // The person asking may see names, so codes are turned back into names for them, on two pans' side.
       names: new Map(clients.map((c) => [clientCode(c.id), c.display_name as string])),
     };
   });
@@ -134,7 +134,7 @@ export async function askBooks(deps: AskDeps, actor: Actor, question: string): P
       if (!(e instanceof ToolError)) throw e;
     }
   }
-  if (sources.length === 0) return { kind: "no_data", message: "balance couldn't find a report that answers that. Try naming a month, a category or a report." };
+  if (sources.length === 0) return { kind: "no_data", message: "two pans couldn't find a report that answers that. Try naming a month, a category or a report." };
 
   // Step 4: answer from the rows only.
   const dataText = JSON.stringify(sources.map((s) => ({ report: s.tool, args: s.args, data: s.data }))).slice(0, MAX_DATA_CHARS);

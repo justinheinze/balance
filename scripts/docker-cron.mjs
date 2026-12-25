@@ -10,16 +10,16 @@ const secretsFile = `${process.env.DATA_DIR ?? "/data"}/secrets.env`;
 const generated = existsSync(secretsFile) ? readFileSync(secretsFile, "utf8").match(/^GENERATED_CRON_SECRET=(.+)$/m)?.[1] : undefined;
 const secret = process.env.CRON_SECRET || generated;
 if (!secret) {
-  console.error(`[balance-cron] No CRON_SECRET and none in ${secretsFile} yet; restarting to check again.`);
+  console.error(`[twopans-cron] No CRON_SECRET and none in ${secretsFile} yet; restarting to check again.`);
   setTimeout(() => process.exit(1), 5000);
 }
 
 async function run() {
   try {
     const res = await fetch(`${base}/api/cron/sync`, { headers: { authorization: `Bearer ${secret}` } });
-    console.log(`[balance-cron] ${new Date().toISOString()} sync: ${res.status} ${await res.text()}`);
+    console.log(`[twopans-cron] ${new Date().toISOString()} sync: ${res.status} ${await res.text()}`);
   } catch (e) {
-    console.log(`[balance-cron] ${new Date().toISOString()} sync failed: ${e.message}`);
+    console.log(`[twopans-cron] ${new Date().toISOString()} sync failed: ${e.message}`);
   }
 }
 

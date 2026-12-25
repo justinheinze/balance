@@ -33,7 +33,7 @@ async function upload(req: Request, { params }: { params: Promise<{ ticket: stri
   if (!t) return problem(404, "This upload address was used already or has run out. Ask attach_receipt for a new one.");
   const res = await attachAssistantReceipt({ grantId: t.grant_id, actor: { userId: t.user_id, businessId: t.business_id } }, t.expense_id, bytes, type);
   if (res === "no_expense") return problem(404, "That expense was voided or isn't there any more.");
-  if (res === "no_storage") return problem(503, "This copy of balance has no file storage set up, so receipts can't be attached.");
+  if (res === "no_storage") return problem(503, "This copy of two pans has no file storage set up, so receipts can't be attached.");
   if (res === "full") return problem(403, "This business has reached the amount of receipts it can keep, so this one wasn't stored.");
   if (res === "failed") return problem(502, "The receipt couldn't be stored. Ask attach_receipt for a new address and try again.");
   return answer(201, { attached: true, receipt_id: res.receiptId, change_id: res.changeId, content_type: type, bytes: bytes.length });

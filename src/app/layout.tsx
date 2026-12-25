@@ -14,11 +14,11 @@ const startupImage = (splashScreens as [number, number, number][]).flatMap(([w, 
 );
 
 export const metadata: Metadata = {
-  title: { default: "balance", template: "%s · balance" },
+  title: { default: "two pans", template: "%s · two pans" },
   description: "Tax-ready bookkeeping for small service businesses",
-  applicationName: "balance",
-  // Added to the Home Screen, balance opens full screen with its own icon and launch screen.
-  appleWebApp: { capable: true, title: "balance", statusBarStyle: "default", startupImage },
+  applicationName: "two pans",
+  // Added to the Home Screen, two pans opens full screen with its own icon and launch screen.
+  appleWebApp: { capable: true, title: "two pans", statusBarStyle: "default", startupImage },
   // Amounts and dates aren't phone numbers.
   formatDetection: { telephone: false },
 };

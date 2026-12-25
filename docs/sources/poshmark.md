@@ -15,4 +15,4 @@ Open **Import**, then **Bring in store or reseller reports**, choose **Poshmark*
 - Each sale, with the fee Poshmark kept and any shipping discount you paid. Each listing in a bundle is its own sale.
 - Sales tax stays out of your income, since Poshmark collects and pays it.
 
-Poshmark only pays you when you ask for your balance (a redemption), and the report doesn't list those. When that money reaches your bank, balance treats it as a transfer from your Poshmark balance, not as new income.
+Poshmark only pays you when you ask for your balance (a redemption), and the report doesn't list those. When that money reaches your bank, two pans treats it as a transfer from your Poshmark balance, not as new income.

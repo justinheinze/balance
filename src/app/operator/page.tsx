@@ -53,11 +53,11 @@ export default async function Operator({ searchParams }: { searchParams: Promise
 
   return (
     <main className="operator">
-      <div className="brand standalone"><BrandMark />balance</div>
+      <div className="brand standalone"><BrandMark />two pans</div>
       <header className="page-head">
         <div>
           <h1>Operator</h1>
-          <p className="hint">Who is using this copy of balance and what went wrong lately. Nothing from anyone&apos;s books is shown here.</p>
+          <p className="hint">Who is using this copy of two pans and what went wrong lately. Nothing from anyone&apos;s books is shown here.</p>
         </div>
         <div className="actions"><Link href="/">Back to your businesses</Link></div>
       </header>

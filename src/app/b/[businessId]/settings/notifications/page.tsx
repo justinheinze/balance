@@ -30,7 +30,7 @@ export default async function Notifications({ params }: { params: Promise<{ busi
           prefs={{ inbox: prefs?.inbox ?? true, yearEnd: prefs?.year_end ?? true }} />
       ) : (
         <section className="card">
-          <p>Notifications aren&apos;t set up on this copy of balance.</p>
+          <p>Notifications aren&apos;t set up on this copy of two pans.</p>
           <p className="hint">Whoever runs it adds <code>VAPID_PUBLIC_KEY</code> and <code>VAPID_PRIVATE_KEY</code> (run <code>node scripts/vapid-keys.mjs</code> to make them). They&apos;re free and need no account.</p>
         </section>
       )}
@@ -40,7 +40,7 @@ export default async function Notifications({ params }: { params: Promise<{ busi
           <p className="hint">
             {emailConfigured()
               ? `Sent to ${email} after the morning sync, with the numbers. Devices with notifications on get a short note without them.`
-              : "Email isn't set up on this copy of balance, so these arrive as a short note on devices with notifications on."}
+              : "Email isn't set up on this copy of two pans, so these arrive as a short note on devices with notifications on."}
             {" "}You can always read <Link href={`/b/${businessId}/reports/week`}>last week&apos;s summary</Link> here.
           </p>
           <form action={saveSummaryPrefs.bind(null, businessId)} className="setting-autosave">
