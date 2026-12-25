@@ -36,7 +36,7 @@
     "fflate": "0.8.4",
     "lucide-react": "1.95.0",
     "luxon": "^3.7.2",
-    "next": "^15.5.29",
+    "next": "^16.5.3",
     "next-auth": "5.0.0-beta.32",
     "papaparse": "^5.7.2",
     "pdf-lib": "1.17.1",

@@ -38,8 +38,10 @@ const config = {
   // The receipt reader loads its WebAssembly engine and language data from disk at run time.
   serverExternalPackages: ["pg", "tesseract.js", "tesseract.js-core", "@tesseract.js-data/eng", "unpdf"],
   // Real paths only: listing a file through pnpm's symlinked node_modules folders breaks the deployment package.
+  // The brackets in the route are escaped so they are read as written: left bare, the default bundler takes
+  // "[businessId]" for a set of letters, matches no screen, and leaves the engine out of the deployment.
   outputFileTracingIncludes: {
-    "/b/[businessId]/expenses/**": [
+    "/b/\\[businessId\\]/expenses/**": [
       "./node_modules/.pnpm/@tesseract.js-data+eng@*/node_modules/@tesseract.js-data/eng/4.0.0/**",
       "./node_modules/.pnpm/tesseract.js-core@*/node_modules/tesseract.js-core/*.{js,wasm}",
       "./node_modules/.pnpm/tesseract.js@*/node_modules/tesseract.js/src/**",

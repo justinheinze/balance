@@ -70,7 +70,9 @@ export function userChanged(userId: string) {
 
 function forget(tag: string) {
   try {
-    revalidateTag(tag);
+    // Gone at once: the next read asks the database, and is never handed the
+    // old answer while a new one is fetched.
+    revalidateTag(tag, { expire: 0 });
   } catch (e) {
     // Outside a request (tests, scripts) there is nothing kept to drop. While a
     // screen is being drawn Next.js refuses; that would leave an old answer in
