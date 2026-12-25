@@ -27,6 +27,7 @@
 import type pg from "pg";
 import type { DateRange } from "./pnl";
 import { taxAt } from "../sales-tax";
+import { atOnce } from "../ahead";
 
 export const NO_RATE = "none";
 
@@ -147,22 +148,26 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 async function load(db: pg.ClientBase, businessId: string, range: DateRange): Promise<Loaded> {
   if (!ISO_DATE.test(range.from) || !ISO_DATE.test(range.to) || range.to <= range.from) throw new Error("range must be YYYY-MM-DD with to after from");
-  const b = (await db.query("SELECT time_zone, currency FROM businesses WHERE id = $1", [businessId])).rows[0];
+  // Asked for in two rounds: what the period's questions need, then the period.
+  const [business, rateRows, taxCategory] = await atOnce(db, [
+    () => db.query("SELECT time_zone, currency FROM businesses WHERE id = $1", [businessId]),
+    () => db.query("SELECT id, name, rate_milli_pct, archived_at IS NOT NULL AS archived FROM sales_tax_rates WHERE business_id = $1", [businessId]),
+    () => db.query("SELECT category_id FROM category_defaults WHERE business_id = $1 AND purpose = 'payment_line:sales_tax'", [businessId]),
+  ]);
+  const b = business.rows[0];
   if (!b) throw new Error("Business not found");
   const tz = b.time_zone;
 
   const rates = new Map(
-    (await db.query("SELECT id, name, rate_milli_pct, archived_at IS NOT NULL AS archived FROM sales_tax_rates WHERE business_id = $1", [businessId]))
+    rateRows
       .rows.map((r) => [r.id as string, { name: r.name as string, milliPct: Number(r.rate_milli_pct), archived: r.archived as boolean }]),
   );
-  const salesTaxCategoryId: string | null = (await db.query(
-    "SELECT category_id FROM category_defaults WHERE business_id = $1 AND purpose = 'payment_line:sales_tax'",
-    [businessId],
-  )).rows[0]?.category_id ?? null;
+  const salesTaxCategoryId: string | null = taxCategory.rows[0]?.category_id ?? null;
 
   // Payment lines received in the period, and refunds given in the period as
   // negative amounts against the line they reverse.
-  const lines = await db.query(
+  const [lines, paid, owing] = await atOnce(db, [
+    () => db.query(
     `WITH period AS (SELECT ($2::date::timestamp AT TIME ZONE $3) AS from_ts, ($4::date::timestamp AT TIME ZONE $3) AS to_ts)
      SELECT 'payment' AS source_type, l.payment_id AS source_id, l.payment_id, l.kind, l.taxable, l.sales_tax_rate_id, l.tax_region,
             l.amount_minor::bigint AS amount, to_char(l.occurred_at AT TIME ZONE $3, 'YYYY-MM-DD') AS date,
@@ -184,9 +189,8 @@ async function load(db: pg.ClientBase, businessId: string, range: DateRange): Pr
         AND r.occurred_at >= period.from_ts AND r.occurred_at < period.to_ts
       ORDER BY at`,
     [businessId, range.from, tz, range.to],
-  );
-
-  const paid = await db.query(
+    ),
+    () => db.query(
     `SELECT e.expense_id, e.amount_minor::bigint AS amount, to_char(e.incurred_on, 'YYYY-MM-DD') AS date,
             pa.display_name AS vendor, x.memo
        FROM effective_expense_lines e
@@ -195,11 +199,10 @@ async function load(db: pg.ClientBase, businessId: string, range: DateRange): Pr
       WHERE e.business_id = $1 AND e.category_id = $4 AND e.incurred_on >= $2::date AND e.incurred_on < $3::date
       ORDER BY e.incurred_on, x.created_at`,
     [businessId, range.from, range.to, salesTaxCategoryId],
-  );
-
-  // What's owed at the end of the period: everything collected (less refunds)
-  // through then, less everything paid through then.
-  const owed = (await db.query(
+    ),
+    // What's owed at the end of the period: everything collected (less refunds)
+    // through then, less everything paid through then.
+    () => db.query(
     `SELECT
        coalesce((SELECT sum(l.amount_minor) FROM effective_payment_lines l
                   WHERE l.business_id = $1 AND l.kind = 'sales_tax' AND l.status = 'completed'
@@ -212,7 +215,9 @@ async function load(db: pg.ClientBase, businessId: string, range: DateRange): Pr
      - coalesce((SELECT sum(e.amount_minor) FROM effective_expense_lines e
                   WHERE e.business_id = $1 AND e.category_id = $4 AND e.incurred_on < $2::date), 0) AS owed`,
     [businessId, range.to, tz, salesTaxCategoryId],
-  )).rows[0];
+    ),
+  ]);
+  const owed = owing.rows[0];
 
   const entries: Loaded["entries"] = [];
   const taxedPayments = new Set<string>();

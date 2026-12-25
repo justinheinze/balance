@@ -14,6 +14,7 @@
 
 import type pg from "pg";
 import type { DateRange } from "./reports/pnl";
+import { atOnce } from "./ahead";
 
 export type PayArrangement = "employee" | "contractor" | "room_renter";
 export const PAY_ARRANGEMENTS: { value: PayArrangement; label: string; hint: string }[] = [
@@ -70,40 +71,43 @@ async function context(db: pg.ClientBase, businessId: string) {
 export async function practitionerSummary(db: pg.ClientBase, businessId: string, range: DateRange): Promise<PractitionerSummary> {
   const c = await context(db, businessId);
   // Payment lines and their refunds, signed, by practitioner and kind.
-  const lines = await db.query(
-    `WITH moves AS (
-       SELECT l.practitioner_party_id AS who, l.kind::text AS kind, l.amount_minor::bigint AS amt, l.occurred_at AS at
-         FROM effective_payment_lines l
-        WHERE l.business_id = $1 AND l.status = 'completed' AND l.kind IN ('service', 'tip', 'room_rent')
-       UNION ALL
-       SELECT l.practitioner_party_id, l.kind::text, -rl.amount_minor::bigint, r.occurred_at
-         FROM refund_lines rl JOIN refunds r ON r.id = rl.refund_id AND r.voided_at IS NULL
-         JOIN effective_payment_lines l ON l.id = rl.payment_line_id
-        WHERE r.business_id = $1 AND rl.voided_at IS NULL AND l.kind IN ('service', 'tip', 'room_rent')
-     )
-     SELECT who, kind,
-            coalesce(sum(amt) FILTER (WHERE at >= ($2::date::timestamp AT TIME ZONE $4) AND at < ($3::date::timestamp AT TIME ZONE $4)), 0)::bigint AS in_period,
-            coalesce(sum(amt) FILTER (WHERE at < ($3::date::timestamp AT TIME ZONE $4)), 0)::bigint AS to_end
-       FROM moves
-      GROUP BY who, kind`,
-    [businessId, range.from, range.to, c.tz],
-  );
-  // Expenses that name a practitioner as the payee, split into tips paid out and everything else.
-  const paid = await db.query(
-    `SELECT coalesce((app.override_value('expenses', x.id, 'vendor_party_id') #>> '{}')::uuid, x.vendor_party_id) AS who,
-            e.category_id IS NOT DISTINCT FROM $4::uuid AS tips,
-            coalesce(sum(e.amount_minor) FILTER (WHERE e.incurred_on >= $2::date AND e.incurred_on < $3::date), 0)::bigint AS in_period,
-            coalesce(sum(e.amount_minor) FILTER (WHERE e.incurred_on < $3::date), 0)::bigint AS to_end
-       FROM effective_expense_lines e JOIN expenses x ON x.id = e.expense_id
-      WHERE e.business_id = $1
-      GROUP BY 1, 2`,
-    [businessId, range.from, range.to, c.tipsCategory],
-  );
-  const people = await db.query(
-    `SELECT id, display_name, pay_arrangement, is_1099_contractor, w9_on_file FROM parties
-      WHERE business_id = $1 AND type = 'practitioner' AND voided_at IS NULL ORDER BY lower(display_name)`,
-    [businessId],
-  );
+  // The three lists don't wait on each other.
+  const [lines, paid, people] = await atOnce(db, [
+    () => db.query(
+      `WITH moves AS (
+         SELECT l.practitioner_party_id AS who, l.kind::text AS kind, l.amount_minor::bigint AS amt, l.occurred_at AS at
+           FROM effective_payment_lines l
+          WHERE l.business_id = $1 AND l.status = 'completed' AND l.kind IN ('service', 'tip', 'room_rent')
+         UNION ALL
+         SELECT l.practitioner_party_id, l.kind::text, -rl.amount_minor::bigint, r.occurred_at
+           FROM refund_lines rl JOIN refunds r ON r.id = rl.refund_id AND r.voided_at IS NULL
+           JOIN effective_payment_lines l ON l.id = rl.payment_line_id
+          WHERE r.business_id = $1 AND rl.voided_at IS NULL AND l.kind IN ('service', 'tip', 'room_rent')
+       )
+       SELECT who, kind,
+              coalesce(sum(amt) FILTER (WHERE at >= ($2::date::timestamp AT TIME ZONE $4) AND at < ($3::date::timestamp AT TIME ZONE $4)), 0)::bigint AS in_period,
+              coalesce(sum(amt) FILTER (WHERE at < ($3::date::timestamp AT TIME ZONE $4)), 0)::bigint AS to_end
+         FROM moves
+        GROUP BY who, kind`,
+      [businessId, range.from, range.to, c.tz],
+    ),
+    // Expenses that name a practitioner as the payee, split into tips paid out and everything else.
+    () => db.query(
+      `SELECT coalesce((app.override_value('expenses', x.id, 'vendor_party_id') #>> '{}')::uuid, x.vendor_party_id) AS who,
+              e.category_id IS NOT DISTINCT FROM $4::uuid AS tips,
+              coalesce(sum(e.amount_minor) FILTER (WHERE e.incurred_on >= $2::date AND e.incurred_on < $3::date), 0)::bigint AS in_period,
+              coalesce(sum(e.amount_minor) FILTER (WHERE e.incurred_on < $3::date), 0)::bigint AS to_end
+         FROM effective_expense_lines e JOIN expenses x ON x.id = e.expense_id
+        WHERE e.business_id = $1
+        GROUP BY 1, 2`,
+      [businessId, range.from, range.to, c.tipsCategory],
+    ),
+    () => db.query(
+      `SELECT id, display_name, pay_arrangement, is_1099_contractor, w9_on_file FROM parties
+        WHERE business_id = $1 AND type = 'practitioner' AND voided_at IS NULL ORDER BY lower(display_name)`,
+      [businessId],
+    ),
+  ]);
 
   const blank = (id: string | null, name: string): PractitionerRow => ({
     id, name, arrangement: null, contractor: false, w9OnFile: false,

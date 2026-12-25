@@ -12,6 +12,7 @@ import { change } from "./reports/compare";
 import { estimatePeriods, type EstimatePeriods } from "./reports/estimates";
 import { monthPeriod, quarterPeriod, yearPeriod, periodContext, type PeriodContext } from "./reports/period";
 import { pnlSeries, type PnlRow } from "./reports/pnl";
+import { atOnce } from "./ahead";
 
 const iso = (x: DateTime) => x.toFormat("yyyy-MM-dd");
 const d = (s: string) => DateTime.fromISO(s, { zone: "utc" });
@@ -120,8 +121,11 @@ export interface WeekSummary {
 
 /** Last week's numbers. Must run inside a transaction with the user's RLS context set. */
 export async function loadWeekSummary(db: pg.ClientBase, businessId: string, now: DateTime = DateTime.now()): Promise<WeekSummary> {
-  const ctx = await periodContext(db, businessId);
-  const business = (await db.query("SELECT name FROM businesses WHERE id = $1", [businessId])).rows[0].name as string;
+  const [ctx, named] = await atOnce(db, [
+    () => periodContext(db, businessId),
+    () => db.query("SELECT name FROM businesses WHERE id = $1", [businessId]),
+  ]);
+  const business = named.rows[0].name as string;
   const week = lastWeek(now, ctx.timeZone);
   const prev = { from: iso(d(week.from).minus({ days: 7 })), to: week.from };
   const lastDay = d(week.to).minus({ days: 1 });

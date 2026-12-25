@@ -19,6 +19,7 @@ import { liabilityBalances } from "./liabilities";
 import { expectedBetween, loadRecurring, type Expected } from "./recurring";
 import { currentEstimateYear, estimateWorksheet, type EstimatePeriods } from "./reports/estimates";
 import { periodContext } from "./reports/period";
+import { atOnce } from "./ahead";
 
 export const HORIZONS = [30, 60, 90] as const;
 export type Horizon = (typeof HORIZONS)[number];
@@ -129,12 +130,11 @@ export interface Forecast extends Projection {
 
 /** Must run inside a transaction with the user's RLS context set. */
 export async function loadForecast(db: pg.ClientBase, businessId: string, days: Horizon, now: DateTime = DateTime.now(), sourceNames: Record<string, string> = {}): Promise<Forecast> {
-  const ctx = await periodContext(db, businessId);
-  const rec = await loadRecurring(db, businessId, now);
-  const today = rec.today;
-  const until = iso(day(today).plus({ days }));
-
-  const accounts: CashAccount[] = (await db.query(
+  // What doesn't wait on another answer is asked for together, in two rounds.
+  const [ctx, rec, accountRows, catRows, taxRows] = await atOnce(db, [
+    () => periodContext(db, businessId),
+    () => loadRecurring(db, businessId, now),
+    () => db.query(
     `SELECT a.id, a.nickname, a.type, a.balance_minor::bigint AS balance, to_char(a.balance_on, 'YYYY-MM-DD') AS balance_on,
             m.moved::bigint AS moved, to_char(m.through, 'YYYY-MM-DD') AS through
        FROM accounts a
@@ -144,8 +144,14 @@ export async function loadForecast(db: pg.ClientBase, businessId: string, days: 
        ) m ON true
       WHERE a.business_id = $1 AND a.archived_at IS NULL AND a.type IN ('checking', 'savings')
       ORDER BY a.type, a.nickname`,
-    [businessId],
-  )).rows.map((r) => ({
+      [businessId],
+    ),
+    () => db.query("SELECT id, template_key, type FROM categories WHERE business_id = $1 AND NOT on_pnl", [businessId]),
+    () => db.query("SELECT estimate_periods FROM business_tax_settings WHERE business_id = $1", [businessId]),
+  ]);
+  const today = rec.today;
+  const until = iso(day(today).plus({ days }));
+  const accounts: CashAccount[] = accountRows.rows.map((r) => ({
     id: r.id, nickname: r.nickname, type: r.type,
     balanceMinor: r.balance === null ? null : Number(r.balance), balanceOn: r.balance_on,
     nowMinor: r.balance === null ? null : Number(r.balance) + Number(r.moved ?? 0),
@@ -160,17 +166,25 @@ export async function loadForecast(db: pg.ClientBase, businessId: string, days: 
   // Payouts sent but not yet seen on a bank line. One that should have
   // arrived by the day the balance was read is taken to be inside it already.
   const weekAgo = iso(day(today).minus({ days: 7 }));
-  const payouts = (await db.query(
+  // Held for others. The tax figure is the owner's rate times profit so far
+  // this year, less estimated payments recorded; it resets with the year.
+  const kind: EstimatePeriods = taxRows.rows[0]?.estimate_periods ?? "quarters";
+  const [payoutRows, w, bal] = await atOnce(db, [
+    () => db.query(
     `SELECT p.id, to_char(p.arrival_on, 'YYYY-MM-DD') AS on, p.net_minor::bigint AS net, p.source
        FROM payouts p
       WHERE p.business_id = $1 AND p.voided_at IS NULL AND p.status <> 'failed' AND p.net_minor > 0
         AND p.arrival_on > $2::date AND p.arrival_on < $3::date
         AND NOT EXISTS (SELECT 1 FROM bank_transactions t WHERE t.business_id = p.business_id AND t.matched_payout_id = p.id AND t.voided_at IS NULL)
       ORDER BY p.arrival_on`,
-    [businessId, freshest > weekAgo ? freshest : weekAgo, until],
-  )).rows.map((r) => ({ id: r.id as string, on: r.on as string, label: `Payout from ${sourceNames[r.source] ?? sourceName(r.source)}`, amountMinor: Number(r.net) }));
+      [businessId, freshest > weekAgo ? freshest : weekAgo, until],
+    ),
+    () => estimateWorksheet(db, businessId, currentEstimateYear(kind, ctx, now), now),
+    () => liabilityBalances(db, businessId, iso(day(today).plus({ days: 1 }))),
+  ]);
+  const payouts = payoutRows.rows.map((r) => ({ id: r.id as string, on: r.on as string, label: `Payout from ${sourceNames[r.source] ?? sourceName(r.source)}`, amountMinor: Number(r.net) }));
 
-  const cats = (await db.query("SELECT id, template_key, type FROM categories WHERE business_id = $1 AND NOT on_pnl", [businessId])).rows;
+  const cats = catRows.rows;
   const byKey = (k: string) => cats.filter((c) => c.template_key === k).map((c) => c.id as string);
   // Draws, contributions and moves between the business's own accounts aren't costs to plan around.
   const skip = new Set(cats.filter((c) => c.template_key === "asset_transfer" || (c.type === "equity" && c.template_key !== "eq_estimated_tax")).map((c) => c.id as string));
@@ -178,14 +192,8 @@ export async function loadForecast(db: pg.ClientBase, businessId: string, days: 
   const bills = expected.filter((b) => !b.categoryId || !skip.has(b.categoryId));
   const leftOut = rec.costs.filter((c) => !c.stopped && c.categoryId && skip.has(c.categoryId)).map((c) => ({ vendor: c.vendor, amountMinor: c.typicalMinor }));
 
-  // Held for others. The tax figure is the owner's rate times profit so far
-  // this year, less estimated payments recorded; it resets with the year.
-  const t = (await db.query("SELECT estimate_periods FROM business_tax_settings WHERE business_id = $1", [businessId])).rows[0];
-  const kind: EstimatePeriods = t?.estimate_periods ?? "quarters";
-  const w = await estimateWorksheet(db, businessId, currentEstimateYear(kind, ctx, now), now);
   const cur = w.rows.filter((r) => r.when !== "future").at(-1);
   const taxHeld = cur && cur.setAsideToDateMinor !== null ? Math.max(0, cur.setAsideToDateMinor - cur.paidToDateMinor) : 0;
-  const bal = await liabilityBalances(db, businessId, iso(day(today).plus({ days: 1 })));
   const salesTaxIds = [...byKey("liab_sales_tax"), ...byKey("liab_store_tax")], tipIds = byKey("liab_tips");
   const sumOther = (ids: string[]) => bal.other.filter((o) => ids.includes(o.categoryId)).reduce((x, o) => x + Math.max(0, o.balanceMinor), 0);
   const held = [

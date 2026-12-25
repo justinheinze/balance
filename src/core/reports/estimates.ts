@@ -15,6 +15,7 @@ import type pg from "pg";
 import { DateTime } from "luxon";
 import { pnlLedger } from "./pnl";
 import { customPeriod, periodContext, type PeriodContext } from "./period";
+import { atOnce } from "../ahead";
 
 export type EstimatePeriods = "quarters" | "uneven";
 
@@ -81,18 +82,22 @@ export async function estimateWorksheet(
   year: number,
   now: DateTime = DateTime.now(),
 ): Promise<EstimateWorksheet> {
-  const ctx = await periodContext(db, businessId);
-  const t = (await db.query(
-    "SELECT estimate_set_aside_bps, estimate_periods, ask_preparer FROM business_tax_settings WHERE business_id = $1",
-    [businessId],
-  )).rows[0];
+  const [ctx, settings, taxCategory] = await atOnce(db, [
+    () => periodContext(db, businessId),
+    () => db.query(
+      "SELECT estimate_set_aside_bps, estimate_periods, ask_preparer FROM business_tax_settings WHERE business_id = $1",
+      [businessId],
+    ),
+    () => db.query(
+      "SELECT id, name FROM categories WHERE business_id = $1 AND template_key = 'eq_estimated_tax'",
+      [businessId],
+    ),
+  ]);
+  const t = settings.rows[0];
   if (!t) throw new Error("Business not found");
   const kind: EstimatePeriods = t.estimate_periods;
   const rateBps: number | null = t.estimate_set_aside_bps === null ? null : Number(t.estimate_set_aside_bps);
-  const cat = (await db.query(
-    "SELECT id, name FROM categories WHERE business_id = $1 AND template_key = 'eq_estimated_tax'",
-    [businessId],
-  )).rows[0];
+  const cat = taxCategory.rows[0];
 
   const spans = estimatePeriods(year, kind, ctx);
   const yearFrom = spans[0]!.from;

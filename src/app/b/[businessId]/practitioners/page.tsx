@@ -9,6 +9,7 @@ import { ledger } from "@/lib/db";
 import { reportPage, type ReportSearch } from "@/lib/reports";
 import { PageHeader, PeriodNav } from "@/components/ui";
 import { addPractitioner } from "./actions";
+import { atOnce } from "@/core/ahead";
 
 // The onboarding answer suggests how a new practitioner is paid.
 const SUGGESTED: Record<string, string> = { employees: "employee", contractors: "contractor", room_renters: "room_renter" };
@@ -22,11 +23,14 @@ export default async function Practitioners({ params, searchParams }: {
   const { businessId } = await params;
   const q = await searchParams;
   const { m, ctx, period, range } = await reportPage(businessId, q, "year");
-  const { r, arrangement, terms } = await keptRead(m, "/practitioners#1", [await params, await searchParams], async (db) => ({
-    terms: await loadTerms(db, businessId),
-    r: await practitionerSummary(db, businessId, range),
-    arrangement: (await db.query("SELECT practitioner_arrangement FROM business_profiles WHERE business_id = $1", [businessId])).rows[0]?.practitioner_arrangement as string | null,
-  }));
+  const { r, arrangement, terms } = await keptRead(m, "/practitioners#1", [await params, await searchParams], async (db) => {
+    const [terms, r, profile] = await atOnce(db, [
+      () => loadTerms(db, businessId),
+      () => practitionerSummary(db, businessId, range),
+      () => db.query("SELECT practitioner_arrangement FROM business_profiles WHERE business_id = $1", [businessId]),
+    ]);
+    return { terms, r, arrangement: profile.rows[0]?.practitioner_arrangement as string | null };
+  });
   const money = (v: number) => formatMoney(v, r.currency);
   const { Person, People } = headingTerms(terms);
   const arrangements = payArrangements(terms);

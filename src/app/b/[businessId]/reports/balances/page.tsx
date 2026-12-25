@@ -8,6 +8,7 @@ import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
 import { requireMembership, keptRead } from "@/lib/session";
 import { BackLink, PageHeader } from "@/components/ui";
+import { atOnce } from "@/core/ahead";
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -27,8 +28,11 @@ export default async function Balances({ params, searchParams }: {
     const today = DateTime.now().setZone(tz).toISODate()!;
     const end = q.asOf && ISO.test(q.asOf) && DateTime.fromISO(q.asOf).isValid ? q.asOf : today;
     const after = DateTime.fromISO(end).plus({ days: 1 }).toISODate()!;
-    const invoices = Boolean((await db.query("SELECT 1 FROM invoices WHERE business_id = $1 AND issued_at IS NOT NULL LIMIT 1", [businessId])).rows[0]);
-    return { b: await liabilityBalances(db, businessId, after), end, today, receivable: invoices ? await owedAt(db, businessId, after) : null };
+    const [issued, b] = await atOnce(db, [
+      () => db.query("SELECT 1 FROM invoices WHERE business_id = $1 AND issued_at IS NOT NULL LIMIT 1", [businessId]),
+      () => liabilityBalances(db, businessId, after),
+    ]);
+    return { b, end, today, receivable: issued.rows[0] ? await owedAt(db, businessId, after) : null };
   });
   const money = (v: number) => formatMoney(v, b.currency);
   const label = DateTime.fromISO(end).toFormat("LLL d, yyyy");

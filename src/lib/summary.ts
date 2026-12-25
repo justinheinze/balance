@@ -10,6 +10,7 @@ import { ledger, pool } from "./db";
 import { sendEmail } from "./email";
 import { notifyMember } from "./push";
 import { myBusinesses } from "./session";
+import { atOnce } from "@/core/ahead";
 
 // The weekly summary (Mondays) and "a period just ended" reminders, sent
 // after the daily sync to each member who asked. Email carries the numbers;
@@ -33,11 +34,17 @@ export async function reminderSettings(db: { query: (sql: string, params: unknow
 /** Last week for one member, with how much is waiting for them. */
 export async function weekFor(actor: Actor, role: Parameters<typeof can>[0], now: DateTime = DateTime.now()): Promise<{ summary: WeekSummary; waiting: number | null }> {
   return ledger.tx(actor, async (db) => {
-    const summary = await loadWeekSummary(db, actor.businessId, now);
-    if (!can(role, "reviewInbox")) return { summary, waiting: null };
-    const p = (await db.query(`SELECT ${PROFILE_SOURCE_COLUMNS} FROM business_profiles WHERE business_id = $1`, [actor.businessId])).rows[0];
-    const { features } = planFor(p);
-    return { summary, waiting: (await loadInbox(db, actor.businessId, { bank: features.bank, deposits: features.deposits })).items.length };
+    if (!can(role, "reviewInbox")) return { summary: await loadWeekSummary(db, actor.businessId, now), waiting: null };
+    // The week's figures and the count of what's waiting don't depend on each other.
+    const [summary, waiting] = await atOnce(db, [
+      () => loadWeekSummary(db, actor.businessId, now),
+      async () => {
+        const p = (await db.query(`SELECT ${PROFILE_SOURCE_COLUMNS} FROM business_profiles WHERE business_id = $1`, [actor.businessId])).rows[0];
+        const { features } = planFor(p);
+        return (await loadInbox(db, actor.businessId, { bank: features.bank, deposits: features.deposits })).items.length;
+      },
+    ]);
+    return { summary, waiting };
   });
 }
 

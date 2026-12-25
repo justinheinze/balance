@@ -19,6 +19,7 @@
 
 import type pg from "pg";
 import { paidAheadAt } from "./reports/pnl";
+import { atOnce } from "./ahead";
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -88,8 +89,10 @@ export async function liabilityBalances(db: pg.ClientBase, businessId: string, a
   const params = [businessId, asOf, s.tz];
   const before = (col: string) => `${col} < ($2::date::timestamp AT TIME ZONE $3)`;
 
+  // The four balances don't wait on each other, so they're asked for together.
   // Gift cards, per card (null = not linked).
-  const gc = await db.query(
+  const [gc, pk, other, paidAheadMinor] = await atOnce(db, [
+    () => db.query(
     `WITH loaded AS (
        SELECT l.gift_card_id AS card, sum(l.amount_minor)::bigint AS amt
          FROM effective_payment_lines l
@@ -132,8 +135,12 @@ export async function liabilityBalances(db: pg.ClientBase, businessId: string, a
        LEFT JOIN spent ON spent.card IS NOT DISTINCT FROM k.card
        LEFT JOIN refunded_to_card ON refunded_to_card.card IS NOT DISTINCT FROM k.card
        LEFT JOIN adjusted ON adjusted.card IS NOT DISTINCT FROM k.card`,
-    params,
-  );
+      params,
+    ),
+    () => packageRows(db, businessId, s.tz, asOf),
+    () => categoryBalances(db, businessId, s.tz, asOf),
+    () => paidAheadAt(db, businessId, asOf),
+  ]);
   const cards: GiftCardBalance[] = gc.rows.map((r) => {
     const loaded = Number(r.loaded), spent = Number(r.spent), adjusted = Number(r.adjusted);
     return {
@@ -144,9 +151,6 @@ export async function liabilityBalances(db: pg.ClientBase, businessId: string, a
     .filter((c) => c.giftCardId !== null || c.loadedMinor !== 0 || c.spentMinor !== 0 || c.adjustedMinor !== 0)
     .sort((a, b) => (a.giftCardId === null ? 1 : 0) - (b.giftCardId === null ? 1 : 0) || a.reference.localeCompare(b.reference, undefined, { numeric: true }));
 
-  const pk = await packageRows(db, businessId, s.tz, asOf);
-  const other = await categoryBalances(db, businessId, s.tz, asOf);
-
   return {
     asOf,
     currency: s.currency,
@@ -154,7 +158,7 @@ export async function liabilityBalances(db: pg.ClientBase, businessId: string, a
     giftCards: { totalMinor: cards.reduce((t, c) => t + c.balanceMinor, 0), cards },
     packages: { totalMinor: pk.reduce((t, p) => t + p.balanceMinor, 0), items: pk },
     other,
-    paidAheadMinor: await paidAheadAt(db, businessId, asOf),
+    paidAheadMinor,
   };
 }
 
