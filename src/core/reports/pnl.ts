@@ -26,6 +26,9 @@
 // invoice counts on the day it was issued, the payments against it are held
 // off the P&L (they settle what the client owed), and a balance the owner
 // writes off as never coming is listed as an expense on that day.
+//
+// A journal entry posted by hand (src/core/journal.ts) counts on its date,
+// on either basis, for each of its lines on an income or expense category.
 
 import type pg from "pg";
 import { onlyThroughStores } from "../sources";
@@ -112,7 +115,7 @@ export interface PnlEntry {
   /** Calendar date in the business's time zone, YYYY-MM-DD. */
   date: string;
   description: string;
-  source: { type: "payment" | "refund" | "fee" | "expense" | "redemption" | "adjustment" | "invoice" | "item"; id: string };
+  source: { type: "payment" | "refund" | "fee" | "expense" | "redemption" | "adjustment" | "invoice" | "item" | "journal"; id: string };
 }
 
 /** Identifies a report row within its section; use it to ask for the row's entries. */
@@ -172,7 +175,7 @@ async function load(db: pg.ClientBase, businessId: string, range: DateRange): Pr
   // The rest of what the report is built from is asked for at once: none of
   // it waits on another answer, only on the settings above. The answers are
   // then worked through in the same order as ever.
-  const [lines, fees, expenses, catRows, salesTaxRows, spreadRows, inv, off, gc, used, expired, cogsRows, leaving] = await atOnce(db, [
+  const [lines, fees, expenses, catRows, salesTaxRows, spreadRows, inv, off, gc, used, expired, cogsRows, leaving, posted] = await atOnce(db, [
     () => db.query(
       `WITH period AS (
          SELECT ($2::date::timestamp AT TIME ZONE $3) AS from_ts, ($4::date::timestamp AT TIME ZONE $3) AS to_ts
@@ -306,6 +309,18 @@ async function load(db: pg.ClientBase, businessId: string, range: DateRange): Pr
     ) : NONE),
     () => db.query("SELECT id FROM categories WHERE business_id = $1 AND template_key = 'cogs_retail' AND archived_at IS NULL", [businessId]),
     () => costOfItemsLeaving(db, businessId, range.from, range.to),
+    // Lines posted by hand to an income or expense category. Whoever can't read the journal gets none.
+    () => db.query(
+      `SELECT e.id, to_char(e.entry_on, 'YYYY-MM-DD') AS date, e.memo, l.note, l.category_id, c.type::text AS type,
+              l.debit_minor::bigint AS debit, l.credit_minor::bigint AS credit
+         FROM journal_entries e
+         JOIN journal_lines l ON l.entry_id = e.id
+         JOIN categories c ON c.id = l.category_id
+        WHERE e.business_id = $1 AND e.voided_at IS NULL AND e.entry_on >= $2::date AND e.entry_on < $3::date
+          AND c.on_pnl AND c.type IN ('income', 'expense')
+        ORDER BY e.entry_on, e.created_at, e.id, l.position`,
+      [businessId, range.from, range.to],
+    ),
   ]);
 
   const cats: Loaded["cats"] = new Map(catRows.rows.map((c) => [c.id, c]));
@@ -458,6 +473,12 @@ async function load(db: pg.ClientBase, businessId: string, range: DateRange): Pr
     add("expenses", cogsCategory, cogsCategory ? catName(cogsCategory) : COST_OF_ITEMS, it.costMinor, {
       date: it.date, description: `${how[it.status] ?? it.status}: ${it.name}`, source: { type: "item", id: it.id }, fullAmountMinor: it.costMinor,
     });
+  }
+  for (const r of posted.rows) {
+    const rest = { date: r.date, description: [r.memo, r.note].filter(Boolean).join(": "), source: { type: "journal" as const, id: r.id as string } };
+    const debit = Number(r.debit) - Number(r.credit);
+    if (r.type === "income") add("income", r.category_id, catName(r.category_id), -debit, rest);
+    else add("expenses", r.category_id, catName(r.category_id), debit, { ...rest, fullAmountMinor: debit });
   }
   return { s, cats, entries, spread, invoices: invoiced };
 }

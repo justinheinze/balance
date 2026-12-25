@@ -103,6 +103,16 @@ describe.skipIf(!hasDb)("year-end package", () => {
     expect(names).toContain("data/expenses.csv");
     expect(names.filter((n) => n.startsWith("receipts/"))).toEqual([expect.stringMatching(/^receipts\/2026-03\/2026-03-12 Lotion Supply Co \(fake\) 42\.50 [0-9a-f]{8}\.jpg$/)]);
     expect(strFromU8(zip["reports/01 Profit and loss.csv"]!)).toContain("Net profit,47.50");
+    // The books at year end come last, and they balance.
+    const csv = (ending: string) => strFromU8(zip[names.find((n) => n.endsWith(ending))!]!);
+    const figure = (text: string, label: string) => text.split(/\r?\n/).filter((l) => l.startsWith(`${label},`)).map((l) => l.split(",")[1]);
+    const sheet = csv(" Balance sheet.csv");
+    expect(figure(sheet, "Liabilities and equity")).toEqual([figure(sheet, "Total assets")[0]]);
+    expect(sheet).toContain("No opening balances have been entered");
+    const totals = csv(" Trial balance.csv").split(/\r?\n/).find((l) => l.startsWith("Total,"))!.split(",");
+    expect(totals[2]).toBe(totals[3]);
+    expect(Number(totals[2])).toBeGreaterThan(0);
+    expect(names.some((n) => n.includes("Journal entries posted by hand"))).toBe(false);
 
     const [row] = await listPackages(ledger, actor);
     expect(row).toMatchObject({ id, status: "ready", receiptCount: 1 });
