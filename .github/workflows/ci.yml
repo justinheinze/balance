@@ -50,6 +50,8 @@ jobs:
         run: pnpm build
         env:
           AUTH_SECRET: ci-only-not-a-secret
+      - name: The deployment carries the receipt reader's files
+        run: node scripts/check-deployment-files.mjs
 
   # The image people run on their own machine (Dockerfile, docker-compose.yml):
   # built, started beside its database, and asked whether it is up. Nothing
