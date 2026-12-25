@@ -4,7 +4,7 @@
 
 ## Option 1: Connect a key
 
-In App Store Connect, open **Users and Access**, then **Integrations**, then **App Store Connect API**, and make a **Team key** with the **Finance** role (Admin works too). Under **Settings, Money sources** in balance, enter:
+In App Store Connect, open **Users and Access**, then **Integrations**, then **App Store Connect API**, and make a **Team key** with the **Finance** role (Admin works too). Under **Settings, Money sources** in two pans, enter:
 
 - the **Issuer ID** (at the top of Team Keys),
 - the **Key ID**,

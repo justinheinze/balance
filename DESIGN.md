@@ -1,4 +1,4 @@
-# balance design system: "Glow"
+# two pans design system: "Glow"
 
 The look every screen shares. New screens use these tokens and classes as they
 are; add to this file before adding a new pattern.
@@ -9,9 +9,9 @@ to 1.8 stroke, never emoji.
 
 ## The idea
 
-balance should feel like a modern banking app: confident, clear and calm.
+two pans should feel like a modern banking app: confident, clear and calm.
 The concepts come from Revolut's web app (studied on Dec 9, 2026; concepts
-only, nothing of theirs is copied), in balance's own blue:
+only, nothing of theirs is copied), in two pans' own blue:
 
 - **A lit corner.** The ground is plain, and a soft colored glow falls across
   it from the top-left corner (from the top on phones). It stays put while the
@@ -47,14 +47,14 @@ they call for light weights or a dark sidebar, which Glow replaces.
 
 ## Grounded in 10 real sites
 
-Before this pass we looked at 10 live sites that do what balance does or sit
+Before this pass we looked at 10 live sites that do what two pans does or sit
 right next to it, captured on Nov 28, 2026 at 1440 px desktop and iPhone 14
 size, and measured their type, colors, buttons and spacing in the browser. The
 niche, as read here: money and bookkeeping tools for small businesses (1 to 5),
 calm consumer finance apps (6, 7), and booking and payment software for salons,
 spas and studios (8 to 10). The notes below are reference material only
 (the screenshots were not kept in the repository, since they show other
-companies' sites): nothing is copied, and the rules below are balance's own.
+companies' sites): nothing is copied, and the rules below are two pans' own.
 
 | # | Site | What it is | Type | Colors | Buttons and space |
 | --- | --- | --- | --- | --- | --- |
@@ -117,12 +117,12 @@ companies' sites): nothing is copied, and the rules below are balance's own.
 - **Large gaps between groups, small gaps inside them.** Sections sit 64 to
   128 px apart on marketing pages; inside the product, 24 to 32 px.
 
-**What balance does not take**
+**What two pans does not take**
 
 Hero photography, announcement bars, bright lime or orange accents, uppercase
 tracked buttons and gradients. These sell the product on a website; they would
 add noise to a tool someone opens every day. Three of the ten (Found, Wave,
-Monarch) set big headlines in a serif. That would change balance's voice rather
+Monarch) set big headlines in a serif. That would change two pans' voice rather
 than polish it, so it is noted here and not adopted.
 
 ## Polish rules (from the research)
@@ -212,11 +212,11 @@ tracked -0.01em, titles and the big number -0.02em. Running text stops at 60ch. 
 stay at 16 px so phones don't zoom; from 960 px up, tables and lists drop to
 15 px. Amounts use tabular figures, right-aligned.
 
-**Logo.** `<BrandMark />` followed by the word "balance", always lowercase,
+**Logo.** `<BrandMark />` followed by the name "two pans", always lowercase,
 inside `.brand`. The mark is a rounded tile with two half circles cut out of
 it, a dome resting up and to the left and a bowl down and to the right, so
 the ground shows through. The tile takes the text colour: near black in
-light, white in dark. The word is set in Inter 600, tracked -0.035em; the
+light, white in dark. The wordmark is set in Inter 600, tracked -0.035em; the
 mark is 1.35em tall. Size the lockup with `font-size` on `.brand`, never the
 mark. In the rail the mark is 50 px, which puts the straight edges of both
 halves on whole pixels; keep rail sizes to multiples of 25 px so it stays
@@ -245,7 +245,7 @@ sheet opening. Reduced motion turns it off.
   desktop the top bar and the page share one 1040 px column, centred in the
   space right of the rail, so wide screens don't leave the page hugging the left. Desktop
   (960 px and up): an 88 px icon rail straight on the glow. Top to bottom: the
-  logo tile with "balance" beneath, the daily loop (Today, Inbox,
+  logo tile with "two pans" beneath, the daily loop (Today, Inbox,
   Payments, Expenses, Reports), after a short line only what onboarding
   turned on (Invoices, Practitioners, Packages, Gift cards, Deposits, Bank…),
   and at the foot Settings and "More". Each entry is an icon in a pill with
@@ -349,7 +349,7 @@ sheet opening. Reduced motion turns it off.
 - No cards inside cards, no colored side bars on boxes, no gradients other than the one corner glow, no emoji icons.
 - No eyebrow labels above headings.
 - No more than one tinted notice above a screen's first panel.
-- No hero photos, announcement bars or extra accent colors (see "What balance
+- No hero photos, announcement bars or extra accent colors (see "What two pans
   does not take").
 - No modals for ordinary tasks; keep work inline.
 - No real client, account or business data in screenshots.

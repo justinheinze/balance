@@ -1,4 +1,4 @@
-# Your first steps in balance
+# Your first steps in two pans
 
 Once you've signed in for the first time, whether
 [on your own computer](run-on-your-computer.md) or
@@ -6,9 +6,9 @@ Once you've signed in for the first time, whether
 
 ## Set up your business
 
-balance starts with **Let's set up your books**: a few short questions, one
+two pans starts with **Let's set up your books**: a few short questions, one
 at a time, taking about three minutes. They decide which screens and
-categories you see, so balance fits how your business works instead of
+categories you see, so two pans fits how your business works instead of
 showing everything:
 
 - what the business is called and what kind of business it is (massage,
@@ -18,15 +18,15 @@ showing everything:
   online marketplaces), which picks
   the starting categories and wording;
 - **what else the business does**, if anything. One company can do several
-  kinds of work, such as selling apps and doing photography, and balance
+  kinds of work, such as selling apps and doing photography, and two pans
   covers all of them in one set of books. A separate company is a separate
-  business in balance;
+  business in two pans;
 - how clients pay (card processor, cash and checks, transfers, invoices), or
   for an app business, which app stores and resellers you sell through, or
   for a marketplace seller, which marketplaces you sell on and what you sell
   there; and whether you want an automatic bank feed;
 - whether you sell products and collect sales tax;
-- how the business is set up for tax, which decides the questions balance
+- how the business is set up for tax, which decides the questions two pans
   saves for your tax preparer;
 - **whether you're bringing records over from another program**, such as
   Microsoft Money;
@@ -58,16 +58,16 @@ If you answered "Yes, from Microsoft Money" during setup, **Today** shows a
 the account (for example `Business checking.qif`). Money can't export loan or
 investment accounts, and it has no other export that keeps categories.
 
-**2. Bring them into balance.** On the **Bring in your history** screen, add
-the files. balance reads them and lists every account and every category it
+**2. Bring them into two pans.** On the **Bring in your history** screen, add
+the files. two pans reads them and lists every account and every category it
 found (such as "Bills:Telephone"), with how many transactions and the totals.
 
-**3. Match things up.** balance guesses a match from the names, and you
+**3. Match things up.** two pans guesses a match from the names, and you
 confirm each one:
 
-- each account goes to a balance account, a new one, or is left out (for
+- each account goes to a two pans account, a new one, or is left out (for
   example a personal account);
-- each category becomes one of your balance categories, a transfer between
+- each category becomes one of your two pans categories, a transfer between
   your own accounts, an owner draw, "not business", or "leave in the inbox"
   to decide line by line.
 
@@ -111,7 +111,7 @@ CSV file comes in through **Import**, **Import a file**.
   costs, last week's summary and the rest. **Export** builds the year-end
   package for your tax preparer, and lets the owner lock a finished year.
 - **The books**, also under Reports, has the balance sheet, trial balance,
-  general ledger and journal. balance works these out from what you record;
+  general ledger and journal. two pans works these out from what you record;
   the one thing to enter is what your accounts held when you started. See
   [The books](../the-books.md).
 - **Settings, Your data** is where an owner downloads everything or deletes
@@ -154,12 +154,12 @@ by marketplace**, **Profit by item**, and **Payouts**, which lines up each
 marketplace's sales with its 1099-K. Your own personal things sold on the
 same accounts stay off the books.
 
-balance records and organizes numbers. Anything that depends on a tax rule
+two pans records and organizes numbers. Anything that depends on a tax rule
 is saved as a question for your tax preparer, not answered.
 
 ## Install it as an app
 
-balance can live on your phone's home screen or in your computer's dock like
+two pans can live on your phone's home screen or in your computer's dock like
 any other app. Open it in a browser, then:
 
 - **iPhone or iPad (Safari):** Share, then **Add to Home Screen**.
@@ -170,23 +170,23 @@ any other app. Open it in a browser, then:
 
 On an installed app, a passkey is the easiest way in: add one under
 **Settings**, **Sign-in and passkeys**, then use Face ID or Touch ID. The
-sign-in email's short code works too: type the code into the app. Once installed, balance can also save a payment
+sign-in email's short code works too: type the code into the app. Once installed, two pans can also save a payment
 or expense when you're offline and send it when you're back, and send
 notifications (Settings, Notifications).
 
-Phones and other computers can only install balance from a copy that's
+Phones and other computers can only install two pans from a copy that's
 [online](host-it-online.md) (an `https://` address). A copy
 [on your own computer](run-on-your-computer.md) can be installed on that
 computer only.
 
 ## Optional extras
 
-None of these is needed. balance works fully without them.
+None of these is needed. two pans works fully without them.
 
 - **AI helpers** read receipts, suggest categories and answer questions about
   your books. Turn them on under **Settings, AI** and add your own key from an
   AI provider; you pay the provider directly, with a monthly spending cap in
-  balance (default $10). Client names are replaced with codes before anything
+  two pans (default $10). Client names are replaced with codes before anything
   is sent. **These haven't been tried with real keys yet.**
 - **Connected assistants** let an AI assistant read (or, if you allow it,
   record into) your books, under **Settings, AI, Connected assistants**. They

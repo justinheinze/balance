@@ -13,9 +13,9 @@ Bring past years in from your old program, with their categories. Under **Import
 
 ## What happens
 
-1. balance lists every account and category in the files and guesses a match for each. You confirm.
-2. Each account goes to a balance account, a new one, or is left out (personal accounts).
-3. Each category becomes a balance category, a transfer between your own accounts, an owner draw, not business, or "leave in the inbox".
+1. two pans lists every account and category in the files and guesses a match for each. You confirm.
+2. Each account goes to a two pans account, a new one, or is left out (personal accounts).
+3. Each category becomes a two pans category, a transfer between your own accounts, an owner draw, not business, or "leave in the inbox".
 4. Every transaction comes in, and anything not clear-cut waits in the inbox.
 
 Your choices are saved, so the next file only asks about new categories, and the same file twice adds nothing. Opening balances, investments and addresses are never brought in.

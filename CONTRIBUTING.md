@@ -1,6 +1,6 @@
-# Contributing to balance
+# Contributing to two pans
 
-Thanks for helping. balance keeps small businesses' books, so changes go
+Thanks for helping. two pans keeps small businesses' books, so changes go
 through a pull request and a passing test run before they reach `main`.
 
 ## How to send a change
@@ -8,13 +8,13 @@ through a pull request and a passing test run before they reach `main`.
 1. **Fork** this repository on GitHub (the **Fork** button, top right).
 2. Clone your fork and make a branch for your change:
    ```sh
-   git clone https://github.com/<your-username>/balance.git && cd balance
+   git clone https://github.com/<your-username>/twopans.git && cd twopans
    git checkout -b my-change
    ```
 3. Set up a local copy with the steps under
    [Work on the code](README.md#work-on-the-code) in the README.
 4. Make your change, run the checks below, commit and push to your fork.
-5. Open a pull request against `justinheinze/balance` `main`. Say what it
+5. Open a pull request against `justinheinze/twopans` `main`. Say what it
    changes and why, and add screenshots for anything you can see.
 
 The first time you open a pull request, a maintainer has to approve the test
@@ -49,7 +49,18 @@ CI runs the same steps against Postgres 16 on every pull request
   editing an existing one. Keep row-level security on every table that holds
   a business's data, and add a SQL test in `db/tests/` for new rules.
 - **Design.** New screens follow [DESIGN.md](DESIGN.md). The brand name is
-  always written in lowercase: balance.
+  always written in lowercase: two pans.
+- **Stored names from the earlier name.** two pans used to be called `balance`.
+  A few internal names deliberately stay `balance` so existing installations
+  don't lose data, secrets or sessions on upgrade: the Docker Compose project,
+  volumes, database defaults and `BALANCE_PORT` (`docker-compose.yml`,
+  `scripts/docker-entrypoint.sh`, `scripts/env-init.mjs`), the setup advisory
+  lock (`scripts/db-setup.mjs`), the derived-secrets salt
+  (`scripts/derived-env.mjs`), the Stripe customer idempotency key prefix
+  (`src/adapters/billing/index.ts`), and browser cookies/storage/cache keys
+  (`balance_connect`, `balance-signin-pending`, `balance-offline*`,
+  `balance-app-*`, `balance.today.card`, `balance.inbox.skipped`,
+  `balance.settings-scroll`). Leave them alone.
 - **AI stays optional.** Everything has to work with no AI key set.
 
 ## Security problems

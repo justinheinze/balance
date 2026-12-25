@@ -2,7 +2,7 @@
 
 **Upload, each settlement (about every two weeks).**
 
-balance reads Amazon's settlement reports. A direct feed from Amazon's seller API isn't built.
+two pans reads Amazon's settlement reports. A direct feed from Amazon's seller API isn't built.
 
 ## Get the report
 

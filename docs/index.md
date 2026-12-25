@@ -5,7 +5,7 @@ hero:
   tagline: Free and open source. Run it online or on your own computer.
   actions:
     - theme: brand
-      text: Put balance online
+      text: Put two pans online
       link: /setup/host-it-online
     - theme: alt
       text: Where your money comes from

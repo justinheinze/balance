@@ -1,7 +1,7 @@
 # The books: balance sheet, ledger and journal
 
-balance keeps double-entry books. You don't have to know what that means to
-use it: you record payments and expenses, and balance works out the debits
+two pans keeps double-entry books. You don't have to know what that means to
+use it: you record payments and expenses, and two pans works out the debits
 and credits. This page is for when you, or your accountant, want to see
 them.
 
@@ -16,12 +16,12 @@ can't.
 - [Journal](#journal)
 - [Opening balances](#opening-balances)
 - [Posting an entry by hand](#posting-an-entry-by-hand)
-- [What balance can't know](#what-balance-cant-know)
+- [What two pans can't know](#what-two-pans-cant-know)
 
 ## How it works
 
 Every payment, refund, fee, deposit, expense and invoice already says where
-money came from and where it went. balance reads each one as a balanced
+money came from and where it went. two pans reads each one as a balanced
 entry: what was earned or spent on one side, and the bank account, card or
 cash on the other.
 
@@ -52,7 +52,7 @@ figures so you can see that they do.
 
 Every line opens the entries behind it. Where you've entered a balance from
 the bank's own statement, the line shows that too, so you can see at a glance
-whether balance and the bank agree.
+whether two pans and the bank agree.
 
 ## Trial balance
 
@@ -72,15 +72,15 @@ invoice it came from.
 ## Journal
 
 Every entry as debits and credits, newest first, for any dates. Entries
-balance works out from your records say what they came from and link to it.
+two pans works out from your records say what they came from and link to it.
 Entries posted by hand are marked, and can be opened to see who posted them
 and when.
 
 ## Opening balances
 
-When you start using balance partway through the life of a business, your
+When you start using two pans partway through the life of a business, your
 bank account already has money in it and your card may already have a
-balance. Until balance knows those figures, the balance sheet counts only
+two pans. Until two pans knows those figures, the balance sheet counts only
 what's been recorded since, and says so at the top.
 
 To fix that, go to **Reports**, **Journal**, **Opening balances**:
@@ -91,7 +91,7 @@ To fix that, go to **Reports**, **Journal**, **Opening balances**:
    statement. A bank balance, cash or equipment goes under **Debit**. A
    credit card balance or a loan goes under **Credit**. Add a line for
    anything else the business had or owed.
-3. balance puts the difference to **Opening balances** under equity by
+3. two pans puts the difference to **Opening balances** under equity by
    itself, so the entry balances without your working it out.
 
 You only do this once. If you get a figure wrong, void the entry and enter
@@ -113,14 +113,14 @@ counted in any report. A locked year can't be posted to until an owner
 unlocks it.
 
 If you're not sure which side is the debit, ask your accountant for the
-entry. balance records what you post and doesn't decide how anything is
+entry. two pans records what you post and doesn't decide how anything is
 taxed.
 
-## What balance can't know
+## What two pans can't know
 
 - **Money that moved without a record.** A bank account's balance counts
   what you've recorded and imported. If statement lines are missing, the
-  balance is off by exactly those lines. Entering the bank's own figure on
+  two pans is off by exactly those lines. Entering the bank's own figure on
   the account shows the gap.
 - **Paying off a card from the bank, and taking cash to the bank.** These
   move money between two of your own accounts. Record them as a journal
