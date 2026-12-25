@@ -17,7 +17,8 @@ export function owner(): pg.Pool {
   return (ownerPool ??= new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL, max: 2 }));
 }
 export function app(): pg.Pool {
-  return (appPool ??= new pg.Pool({ connectionString: process.env.TEST_APP_DATABASE_URL, max: 4 }));
+  // Sends statements ahead as the running app does (src/lib/db.ts); DB_PIPELINE=off runs the suite the other way.
+  return (appPool ??= new pg.Pool({ connectionString: process.env.TEST_APP_DATABASE_URL, max: 4, pipeline: process.env.DB_PIPELINE !== "off" }));
 }
 export async function closePools() {
   await ownerPool?.end();
