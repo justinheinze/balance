@@ -6,3 +6,6 @@ node_modules
 *.tsbuildinfo
 docs
 tests
+# Tests that live beside the code lean on the folder above; the build checks every file it is given.
+**/*.test.ts
+**/*.test.tsx
