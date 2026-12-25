@@ -8,6 +8,10 @@
 //    password in DATABASE_URL, as a member of `ledger_app`, and checks it
 //    can't bypass row-level security and owns no tables.
 //
+// `--migrate-only` does step 1 and nothing else, and needs only
+// DATABASE_URL_OWNER: for a job that brings a live database up to date
+// without touching the app's login (.github/workflows/migrate.yml).
+//
 // Reads .env.local (then .env) when the variables aren't already set. With
 // only DATABASE_URL_OWNER set, DATABASE_URL is worked out from it
 // (scripts/derived-env.mjs), the same way the running app does. On Vercel this
@@ -25,20 +29,25 @@ const ownerUrl = foundOwner ? directUrl(foundOwner) : undefined;
 // The derived login when there is one (DATABASE_URL may be Neon's owner
 // connection on a copy made with the Deploy button), else DATABASE_URL.
 const appUrl = derivedEnv(process.env).DATABASE_URL ?? process.env.DATABASE_URL?.trim();
-if (!ownerUrl || !appUrl) {
+const migrateOnly = process.argv.includes("--migrate-only");
+if (migrateOnly && !ownerUrl) {
+  console.error("Set DATABASE_URL_OWNER (the database owner's connection string) to apply migrations.");
+  process.exit(1);
+}
+if (!migrateOnly && (!ownerUrl || !appUrl)) {
   console.error("Set DATABASE_URL_OWNER (the database owner's connection string) in .env.local first. See docs/setup.");
   process.exit(1);
 }
 
-const app = new URL(appUrl);
-const appRole = decodeURIComponent(app.username);
-const appPassword = decodeURIComponent(app.password);
+const app = migrateOnly ? null : new URL(appUrl);
+const appRole = app ? decodeURIComponent(app.username) : "";
+const appPassword = app ? decodeURIComponent(app.password) : "";
 const owner = new URL(ownerUrl);
-if (!appRole || !appPassword) {
+if (!migrateOnly && (!appRole || !appPassword)) {
   console.error("DATABASE_URL needs a user name and password, e.g. postgres://ledger_app_login:<password>@host/db");
   process.exit(1);
 }
-if (appRole === decodeURIComponent(owner.username)) {
+if (!migrateOnly && appRole === decodeURIComponent(owner.username)) {
   console.error("DATABASE_URL must use its own role (e.g. ledger_app_login), not the owner role, or row-level security won't apply.");
   process.exit(1);
 }
@@ -58,6 +67,11 @@ try {
   await migrate(drizzle(client), { migrationsFolder: "./db/migrations" });
   const { rows: applied } = await client.query("SELECT count(*)::int AS n FROM drizzle.__drizzle_migrations");
   console.log(`  ${applied[0].n} migrations applied.`);
+  if (migrateOnly) {
+    console.log("Database up to date.");
+    await client.end();
+    process.exit(0);
+  }
 
   const { rowCount: exists } = await client.query("SELECT 1 FROM pg_roles WHERE rolname = $1", [appRole]);
   const { rows: stmt } = await client.query(
