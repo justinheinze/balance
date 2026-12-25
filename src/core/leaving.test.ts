@@ -81,7 +81,7 @@ describe.skipIf(!hasDb)("leaving", () => {
     expect(await rowsNaming(keep.businessId)).toEqual(keptBefore);
     // The people are still there: an account outlives a business.
     expect((await owner().query("SELECT count(*)::int AS n FROM auth.users WHERE id = $1", [biz.ownerUserId])).rows[0].n).toBe(1);
-  });
+  }, 120_000); // builds a full sample year, like the tests in src/core/demo
 
   it("refuses the wrong name, anyone but an owner, and an owner of some other business", async () => {
     const biz = await newBusiness("Hard To Delete (fake)");
