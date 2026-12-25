@@ -1,6 +1,7 @@
 import "server-only";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { revalidateTag, unstable_cache } from "next/cache";
+import { after } from "next/server";
 import { NotKept, pack, unpack } from "@/core/keep";
 
 export { NotKept };
@@ -20,6 +21,21 @@ const BACKSTOP_SECONDS = 3600;
 const BUILD = process.env.NEXT_PUBLIC_BUILD_ID ?? "dev";
 export const businessTag = (businessId: string) => `business:${businessId}`;
 export const userTag = (userId: string) => `user:${userId}`;
+// Work that runs after the response is sent (a sync, building the year-end
+// package) drops kept answers under a second name. Next.js skips a drop made
+// then if the same name was already dropped earlier in the request, which is
+// exactly what happens when the request saved something before starting the
+// work, so under one name the work's own changes would go unseen.
+const lateTag = (businessId: string) => `business-late:${businessId}`;
+const late = new AsyncLocalStorage<true>();
+
+/**
+ * Runs work once the response has been sent. Use this, not `after`, for
+ * anything that saves: what it changes is then seen by the next screen.
+ */
+export function afterwards(fn: () => unknown): void {
+  after(() => late.run(true, fn));
+}
 
 // A read that is about to be kept is watched: if anything is saved while it
 // runs, it is not a plain read after all and its answer is not kept.
@@ -36,6 +52,7 @@ export function businessChanged(businessId: string) {
   const scope = watch.getStore();
   if (scope) scope.saved = true;
   forget(businessTag(businessId));
+  if (late.getStore()) forget(lateTag(businessId));
 }
 /**
  * A client opened an invoice through their link. That happens with no member
@@ -69,7 +86,7 @@ function forget(tag: string) {
  * answer follows the calendar.
  */
 export async function keptForBusiness<T>(businessId: string, key: string[], fn: () => Promise<T>, extraTags: string[] = []): Promise<T> {
-  const text = await unstable_cache(async () => pack((await fn()) ?? null), ["kept", BUILD, businessId, ...key], { tags: [businessTag(businessId), ...extraTags], revalidate: BACKSTOP_SECONDS })();
+  const text = await unstable_cache(async () => pack((await fn()) ?? null), ["kept", BUILD, businessId, ...key], { tags: [businessTag(businessId), lateTag(businessId), ...extraTags], revalidate: BACKSTOP_SECONDS })();
   return unpack<T>(text);
 }
 
