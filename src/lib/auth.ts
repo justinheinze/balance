@@ -118,6 +118,43 @@ const adapter: Adapter = {
   },
 };
 
+// The current number for each person, remembered on this server for a
+// minute so reading a sign-in doesn't ask the database every time. A server
+// that hasn't heard about a change yet catches up within that minute; the
+// one that made the change knows at once (forgetSessionVersion).
+const VERSION_FRESH_MS = 60_000;
+const versions = ((globalThis as unknown as { balanceSessionVersions?: Map<string, { at: number; v: number }> }).balanceSessionVersions ??= new Map());
+
+async function sessionVersion(userId: string, fresh = false): Promise<number> {
+  const hit = versions.get(userId);
+  const now = Date.now();
+  if (hit && !fresh && now - hit.at < VERSION_FRESH_MS) return hit.v;
+  try {
+    const row = (await pool.query("SELECT session_version, deleted_at FROM auth.users WHERE id = $1", [userId])).rows[0];
+    // No such person, or an account that was deleted: no sign-in is good for it.
+    const v = !row || row.deleted_at ? -1 : (row.session_version as number);
+    versions.set(userId, { at: now, v });
+    if (versions.size > 20_000) for (const [k, x] of versions) if (now - x.at > VERSION_FRESH_MS) versions.delete(k);
+    return v;
+  } catch (e) {
+    // The database couldn't be asked. Nothing else works without it either, so
+    // the last known answer stands rather than signing everyone out over a blip.
+    if (hit) return hit.v;
+    throw e;
+  }
+}
+
+/** Ends every sign-in this person has, on every device. They sign in again to carry on. */
+export async function endAllSessions(userId: string): Promise<void> {
+  await pool.query("UPDATE auth.users SET session_version = session_version + 1 WHERE id = $1", [userId]);
+  versions.delete(userId);
+}
+
+/** The person's number changed some other way (their account was deleted). */
+export function forgetSessionVersion(userId: string) {
+  versions.delete(userId);
+}
+
 function providers(): Provider[] {
   const list: Provider[] = [];
   if (methods.google) {
@@ -188,8 +225,16 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       }
       return (await allowedToSignIn(user.email)) ? true : "/signin?sent=1";
     },
-    jwt({ token, user }) {
-      if (user?.id) token.sub = user.id;
+    // Every sign-in carries the number it was made under (auth.users.session_version).
+    // "Sign out everywhere" and deleting an account raise the number, and a
+    // sign-in made under an older one is over the next time it is read.
+    async jwt({ token, user }) {
+      if (user?.id) {
+        token.sub = user.id;
+        token.sv = await sessionVersion(user.id, true);
+        return token;
+      }
+      if (token.sub && ((token.sv as number | undefined) ?? 0) !== (await sessionVersion(token.sub))) return null;
       return token;
     },
     session({ session, token }) {
