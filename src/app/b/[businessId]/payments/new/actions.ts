@@ -28,10 +28,13 @@ export async function recordPayment(businessId: string, s: PaymentSubmission): P
   const m = await requireMembership(businessId);
   if (!can(m.role, "recordPayment")) return { ok: false, error: "Your role can't record payments." };
   try {
-    const { tz, rateIds } = await ledger.tx(m.actor, async (db) => ({
-      tz: (await db.query("SELECT time_zone FROM businesses WHERE id = $1", [businessId])).rows[0].time_zone as string,
-      rateIds: new Set((await db.query("SELECT id FROM sales_tax_rates WHERE business_id = $1 AND archived_at IS NULL", [businessId])).rows.map((r) => r.id as string)),
-    }));
+    // What the form needs from the books before it can be saved, asked in one trip.
+    const [business, rates] = await ledger.ask(m.actor, [
+      { text: "SELECT time_zone FROM businesses WHERE id = $1", values: [businessId] },
+      { text: "SELECT id FROM sales_tax_rates WHERE business_id = $1 AND archived_at IS NULL", values: [businessId] },
+    ]);
+    const tz = business!.rows[0].time_zone as string;
+    const rateIds = new Set(rates!.rows.map((r) => r.id as string));
     if (s.lines.some((l) => l.salesTaxRateId && !rateIds.has(l.salesTaxRateId))) return { ok: false, error: "That sales tax rate was removed. Reload and pick another." };
     if (s.lines.some((l) => l.kind === "room_rent" && !l.practitionerId))
       return { ok: false, error: "Pick who paid the rent." };

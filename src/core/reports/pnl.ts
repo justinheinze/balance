@@ -32,6 +32,10 @@ import { onlyThroughStores } from "../sources";
 import { isSellingType } from "../business-types";
 import { spreadSteps, type SpreadStep } from "./spread";
 import { costOfItemsLeaving } from "../items";
+import { atOnce } from "../ahead";
+
+/** The answer to a question that did not need asking. */
+const NONE: Pick<pg.QueryResult, "rows"> = { rows: [] };
 
 /** On accrual, the held row for payments against invoices: the invoice was counted when it was issued. */
 export const INVOICE_PAYMENTS = "Paid on invoices (counted when invoiced)";
@@ -164,99 +168,150 @@ async function load(db: pg.ClientBase, businessId: string, range: DateRange): Pr
   // money a store or reseller collected for the business counts when its payout
   // arrives (and not at all until then), so it's dated by that payout instead.
   const cashDeposit = s.accounting_basis === "cash";
-  const lines = await db.query(
-    `WITH period AS (
-       SELECT ($2::date::timestamp AT TIME ZONE $3) AS from_ts, ($4::date::timestamp AT TIME ZONE $3) AS to_ts
-     ),
-     paid AS (
-       SELECT i.payment_id, i.refund_id, min(o.arrival_on) AS arrival_on
-         FROM payout_items i JOIN payouts o ON o.id = i.payout_id
-        WHERE i.business_id = $1 AND o.voided_at IS NULL AND o.status <> 'failed'
-        GROUP BY i.payment_id, i.refund_id
-     ),
-     dated AS (
-       SELECT 'payment' AS source_type, l.payment_id AS source_id, l.kind, l.category_id, l.amount_minor::bigint AS amount, l.term_months,
-              CASE WHEN $5 AND p.sold_for_you
-                   THEN (SELECT min(x.arrival_on) FROM paid x WHERE x.payment_id = p.id)
-                   ELSE (l.occurred_at AT TIME ZONE $3)::date END AS day,
-              pa.display_name AS party, l.occurred_at AS at,
-              EXISTS (SELECT 1 FROM invoice_payments ip WHERE ip.payment_id = p.id AND ip.voided_at IS NULL) AS invoiced, p.personal
-         FROM effective_payment_lines l
-         JOIN payments p ON p.id = l.payment_id
-         LEFT JOIN parties pa ON pa.id = p.party_id, period
-        WHERE l.business_id = $1 AND l.status = 'completed'
-          AND (($5 AND p.sold_for_you) OR (l.occurred_at >= period.from_ts AND l.occurred_at < period.to_ts))
-       UNION ALL
-       SELECT 'refund', r.id, l.kind, l.category_id, -rl.amount_minor::bigint, l.term_months,
-              CASE WHEN $5 AND p.sold_for_you
-                   THEN coalesce((SELECT min(x.arrival_on) FROM paid x WHERE x.refund_id = r.id),
-                                 (SELECT min(x.arrival_on) FROM paid x WHERE x.payment_id = p.id))
-                   ELSE (r.occurred_at AT TIME ZONE $3)::date END,
-              pa.display_name, r.occurred_at,
-              EXISTS (SELECT 1 FROM invoice_payments ip WHERE ip.payment_id = p.id AND ip.voided_at IS NULL), p.personal
-         FROM refund_lines rl
-         JOIN refunds r ON r.id = rl.refund_id AND r.voided_at IS NULL
-         JOIN effective_payment_lines l ON l.id = rl.payment_line_id
-         JOIN payments p ON p.id = l.payment_id
-         LEFT JOIN parties pa ON pa.id = p.party_id, period
-        WHERE r.business_id = $1 AND rl.voided_at IS NULL
-          AND (($5 AND p.sold_for_you) OR (r.occurred_at >= period.from_ts AND r.occurred_at < period.to_ts))
-     )
-     SELECT source_type, source_id, kind, category_id, amount, term_months, to_char(day, 'YYYY-MM-DD') AS date, party, at, invoiced, personal
-       FROM dated
-      WHERE day >= $2::date AND day < $4::date
-      ORDER BY day, at`,
-    [businessId, range.from, s.time_zone, range.to, cashDeposit],
-  );
-
-  const fees = await db.query(
-    `WITH dated AS (
-       SELECT f.id, f.category_id, f.amount_minor::bigint AS amount, f.occurred_at,
-              coalesce(p.sold_for_you, false) OR coalesce(o.sold_for_you, false) AS sold_for_you, coalesce(p.personal, false) AS personal,
-              CASE WHEN $5 AND (coalesce(p.sold_for_you, false) OR coalesce(o.sold_for_you, false))
-                   THEN CASE WHEN o.voided_at IS NULL AND o.status <> 'failed' THEN o.arrival_on END
-                   ELSE (f.occurred_at AT TIME ZONE $3)::date END AS day
-         FROM effective_fees f
-         LEFT JOIN payments p ON p.id = f.payment_id
-         LEFT JOIN payouts o ON o.id = f.payout_id
-        WHERE f.business_id = $1
-          AND (($5 AND (coalesce(p.sold_for_you, false) OR coalesce(o.sold_for_you, false)))
-               OR (f.occurred_at >= ($2::date::timestamp AT TIME ZONE $3) AND f.occurred_at < ($4::date::timestamp AT TIME ZONE $3)))
-     )
-     SELECT id, category_id, amount, sold_for_you, personal, to_char(day, 'YYYY-MM-DD') AS date
-       FROM dated
-      WHERE day >= $2::date AND day < $4::date
-      ORDER BY day, occurred_at`,
-    [businessId, range.from, s.time_zone, range.to, cashDeposit],
-  );
-
-  // Business share rounds to the nearest cent per line.
-  const expenses = await db.query(
-    `SELECT e.expense_id, e.category_id, e.amount_minor::bigint AS amount,
-            round(e.amount_minor * e.business_use_bps / 10000.0)::bigint AS business_amount,
-            to_char(e.incurred_on, 'YYYY-MM-DD') AS date, pa.display_name AS vendor, x.memo
-       FROM effective_expense_lines e
-       JOIN expenses x ON x.id = e.expense_id
-       LEFT JOIN parties pa ON pa.id = x.vendor_party_id
-      WHERE e.business_id = $1 AND e.incurred_on >= $2::date AND e.incurred_on < $3::date
-      ORDER BY e.incurred_on, x.created_at`,
-    [businessId, range.from, range.to],
-  );
-
-  const cats: Loaded["cats"] = new Map(
-    (await db.query(
-      "SELECT id, name, type, on_pnl, sort_order, tax_line_code, tax_line_label, tax_line_is_placeholder FROM categories WHERE business_id = $1",
-      [businessId],
-    )).rows.map(
-      (c) => [c.id, c],
+  const accrual = s.accounting_basis === "accrual";
+  // The rest of what the report is built from is asked for at once: none of
+  // it waits on another answer, only on the settings above. The answers are
+  // then worked through in the same order as ever.
+  const [lines, fees, expenses, catRows, salesTaxRows, spreadRows, inv, off, gc, used, expired, cogsRows, leaving] = await atOnce(db, [
+    () => db.query(
+      `WITH period AS (
+         SELECT ($2::date::timestamp AT TIME ZONE $3) AS from_ts, ($4::date::timestamp AT TIME ZONE $3) AS to_ts
+       ),
+       paid AS (
+         SELECT i.payment_id, i.refund_id, min(o.arrival_on) AS arrival_on
+           FROM payout_items i JOIN payouts o ON o.id = i.payout_id
+          WHERE i.business_id = $1 AND o.voided_at IS NULL AND o.status <> 'failed'
+          GROUP BY i.payment_id, i.refund_id
+       ),
+       dated AS (
+         SELECT 'payment' AS source_type, l.payment_id AS source_id, l.kind, l.category_id, l.amount_minor::bigint AS amount, l.term_months,
+                CASE WHEN $5 AND p.sold_for_you
+                     THEN (SELECT min(x.arrival_on) FROM paid x WHERE x.payment_id = p.id)
+                     ELSE (l.occurred_at AT TIME ZONE $3)::date END AS day,
+                pa.display_name AS party, l.occurred_at AS at,
+                EXISTS (SELECT 1 FROM invoice_payments ip WHERE ip.payment_id = p.id AND ip.voided_at IS NULL) AS invoiced, p.personal
+           FROM effective_payment_lines l
+           JOIN payments p ON p.id = l.payment_id
+           LEFT JOIN parties pa ON pa.id = p.party_id, period
+          WHERE l.business_id = $1 AND l.status = 'completed'
+            AND (($5 AND p.sold_for_you) OR (l.occurred_at >= period.from_ts AND l.occurred_at < period.to_ts))
+         UNION ALL
+         SELECT 'refund', r.id, l.kind, l.category_id, -rl.amount_minor::bigint, l.term_months,
+                CASE WHEN $5 AND p.sold_for_you
+                     THEN coalesce((SELECT min(x.arrival_on) FROM paid x WHERE x.refund_id = r.id),
+                                   (SELECT min(x.arrival_on) FROM paid x WHERE x.payment_id = p.id))
+                     ELSE (r.occurred_at AT TIME ZONE $3)::date END,
+                pa.display_name, r.occurred_at,
+                EXISTS (SELECT 1 FROM invoice_payments ip WHERE ip.payment_id = p.id AND ip.voided_at IS NULL), p.personal
+           FROM refund_lines rl
+           JOIN refunds r ON r.id = rl.refund_id AND r.voided_at IS NULL
+           JOIN effective_payment_lines l ON l.id = rl.payment_line_id
+           JOIN payments p ON p.id = l.payment_id
+           LEFT JOIN parties pa ON pa.id = p.party_id, period
+          WHERE r.business_id = $1 AND rl.voided_at IS NULL
+            AND (($5 AND p.sold_for_you) OR (r.occurred_at >= period.from_ts AND r.occurred_at < period.to_ts))
+       )
+       SELECT source_type, source_id, kind, category_id, amount, term_months, to_char(day, 'YYYY-MM-DD') AS date, party, at, invoiced, personal
+         FROM dated
+        WHERE day >= $2::date AND day < $4::date
+        ORDER BY day, at`,
+      [businessId, range.from, s.time_zone, range.to, cashDeposit],
     ),
-  );
+    () => db.query(
+      `WITH dated AS (
+         SELECT f.id, f.category_id, f.amount_minor::bigint AS amount, f.occurred_at,
+                coalesce(p.sold_for_you, false) OR coalesce(o.sold_for_you, false) AS sold_for_you, coalesce(p.personal, false) AS personal,
+                CASE WHEN $5 AND (coalesce(p.sold_for_you, false) OR coalesce(o.sold_for_you, false))
+                     THEN CASE WHEN o.voided_at IS NULL AND o.status <> 'failed' THEN o.arrival_on END
+                     ELSE (f.occurred_at AT TIME ZONE $3)::date END AS day
+           FROM effective_fees f
+           LEFT JOIN payments p ON p.id = f.payment_id
+           LEFT JOIN payouts o ON o.id = f.payout_id
+          WHERE f.business_id = $1
+            AND (($5 AND (coalesce(p.sold_for_you, false) OR coalesce(o.sold_for_you, false)))
+                 OR (f.occurred_at >= ($2::date::timestamp AT TIME ZONE $3) AND f.occurred_at < ($4::date::timestamp AT TIME ZONE $3)))
+       )
+       SELECT id, category_id, amount, sold_for_you, personal, to_char(day, 'YYYY-MM-DD') AS date
+         FROM dated
+        WHERE day >= $2::date AND day < $4::date
+        ORDER BY day, occurred_at`,
+      [businessId, range.from, s.time_zone, range.to, cashDeposit],
+    ),
+    // Business share rounds to the nearest cent per line.
+    () => db.query(
+      `SELECT e.expense_id, e.category_id, e.amount_minor::bigint AS amount,
+              round(e.amount_minor * e.business_use_bps / 10000.0)::bigint AS business_amount,
+              to_char(e.incurred_on, 'YYYY-MM-DD') AS date, pa.display_name AS vendor, x.memo
+         FROM effective_expense_lines e
+         JOIN expenses x ON x.id = e.expense_id
+         LEFT JOIN parties pa ON pa.id = x.vendor_party_id
+        WHERE e.business_id = $1 AND e.incurred_on >= $2::date AND e.incurred_on < $3::date
+        ORDER BY e.incurred_on, x.created_at`,
+      [businessId, range.from, range.to],
+    ),
+    () => db.query("SELECT id, name, type, on_pnl, sort_order, tax_line_code, tax_line_label, tax_line_is_placeholder FROM categories WHERE business_id = $1", [businessId]),
+    () => db.query("SELECT category_id FROM category_defaults WHERE business_id = $1 AND purpose = 'payment_line:sales_tax'", [businessId]),
+    async () => (accrual ? spreadLines(db, businessId, s.time_zone, range.to) : []),
+    async () => (accrual ? db.query(
+      `SELECT i.id, i.number, to_char(i.issued_on, 'YYYY-MM-DD') AS date, pa.display_name AS party, l.kind::text AS kind, l.category_id,
+              l.amount_minor::bigint AS amount, l.position
+         FROM invoices i JOIN invoice_lines l ON l.invoice_id = i.id JOIN parties pa ON pa.id = i.party_id
+        WHERE i.business_id = $1 AND i.issued_at IS NOT NULL AND i.voided_at IS NULL AND i.issued_on >= $2::date AND i.issued_on < $3::date
+       UNION ALL
+       SELECT i.id, i.number, to_char(i.issued_on, 'YYYY-MM-DD'), pa.display_name, 'sales_tax', NULL, i.tax_minor::bigint, 10000
+         FROM invoices i JOIN parties pa ON pa.id = i.party_id
+        WHERE i.business_id = $1 AND i.issued_at IS NOT NULL AND i.voided_at IS NULL AND i.tax_minor > 0 AND i.issued_on >= $2::date AND i.issued_on < $3::date
+        ORDER BY date, number, position`,
+      [businessId, range.from, range.to],
+    ) : NONE),
+    async () => (accrual ? db.query(
+      `SELECT i.id, i.number, to_char(i.written_off_on, 'YYYY-MM-DD') AS date, pa.display_name AS party, i.written_off_minor::bigint AS amount, i.write_off_note
+         FROM invoices i JOIN parties pa ON pa.id = i.party_id
+        WHERE i.business_id = $1 AND i.issued_at IS NOT NULL AND i.voided_at IS NULL AND i.written_off_on >= $2::date AND i.written_off_on < $3::date
+        ORDER BY i.written_off_on, i.number`,
+      [businessId, range.from, range.to],
+    ) : NONE),
+    async () => (cashDeposit ? db.query(
+      `SELECT 'payment' AS source_type, p.id AS source_id, -t.amount_minor::bigint AS amount,
+              to_char(p.occurred_at AT TIME ZONE $3, 'YYYY-MM-DD') AS date, pa.display_name AS party, p.occurred_at AS at
+         FROM payment_tenders t JOIN payments p ON p.id = t.payment_id
+         LEFT JOIN parties pa ON pa.id = p.party_id
+        WHERE t.business_id = $1 AND t.tender = 'gift_card' AND t.voided_at IS NULL AND p.voided_at IS NULL AND p.status = 'completed'
+          AND p.occurred_at >= ($2::date::timestamp AT TIME ZONE $3) AND p.occurred_at < ($4::date::timestamp AT TIME ZONE $3)
+       UNION ALL
+       SELECT 'refund', r.id, r.amount_minor::bigint, to_char(r.occurred_at AT TIME ZONE $3, 'YYYY-MM-DD'), pa.display_name, r.occurred_at
+         FROM refunds r JOIN payments p ON p.id = r.payment_id LEFT JOIN parties pa ON pa.id = p.party_id
+        WHERE r.business_id = $1 AND r.voided_at IS NULL AND r.tender = 'gift_card'
+          AND r.occurred_at >= ($2::date::timestamp AT TIME ZONE $3) AND r.occurred_at < ($4::date::timestamp AT TIME ZONE $3)
+        ORDER BY at`,
+      [businessId, range.from, s.time_zone, range.to],
+    ) : NONE),
+    async () => (!cashDeposit ? db.query(
+      `SELECT pr.id, cp.id AS package_id, pr.category_id, pr.value_minor::bigint AS amount, pr.sessions, cp.name,
+              to_char(pr.occurred_at AT TIME ZONE $3, 'YYYY-MM-DD') AS date, pa.display_name AS party
+         FROM package_redemptions pr JOIN client_packages cp ON cp.id = pr.client_package_id
+         LEFT JOIN parties pa ON pa.id = cp.party_id
+        WHERE pr.business_id = $1 AND pr.voided_at IS NULL
+          AND pr.occurred_at >= ($2::date::timestamp AT TIME ZONE $3) AND pr.occurred_at < ($4::date::timestamp AT TIME ZONE $3)
+        ORDER BY pr.occurred_at`,
+      [businessId, range.from, s.time_zone, range.to],
+    ) : NONE),
+    async () => (!cashDeposit ? db.query(
+      `SELECT a.id, a.kind, -a.amount_minor::bigint AS amount, to_char(a.occurred_on, 'YYYY-MM-DD') AS date, a.note
+         FROM liability_adjustments a
+        WHERE a.business_id = $1 AND a.voided_at IS NULL AND a.reason = 'expired'
+          AND a.occurred_on >= $2::date AND a.occurred_on < $3::date
+        ORDER BY a.occurred_on`,
+      [businessId, range.from, range.to],
+    ) : NONE),
+    () => db.query("SELECT id FROM categories WHERE business_id = $1 AND template_key = 'cogs_retail' AND archived_at IS NULL", [businessId]),
+    () => costOfItemsLeaving(db, businessId, range.from, range.to),
+  ]);
+
+  const cats: Loaded["cats"] = new Map(catRows.rows.map((c) => [c.id, c]));
   // When collected sales tax counts in gross receipts, paying it to the state
   // is deducted; otherwise both stay off the P&L as a liability.
-  const salesTaxCategory: string | null = (await db.query(
-    "SELECT category_id FROM category_defaults WHERE business_id = $1 AND purpose = 'payment_line:sales_tax'",
-    [businessId],
-  )).rows[0]?.category_id ?? null;
+  const salesTaxCategory: string | null = salesTaxRows.rows[0]?.category_id ?? null;
   const catName = (id: string | null) => (id ? cats.get(id)?.name ?? "Unknown category" : "Uncategorized");
 
   const entries: PnlEntry[] = [];
@@ -270,7 +325,7 @@ async function load(db: pg.ClientBase, businessId: string, range: DateRange): Pr
     s.accounting_basis === "accrual" && Number(term) >= 2 && Boolean(cat?.on_pnl) && cat?.type === "income";
   let spread = false;
   if (s.accounting_basis === "accrual") {
-    for (const l of await spreadLines(db, businessId, s.time_zone, range.to)) {
+    for (const l of spreadRows) {
       const cat = l.categoryId ? cats.get(l.categoryId) : undefined;
       if (!spreads(l.months, cat)) continue;
       const label = LINE_LABELS[l.kind] ?? l.kind;
@@ -324,18 +379,6 @@ async function load(db: pg.ClientBase, businessId: string, range: DateRange): Pr
   let invoiced = false;
   if (s.accounting_basis === "accrual") {
     // Issued invoices count on the day they were issued: each line, and the sales tax.
-    const inv = await db.query(
-      `SELECT i.id, i.number, to_char(i.issued_on, 'YYYY-MM-DD') AS date, pa.display_name AS party, l.kind::text AS kind, l.category_id,
-              l.amount_minor::bigint AS amount, l.position
-         FROM invoices i JOIN invoice_lines l ON l.invoice_id = i.id JOIN parties pa ON pa.id = i.party_id
-        WHERE i.business_id = $1 AND i.issued_at IS NOT NULL AND i.voided_at IS NULL AND i.issued_on >= $2::date AND i.issued_on < $3::date
-       UNION ALL
-       SELECT i.id, i.number, to_char(i.issued_on, 'YYYY-MM-DD'), pa.display_name, 'sales_tax', NULL, i.tax_minor::bigint, 10000
-         FROM invoices i JOIN parties pa ON pa.id = i.party_id
-        WHERE i.business_id = $1 AND i.issued_at IS NOT NULL AND i.voided_at IS NULL AND i.tax_minor > 0 AND i.issued_on >= $2::date AND i.issued_on < $3::date
-        ORDER BY date, number, position`,
-      [businessId, range.from, range.to],
-    );
     for (const r of inv.rows) {
       invoiced = true;
       const amount = Number(r.amount);
@@ -343,13 +386,6 @@ async function load(db: pg.ClientBase, businessId: string, range: DateRange): Pr
       const rest = { date: r.date, description: `Invoice ${r.number}: ${(LINE_LABELS[r.kind] ?? r.kind).toLowerCase()}, ${r.party}`, source: { type: "invoice" as const, id: r.id } };
       saleLine(r.kind, r.kind === "sales_tax" ? salesTaxCategory : r.category_id, amount, rest);
     }
-    const off = await db.query(
-      `SELECT i.id, i.number, to_char(i.written_off_on, 'YYYY-MM-DD') AS date, pa.display_name AS party, i.written_off_minor::bigint AS amount, i.write_off_note
-         FROM invoices i JOIN parties pa ON pa.id = i.party_id
-        WHERE i.business_id = $1 AND i.issued_at IS NOT NULL AND i.voided_at IS NULL AND i.written_off_on >= $2::date AND i.written_off_on < $3::date
-        ORDER BY i.written_off_on, i.number`,
-      [businessId, range.from, range.to],
-    );
     for (const r of off.rows) {
       invoiced = true;
       const amount = Number(r.amount);
@@ -362,21 +398,6 @@ async function load(db: pg.ClientBase, businessId: string, range: DateRange): Pr
   if (s.accounting_basis === "cash") {
     // Counted when the card was sold, so not again when it's spent. Money
     // refunded back onto a card reverses that.
-    const gc = await db.query(
-      `SELECT 'payment' AS source_type, p.id AS source_id, -t.amount_minor::bigint AS amount,
-              to_char(p.occurred_at AT TIME ZONE $3, 'YYYY-MM-DD') AS date, pa.display_name AS party, p.occurred_at AS at
-         FROM payment_tenders t JOIN payments p ON p.id = t.payment_id
-         LEFT JOIN parties pa ON pa.id = p.party_id
-        WHERE t.business_id = $1 AND t.tender = 'gift_card' AND t.voided_at IS NULL AND p.voided_at IS NULL AND p.status = 'completed'
-          AND p.occurred_at >= ($2::date::timestamp AT TIME ZONE $3) AND p.occurred_at < ($4::date::timestamp AT TIME ZONE $3)
-       UNION ALL
-       SELECT 'refund', r.id, r.amount_minor::bigint, to_char(r.occurred_at AT TIME ZONE $3, 'YYYY-MM-DD'), pa.display_name, r.occurred_at
-         FROM refunds r JOIN payments p ON p.id = r.payment_id LEFT JOIN parties pa ON pa.id = p.party_id
-        WHERE r.business_id = $1 AND r.voided_at IS NULL AND r.tender = 'gift_card'
-          AND r.occurred_at >= ($2::date::timestamp AT TIME ZONE $3) AND r.occurred_at < ($4::date::timestamp AT TIME ZONE $3)
-        ORDER BY at`,
-      [businessId, range.from, s.time_zone, range.to],
-    );
     for (const r of gc.rows) {
       add("income", null, "Less: paid with gift cards (counted when sold)", Number(r.amount), {
         date: r.date, description: `${r.source_type === "refund" ? "Refunded to a gift card" : "Paid with a gift card"}, ${r.party ?? "walk-in"}`,
@@ -384,16 +405,6 @@ async function load(db: pg.ClientBase, businessId: string, range: DateRange): Pr
       });
     }
   } else {
-    const used = await db.query(
-      `SELECT pr.id, cp.id AS package_id, pr.category_id, pr.value_minor::bigint AS amount, pr.sessions, cp.name,
-              to_char(pr.occurred_at AT TIME ZONE $3, 'YYYY-MM-DD') AS date, pa.display_name AS party
-         FROM package_redemptions pr JOIN client_packages cp ON cp.id = pr.client_package_id
-         LEFT JOIN parties pa ON pa.id = cp.party_id
-        WHERE pr.business_id = $1 AND pr.voided_at IS NULL
-          AND pr.occurred_at >= ($2::date::timestamp AT TIME ZONE $3) AND pr.occurred_at < ($4::date::timestamp AT TIME ZONE $3)
-        ORDER BY pr.occurred_at`,
-      [businessId, range.from, s.time_zone, range.to],
-    );
     for (const r of used.rows) {
       const cat = r.category_id ? cats.get(r.category_id) : undefined;
       const rest = {
@@ -403,14 +414,6 @@ async function load(db: pg.ClientBase, businessId: string, range: DateRange): Pr
       if (cat) add("income", r.category_id, cat.name, Number(r.amount), rest);
       else add("income", null, "Package sessions used", Number(r.amount), rest);
     }
-    const expired = await db.query(
-      `SELECT a.id, a.kind, -a.amount_minor::bigint AS amount, to_char(a.occurred_on, 'YYYY-MM-DD') AS date, a.note
-         FROM liability_adjustments a
-        WHERE a.business_id = $1 AND a.voided_at IS NULL AND a.reason = 'expired'
-          AND a.occurred_on >= $2::date AND a.occurred_on < $3::date
-        ORDER BY a.occurred_on`,
-      [businessId, range.from, range.to],
-    );
     for (const r of expired.rows) {
       add("income", null, "Expired gift cards and packages", Number(r.amount), {
         date: r.date, description: [r.kind === "gift_card" ? "Gift card balance expired" : "Package balance expired", r.note].filter(Boolean).join(", "),
@@ -449,11 +452,9 @@ async function load(db: pg.ClientBase, businessId: string, range: DateRange): Pr
   }
   // Items that left the inventory: their cost moves from on hand to cost of
   // goods sold on that day. Kept items come out of purchases instead.
-  const cogsCategory: string | null = (await db.query(
-    "SELECT id FROM categories WHERE business_id = $1 AND template_key = 'cogs_retail' AND archived_at IS NULL", [businessId],
-  )).rows[0]?.id ?? null;
+  const cogsCategory: string | null = cogsRows.rows[0]?.id ?? null;
   const how: Record<string, string> = { sold: "Sold", donated: "Donated", lost: "Lost or damaged" };
-  for (const it of await costOfItemsLeaving(db, businessId, range.from, range.to)) {
+  for (const it of leaving) {
     add("expenses", cogsCategory, cogsCategory ? catName(cogsCategory) : COST_OF_ITEMS, it.costMinor, {
       date: it.date, description: `${how[it.status] ?? it.status}: ${it.name}`, source: { type: "item", id: it.id }, fullAmountMinor: it.costMinor,
     });

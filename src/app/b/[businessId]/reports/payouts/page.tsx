@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/IntentLink";
 import { revalidatePath } from "next/cache";
 import { formatMoney, minorDigits, parseAmount } from "@/core/money";
 import { payoutReconciliation, setReportedCardTotal, type PayoutSourceRow } from "@/core/reports/payouts";

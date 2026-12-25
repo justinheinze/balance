@@ -18,10 +18,10 @@ export default async function Reports({ params }: { params: Promise<{ businessId
   if (!can(m.role, "viewReports")) notFound();
   // What the business does decides which reports are listed. Kept until something in the business is saved (keptScreen).
   const { p, hasApps, asking } = await keptScreen(m, ["reports"], async () => ({
-    ...(await ledger.tx(m.actor, async (db) => ({
-      p: (await db.query(`SELECT ${PROFILE_SOURCE_COLUMNS}, collects_sales_tax, ${MENU_PROFILE_COLUMNS} FROM business_profiles WHERE business_id = $1`, [businessId])).rows[0],
-      hasApps: (await db.query("SELECT EXISTS (SELECT 1 FROM apps WHERE business_id = $1) AS yes", [businessId])).rows[0].yes as boolean,
-    }))),
+    ...(await ledger.ask(m.actor, [
+      { text: `SELECT ${PROFILE_SOURCE_COLUMNS}, collects_sales_tax, ${MENU_PROFILE_COLUMNS} FROM business_profiles WHERE business_id = $1`, values: [businessId] },
+      { text: "SELECT EXISTS (SELECT 1 FROM apps WHERE business_id = $1) AS yes", values: [businessId] },
+    ]).then(([profile, apps]) => ({ p: profile!.rows[0], hasApps: apps!.rows[0].yes as boolean }))),
     asking: await canAsk(aiDeps(), m.actor, m.role),
   }));
   const { features } = planFor(p);

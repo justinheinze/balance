@@ -30,7 +30,20 @@ export async function recordExpense(businessId: string, prev: ExpenseState, form
   const next = { entryId: randomUUID() };
 
   try {
-    const currency = await ledger.tx(m.actor, async (db) => (await db.query("SELECT currency FROM businesses WHERE id = $1", [businessId])).rows[0].currency);
+    let vendorId = String(form.get("vendorId") ?? "");
+    const newVendor = String(form.get("newVendor") ?? "").trim();
+    // What the form needs from the books before it can be saved, asked in one trip.
+    // A typed name that matches a vendor already on file is that vendor, not a new one
+    // (the offline screen and receipt reading both type names).
+    const [business, vendor] = await ledger.ask(m.actor, [
+      { text: "SELECT currency FROM businesses WHERE id = $1", values: [businessId] },
+      ...(!vendorId && newVendor ? [{
+        text: "SELECT id FROM parties WHERE business_id = $1 AND type = 'vendor' AND voided_at IS NULL AND lower(display_name) = lower($2) ORDER BY created_at LIMIT 1",
+        values: [businessId, newVendor],
+      }] : []),
+    ]);
+    const currency = business!.rows[0].currency;
+    if (vendor) vendorId = vendor.rows[0]?.id ?? "";
     const lineCount = Number(form.get("lineCount") ?? 1);
     const lines = [];
     for (let i = 0; i < lineCount; i++) {
@@ -47,16 +60,6 @@ export async function recordExpense(businessId: string, prev: ExpenseState, form
     const problem = file && receiptProblem(file);
     if (problem) return { ...prev, error: problem };
 
-    let vendorId = String(form.get("vendorId") ?? "");
-    const newVendor = String(form.get("newVendor") ?? "").trim();
-    // A typed name that matches a vendor already on file is that vendor, not a new one
-    // (the offline screen and receipt reading both type names).
-    if (!vendorId && newVendor) {
-      vendorId = await ledger.tx(m.actor, async (db) => (await db.query(
-        "SELECT id FROM parties WHERE business_id = $1 AND type = 'vendor' AND voided_at IS NULL AND lower(display_name) = lower($2) ORDER BY created_at LIMIT 1",
-        [businessId, newVendor],
-      )).rows[0]?.id ?? "");
-    }
     const accountId = String(form.get("accountId") ?? "");
     const memo = String(form.get("memo") ?? "").trim();
     const body = {

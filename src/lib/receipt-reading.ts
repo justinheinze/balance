@@ -1,6 +1,6 @@
 import "server-only";
 import { receiptTextReader } from "@/adapters/ocr";
-import { whyUnavailable } from "@/core/assistance";
+import { assistanceFrom, assistanceQuestions, whyNot } from "@/core/assistance";
 import type { Actor } from "@/core/ledger";
 import { readReceipt, type ReceiptDeps, type ReceiptReading } from "@/core/receipt-reading";
 import { aiDeps } from "./assistance";
@@ -15,9 +15,8 @@ export function receiptDeps(): ReceiptDeps {
 /** Whether "Read receipt" should show: the helper is on and a key can do it. */
 export async function canReadReceipts(actor: Actor): Promise<boolean> {
   const { adapters } = aiDeps();
-  return ledger.tx(actor, async (db) =>
-    !(await whyUnavailable(db, adapters, actor.businessId, "receipts", "choose")) ||
-    !(await whyUnavailable(db, adapters, actor.businessId, "receipts", "extract")));
+  const a = assistanceFrom(await ledger.ask(actor, assistanceQuestions(actor.businessId)));
+  return !whyNot(a, adapters, "receipts", "choose") || !whyNot(a, adapters, "receipts", "extract");
 }
 
 /** Reads a receipt that's already stored, after RLS confirms this user can see it. */

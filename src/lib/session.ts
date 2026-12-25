@@ -3,8 +3,8 @@ import { cache } from "react";
 import { redirect, notFound } from "next/navigation";
 import { auth } from "./auth";
 import { DateTime } from "luxon";
-import { ledger, pool } from "./db";
-import { beginAs, type Actor } from "@/core/ledger";
+import { ledger } from "./db";
+import type { Actor } from "@/core/ledger";
 import { keptForBusiness, keptForUser, NotKept, userTag, watched } from "./kept";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -28,18 +28,8 @@ export interface Membership {
 
 /** Asks the database which businesses this user belongs to (through app.my_businesses under RLS). */
 async function readBusinesses(userId: string): Promise<Membership[]> {
-  const db = await pool.connect();
-  try {
-    await db.query(beginAs(userId));
-    const { rows } = await db.query("SELECT business_id, name, role FROM app.my_businesses() ORDER BY name");
-    await db.query("COMMIT");
-    return rows.map((r) => ({ businessId: r.business_id, name: r.name, role: r.role }));
-  } catch (e) {
-    await db.query("ROLLBACK").catch(() => {});
-    throw e;
-  } finally {
-    db.release();
-  }
+  const answers = await ledger.ask({ userId }, [{ text: "SELECT business_id, name, role FROM app.my_businesses() ORDER BY name", values: [] }]);
+  return answers[0]!.rows.map((r) => ({ businessId: r.business_id, name: r.name, role: r.role }));
 }
 
 /**
@@ -70,12 +60,14 @@ export function homeFor(m: Membership): string {
 
 /** A business's currency and time zone, kept until the business changes. */
 export function businessBasics(m: { actor: Actor }): Promise<{ currency: string; timeZone: string }> {
-  const { businessId } = m.actor;
-  return keptForBusiness(businessId, ["basics"], () => ledger.tx(m.actor, async (db) => {
-    const b = (await db.query("SELECT currency, time_zone FROM businesses WHERE id = $1", [businessId])).rows[0];
-    return { currency: (b?.currency as string | undefined) ?? "USD", timeZone: (b?.time_zone as string | undefined) ?? "UTC" };
-  }));
+  return basicsOnce(m.actor.userId, m.actor.businessId);
 }
+// Several parts of one screen ask at the same moment; within a request the question goes out once.
+const basicsOnce = cache((userId: string, businessId: string) => keptForBusiness(businessId, ["basics"], async () => {
+  const answers = await ledger.ask({ userId, businessId }, [{ text: "SELECT currency, time_zone FROM businesses WHERE id = $1", values: [businessId] }]);
+  const b = answers[0]!.rows[0];
+  return { currency: (b?.currency as string | undefined) ?? "USD", timeZone: (b?.time_zone as string | undefined) ?? "UTC" };
+}));
 
 /**
  * Keeps what a screen read from the books until anything in the business

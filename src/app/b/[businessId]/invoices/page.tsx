@@ -1,5 +1,5 @@
 import { INVOICE_VIEWS } from "@/lib/kept";
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/IntentLink";
 import { notFound } from "next/navigation";
 import { DateTime } from "luxon";
 import { listInvoices, moneyOwed, type InvoiceFilter } from "@/core/invoices";
@@ -10,6 +10,7 @@ import { businessToday } from "@/lib/invoices";
 import { requireMembership, keptRead, keptCall } from "@/lib/session";
 import { PageHeader, Stat } from "@/components/ui";
 import { StatusBadge } from "./StatusBadge";
+import { atOnce } from "@/core/ahead";
 
 export const metadata = { title: "Invoices" };
 
@@ -26,10 +27,10 @@ export default async function Invoices({ params, searchParams }: { params: Promi
   const show = FILTERS.find((f) => f.key === q.show)?.key ?? "owed";
   const client = q.client && /^[0-9a-f-]{36}$/.test(q.client) ? q.client : undefined;
   const today = await keptCall(m, "businessToday", [], () => businessToday(m.actor));
-  const { owed, list } = await keptRead(m, "/invoices#1", [await params, await searchParams], async (db) => ({
-    owed: await moneyOwed(db, businessId, today),
-    list: await listInvoices(db, businessId, show, today, client),
-  }), [INVOICE_VIEWS]);
+  const { owed, list } = await keptRead(m, "/invoices#1", [await params, await searchParams], async (db) => {
+    const [owed, list] = await atOnce(db, [() => moneyOwed(db, businessId, today), () => listInvoices(db, businessId, show, today, client)]);
+    return { owed, list };
+  }, [INVOICE_VIEWS]);
   const money = (v: number) => formatMoney(v, owed.currency);
   const base = `/b/${businessId}/invoices`;
   const day = (iso: string) => DateTime.fromISO(iso).toFormat("LLL d");

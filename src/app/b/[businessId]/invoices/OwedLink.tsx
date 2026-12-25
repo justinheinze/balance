@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/IntentLink";
 import { ChevronRight } from "lucide-react";
 import { formatMoney } from "@/core/money";
 import type { MoneyOwed } from "@/core/invoices";

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/IntentLink";
 import { notFound } from "next/navigation";
 import { ChevronRight, ExternalLink } from "lucide-react";
 import { requireMembership } from "@/lib/session";

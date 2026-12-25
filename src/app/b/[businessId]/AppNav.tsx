@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/IntentLink";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -17,6 +17,9 @@ const ICONS: Record<string, LucideIcon> = {
 };
 
 import type { NavGroup, NavItem, NavTab } from "./nav";
+
+/** Away at least this long, and the screen is fetched afresh on return. */
+const AWAY_MS = 5 * 60_000;
 
 /** The phone's tab icons. */
 const TAB_ICONS: Record<string, LucideIcon> = { today: House, activity: List, reports: ChartColumn, more: Grip };
@@ -67,6 +70,29 @@ export function AppNav({ base, business, role, actions, groups, utility, tabs, s
   }, []);
   /** Where the person is, or is on their way to. */
   const at = going ?? path;
+  // Back after a while away (the app reopened, the tab picked again): the
+  // screen is fetched afresh, so it shows the books as they are now, and the
+  // server and database are awake again by the time anything is tapped. Not
+  // while something is being typed, and only once the network answers, so a
+  // dead spot leaves the screen as it was.
+  useEffect(() => {
+    let leftAt = 0;
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") {
+        leftAt = Date.now();
+        return;
+      }
+      const away = leftAt ? Date.now() - leftAt : 0;
+      leftAt = 0;
+      const typing = document.activeElement?.matches("input, textarea, select, [contenteditable]");
+      if (away < AWAY_MS || typing || /\/(new|edit)$/.test(window.location.pathname) || !navigator.onLine) return;
+      fetch("/sw.js", { method: "HEAD", cache: "no-store", signal: AbortSignal.timeout(4000) })
+        .then((r) => { if (r.ok && document.visibilityState === "visible") router.refresh(); })
+        .catch(() => {});
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, [router]);
   // Close the sheet after navigating.
   useEffect(() => { sheet.current?.close(); more.current?.removeAttribute("open"); }, [path]);
   const open = (m: "go" | "add") => {
@@ -136,7 +162,7 @@ export function AppNav({ base, business, role, actions, groups, utility, tabs, s
   const link = (i: NavItem, className = "nav-link", size = 20) => {
     const Icon = ICONS[i.key];
     return (
-      <Link key={i.key} href={i.href} className={className} aria-current={isCurrent(i.href) ? "page" : undefined}>
+      <Link eager key={i.key} href={i.href} className={className} aria-current={isCurrent(i.href) ? "page" : undefined}>
         {Icon && <Icon size={size} aria-hidden />}{i.label}
       </Link>
     );
@@ -145,7 +171,7 @@ export function AppNav({ base, business, role, actions, groups, utility, tabs, s
   const railLink = (i: NavItem) => {
     const Icon = ICONS[i.key];
     return (
-      <Link key={i.key} href={i.href} className="rail-link" aria-current={isCurrent(i.href) ? "page" : undefined}>
+      <Link eager key={i.key} href={i.href} className="rail-link" aria-current={isCurrent(i.href) ? "page" : undefined}>
         <span className="rail-ic">{Icon && <Icon size={20} aria-hidden />}</span>{i.label}
       </Link>
     );
@@ -168,7 +194,7 @@ export function AppNav({ base, business, role, actions, groups, utility, tabs, s
             <Search size={17} aria-hidden />Search
           </button>
           {actions.map((i, n) => (
-            <Link key={i.key} href={i.href} className={n === 0 ? "button primary small" : "button small"} aria-current={isCurrent(i.href) ? "page" : undefined} aria-label={`New ${i.label.toLowerCase()}`}>
+            <Link eager key={i.key} href={i.href} className={n === 0 ? "button primary small" : "button small"} aria-current={isCurrent(i.href) ? "page" : undefined} aria-label={`New ${i.label.toLowerCase()}`}>
               <Plus size={16} aria-hidden />{i.label}
             </Link>
           ))}
@@ -209,14 +235,14 @@ export function AppNav({ base, business, role, actions, groups, utility, tabs, s
             const Icon = TAB_ICONS[t.key];
             const here = (t.href === base ? at === base : at === t.href || at.startsWith(t.href + "/")) || t.also.some((h) => at === h || at.startsWith(h + "/"));
             return (
-              <Link key={t.key} href={t.href} className="tab" aria-current={here ? "page" : undefined}>
+              <Link eager key={t.key} href={t.href} className="tab" aria-current={here ? "page" : undefined}>
                 {Icon && <Icon size={23} aria-hidden />}{t.label}
               </Link>
             );
           })}
         </div>
         {actions.length === 1 && only
-          ? <Link href={only.href} className="tab-add" aria-label={`New ${only.label.toLowerCase()}`}><Plus size={28} aria-hidden /></Link>
+          ? <Link eager href={only.href} className="tab-add" aria-label={`New ${only.label.toLowerCase()}`}><Plus size={28} aria-hidden /></Link>
           : actions.length > 1 && <button type="button" className="tab-add" onClick={() => open("add")} aria-haspopup="dialog" aria-label="Record something new"><Plus size={28} aria-hidden /></button>}
       </nav>
       <dialog ref={sheet} className={mode === "go" ? "go-sheet full" : "go-sheet"} aria-label={mode === "add" ? "Record something new" : "Search"}
@@ -236,7 +262,7 @@ export function AppNav({ base, business, role, actions, groups, utility, tabs, s
             <div className="go-actions">
               {actions.map((i) => {
                 const Icon = ICONS[i.key];
-                return <Link key={i.key} href={i.href} className="go-action" aria-label={`New ${i.label.toLowerCase()}`}>{Icon && <Icon size={20} aria-hidden />}{i.label}</Link>;
+                return <Link eager key={i.key} href={i.href} className="go-action" aria-label={`New ${i.label.toLowerCase()}`}>{Icon && <Icon size={20} aria-hidden />}{i.label}</Link>;
               })}
             </div>
           )}

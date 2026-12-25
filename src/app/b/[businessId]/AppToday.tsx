@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/IntentLink";
 import { DateTime } from "luxon";
 import { ChevronRight } from "lucide-react";
 import type { AppTodayView } from "@/core/app-today";

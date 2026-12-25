@@ -1,5 +1,5 @@
 import { keptRead } from "@/lib/session";
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/IntentLink";
 import { DateTime } from "luxon";
 import { formatMoney } from "@/core/money";
 import { pnlSeries, type PnlReport, type PnlRow, type PnlSection } from "@/core/reports/pnl";

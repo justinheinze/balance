@@ -9,6 +9,7 @@
 
 import type pg from "pg";
 import { DateTime } from "luxon";
+import { atOnce } from "./ahead";
 
 export type Cadence = "weekly" | "every_two_weeks" | "monthly" | "quarterly" | "yearly";
 
@@ -206,7 +207,11 @@ export interface RecurringReport {
 
 /** The business's recurring costs as of today. Must run inside a transaction with the user's RLS context set. */
 export async function loadRecurring(db: pg.ClientBase, businessId: string, now: DateTime = DateTime.now()): Promise<RecurringReport> {
-  const b = (await db.query("SELECT currency, time_zone FROM businesses WHERE id = $1", [businessId])).rows[0];
+  const [business, categories] = await atOnce(db, [
+    () => db.query("SELECT currency, time_zone FROM businesses WHERE id = $1", [businessId]),
+    () => db.query("SELECT id, name FROM categories WHERE business_id = $1", [businessId]),
+  ]);
+  const b = business.rows[0];
   if (!b) throw new Error("Business not found");
   const today = now.setZone(b.time_zone).toFormat("yyyy-MM-dd");
   const since = day(today).minus({ months: LOOKBACK_MONTHS }).toFormat("yyyy-MM-dd");
@@ -221,6 +226,6 @@ export async function loadRecurring(db: pg.ClientBase, businessId: string, now: 
   const costs = detectRecurring(rows.map((r) => ({
     expenseId: r.id, vendorId: r.vendor_party_id, vendor: r.display_name, date: r.date, amountMinor: Number(r.amount), categoryId: r.category_id,
   })), today);
-  const cats = (await db.query("SELECT id, name FROM categories WHERE business_id = $1", [businessId])).rows;
+  const cats = categories.rows;
   return { currency: b.currency, today, costs, monthlyMinor: monthlyTotal(costs), categories: new Map(cats.map((c) => [c.id, c.name])) };
 }

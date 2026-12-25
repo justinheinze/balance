@@ -9,6 +9,7 @@
 
 import type pg from "pg";
 import { DateTime } from "luxon";
+import { together, type Statement } from "./ahead";
 import { AI_FEATURES, AI_FEATURE_KEYS, AiError, type AiAdapter, type AiCapability, type AiFeature, type AiUsage } from "./assist";
 import { decrypt, encrypt, type SecretKey } from "./connections";
 import type { Actor, Ledger } from "./ledger";
@@ -40,21 +41,34 @@ export class AssistanceError extends Error {}
 const MICROS_PER_MINOR = 10_000; // one cent is 10,000 millionths of a dollar
 
 export async function loadAssistance(db: pg.ClientBase, businessId: string): Promise<Assistance> {
-  const p = (await db.query(
-    `SELECT ai_receipts, ai_categories, ai_import_mapping, ai_questions, ai_send_photos, ai_assistants, ai_monthly_cap_minor
-       FROM business_profiles WHERE business_id = $1`, [businessId],
-  )).rows[0] ?? {};
+  return assistanceFrom(await together(db, assistanceQuestions(businessId)));
+}
+
+/** What loadAssistance asks, for a caller that sends the questions itself (Ledger.ask). */
+export function assistanceQuestions(businessId: string): Statement[] {
+  return [
+    {
+      text: `SELECT ai_receipts, ai_categories, ai_import_mapping, ai_questions, ai_send_photos, ai_assistants, ai_monthly_cap_minor
+               FROM business_profiles WHERE business_id = $1`,
+      values: [businessId],
+    },
+    // Bookkeepers can read keys (the helpers they use call the model); others see none.
+    { text: "SELECT adapter_key, hint, updated_at FROM ai_keys WHERE business_id = $1 ORDER BY adapter_key", values: [businessId] },
+    SPENT_THIS_MONTH(businessId),
+  ];
+}
+
+/** The answers to assistanceQuestions, in order. */
+export function assistanceFrom(answers: Pick<pg.QueryResult, "rows">[]): Assistance {
+  const p = answers[0]!.rows[0] ?? {};
   const settings: AssistanceSettings = {
     features: Object.fromEntries(AI_FEATURE_KEYS.map((f) => [f, p[AI_FEATURES[f].column] === true])) as Record<AiFeature, boolean>,
     sendPhotos: p.ai_send_photos === true,
     assistants: p.ai_assistants === true,
     capMinor: p.ai_monthly_cap_minor === undefined ? 1000 : Number(p.ai_monthly_cap_minor),
   };
-  // Bookkeepers can read keys (the helpers they use call the model); others see none.
-  const keys = (await db.query(
-    "SELECT adapter_key, hint, updated_at FROM ai_keys WHERE business_id = $1 ORDER BY adapter_key", [businessId],
-  )).rows.map((r) => ({ adapterKey: r.adapter_key, hint: r.hint, updatedAt: new Date(r.updated_at).toISOString() }));
-  return { settings, keys, spentMicros: await spentThisMonth(db, businessId) };
+  const keys = answers[1]!.rows.map((r) => ({ adapterKey: r.adapter_key, hint: r.hint, updatedAt: new Date(r.updated_at).toISOString() }));
+  return { settings, keys, spentMicros: Number(answers[2]!.rows[0]!.spent) };
 }
 
 export async function saveAssistanceSettings(db: pg.ClientBase, businessId: string, s: AssistanceSettings): Promise<void> {
@@ -144,13 +158,18 @@ async function readAiKey(db: pg.ClientBase, keys: SecretKey[], businessId: strin
 // Usage and the monthly cap
 // ---------------------------------------------------------------------------
 
+/** What the helpers have cost since the month began, by the business's own calendar (UTC when it has no time zone to read). */
+const SPENT_THIS_MONTH = (businessId: string): Statement => ({
+  text: `WITH zone AS (SELECT coalesce((SELECT time_zone FROM businesses WHERE id = $1), 'UTC') AS tz)
+         SELECT coalesce(sum(u.cost_micros), 0)::bigint AS spent
+           FROM ai_usage u, zone
+          WHERE u.business_id = $1 AND u.at >= date_trunc('month', now() AT TIME ZONE zone.tz) AT TIME ZONE zone.tz`,
+  values: [businessId],
+});
+
 export async function spentThisMonth(db: pg.ClientBase, businessId: string): Promise<number> {
-  const tz = (await db.query("SELECT time_zone FROM businesses WHERE id = $1", [businessId])).rows[0]?.time_zone ?? "UTC";
-  const start = DateTime.now().setZone(tz).startOf("month").toUTC().toISO();
-  const { rows } = await db.query(
-    "SELECT coalesce(sum(cost_micros), 0)::bigint AS spent FROM ai_usage WHERE business_id = $1 AND at >= $2", [businessId, start],
-  );
-  return Number(rows[0].spent);
+  const q = SPENT_THIS_MONTH(businessId);
+  return Number((await db.query(q.text, q.values)).rows[0].spent);
 }
 
 async function recordUsage(db: pg.ClientBase, businessId: string, feature: AiFeature | "key_check", adapterKey: string, usage: AiUsage | undefined, ok: boolean) {
@@ -171,7 +190,11 @@ export type Unavailable = { reason: "off" | "no_key" | "over_cap"; message: stri
 
 /** Why a feature can't run right now, or null when it can. */
 export async function whyUnavailable(db: pg.ClientBase, adapters: AiAdapter[], businessId: string, feature: AiFeature, need?: AiCapability): Promise<Unavailable | null> {
-  const a = await loadAssistance(db, businessId);
+  return whyNot(await loadAssistance(db, businessId), adapters, feature, need);
+}
+
+/** whyUnavailable for settings already read, so asking about two capabilities reads them once. */
+export function whyNot(a: Assistance, adapters: AiAdapter[], feature: AiFeature, need?: AiCapability): Unavailable | null {
   if (!a.settings.features[feature]) return { reason: "off", message: `${AI_FEATURES[feature].label} is turned off in Settings, AI.` };
   const capability = need ?? AI_FEATURES[feature].needs;
   if (!adapters.some((ad) => ad.capabilities.includes(capability) && a.keys.some((k) => k.adapterKey === ad.key))) {

@@ -723,6 +723,30 @@ itself. Row-level security asks the role question once per query instead of
 once per row on the busiest tables (`0041_cheap_row_checks`); see
 `db/README.md` before writing a policy for a table that holds many rows.
 
+What a screen costs is mostly trips to the database, so the app makes few:
+
+- **Questions go out together.** One connection carries a screen's
+  questions at once and reads the answers as they come back, instead of
+  waiting on each (`atOnce` and `together` in `src/core/ahead.ts`). A read
+  still runs as the signed-in person inside its own transaction, so
+  row-level security sees it exactly as before. Small fixed reads, such as
+  a form's lists, go as one message with their identity (`Ledger.ask`).
+  When you add a read to a screen, put it beside the others in an `atOnce`
+  unless it needs one of their answers.
+- **Imports go in bursts.** Up to 64 records are sent before the first
+  answer is read, each still inside its own savepoint, so one bad row is
+  set aside without holding up the rest (`src/core/ledger.ts`). A thousand
+  bank lines take about a second.
+- **A link fetches its screen when it's reached for** (a mouse settling on
+  it, a press beginning, the keyboard arriving), not when it scrolls into
+  view (`src/components/IntentLink.tsx`). Use it wherever you'd use
+  Next.js's link. A screen fetched ahead is good for 30 seconds and any
+  save drops it.
+
+`DB_PIPELINE=off` goes back to one statement per trip, for a database proxy
+that can't take several at once. Neon's pooled address and PgBouncer in
+transaction mode can; the tests pass through PgBouncer set up that way.
+
 ### Docs site
 
 `docs/` is a [VitePress](https://vitepress.dev) site: `cd docs && pnpm install && pnpm dev`

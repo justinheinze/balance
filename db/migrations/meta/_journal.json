@@ -302,6 +302,13 @@
       "when": 1798684098103,
       "tag": "0042_assistant_invoices_receipts",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1798770498103,
+      "tag": "0043_write_checks",
+      "breakpoints": true
     }
   ]
 }

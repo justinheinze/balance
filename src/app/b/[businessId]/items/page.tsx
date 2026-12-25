@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/IntentLink";
 import { DateTime } from "luxon";
 import { notFound } from "next/navigation";
 import { inventoryYear, listItems, onHand, salesWithoutItems, STATUS_LABELS, type ItemFilter } from "@/core/items";
