@@ -5,6 +5,8 @@ import { revalidatePath } from "next/cache";
 import { getAdapter } from "@/adapters/registry";
 import { AdapterInputError, NeedsReauthError } from "@/core/adapter";
 import { ConnectionError, connectWithKeys, disconnect, finishConnect, setCommissionRate, startConnect, syncConnection } from "@/core/connections";
+import { LimitError } from "@/core/limits";
+import { needRoomToConnect } from "@/lib/limits";
 import { can } from "@/core/roles";
 import { DEFAULT_STORE_COMMISSION_BPS, toProfileColumns } from "@/core/sources";
 import { ledger } from "@/lib/db";
@@ -15,7 +17,7 @@ import { parseSourcesForm } from "@/lib/sources";
 const UUID = /^[0-9a-f-]{36}$/;
 const KEY = /^[a-z][a-z0-9_-]*$/;
 const page = (b: string, q = "") => `/b/${b}/settings/sources${q ? `?${q}` : ""}`;
-const msg = (e: unknown, fallback: string) => (e instanceof ConnectionError || e instanceof AdapterInputError ? e.message : fallback);
+const msg = (e: unknown, fallback: string) => (e instanceof ConnectionError || e instanceof AdapterInputError || e instanceof LimitError ? e.message : fallback);
 
 export async function saveSourceAnswers(businessId: string, form: FormData) {
   const m = await requireMembership(businessId);
@@ -43,6 +45,7 @@ export async function connectSource(businessId: string, adapterKey: string) {
   try {
     const adapter = getAdapter(adapterKey);
     const origin = await appOrigin();
+    await needRoomToConnect(businessId);
     const started = await ledger.tx(m.actor, async (db) =>
       startConnect(db, secretKeys(), adapter, await ledger.businessContext(db, m.actor), {
         callbackUrl: `${origin}/api/connect/${adapter.key}/callback`,
@@ -67,6 +70,7 @@ export async function connectKeys(businessId: string, adapterKey: string, form: 
     const adapter = getAdapter(adapterKey);
     const values: Record<string, string> = {};
     for (const f of adapter.setup?.keyFields ?? []) values[f.name] = String(form.get(f.name) ?? "");
+    await needRoomToConnect(businessId);
     connectionId = await ledger.tx(m.actor, async (db) => {
       // Keep the commission rate last used for this store, else the one from onboarding.
       const { rows } = await db.query(
@@ -114,6 +118,7 @@ async function signInWithKeys(m: Awaited<ReturnType<typeof requireMembership>>, 
     const values: Record<string, string> = {};
     for (const f of adapter.setup?.keyFields ?? []) values[f.name] = String(form.get(f.name) ?? "");
     const origin = await appOrigin();
+    await needRoomToConnect(businessId);
     const started = await ledger.tx(m.actor, async (db) => {
       const { rows } = await db.query(
         `SELECT max(payload->>'on') AS through FROM raw_events WHERE business_id = $1 AND source = $2 AND payload->>'on' ~ '^\\d{4}-\\d{2}-\\d{2}$'`,

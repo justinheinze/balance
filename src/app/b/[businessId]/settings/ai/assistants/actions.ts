@@ -6,7 +6,7 @@ import { CorrectionError } from "@/core/corrections";
 import { createPersonalToken, GrantError, revokeGrant, WRITE_ROLES } from "@/core/grants";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
-import { requireMembership } from "@/lib/session";
+import { requireMembership, whyNot } from "@/lib/session";
 
 const page = (businessId: string) => `/b/${businessId}/settings/ai/assistants`;
 
@@ -14,7 +14,7 @@ export interface TokenState { token?: string; name?: string; error?: string }
 
 export async function createTokenAction(businessId: string, _prev: TokenState, form: FormData): Promise<TokenState> {
   const m = await requireMembership(businessId);
-  if (!can(m.role, "connectAssistants")) return { error: "Your role can't connect an assistant." };
+  if (!can(m.role, "connectAssistants")) return { error: whyNot(m, "Your role can't connect an assistant.") };
   const name = String(form.get("name") ?? "");
   const write = form.get("write") === "on";
   if (write && !WRITE_ROLES.includes(m.role)) return { error: "Only an owner or bookkeeper can make a token that records." };

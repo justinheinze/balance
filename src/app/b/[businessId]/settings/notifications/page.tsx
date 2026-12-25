@@ -1,7 +1,7 @@
 import { can } from "@/core/roles";
 import { ledger, pool } from "@/lib/db";
 import { pushPublicKey } from "@/lib/push";
-import { requireMembership, keptRead } from "@/lib/session";
+import { requireMembership, keptRead, canExport } from "@/lib/session";
 import { PageHeader } from "@/components/ui";
 import { IntentLink as Link } from "@/components/IntentLink";
 import { SettingToggle } from "@/components/settings/SettingToggle";
@@ -26,7 +26,7 @@ export default async function Notifications({ params }: { params: Promise<{ busi
         description="A short note on your phone or computer when something needs you. Notifications never show amounts, clients or vendors, since they can appear on a lock screen." />
       {key ? (
         <NotificationsForm businessId={businessId} publicKey={key} devices={devices}
-          topics={{ inbox: can(m.role, "reviewInbox"), yearEnd: can(m.role, "exportData") }}
+          topics={{ inbox: can(m.role, "reviewInbox"), yearEnd: canExport(m) }}
           prefs={{ inbox: prefs?.inbox ?? true, yearEnd: prefs?.year_end ?? true }} />
       ) : (
         <section className="card">

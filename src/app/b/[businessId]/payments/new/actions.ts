@@ -5,7 +5,7 @@ import { AdapterInputError } from "@/core/adapter";
 import { manualConnection } from "@/core/ledger";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
-import { requireMembership } from "@/lib/session";
+import { requireMembership, whyNot } from "@/lib/session";
 
 export interface PaymentSubmission {
   entryId: string;
@@ -26,7 +26,7 @@ export type SubmitResult = { ok: true } | { ok: false; error: string };
 
 export async function recordPayment(businessId: string, s: PaymentSubmission): Promise<SubmitResult> {
   const m = await requireMembership(businessId);
-  if (!can(m.role, "recordPayment")) return { ok: false, error: "Your role can't record payments." };
+  if (!can(m.role, "recordPayment")) return { ok: false, error: whyNot(m, "Your role can't record payments.") };
   try {
     // What the form needs from the books before it can be saved, asked in one trip.
     const [business, rates] = await ledger.ask(m.actor, [

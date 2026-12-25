@@ -10,7 +10,7 @@ import { MoneyParseError, formatMoney, parseAmount } from "@/core/money";
 import { paymentDetail } from "@/core/payments";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
-import { requireMembership } from "@/lib/session";
+import { requireMembership, whyNot } from "@/lib/session";
 
 export interface RefundState {
   error?: string;
@@ -22,7 +22,7 @@ export interface RefundState {
 /** Records a refund against chosen lines of a payment, through the manual entry adapter. */
 export async function recordRefund(businessId: string, paymentId: string, prev: RefundState, form: FormData): Promise<RefundState> {
   const m = await requireMembership(businessId);
-  if (!can(m.role, "recordExpense")) return { ...prev, error: "Your role can't record refunds." };
+  if (!can(m.role, "recordExpense")) return { ...prev, error: whyNot(m, "Your role can't record refunds.") };
   const fail = (error: string): RefundState => ({ ...prev, message: undefined, error });
   try {
     const { p, tz } = await ledger.tx(m.actor, async (db) => ({

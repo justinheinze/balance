@@ -12,13 +12,13 @@ import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
 import { appOrigin } from "@/lib/feeds";
 import { addClient, businessToday, emailInvoice, recordInvoicePayment } from "@/lib/invoices";
-import { requireMembership } from "@/lib/session";
+import { requireMembership, whyNot } from "@/lib/session";
 
 export type InvoiceFormState = { error?: string };
 
 async function member(businessId: string) {
   const m = await requireMembership(businessId);
-  if (!can(m.role, "manageInvoices")) throw new InvoiceError("Your role can't change invoices.");
+  if (!can(m.role, "manageInvoices")) throw new InvoiceError(whyNot(m, "Your role can't change invoices."));
   return m;
 }
 

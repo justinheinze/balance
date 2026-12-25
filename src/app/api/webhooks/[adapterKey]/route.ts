@@ -1,10 +1,11 @@
 // Change notifications from connected sources. The adapter verifies the
 // signature; a verified notification only triggers a sync of that
 // connection, run as the member who connected it. The body is never used as data.
-import { businessChanged } from "@/lib/kept";
-import { NextResponse, after, type NextRequest } from "next/server";
+import { afterwards, businessChanged } from "@/lib/kept";
+import { NextResponse, type NextRequest } from "next/server";
 import { getAdapter, listAdapters } from "@/adapters/registry";
 import { syncConnection } from "@/core/connections";
+import { billingLocked } from "@/lib/billing";
 import { pool } from "@/lib/db";
 import { feedDeps } from "@/lib/feeds";
 
@@ -30,8 +31,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ada
   if (!result?.syncNow) return NextResponse.json({ ok: true });
   const { rows } = await pool.query("SELECT * FROM app.connection_for_webhook($1, $2)", [adapterKey, result.externalAccountRef]);
   const c = rows[0];
-  if (c?.connected_by) {
-    after(async () => {
+  // A business that is read-only until it's paid for takes nothing in; the next sync after that catches up.
+  if (c?.connected_by && !(await billingLocked(c.business_id).catch(() => false))) {
+    afterwards(async () => {
       try {
         await syncConnection(feedDeps(c.business_id), { userId: c.connected_by, businessId: c.business_id }, c.connection_id);
       } catch {

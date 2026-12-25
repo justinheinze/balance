@@ -229,6 +229,12 @@ export interface KeepDeps {
   remove(pathname: string): Promise<void>;
   /** Told the business each time something new was kept for it. */
   changed?(businessId: string): void;
+  /**
+   * Whether this business may be sent a file of this size right now. A host
+   * that charges for its copy answers no for a business that is read-only or
+   * has kept all it may (src/lib/emailed-receipts.ts). Yes when not given.
+   */
+  room?(businessId: string, bytes: number): Promise<boolean>;
 }
 
 /**
@@ -254,6 +260,7 @@ export async function keepEmail(deps: KeepDeps, email: ArrivedEmail<Downloadable
     if (items.length === 0) items.push({ bytes: new TextEncoder().encode(emailAsText(email)), contentType: "text/plain", fileName: null });
     for (const item of items) {
       if (item.bytes.byteLength === 0) continue;
+      if (deps.room && !(await deps.room(String(biz.id), item.bytes.byteLength))) continue;
       const pathname = `receipts/${biz.id}/emailed/${randomUUID()}.${EMAILED_TYPES[item.contentType]}`;
       const sha = createHash("sha256").update(item.bytes).digest();
       // With several files in one email the guess can't say which is which, so it only goes on a lone file.

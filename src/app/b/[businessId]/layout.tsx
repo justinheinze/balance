@@ -5,6 +5,7 @@ import { OfflineSync } from "@/components/offline/OfflineSync";
 import { AppNav } from "./AppNav";
 import { findEntries } from "./find-action";
 import { loadMenu } from "./nav";
+import { BillingNote, PausedForStaff } from "./_components/BillingNote";
 import { SampleNote } from "./_components/SampleNote";
 
 export default async function BusinessLayout({ children, params }: { children: React.ReactNode; params: Promise<{ businessId: string }> }) {
@@ -33,8 +34,9 @@ export default async function BusinessLayout({ children, params }: { children: R
         <main>
           <OfflineSync business={{ businessId, userId: m.actor.userId, name: m.name, currency,
             canPayment: can(r, "recordPayment"), canExpense: can(r, "recordExpense") }} />
+          <BillingNote businessId={businessId} realRole={m.realRole} billing={m.billing} />
           {sampleNote}
-          {children}
+          {m.billing?.locked && m.realRole === "staff" ? <PausedForStaff business={m.name} /> : children}
         </main>
       </div>
     </div>

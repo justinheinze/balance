@@ -5,7 +5,7 @@ import { BooksLockedError } from "@/core/books-lock";
 import { CorrectionError, setCategory, voidRecord, type LineTable } from "@/core/corrections";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
-import { requireMembership } from "@/lib/session";
+import { requireMembership, whyNot } from "@/lib/session";
 
 export interface FixState {
   error?: string;
@@ -17,7 +17,7 @@ const UUID = /^[0-9a-f-]{36}$/;
 /** Changes the category of one payment line, expense line or fee. */
 export async function setCategoryAction(businessId: string, table: LineTable, recordId: string, _prev: FixState, form: FormData): Promise<FixState> {
   const m = await requireMembership(businessId);
-  if (!can(m.role, "editCategories")) return { error: "Your role can't change categories." };
+  if (!can(m.role, "editCategories")) return { error: whyNot(m, "Your role can't change categories.") };
   const categoryId = String(form.get("categoryId") ?? "");
   if (!UUID.test(categoryId) || !UUID.test(recordId)) return { error: "Choose a category from the list." };
   try {
@@ -33,7 +33,7 @@ export async function setCategoryAction(businessId: string, table: LineTable, re
 /** Voids a payment or expense, then returns to its list. */
 export async function voidAction(businessId: string, table: "payments" | "expenses", id: string, _prev: FixState, form: FormData): Promise<FixState> {
   const m = await requireMembership(businessId);
-  if (!can(m.role, "recordExpense")) return { error: "Your role can't void entries." };
+  if (!can(m.role, "recordExpense")) return { error: whyNot(m, "Your role can't void entries.") };
   try {
     await ledger.tx(m.actor, (db) => voidRecord(db, businessId, m.actor.userId, table, id, String(form.get("reason") ?? "")));
   } catch (e) {

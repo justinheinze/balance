@@ -12,7 +12,7 @@ import {
 import { manualConnection, type Actor } from "@/core/ledger";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
-import { requireMembership } from "@/lib/session";
+import { requireMembership, whyNot } from "@/lib/session";
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const MAX_TOTAL_BYTES = 11 * 1024 * 1024; // the server takes 12 MB a request
@@ -56,7 +56,7 @@ async function savedConnection(actor: Actor): Promise<Connection | null> {
 
 async function read(businessId: string, form: FormData) {
   const m = await requireMembership(businessId);
-  if (!can(m.role, "importCsv")) throw new UserError("Your role can't import files.");
+  if (!can(m.role, "importCsv")) throw new UserError(whyNot(m, "Your role can't import files."));
   const files: UploadedFile[] = [];
   let total = 0;
   for (const f of form.getAll("files")) {
@@ -214,7 +214,7 @@ export interface RecordState {
 export async function recordHistoryBatch(businessId: string, after: string | null): Promise<RecordState> {
   return guarded<RecordState>(async () => {
     const m = await requireMembership(businessId);
-    if (!can(m.role, "importCsv")) throw new UserError("Your role can't import files.");
+    if (!can(m.role, "importCsv")) throw new UserError(whyNot(m, "Your role can't import files."));
     if (after !== null && !/^[0-9a-f-]{36}$/.test(after)) throw new UserError("Reload the page and try again.");
     const conn = await savedConnection(m.actor);
     if (!conn?.id) throw new UserError("Bring in a file first.");
