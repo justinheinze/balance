@@ -1,6 +1,6 @@
 # Balance as one container: `docker compose up` (see docker-compose.yml and
 # docs/setup/run-on-your-computer.md). The hosted Vercel setup doesn't use this.
-FROM node:22-slim AS build
+FROM node:26-slim AS build
 WORKDIR /app
 RUN npm install -g pnpm@10.28.0
 COPY package.json pnpm-lock.yaml ./
@@ -10,7 +10,7 @@ COPY . .
 # first start (scripts/docker-entrypoint.sh).
 RUN AUTH_SECRET=build-only-not-a-secret pnpm build && pnpm prune --prod
 
-FROM node:22-slim
+FROM node:26-slim
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
 COPY --from=build --chown=node:node /app/package.json /app/next.config.mjs ./

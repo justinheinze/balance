@@ -1,5 +1,5 @@
 import "server-only";
-import webpush from "web-push";
+import { sendNotification } from "web-push";
 import { planFor, PROFILE_SOURCE_COLUMNS } from "@/lib/sources";
 import { loadInbox } from "@/core/inbox";
 import { can } from "@/core/roles";
@@ -46,7 +46,7 @@ export async function notifyMember(actor: Actor, msg: PushMessage): Promise<numb
   const ok: string[] = [];
   await Promise.all(subs.map(async (s) => {
     try {
-      await webpush.sendNotification(
+      await sendNotification(
         { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
         JSON.stringify(msg),
         { vapidDetails: { subject: subject(), publicKey: pub, privateKey: process.env.VAPID_PRIVATE_KEY!.trim() }, TTL: 24 * 3600, urgency: "normal", topic: msg.tag.slice(0, 32) },
