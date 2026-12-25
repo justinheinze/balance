@@ -1,5 +1,5 @@
 // `node scripts/make-app-icons.mjs` draws the installed-app icons, the Apple
-// touch icon and the iPhone launch screens from the balance mark, using the
+// touch icon and the iPhone launch screens from the two pans mark, using the
 // Playwright browser. Run it again after changing the mark or the colors;
 // the PNGs it writes are committed, so a normal build never needs it.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -68,7 +68,7 @@ for (const [w, h, r] of SPLASH) {
     await shot(`splash/${w}x${h}@${r}-${name}.png`, w, h,
       `<div style="background:${c.ground};width:${w}px;height:${h}px;display:grid;place-items:center">
         <div style="display:flex;align-items:center;gap:.31em;color:${c.ink};font-size:32px;font-weight:600;letter-spacing:-.035em;line-height:1">
-          ${mark(c.ink, 43)}balance</div></div>`, r);
+          ${mark(c.ink, 43)}two pans</div></div>`, r);
   }
 }
 await browser.close();

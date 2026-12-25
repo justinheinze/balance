@@ -4,7 +4,7 @@
 //
 // Client names never leave: every result goes through the redactor, which
 // turns each client's name into a stable code ("Client 4F2A"). find_client
-// turns a name the person types into that code, on Balance's side, so the
+// turns a name the person types into that code, on two pans' side, so the
 // assistant can still ask about one client. Amounts come back as decimal
 // strings in the business's currency, so nothing has to divide by 100.
 
@@ -41,7 +41,7 @@ export interface McpCtx {
   entry: { adapter: Adapter; connection: Connection };
   /** Set inside the call's transaction. */
   db: pg.ClientBase | null;
-  /** The address a receipt is sent to for an upload key, or left out when this copy of balance has no file storage. */
+  /** The address a receipt is sent to for an upload key, or left out when this copy of two pans has no file storage. */
   receiptUploadUrl?: (token: string) => string;
   /** Which helpers the business uses, for the review inbox. */
   inboxOptions: (db: pg.ClientBase, businessId: string) => Promise<InboxOptions>;
@@ -233,7 +233,7 @@ export const READ_TOOLS: Tool<McpCtx>[] = [
   tool({
     name: "find_client",
     title: "Find a client's code",
-    description: "Looks up clients by name on balance's side and returns their codes, never their names. Use the code with list_payments.",
+    description: "Looks up clients by name on two pans' side and returns their codes, never their names. Use the code with list_payments.",
     input: z.object({ name: z.string().trim().min(2).max(120) }),
     available: reads,
     run: async (c, a) => {
@@ -359,13 +359,13 @@ export const READ_TOOLS: Tool<McpCtx>[] = [
 ];
 
 export const SERVER_INFO = {
-  name: "balance",
-  title: "balance",
+  name: "twopans",
+  title: "two pans",
   version: "1.0.0",
   instructions:
-    "balance is the bookkeeping ledger for one wellness business. These tools work on its books as the member who connected you. " +
+    "two pans is the bookkeeping ledger for one wellness business. These tools work on its books as the member who connected you. " +
     "If you were allowed to record, confirm each entry with the person before saving it; every change you make is listed for them and can be undone. " +
-    "An invoice starts as a draft; issuing one gives it a number and fixes it, so issue only when the person says to. balance sends nothing to clients for you. " +
-    "Totals come from balance's own reports: quote them, don't add them up yourself. Tax rules are questions for the business's tax preparer. " +
+    "An invoice starts as a draft; issuing one gives it a number and fixes it, so issue only when the person says to. two pans sends nothing to clients for you. " +
+    "Totals come from two pans' own reports: quote them, don't add them up yourself. Tax rules are questions for the business's tax preparer. " +
     "Clients appear only as codes; use find_client to look one up by name.",
 };

@@ -1,14 +1,14 @@
 import type { MetadataRoute } from "next";
 
-// Lets balance install to a home screen, dock or start menu and open in its
+// Lets two pans install to a home screen, dock or start menu and open in its
 // own window. Served at /manifest.webmanifest; Next links it from every page.
 // The name is always lowercase. Icons and launch screens are drawn by
 // scripts/make-app-icons.mjs.
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "balance",
-    short_name: "balance",
+    name: "two pans",
+    short_name: "two pans",
     description: "Tax-ready bookkeeping for small service businesses",
     start_url: "/",
     scope: "/",

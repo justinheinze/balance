@@ -7,7 +7,7 @@ import { files } from "./files";
 import { billingLocked } from "./billing";
 import { roomToStore } from "./limits";
 
-/** The service that receives mail, or null when this copy of balance has none set up. */
+/** The service that receives mail, or null when this copy of two pans has none set up. */
 export const inbound = inboundEmailFromEnv();
 
 /** Receipts by email needs both somewhere to receive mail and somewhere to keep files. */

@@ -1,9 +1,9 @@
-// What the payment service tells balance about subscriptions: started,
+// What the payment service tells two pans about subscriptions: started,
 // renewed, failed, cancelled. Only on a copy whose host charges for it.
 //
 // A message is believed only if its signature checks out against
 // BILLING_STRIPE_WEBHOOK_SECRET. Even then its contents aren't used: it only
-// names a subscription, and balance asks the payment service how that
+// names a subscription, and two pans asks the payment service how that
 // subscription stands now. So a message that arrives late, twice or out of
 // order changes nothing it shouldn't.
 import { SIGNATURE_HEADER } from "@/adapters/billing";
@@ -29,7 +29,7 @@ export async function POST(req: Request) {
       await syncSubscription(subscriptionId, businessId);
     } catch (e) {
       // Anything but a 2xx and the payment service sends it again later.
-      console.error("[balance] billing: couldn't record a subscription:", (e as Error).message);
+      console.error("[twopans] billing: couldn't record a subscription:", (e as Error).message);
       return new Response(null, { status: 500 });
     }
   }

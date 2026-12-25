@@ -95,7 +95,7 @@ export async function sendInvoice(businessId: string, invoiceId: string, reminde
   await onInvoice(businessId, invoiceId, async (m) => {
     const to = String(form.get("to") ?? "").trim();
     const ok = await emailInvoice(m.actor, invoiceId, to, await appOrigin(), reminder);
-    if (!ok) throw new InvoiceError("The email didn't go out. Email may not be set up for this copy of balance: copy the link or download the PDF and send it yourself.");
+    if (!ok) throw new InvoiceError("The email didn't go out. Email may not be set up for this copy of two pans: copy the link or download the PDF and send it yourself.");
     return reminder ? `Reminder sent to ${to}.` : `Sent to ${to}.`;
   }, "#send");
 }

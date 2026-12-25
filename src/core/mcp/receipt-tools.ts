@@ -25,7 +25,7 @@ export const RECEIPT_TOOLS: Tool<McpCtx>[] = [
     write: true,
     available: (c) => c.scope === "read write" && can(c.role, "recordExpense"),
     run: async (c, a) => {
-      if (!c.receiptUploadUrl) throw new ToolError("This copy of balance has no file storage set up, so receipts can't be attached.");
+      if (!c.receiptUploadUrl) throw new ToolError("This copy of two pans has no file storage set up, so receipts can't be attached.");
       const e = (await db(c).query("SELECT voided_at FROM expenses WHERE id = $1 AND business_id = $2", [a.expense_id, c.businessId])).rows[0];
       if (!e) throw new ToolError("No expense with that id.");
       if (e.voided_at) throw new ToolError("That expense was voided.");

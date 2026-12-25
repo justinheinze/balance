@@ -100,28 +100,28 @@ const taxStep = (key: TaxSettingKey, section: SectionId, when?: (a: Answers) => 
 
 export const ONBOARDING_STEPS: OnboardingStep[] = [
   { id: "welcome", section: null, title: "Let's set up your books",
-    hint: "A few short questions, one at a time, so balance fits how your business works. About three minutes. Anything you're not sure of can wait." },
+    hint: "A few short questions, one at a time, so two pans fits how your business works. About three minutes. Anything you're not sure of can wait." },
 
   { id: "name", section: "business", title: "What's the business called?", hint: "It shows on your reports." },
-  { id: "business_type", section: "business", title: "What kind of business is it?", hint: "This sets your starting categories and the words balance uses." },
+  { id: "business_type", section: "business", title: "What kind of business is it?", hint: "This sets your starting categories and the words two pans uses." },
   { id: "also_does", section: "business", title: "Does this business do any other kind of work?",
     hint: "Like selling apps alongside photography. Each adds its own categories. A separate company is better set up as its own business later." },
   { id: "work_locations", section: "business", title: "Where do you see clients?", hint: "Pick any that apply, or none if you're not sure yet." },
 
   { id: "marketplace_sells", section: "offers", title: "What do you sell on marketplaces?",
-    hint: "Pick any that apply. balance keeps what you paid for things you buy or make, so their cost comes off when they sell.", when: sellsOnMarketplaces },
+    hint: "Pick any that apply. two pans keeps what you paid for things you buy or make, so their cost comes off when they sell.", when: sellsOnMarketplaces },
   { id: "personal_items", section: "offers", title: "Do you also sell your own personal things on the same accounts?",
     hint: "Like clearing out a closet. Those sales can be kept off the business's books and listed for your preparer.", when: sellsOnMarketplaces },
   // A marketplace seller's items are its retail: the question above covers it.
   { id: "retail", section: "offers", title: "Do you sell retail products?", when: (a) => !isMarketplace(a) },
   { id: "gift_cards", section: "offers", title: "Do you sell gift cards?", when: frontDesk },
-  { id: "gift_card_tracking", section: "offers", title: "How should balance keep gift card balances?",
+  { id: "gift_card_tracking", section: "offers", title: "How should two pans keep gift card balances?",
     hint: "By code, the payment form asks which card was used. Use the code on the card, never the card number.",
     when: (a) => frontDesk(a) && !saidNo(a, "sells_gift_cards") },
   { id: "packages", section: "offers", title: "Do you sell packages or memberships?", when: frontDesk },
   { id: "hsa_fsa", section: "offers", title: "Do clients ever pay with HSA or FSA cards?", when: frontDesk },
   { id: "invoices", section: "offers", title: "Do you send clients invoices?",
-    hint: "For work you bill before or after it's done, like a deposit on a shoot or a finished project. balance can make, send and keep track of them." },
+    hint: "For work you bill before or after it's done, like a deposit on a shoot or a finished project. two pans can make, send and keep track of them." },
 
   { id: "collects_sales_tax", section: "sales_tax", title: "Do you collect sales tax on anything?", hint: "Many businesses charge it on retail products only.", when: asksSalesTax },
   { id: "sales_tax_rate", section: "sales_tax", title: "What's your sales tax rate?",
@@ -134,22 +134,22 @@ export const ONBOARDING_STEPS: OnboardingStep[] = [
 
   { id: "channels", section: "money", title: "How do clients pay you?", hint: "Pick any that apply." },
   { id: "marketplaces", section: "money", title: "Which marketplaces do you sell on?",
-    hint: "balance reads each one's sales, fees, shipping labels and payouts. Pick any that apply.", when: (a) => paysBy(a, "marketplace") },
+    hint: "two pans reads each one's sales, fees, shipping labels and payouts. Pick any that apply.", when: (a) => paysBy(a, "marketplace") },
   { id: "app_stores", section: "money", title: "Which app stores do you sell in?",
-    hint: "balance reads each month's sales, the store's commission and its deposit. Pick any that apply.", when: (a) => paysBy(a, "app_store") },
+    hint: "two pans reads each month's sales, the store's commission and its deposit. Pick any that apply.", when: (a) => paysBy(a, "app_store") },
   { id: "store_commission", section: "money", title: "What commission do the stores take?",
     hint: "Store reports show what customers paid and what you earned. The rate splits the difference into commission and the tax the store kept.",
     when: (a) => paysBy(a, "app_store") },
   { id: "reseller", section: "money", title: "Which reseller sells for you?",
     hint: "A reseller is the seller of record: it collects the sales tax, takes a fee and pays you the rest.", when: (a) => paysBy(a, "reseller") },
   { id: "card_processor", section: "money", title: "Which card processor do you use?",
-    hint: "balance reads payments, fees and deposits from it. It never sees card numbers.", when: (a) => paysBy(a, "card_processor") },
+    hint: "two pans reads payments, fees and deposits from it. It never sees card numbers.", when: (a) => paysBy(a, "card_processor") },
   { id: "booking_platform", section: "money", title: "Which booking software takes your payments?",
-    hint: "balance reads payments and deposits from it, not appointments or client notes.", when: (a) => paysBy(a, "booking_platform") },
+    hint: "two pans reads payments and deposits from it, not appointments or client notes.", when: (a) => paysBy(a, "booking_platform") },
   { id: "bank_feed", section: "money", title: "How should bank statements come in?",
     hint: "Bank lines show that deposits arrived and catch spending you haven't recorded." },
   { id: "previous_software", section: "money", title: "Are you bringing records over from another program?",
-    hint: "balance can bring in past years, with the categories you already use." },
+    hint: "two pans can bring in past years, with the categories you already use." },
 
   { id: "tax_gate", section: "tax_setup", title: "Next, a few questions for your tax preparer",
     hint: "Answer the ones you know. Anything left for your preparer uses a safe default and goes on a list you can print for them." },
@@ -166,7 +166,7 @@ export const ONBOARDING_STEPS: OnboardingStep[] = [
   { id: "estimate_periods", section: "records", title: "Which periods do your estimated payments cover?", when: taxNow },
 
   { id: "assistance", section: "assistance", title: "Would you like any AI helpers?",
-    hint: "Optional. balance works fully without AI. Each helper uses your own AI key, added later in Settings." },
+    hint: "Optional. two pans works fully without AI. Each helper uses your own AI key, added later in Settings." },
 
   { id: "review", section: null, title: "Check your answers" },
   { id: "finish", section: null, title: "Ready when you are", hint: "You can change any of this later in Settings." },
@@ -209,7 +209,7 @@ function worded(s: OnboardingStep, t: BusinessTerms, apps: boolean, selling: boo
     case "work_locations": return { ...s, title: "Where do you work?" };
     case "channels": return { ...s, title: "Where do customers buy?" };
     case "card_processor":
-      return { ...s, title: "Which payment processor does your site use?", hint: "balance reads sales, refunds, fees and payouts from it. It never sees card numbers." };
+      return { ...s, title: "Which payment processor does your site use?", hint: "two pans reads sales, refunds, fees and payouts from it. It never sees card numbers." };
     case "tax.revenue_presentation":
       return { ...s, title: "How should store commissions and processing fees appear?",
         hint: "Reporting what customers paid, with commissions and fees as expenses, matches the 1099-K." };

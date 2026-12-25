@@ -28,7 +28,7 @@ export interface HistoryReadState {
     choices: Record<string, HistoryChoice>;
     /** Categories whose choice was saved from an earlier file, not guessed. */
     saved: string[];
-    /** Balance accounts already chosen for accounts seen in an earlier file. */
+    /** two pans accounts already chosen for accounts seen in an earlier file. */
     savedAccounts: Record<string, string>;
   };
 }
@@ -40,7 +40,7 @@ export interface HistoryImportState {
 
 function historyAdapter(): Adapter {
   const a = listAdapters().find((x) => x.history && x.parseFile);
-  if (!a) throw new UserError("This copy of balance can't read history files.");
+  if (!a) throw new UserError("This copy of two pans can't read history files.");
   return a;
 }
 
@@ -104,7 +104,7 @@ export async function readHistory(businessId: string, form: FormData): Promise<H
     const conn: Connection = { id: saved?.id ?? randomUUID(), businessId, adapterKey: adapter.key, settings: { ...settings, dateOrder }, syncCursor: null };
     const parsed = await parseAll(adapter, files, conn, m.actor);
     const entries = parsed.flatMap((p) => p.inputs.map((i) => HistoryEntry.parse(i.payload)));
-    if (entries.length === 0) throw new UserError("These files have no transactions balance can bring in.");
+    if (entries.length === 0) throw new UserError("These files have no transactions two pans can bring in.");
     const summary = summarizeHistory(entries);
     const options = await categoryOptions(m.actor);
     const ids = new Set(options.map((o) => o.id));

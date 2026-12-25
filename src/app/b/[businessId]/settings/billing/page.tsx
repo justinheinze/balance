@@ -7,7 +7,7 @@ import { usageFor } from "@/lib/limits";
 import { businessBasics, requireMembership } from "@/lib/session";
 import { manageBilling, subscribe } from "./actions";
 
-// Paying for this copy of balance: where the business stands, the way to
+// Paying for this copy of two pans: where the business stands, the way to
 // subscribe or change the card, and what it has used this month. Owners only,
 // and only on a copy whose host charges for it. Shown by the role the person
 // holds, so an owner of a read-only business can still get here to pay.
@@ -39,7 +39,7 @@ export default async function Billing({ params, searchParams }: {
   let detail: string;
   if (s.kind === "free") {
     headline = "This business is free";
-    detail = "Whoever runs this copy of balance made it free. There is nothing to pay and nothing to set up.";
+    detail = "Whoever runs this copy of two pans made it free. There is nothing to pay and nothing to set up.";
   } else if (s.kind === "trial" && !s.subscribed) {
     headline = `Free trial: ${s.daysLeft === 1 ? "last day" : `${s.daysLeft} days left`}`;
     detail = `Free until ${day(s.endsOn)}, then ${cost}. Subscribe whenever you like: you keep the rest of your free days, and the first payment is taken when they end.`;
@@ -69,7 +69,7 @@ export default async function Billing({ params, searchParams }: {
 
   return (
     <>
-      <PageHeader title="Billing" description="Paying for this copy of balance. Cards are entered on the payment service's own page and never reach balance." />
+      <PageHeader title="Billing" description="Paying for this copy of two pans. Cards are entered on the payment service's own page and never reach two pans." />
       {q.subscribed && <p className="notice ok" role="status">Subscribed. Thank you.</p>}
       {q.pending && <p className="notice" role="status">Thank you. The payment service hasn&apos;t confirmed it yet; open this page again in a minute.</p>}
       {q.problem && <p className="error" role="alert">That didn&apos;t work: the payment service didn&apos;t answer or refused. Nothing was charged. Try again in a minute.</p>}

@@ -24,7 +24,7 @@ export default async function SignIn({ searchParams }: { searchParams: Promise<{
   const showCode = Boolean(sent) || (error === "Verification" && (await readPending()) !== null);
   return (
     <main className="signin">
-      <div className="brand standalone"><BrandMark />balance</div>
+      <div className="brand standalone"><BrandMark />two pans</div>
       <h1>{open && isNew ? "Create your account" : open ? "Sign in or create an account" : "Sign in"}</h1>
       <p className="hint">Bookkeeping for the front desk and the back office.</p>
       <SignedOut />
@@ -34,7 +34,7 @@ export default async function SignIn({ searchParams }: { searchParams: Promise<{
             <p className="notice ok" role="status">
               {open
                 ? "Check your email for a sign-in link. It works once and expires in 24 hours."
-                : "If this address can use balance here, a sign-in link is on its way. It works once and expires in 24 hours."}
+                : "If this address can use two pans here, a sign-in link is on its way. It works once and expires in 24 hours."}
             </p>
           )}
           {/* A plain form post, so the sign-in check opens as a full page load. */}
@@ -45,7 +45,7 @@ export default async function SignIn({ searchParams }: { searchParams: Promise<{
             <label htmlFor="code">{sent ? "Or type the code from the email" : "Code from the email"}</label>
             <input id="code" name="code" autoComplete="one-time-code" autoCapitalize="characters" autoCorrect="off" spellCheck={false}
               inputMode="text" maxLength={12} placeholder="ABCD-2345" required />
-            <p className="hint">Use this in the balance app on your phone or computer, where tapping the link opens your browser instead.</p>
+            <p className="hint">Use this in the two pans app on your phone or computer, where tapping the link opens your browser instead.</p>
             <button className="primary" type="submit">Sign in</button>
           </form>
           <p className="hint"><a href="/signin">Ask for a new link, or use a different email</a></p>
@@ -104,7 +104,7 @@ export default async function SignIn({ searchParams }: { searchParams: Promise<{
             </p>
           ) : (
             <section className="card">
-              <p>Signing in isn&apos;t set up on this copy of balance yet.</p>
+              <p>Signing in isn&apos;t set up on this copy of two pans yet.</p>
               <p className="hint">
                 Whoever runs it adds Google sign-in (<code>AUTH_GOOGLE_ID</code> and <code>AUTH_GOOGLE_SECRET</code>), emailed links
                 through Resend (<code>AUTH_RESEND_KEY</code>), or both. The setup guides in the project&apos;s <code>docs/setup</code> folder show how.

@@ -146,7 +146,7 @@ export async function keptCall<T>(m: { actor: Actor }, label: string, inputs: un
   } catch (e) {
     if (!fresh || !(e instanceof NotKept)) throw e;
     if (process.env.NODE_ENV !== "production" || process.env.KEPT_DEBUG) {
-      if (!warned.has(label)) console.warn(`[balance] ${label} isn't kept: ${e.message}`);
+      if (!warned.has(label)) console.warn(`[twopans] ${label} isn't kept: ${e.message}`);
       warned.add(label);
     }
     return fresh.value;

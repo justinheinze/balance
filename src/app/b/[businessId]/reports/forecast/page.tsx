@@ -36,7 +36,7 @@ export default async function Forecast({ params, searchParams }: { params: Promi
       <PageHeader title="Cash forecast" description="What's in the bank, what's already on its way in, and the costs that come back on a schedule. Sales that haven't happened yet aren't counted, so this is the careful view." />
 
       {!ready ? (
-        <p className="notice">Tell balance what the bank says you have today and the forecast starts from there. {f.accounts.length === 0 && <>You&apos;ll need a checking or savings account first: <Link href={`${base}/bank`}>add one under Bank</Link>.</>}</p>
+        <p className="notice">Tell two pans what the bank says you have today and the forecast starts from there. {f.accounts.length === 0 && <>You&apos;ll need a checking or savings account first: <Link href={`${base}/bank`}>add one under Bank</Link>.</>}</p>
       ) : (
         <>
           <nav className="compare-nav no-print" aria-label="How far ahead">

@@ -3,7 +3,7 @@
 // CONNECTION_SECRETS_KEY, CRON_SECRET and the VAPID keys for notifications.
 //
 // `pnpm env:init --local` also points the app at the Postgres started by
-// `docker compose up -d db`, keeps receipts in .data/files and turns demo mode on, for trying Balance on your
+// `docker compose up -d db`, keeps receipts in .data/files and turns demo mode on, for trying two pans on your
 // own machine, with sign-up open to any address. It never overwrites a value you've already set.
 import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";

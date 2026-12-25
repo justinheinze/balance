@@ -127,7 +127,7 @@ export default async function Balances({ params, searchParams }: {
         </table>
         </div>
         <p className="hint">
-          balance never writes off unused gift cards or packages on its own. When they can count as income, and whether any have to be
+          two pans never writes off unused gift cards or packages on its own. When they can count as income, and whether any have to be
           reported to the state, is a question for your preparer. Record one as expired from its gift card or package page.
         </p>
       </section>

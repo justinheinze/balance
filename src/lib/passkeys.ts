@@ -57,7 +57,7 @@ const fromClient = (c: string) => Buffer.from(c, "base64url").toString("utf8");
 /**
  * The site passkeys belong to: the address this request came in on. A
  * passkey only works on the site it was made for, so one made on
- * balance.example.com isn't offered on a preview address.
+ * twopans.example.com isn't offered on a preview address.
  */
 async function relyingParty(): Promise<{ rpID: string; origin: string }> {
   const h = await headers();
@@ -85,7 +85,7 @@ export async function registrationOptions(userId: string): Promise<PublicKeyCred
   if (!user) throw new Error("No such user");
   const existing = (await pool.query("SELECT id, transports FROM auth.passkeys WHERE user_id = $1", [userId])).rows;
   return generateRegistrationOptions({
-    rpName: "balance",
+    rpName: "two pans",
     rpID,
     userID: Buffer.from(userId.replace(/-/g, ""), "hex"),
     userName: user.email,

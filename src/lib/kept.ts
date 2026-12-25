@@ -77,7 +77,7 @@ function forget(tag: string) {
     // Outside a request (tests, scripts) there is nothing kept to drop. While a
     // screen is being drawn Next.js refuses; that would leave an old answer in
     // place, so it is said out loud.
-    if (process.env.NEXT_RUNTIME) console.warn(`[balance] couldn't drop kept answers for ${tag}:`, (e as Error).message);
+    if (process.env.NEXT_RUNTIME) console.warn(`[twopans] couldn't drop kept answers for ${tag}:`, (e as Error).message);
   }
 }
 

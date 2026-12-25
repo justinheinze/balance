@@ -40,7 +40,7 @@ export default function Privacy() {
         <h2>Who else handles it</h2>
         {handlers.length > 0 ? (
           <>
-            <p>These services work for us to run this copy of balance, and handle your data only to do that:</p>
+            <p>These services work for us to run this copy of two pans, and handle your data only to do that:</p>
             <table>
               <tbody>
                 {handlers.map((h) => <tr key={h.name}><td><strong>{h.name}</strong></td><td>{h.does}</td></tr>)}
@@ -48,7 +48,7 @@ export default function Privacy() {
             </table>
           </>
         ) : (
-          <p>This copy of balance runs on its operator&apos;s own servers and uses no outside services to handle your data.</p>
+          <p>This copy of two pans runs on its operator&apos;s own servers and uses no outside services to handle your data.</p>
         )}
         <p>Sources you connect yourself, such as a payment processor or a store, send us your data because you asked them to. We don&apos;t send your books to them.</p>
         <p>We may also disclose data when the law requires it, and if this service is ever passed to someone else to run, your data goes with it under the same commitments; we would tell you first.</p>

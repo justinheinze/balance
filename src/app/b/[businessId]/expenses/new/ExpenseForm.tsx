@@ -132,7 +132,7 @@ export function ExpenseForm({ businessId, userId, options, today, entryId, prefi
         <section className="card">
           <h2>Receipt</h2>
           <p>The receipt that came by email is attached when you save. <a href={`/b/${businessId}/expenses/emailed/${prefill.emailed.id}`} target="_blank" rel="noreferrer">Open {prefill.emailed.label}</a></p>
-          <p className="hint">The amount, date and vendor above were read off the email where balance could find them. Check them against the receipt.</p>
+          <p className="hint">The amount, date and vendor above were read off the email where two pans could find them. Check them against the receipt.</p>
         </section>
       ) : (
         <section className="card">
@@ -151,7 +151,7 @@ export function ExpenseForm({ businessId, userId, options, today, entryId, prefi
           {fill && !fill.error && (
             <p className="notice" role="status">
               Filled in {listWords([fill.amount && "the amount", fill.date && "the date", (fill.vendorId || fill.vendor) && "the vendor"])} from the receipt.
-              {fill.unsure && fill.unsure.length > 0 ? ` Check ${fill.unsure.join(" and ")}; balance wasn't sure.` : " Check them before saving."}
+              {fill.unsure && fill.unsure.length > 0 ? ` Check ${fill.unsure.join(" and ")}; two pans wasn't sure.` : " Check them before saving."}
               {fill.sentPhoto && " The photo was sent to read it, as the owner allowed."}
             </p>
           )}

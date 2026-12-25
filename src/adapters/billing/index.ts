@@ -37,12 +37,12 @@ async function call<T = Record<string, unknown>>(s: Settings, method: "GET" | "P
       signal: AbortSignal.timeout(20_000),
     });
   } catch (e) {
-    console.error(`[balance] billing: ${method} ${path} didn't reach the payment service:`, (e as Error).message);
+    console.error(`[twopans] billing: ${method} ${path} didn't reach the payment service:`, (e as Error).message);
     throw new BillingError("The payment service didn't answer. Try again in a minute.");
   }
   const body = (await res.json().catch(() => null)) as (T & { error?: { message?: string; type?: string; code?: string } }) | null;
   if (!res.ok || !body) {
-    console.error(`[balance] billing: ${method} ${path} answered ${res.status}:`, body?.error?.type, body?.error?.code, body?.error?.message);
+    console.error(`[twopans] billing: ${method} ${path} answered ${res.status}:`, body?.error?.type, body?.error?.code, body?.error?.message);
     throw new BillingError("The payment service refused that. Try again; if it keeps happening, write to support.");
   }
   return body;

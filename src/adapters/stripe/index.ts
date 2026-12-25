@@ -49,7 +49,7 @@ class StripeClient {
     const res = await this.f(`${API_BASE}${path}${q.size ? `?${q}` : ""}`, { headers: { authorization: `Bearer ${this.key}` } });
     if (res.status === 401) throw new NeedsReauthError("Stripe didn't accept this key.");
     if (res.status === 403)
-      throw new AdapterInputError("This key can't read everything balance needs. Give it Read access to Balance, Charges, Refunds and Payouts.");
+      throw new AdapterInputError("This key can't read everything two pans needs. Give it Read access to Balance, Charges, Refunds and Payouts.");
     if (!res.ok) throw new Error(`Stripe answered ${res.status}. Try again later.`);
     return (await res.json()) as T;
   }

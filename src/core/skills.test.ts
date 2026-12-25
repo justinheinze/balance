@@ -27,7 +27,7 @@ describe("skills pack", () => {
 
   it("zips one folder per skill with a README", () => {
     const files = unzipSync(skillsZip());
-    expect(Object.keys(files).sort()).toEqual(["balance-skills/README.md", ...SKILLS.map((s) => `balance-skills/${s.name}/SKILL.md`)].sort());
-    expect(strFromU8(files["balance-skills/balance-month-end-close/SKILL.md"]!)).toMatch(/get_missing_receipts/);
+    expect(Object.keys(files).sort()).toEqual(["twopans-skills/README.md", ...SKILLS.map((s) => `twopans-skills/${s.name}/SKILL.md`)].sort());
+    expect(strFromU8(files["twopans-skills/twopans-month-end-close/SKILL.md"]!)).toMatch(/get_missing_receipts/);
   });
 });

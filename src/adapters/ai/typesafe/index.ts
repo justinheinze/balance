@@ -1,6 +1,6 @@
 // Jev, TypeSafe's "System One" model, for the "choose" capability: it picks
 // one option per question and returns calibrated probabilities instead of
-// writing text. Balance uses it where it needs a decision (which category,
+// writing text. two pans uses it where it needs a decision (which category,
 // which column, which number is the total) and acts on the confidence.
 //
 // HTTP API: POST https://api.typesafe.ai/v1/systemone (docs.typesafe.ai).

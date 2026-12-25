@@ -16,9 +16,9 @@ export type Result = { ok: true } | { ok: false; error: string };
 /** This device allowed notifications: save it for the signed-in member, and start telling them about this business. */
 export async function turnOn(businessId: string, sub: unknown, device: string): Promise<Result> {
   const m = await requireMembership(businessId);
-  if (!pushPublicKey()) return { ok: false, error: "Notifications aren't set up on this copy of balance." };
+  if (!pushPublicKey()) return { ok: false, error: "Notifications aren't set up on this copy of two pans." };
   const s = Subscription.safeParse(sub);
-  if (!s.success) return { ok: false, error: "This browser gave an address balance can't use. Try again, or use another browser." };
+  if (!s.success) return { ok: false, error: "This browser gave an address two pans can't use. Try again, or use another browser." };
   await ledger.tx(m.actor, async (db) => {
     await db.query("SELECT app.save_push_subscription($1, $2, $3, $4)", [s.data.endpoint, s.data.keys.p256dh, s.data.keys.auth, device.slice(0, 60)]);
     await db.query("INSERT INTO notification_prefs (business_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING", [businessId, m.actor.userId]);
@@ -45,7 +45,7 @@ export async function savePrefs(businessId: string, prefs: { inbox: boolean; yea
 
 export async function sendTest(businessId: string): Promise<Result> {
   const m = await requireMembership(businessId);
-  const sent = await notifyMember(m.actor, { title: "balance", body: "Notifications are on for this device.", url: `/b/${businessId}/settings/notifications`, tag: "test" });
+  const sent = await notifyMember(m.actor, { title: "two pans", body: "Notifications are on for this device.", url: `/b/${businessId}/settings/notifications`, tag: "test" });
   return sent ? { ok: true } : { ok: false, error: "No device took it. Turn notifications on again on this device." };
 }
 

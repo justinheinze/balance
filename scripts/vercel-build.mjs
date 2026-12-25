@@ -32,22 +32,22 @@ const previewAllowed = ["on", "true", "1", "yes"].includes((process.env.DB_SETUP
 const off = (v) => ["off", "false", "0", "no"].includes((v ?? "").trim().toLowerCase());
 
 if (!hasOwner) {
-  console.log("[balance] No database owner connection (DATABASE_URL_OWNER, or Neon added through Vercel), so the database isn't set up during this build. Run `pnpm db:setup` yourself before deploying new versions.");
+  console.log("[twopans] No database owner connection (DATABASE_URL_OWNER, or Neon added through Vercel), so the database isn't set up during this build. Run `pnpm db:setup` yourself before deploying new versions.");
   const appUrl = derivedEnv(process.env).DATABASE_URL ?? process.env.DATABASE_URL?.trim();
   if (where === "production" && appUrl && !off(process.env.SCHEMA_CHECK)) {
     const waitSeconds = Math.max(0, Number(process.env.SCHEMA_WAIT_SECONDS ?? 420) || 0);
     const state = await waitForSchema({ url: appUrl, waitSeconds });
     if (state === "behind") {
-      console.error(`[balance] The database is missing migrations this version needs, and none arrived in ${waitSeconds} seconds. Nothing was deployed: the previous version is still live. Apply them (the "Migrate database" workflow, or \`pnpm db:setup\` with the owner connection) and deploy again. To deploy anyway, set SCHEMA_CHECK=off.`);
+      console.error(`[twopans] The database is missing migrations this version needs, and none arrived in ${waitSeconds} seconds. Nothing was deployed: the previous version is still live. Apply them (the "Migrate database" workflow, or \`pnpm db:setup\` with the owner connection) and deploy again. To deploy anyway, set SCHEMA_CHECK=off.`);
       process.exit(1);
     }
-    console.log(state === "ready" ? "[balance] The database has every migration this version needs." : "[balance] Carrying on with the build without that check.");
+    console.log(state === "ready" ? "[twopans] The database has every migration this version needs." : "[twopans] Carrying on with the build without that check.");
   }
 } else if (where === "production" || (where === "preview" && previewAllowed)) {
-  console.log(`[balance] Setting up the database for this ${where} deploy…`);
+  console.log(`[twopans] Setting up the database for this ${where} deploy…`);
   run(process.execPath, ["scripts/db-setup.mjs"]);
 } else {
-  console.log(`[balance] ${where} deploy: database setup skipped (set DB_SETUP_ON_PREVIEW=on for a Preview-only database to run it here).`);
+  console.log(`[twopans] ${where} deploy: database setup skipped (set DB_SETUP_ON_PREVIEW=on for a Preview-only database to run it here).`);
 }
 
 // The build itself needs the derived settings too (AUTH_SECRET at least); the

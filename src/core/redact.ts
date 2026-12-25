@@ -1,4 +1,4 @@
-// What may leave Balance for a model call. The brief's rule: send
+// What may leave two pans for a model call. The brief's rule: send
 // descriptions, amounts and categories only, and strip account identifiers
 // and client names first. Every helper runs its input through here before an
 // AI adapter sees it.

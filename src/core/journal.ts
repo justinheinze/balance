@@ -1,6 +1,6 @@
 // The books as double entries.
 //
-// Every record balance keeps already has two sides. A payment is income (or
+// Every record two pans keeps already has two sides. A payment is income (or
 // tips owed, or sales tax collected) on one side and money on the other. An
 // expense is a cost on one side and the bank or card it was paid from on the
 // other. This module reads the records that way: each one becomes a dated
@@ -43,7 +43,7 @@ import { INVOICE_PAYMENTS, PAID_AHEAD, PERSONAL_SALES, pnlLedger, type DateRange
 
 export type AccountKind = "asset" | "liability" | "equity" | "income" | "expense";
 
-/** Accounts balance keeps itself: no category or bank account stands for them. */
+/** Accounts two pans keeps itself: no category or bank account stands for them. */
 export const SYSTEM_ACCOUNTS = {
   cash: { name: "Cash on hand", kind: "asset", sort: 10, help: "Cash taken in sales, less cash refunded. Post a journal entry when cash is deposited at the bank or taken out." },
   on_the_way: { name: "Payments not deposited yet", kind: "asset", sort: 20, help: "Card, check and transfer payments, and sales through stores, that no deposit has carried to a bank account yet." },

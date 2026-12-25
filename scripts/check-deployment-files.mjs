@@ -20,19 +20,19 @@ let missing = 0;
 for (const screen of screens) {
   const list = `.next/server/app/b/[businessId]/expenses/${screen}.js.nft.json`;
   if (!existsSync(list)) {
-    console.error(`[balance] No file list at ${list}. Run this after \`pnpm build\`.`);
+    console.error(`[twopans] No file list at ${list}. Run this after \`pnpm build\`.`);
     process.exit(1);
   }
   const files = JSON.parse(readFileSync(list, "utf8")).files;
   for (const [what, pattern] of Object.entries(needs)) {
     if (!files.some((f) => pattern.test(f))) {
-      console.error(`[balance] expenses/${screen} would be deployed without ${what}.`);
+      console.error(`[twopans] expenses/${screen} would be deployed without ${what}.`);
       missing++;
     }
   }
 }
 if (missing) {
-  console.error("[balance] Reading a receipt would fail there. Check outputFileTracingIncludes in next.config.mjs.");
+  console.error("[twopans] Reading a receipt would fail there. Check outputFileTracingIncludes in next.config.mjs.");
   process.exit(1);
 }
-console.log("[balance] The screens that read receipts carry the reader's files.");
+console.log("[twopans] The screens that read receipts carry the reader's files.");

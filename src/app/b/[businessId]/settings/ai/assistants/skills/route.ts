@@ -11,7 +11,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ busines
   return new Response(Buffer.from(skillsZip()), {
     headers: {
       "Content-Type": "application/zip",
-      "Content-Disposition": 'attachment; filename="balance-skills.zip"',
+      "Content-Disposition": 'attachment; filename="twopans-skills.zip"',
       "Cache-Control": "private, no-store",
     },
   });

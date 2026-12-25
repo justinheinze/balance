@@ -72,7 +72,7 @@ export default async function BalanceSheetPage({ params, searchParams }: {
 
       {!sheet.hasOpening && (
         <p className="notice">
-          These figures count only what&apos;s recorded in balance, starting from nothing. Enter what each account held on the day your books start and
+          These figures count only what&apos;s recorded in two pans, starting from nothing. Enter what each account held on the day your books start and
           they&apos;ll line up with your statements.{" "}
           {can(m.role, "postJournal") && <Link href={`${base}/journal/new?opening=1`}>Enter opening balances</Link>}
         </p>
@@ -93,12 +93,12 @@ export default async function BalanceSheetPage({ params, searchParams }: {
         </div>
         {sheet.differenceMinor === 0
           ? <p className="hint">The two figures match, as they always should: every entry has a debit for each credit.</p>
-          : <p className="error" role="alert">The two figures are {money(Math.abs(sheet.differenceMinor))} apart. That is a fault in balance, not in your books. Please report it.</p>}
+          : <p className="error" role="alert">The two figures are {money(Math.abs(sheet.differenceMinor))} apart. That is a fault in two pans, not in your books. Please report it.</p>}
         <p className="hint">
           {sheet.basis === "accrual"
             ? "Accrual basis: invoices count when issued, and gift cards, packages and subscriptions paid ahead are owed until they're used."
             : "Cash basis: income counts when it's received, so unpaid invoices and unspent gift cards aren't on this sheet. They are listed under Balances owed."}
-          {" "}Every line opens the entries behind it. balance works these figures out from what&apos;s recorded and doesn&apos;t decide how anything is taxed.
+          {" "}Every line opens the entries behind it. two pans works these figures out from what&apos;s recorded and doesn&apos;t decide how anything is taxed.
         </p>
       </section>
     </>

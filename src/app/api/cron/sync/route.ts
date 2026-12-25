@@ -21,7 +21,7 @@ import { runPackageBuild } from "@/lib/yearend";
 export const maxDuration = 300;
 
 const OPEN_RUN_GAP_MS = 60 * 60 * 1000;
-const lastOpenRun = globalThis as unknown as { balanceCronOpenRunAt?: number };
+const lastOpenRun = globalThis as unknown as { twopansCronOpenRunAt?: number };
 
 export async function GET(req: NextRequest) {
   const secret = process.env.CRON_SECRET?.trim();
@@ -29,8 +29,8 @@ export async function GET(req: NextRequest) {
     if (req.headers.get("authorization") !== `Bearer ${secret}`) return new NextResponse(null, { status: 401 });
   } else {
     const now = Date.now();
-    if (lastOpenRun.balanceCronOpenRunAt && now - lastOpenRun.balanceCronOpenRunAt < OPEN_RUN_GAP_MS) return new NextResponse(null, { status: 204 });
-    lastOpenRun.balanceCronOpenRunAt = now;
+    if (lastOpenRun.twopansCronOpenRunAt && now - lastOpenRun.twopansCronOpenRunAt < OPEN_RUN_GAP_MS) return new NextResponse(null, { status: 204 });
+    lastOpenRun.twopansCronOpenRunAt = now;
     await runSync();
     return new NextResponse(null, { status: 204 });
   }

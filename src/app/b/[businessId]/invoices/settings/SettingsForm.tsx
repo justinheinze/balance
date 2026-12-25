@@ -20,7 +20,7 @@ export function SettingsForm({ action, s, emailOn }: { action: (p: SettingsState
           <>
             <label htmlFor="replyTo">Client replies go to</label>
             <input id="replyTo" name="replyTo" type="email" maxLength={200} defaultValue={s.replyTo ?? ""} placeholder="you@example.com" />
-            <p className="hint">Invoice emails come from balance under your business name. A client who replies reaches this address.</p>
+            <p className="hint">Invoice emails come from two pans under your business name. A client who replies reaches this address.</p>
           </>
         )}
       </section>

@@ -97,7 +97,7 @@ export default async function Practitioners({ params, searchParams }: {
                 </select>
               </div>
             </div>
-            <p className="hint">Name only. balance never stores Social Security or tax ID numbers.</p>
+            <p className="hint">Name only. two pans never stores Social Security or tax ID numbers.</p>
             <div className="submit-bar"><button className="primary" type="submit">Add {terms.person}</button></div>
           </form>
         </section>

@@ -1,7 +1,7 @@
 "use client";
 import { useEffect } from "react";
 
-// Registers the service worker (public/sw.js) that makes balance an
+// Registers the service worker (public/sw.js) that makes two pans an
 // installable app: it keeps the app's own code and styles on the device so
 // it opens fast, and shows a calm offline screen instead of the browser's
 // error. It never keeps pages or anything from your books.

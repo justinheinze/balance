@@ -1,7 +1,7 @@
 name: Docs site
 # Builds docs/ with VitePress and publishes it to GitHub Pages
 # (https://balance.marluni.com/). Pull requests only build it, to
-# catch broken links. Copies of balance skip publishing: turn on Pages in
+# catch broken links. Copies of two pans skip publishing: turn on Pages in
 # your own repo's settings and remove the repository check below if you want
 # your own docs site.
 on:
@@ -40,13 +40,13 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - uses: actions/upload-pages-artifact@v5
-        if: github.event_name != 'pull_request' && github.repository == 'justinheinze/balance'
+        if: github.event_name != 'pull_request' && github.repository == 'justinheinze/twopans'
         with:
           path: docs/.vitepress/dist
 
   deploy:
     needs: build
-    if: github.event_name != 'pull_request' && github.repository == 'justinheinze/balance'
+    if: github.event_name != 'pull_request' && github.repository == 'justinheinze/twopans'
     runs-on: ubuntu-latest
     permissions:
       pages: write

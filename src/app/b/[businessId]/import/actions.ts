@@ -129,7 +129,7 @@ export interface GuessState {
   columns?: Record<string, string>;
 }
 
-/** Asks the column helper which column is which. Only headers and the shape of values leave Balance. */
+/** Asks the column helper which column is which. Only headers and the shape of values leave two pans. */
 export async function guessColumnsAction(
   businessId: string,
   input: { target: string; fieldKeys: string[]; headers: string[]; rows: Record<string, string>[] },

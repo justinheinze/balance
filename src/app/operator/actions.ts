@@ -10,6 +10,6 @@ export async function setFree(businessId: string, free: boolean) {
   const who = await requireOperator();
   if (!UUID.test(businessId)) return;
   await setComplimentary(businessId, free);
-  console.info(`[balance] operator ${who.userId} set business ${businessId} ${free ? "free" : "to be charged"}`);
+  console.info(`[twopans] operator ${who.userId} set business ${businessId} ${free ? "free" : "to be charged"}`);
   revalidatePath("/operator");
 }

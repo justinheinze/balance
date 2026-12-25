@@ -114,7 +114,7 @@ export async function invoicePdf(v: InvoiceView): Promise<Uint8Array> {
   const money = (m: number) => safe(formatMoney(m, v.currency));
   const doc = await PDFDocument.create();
   doc.setTitle(`Invoice ${v.number}: ${v.business}`);
-  doc.setProducer("balance");
+  doc.setProducer("two pans");
   const regular = await doc.embedFont(StandardFonts.Helvetica);
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
   let page!: PDFPage;

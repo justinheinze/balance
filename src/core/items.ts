@@ -13,7 +13,7 @@
 //   end       cost of items on hand at the end of the year
 //   cost of goods sold = start + purchases - end
 // which is the same as the cost of every item sold, donated or lost in the
-// year. balance shows these figures; which inventory method applies is the
+// year. two pans shows these figures; which inventory method applies is the
 // preparer's call.
 //
 // A personal item is the owner's own thing sold on the same account. It was

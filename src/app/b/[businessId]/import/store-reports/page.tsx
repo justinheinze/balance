@@ -48,7 +48,7 @@ export default async function StoreReports({ params }: { params: Promise<{ busin
       <BackLink href={`/b/${businessId}/import`}>Import</BackLink>
       <PageHeader
         title="Store, reseller and marketplace reports"
-        description="An app store, reseller or marketplace pays out after its fees and the tax it collected. Bring in its reports and balance records the sales, the fees, the tax it paid and the payouts, so it matches your bank. Bringing in the same report twice never adds anything twice."
+        description="An app store, reseller or marketplace pays out after its fees and the tax it collected. Bring in its reports and two pans records the sales, the fees, the tax it paid and the payouts, so it matches your bank. Bringing in the same report twice never adds anything twice."
       />
       {feeds && (
         <p className="notice ok" role="status">

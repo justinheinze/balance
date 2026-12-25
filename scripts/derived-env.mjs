@@ -1,4 +1,4 @@
-// Settings balance works out for itself, so a copy made with the Deploy to
+// Settings two pans works out for itself, so a copy made with the Deploy to
 // Vercel button needs nothing typed in. The button connects Neon (database)
 // and Resend (email) through Vercel, which set their own variables:
 //   Neon:   DATABASE_URL (pooled) and DATABASE_URL_UNPOOLED, both as the
@@ -27,7 +27,7 @@ const APP_ROLE = "ledger_app_login";
 // Resend's own test sender for accounts without a verified domain: it only
 // delivers to the Resend account's address (the Vercel account's email when
 // Resend was added through Vercel).
-export const DEFAULT_EMAIL_FROM = "balance <onboarding@resend.dev>";
+export const DEFAULT_EMAIL_FROM = "two pans <onboarding@resend.dev>";
 
 const bytes = (seed, label, n) => Buffer.from(hkdfSync("sha256", seed, SALT, label, n));
 const val = (env, k) => env[k]?.trim() || undefined;
@@ -94,7 +94,7 @@ function vapidFrom(seed) {
   return {};
 }
 
-/** The settings `env` doesn't already have that balance can work out. */
+/** The settings `env` doesn't already have that two pans can work out. */
 export function derivedEnv(env = process.env) {
   const out = {};
   // Email through Resend added on Vercel.

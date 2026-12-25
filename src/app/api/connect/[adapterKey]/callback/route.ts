@@ -1,4 +1,4 @@
-// Where a source sends the owner back after they authorize Balance. Checks
+// Where a source sends the owner back after they authorize two pans. Checks
 // the one-time state, finishes connecting, and starts the first sync in the
 // background. Errors come back to the sources page as a short message.
 import { cookies } from "next/headers";

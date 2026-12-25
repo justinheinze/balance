@@ -17,7 +17,7 @@ export async function GET() {
   } catch (e) {
     // No such function: a database from before the question could be asked, so it's behind by an unknown number.
     if ((e as { code?: string }).code === "42883") return answer({ ok: false, database: "behind" }, 503);
-    console.error("[balance] health check couldn't reach the database:", (e as Error).message);
+    console.error("[twopans] health check couldn't reach the database:", (e as Error).message);
     return answer({ ok: false, database: "unreachable" }, 503);
   }
   if (schemaState(have) === "behind") return answer({ ok: false, database: "behind", migrationsBehind: migrationsBehind(have) }, 503);

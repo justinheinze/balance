@@ -6,8 +6,8 @@ import { ledger } from "@/lib/db";
 import { requireMembership, keptRead } from "@/lib/session";
 import { LinkList, PageHeader } from "@/components/ui";
 
-// Every AI setting in one place: the helpers inside Balance, and assistants
-// connected from outside. Balance works fully with all of it off.
+// Every AI setting in one place: the helpers inside two pans, and assistants
+// connected from outside. two pans works fully with all of it off.
 export default async function AiSettings({ params }: { params: Promise<{ businessId: string }> }) {
   const { businessId } = await params;
   const m = await requireMembership(businessId);
@@ -29,7 +29,7 @@ export default async function AiSettings({ params }: { params: Promise<{ busines
     <>
       <PageHeader
         title="AI"
-        description="Optional. Every part of balance works without AI: you can record, import, sort and report on your books with all of this left off."
+        description="Optional. Every part of two pans works without AI: you can record, import, sort and report on your books with all of this left off."
       />
       <section className="card">
         <LinkList items={[
@@ -42,7 +42,7 @@ export default async function AiSettings({ params }: { params: Promise<{ busines
           ...(assistants ? [{
             href: `${base}/assistants`,
             title: "Connected assistants",
-            description: "Let an AI assistant app read or record in your books, see what it changed and undo it, and download the skills pack. Needs no key in balance.",
+            description: "Let an AI assistant app read or record in your books, see what it changed and undo it, and download the skills pack. Needs no key in two pans.",
             status: connected === 0 ? <span className="badge">None</span> : <span className="badge ok">{connected} connected</span>,
           }] : []),
         ]} />

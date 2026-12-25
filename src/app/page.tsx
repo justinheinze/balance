@@ -18,7 +18,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ g
   if (businesses.length === 1) redirect(homeFor(businesses[0]!));
   return (
     <main className="signin picker">
-      <div className="brand standalone"><BrandMark />balance</div>
+      <div className="brand standalone"><BrandMark />two pans</div>
       <h1>Your businesses</h1>
       <section className="card">
         <LinkList items={businesses.map((b) => ({ href: go && can(b.role, go.ability) ? `/b/${b.businessId}${go.path}` : homeFor(b), title: b.name, description: ROLE_LABELS[b.role] }))} />

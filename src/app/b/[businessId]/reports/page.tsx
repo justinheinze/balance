@@ -119,7 +119,7 @@ export default async function Reports({ params }: { params: Promise<{ businessId
           ]}
         />
       </section>
-      <p className="hint">balance records and organizes the numbers; it doesn&apos;t give tax advice. Go through these with your preparer.</p>
+      <p className="hint">two pans records and organizes the numbers; it doesn&apos;t give tax advice. Go through these with your preparer.</p>
     </>
   );
 }

@@ -329,7 +329,7 @@ describe.skipIf(!hasDb)("assistant grants and MCP", () => {
     const cat = (await owner().query("SELECT id FROM categories WHERE business_id = $1 AND type = 'expense' AND archived_at IS NULL LIMIT 1", [biz.businessId])).rows[0].id;
     const bare = await writer(ledger, me);
     const expense_id = (await bare.call("record_expense", { date: "2026-11-05", vendor: "Spotless Linen", amount: "84.20", category_id: cat })).structuredContent.expense_id;
-    // No file storage on this copy of balance: say so, and make no address.
+    // No file storage on this copy of two pans: say so, and make no address.
     expect((await bare.call("attach_receipt", { expense_id })).content[0].text).toContain("no file storage");
 
     const { call, grantId } = await writer(ledger, me, { receiptUploadUrl: (t) => `https://books.example.test/api/mcp/receipts/${t}` });

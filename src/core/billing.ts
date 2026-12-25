@@ -180,7 +180,7 @@ const idOf = (v: unknown): string | null =>
   typeof v === "string" && v ? v : typeof v === "object" && v !== null && typeof (v as { id?: unknown }).id === "string" ? (v as { id: string }).id : null;
 
 /**
- * Reads the few facts balance keeps from a subscription as the processor
+ * Reads the few facts two pans keeps from a subscription as the processor
  * describes it. Newer accounts report the period on the subscription's items
  * and older ones on the subscription itself; both are read.
  */

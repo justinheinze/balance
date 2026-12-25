@@ -4,7 +4,7 @@
 // How each one is paid (employee, contractor, room renter) and whether a W-9
 // is on file are the business's own settings. Whether a classification is
 // right, and who needs a 1099-NEC, are questions for the preparer: nothing
-// here decides them. Balance stores "W-9 on file" as yes or no, never a tax
+// here decides them. two pans stores "W-9 on file" as yes or no, never a tax
 // ID number.
 //
 // Contractor payments and tip payouts are ordinary expenses that name the

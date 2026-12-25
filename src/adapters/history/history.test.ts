@@ -19,7 +19,7 @@ async function entries(name: string, settings?: Record<string, unknown>) {
   return { inputs, entries: inputs.map((i) => HistoryEntry.parse(i.payload)) };
 }
 
-/** Reads the files once to learn their accounts, makes a Balance account for each, then uploads them for real. */
+/** Reads the files once to learn their accounts, makes a two pans account for each, then uploads them for real. */
 async function uploadAll(env: FixtureEnv, categoryMap: HistorySettings["categoryMap"] = {}) {
   const keys = new Set<string>();
   for (const f of FILES) for (const e of (await entries(f)).entries) keys.add(e.account.key);
@@ -76,7 +76,7 @@ describe("reading QIF and OFX files", () => {
       ["Operating Account", "2025-03-02", -123456, "Rent"],
       ["Operating Account", "2025-02-14", 200000, "Sales"],
     ]);
-    expect(historyAdapter.fileNotes!(file("quicken-all-accounts.qif"))).toEqual(["1 investment transaction left out. balance doesn't track investments."]);
+    expect(historyAdapter.fileNotes!(file("quicken-all-accounts.qif"))).toEqual(["1 investment transaction left out. two pans doesn't track investments."]);
   });
 
   it("follows the date order the person picks", async () => {
@@ -105,7 +105,7 @@ describe("reading QIF and OFX files", () => {
       ["Business Checking", "checking", "2025-01-10", -30000, null, "Business Card"],
       ["Business Checking", "checking", "2025-01-15", -16240, null, null],
       ["Business Checking", "checking", "2025-01-20", -50000, "Owner's Draw", null],
-      // The card section shows charges as positive amounts; Balance reads them as money out.
+      // The card section shows charges as positive amounts; two pans reads them as money out.
       ["Business Card", "credit_card", "2025-01-04", -4900, "Software", null],
       ["Business Card", "credit_card", "2025-01-10", 30000, null, "Business Checking"],
       ["Business Card", "credit_card", "2025-01-18", -1234, "Interest Paid", null],
@@ -117,7 +117,7 @@ describe("reading QIF and OFX files", () => {
   });
 
   it("refuses files that aren't QIF or OFX", async () => {
-    await expect(historyAdapter.parseFile!({ name: "notes.txt", text: "Date,Amount\n1/1/2025,5" }, scratch(), biz)).rejects.toThrow(/isn't a file balance can read here/);
+    await expect(historyAdapter.parseFile!({ name: "notes.txt", text: "Date,Amount\n1/1/2025,5" }, scratch(), biz)).rejects.toThrow(/isn't a file two pans can read here/);
   });
 });
 

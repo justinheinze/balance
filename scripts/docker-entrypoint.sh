@@ -20,7 +20,7 @@ umask 077
 rand() { node -e "process.stdout.write(require('node:crypto').randomBytes($1).toString('$2'))"; }
 
 if [ ! -f "$SECRETS" ]; then
-  echo "[balance] First start: making secrets in $SECRETS"
+  echo "[twopans] First start: making secrets in $SECRETS"
   {
     echo "GENERATED_AUTH_SECRET=$(rand 32 base64)"
     echo "GENERATED_CONNECTION_SECRETS_KEY=$(rand 32 base64)"
@@ -53,8 +53,8 @@ if [ "${SKIP_DB_SETUP:-}" != "1" ]; then
   tries=0
   until node scripts/db-setup.mjs; do
     tries=$((tries + 1))
-    [ "$tries" -ge 10 ] && { echo "[balance] Database setup failed 10 times; giving up."; exit 1; }
-    echo "[balance] Database not ready, trying again in 3 seconds…"
+    [ "$tries" -ge 10 ] && { echo "[twopans] Database setup failed 10 times; giving up."; exit 1; }
+    echo "[twopans] Database not ready, trying again in 3 seconds…"
     sleep 3
   done
 fi
@@ -62,6 +62,6 @@ fi
 # The app itself never holds the owner role.
 unset DATABASE_URL_OWNER POSTGRES_PASSWORD
 umask 022
-[ -z "${AUTH_RESEND_KEY:-}" ] && echo "[balance] No AUTH_RESEND_KEY: sign-in links are printed here. Run 'docker compose logs app' after asking for one."
-echo "[balance] Starting on ${APP_URL:-http://localhost:${PORT:-3000}}"
+[ -z "${AUTH_RESEND_KEY:-}" ] && echo "[twopans] No AUTH_RESEND_KEY: sign-in links are printed here. Run 'docker compose logs app' after asking for one."
+echo "[twopans] Starting on ${APP_URL:-http://localhost:${PORT:-3000}}"
 exec "$@"

@@ -1,4 +1,4 @@
-// Shared building blocks for the Balance visual system. See DESIGN.md.
+// Shared building blocks for the two pans visual system. See DESIGN.md.
 import { IntentLink as Link } from "@/components/IntentLink";
 import { formatMoney } from "@/core/money";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -162,7 +162,7 @@ export function Initials({ name }: { name: string | null }) {
 }
 
 /**
- * The balance mark: a rounded tile with a circle cut out of it in two halves,
+ * The two pans mark: a rounded tile with a circle cut out of it in two halves,
  * the lower half slid to the right so the two sit in balance. The halves are
  * holes, so whatever is behind the tile shows through; the tile takes the
  * text color (dark on light, white on dark). The same shapes are in

@@ -1,12 +1,12 @@
 // Finds the numbers, dates and names on a receipt's text that could be its
-// total, its date and its vendor. Balance does this itself, so a model is only
-// ever asked to pick among options Balance found, never to invent a number.
+// total, its date and its vendor. two pans does this itself, so a model is only
+// ever asked to pick among options two pans found, never to invent a number.
 // Works on text that has already been redacted.
 
 import { DateTime } from "luxon";
 
 export interface Candidate {
-  /** The value Balance would use: a decimal amount ("57.09"), an ISO date, or a name. */
+  /** The value two pans would use: a decimal amount ("57.09"), an ISO date, or a name. */
   value: string;
   /** What the model is shown: the value and where it came from. */
   label: string;

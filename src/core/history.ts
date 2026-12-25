@@ -4,7 +4,7 @@
 // or program, then:
 //
 //   1. summarizes the files: the accounts in them and every category used,
-//      with a guess at the matching Balance category (summarizeHistory);
+//      with a guess at the matching two pans category (summarizeHistory);
 //   2. after the person confirms, records each imported bank line the way
 //      they chose: an expense or client payment matched to the line, a line
 //      set aside as a transfer, owner draw or not business, or left in the
@@ -59,7 +59,7 @@ export type HistoryEntry = z.infer<typeof HistoryEntry>;
  *   transfer      money moved between the business's own accounts
  *   owner_draw    the owner taking money out or putting it in
  *   not_business  personal spending or income, set aside
- *   cat:<uuid>    an expense or income in that Balance category
+ *   cat:<uuid>    an expense or income in that two pans category
  */
 export const HistoryChoice = z.union([
   z.enum(["leave", "transfer", "owner_draw", "not_business"]),
@@ -68,7 +68,7 @@ export const HistoryChoice = z.union([
 export type HistoryChoice = z.infer<typeof HistoryChoice>;
 
 export const HistorySettings = z.object({
-  /** Account key from the files to a Balance account id. Accounts not listed are left out. */
+  /** Account key from the files to a two pans account id. Accounts not listed are left out. */
   accountMap: z.record(z.string(), z.uuid()).default({}),
   /** Category key (see categoryKey) to the person's choice. */
   categoryMap: z.record(z.string(), HistoryChoice).default({}),
@@ -217,8 +217,8 @@ export function guessChoice(c: HistoryCategorySummary, options: CategoryOption[]
   // A name that reads as both personal and business ("Meals & Entertainment",
   // "Insurance:Health") is the person's call.
   if (!business && PERSONAL_SPENDING.test(words)) return known.length ? "leave" : "not_business";
-  for (const [, balance] of known) {
-    const hit = find(balance, ["expense", "asset", "equity", "liability"]);
+  for (const [, ours] of known) {
+    const hit = find(ours, ["expense", "asset", "equity", "liability"]);
     if (hit) return `cat:${hit.id}`;
   }
   return "leave";
