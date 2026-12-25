@@ -8,3 +8,23 @@ export async function register() {
     applyDerivedEnv(process.env);
   }
 }
+
+// Called for every failure a page, route or action didn't handle. The work
+// is in src/lib/error-note.ts, loaded only on the Node.js server (the check
+// has to wrap the import, or the build tries to bundle the database driver
+// for the other runtime too). Nothing here may throw: reporting a failure
+// must never cause another.
+export async function onRequestError(
+  err: unknown,
+  request: { path?: string; method?: string },
+  context: { routeType?: string; routePath?: string },
+) {
+  if (process.env.NEXT_RUNTIME === "nodejs") {
+    try {
+      const { noteError } = await import("./lib/error-note");
+      await noteError(err, request, context);
+    } catch {
+      // Nothing more to do.
+    }
+  }
+}
