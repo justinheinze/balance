@@ -1,6 +1,6 @@
 import { keptRead } from "@/lib/session";
 import { loadTerms } from "@/core/business-types";
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/IntentLink";
 import { formatMoney } from "@/core/money";
 import { contractorPayments } from "@/core/practitioners";
 import { ledger } from "@/lib/db";

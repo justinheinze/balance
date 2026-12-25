@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/IntentLink";
 import { redirect } from "next/navigation";
 import { GO_TARGETS } from "@/core/go";
 import { can, ROLE_LABELS } from "@/core/roles";

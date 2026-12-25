@@ -1,5 +1,5 @@
 import { INVOICE_VIEWS } from "@/lib/kept";
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/IntentLink";
 import { notFound } from "next/navigation";
 import { DateTime } from "luxon";
 import { listInvoices, moneyOwed, type InvoiceFilter } from "@/core/invoices";

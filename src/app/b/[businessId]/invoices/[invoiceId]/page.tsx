@@ -1,6 +1,6 @@
 import { INVOICE_VIEWS } from "@/lib/kept";
 import { randomUUID } from "node:crypto";
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/IntentLink";
 import { notFound } from "next/navigation";
 import { DateTime } from "luxon";
 import { formatQuantity, invoiceDetail, paymentCandidates } from "@/core/invoices";

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/IntentLink";
 import { redirect } from "next/navigation";
 import { loadInbox, type InboxItem } from "@/core/inbox";
 import { ANSWER_ORDER, firstToAnswer, inboxSummary, questionFor } from "@/core/needs-you";

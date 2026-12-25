@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/IntentLink";
 import { Building2, FileUp } from "lucide-react";
 import { notFound } from "next/navigation";
 import { listAdapters } from "@/adapters/registry";

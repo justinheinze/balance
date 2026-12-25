@@ -27,6 +27,13 @@ const config = {
       { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }] },
     ];
   },
-  experimental: { serverActions: { bodySizeLimit: "12mb" } }, // receipt photos
+  experimental: {
+    serverActions: { bodySizeLimit: "12mb" }, // receipt photos
+    // A screen fetched ahead of a tap (src/components/IntentLink.tsx) may be
+    // shown for 30 seconds, not the default 5 minutes: these are books, and
+    // someone else may be entering things. Screens fetched by a tap are never
+    // reused (dynamic stays 0), and any save drops everything held.
+    staleTimes: { static: 30 },
+  },
 };
 export default config;

@@ -1,5 +1,5 @@
 import { keptRead } from "@/lib/session";
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/IntentLink";
 import { formatMoney } from "@/core/money";
 import { taxLineSummary, type TaxLine } from "@/core/reports/tax-lines";
 import { can } from "@/core/roles";

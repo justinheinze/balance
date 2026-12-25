@@ -1,5 +1,5 @@
 import { keptRead } from "@/lib/session";
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/IntentLink";
 import { formatMoney } from "@/core/money";
 import { rowKey, type PnlRow } from "@/core/reports/pnl";
 import { appsPnl, listApps, type AppPnl } from "@/core/reports/apps";

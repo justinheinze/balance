@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/IntentLink";
 import { Check, Link2, PlugZap, Sparkles } from "lucide-react";
 import { DISMISS_REASONS, type InboxItem } from "@/core/inbox";
 import type { Category } from "@/core/categories";

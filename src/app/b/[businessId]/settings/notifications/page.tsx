@@ -3,7 +3,7 @@ import { ledger, pool } from "@/lib/db";
 import { pushPublicKey } from "@/lib/push";
 import { requireMembership, keptRead } from "@/lib/session";
 import { PageHeader } from "@/components/ui";
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/IntentLink";
 import { SettingToggle } from "@/components/settings/SettingToggle";
 import { emailConfigured } from "@/lib/email";
 import { NotificationsForm } from "./NotificationsForm";

@@ -1,6 +1,6 @@
 import { loadTerms } from "@/core/business-types";
 import { randomUUID } from "node:crypto";
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/IntentLink";
 import { DateTime } from "luxon";
 import { notFound } from "next/navigation";
 import { listCategories } from "@/core/categories";

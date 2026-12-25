@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/IntentLink";
 import { ChevronRight } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 

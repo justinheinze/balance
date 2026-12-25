@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/IntentLink";
 import {
   ArrowLeftRight, BookOpen, Car, ChevronRight, Contact, Download, FileText, Gift, Inbox, Landmark, LogOut, Package, PiggyBank, Search, Settings, Ticket, Upload,
   type LucideIcon,

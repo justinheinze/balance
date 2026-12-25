@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/IntentLink";
 import { notFound } from "next/navigation";
 import { waitingCount } from "@/core/emailed-receipts";
 import { can } from "@/core/roles";

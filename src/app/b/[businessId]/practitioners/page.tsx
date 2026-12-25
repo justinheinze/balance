@@ -1,5 +1,5 @@
 import { keptRead } from "@/lib/session";
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/IntentLink";
 import { randomUUID } from "node:crypto";
 import { formatMoney } from "@/core/money";
 import { payArrangements, practitionerSummary } from "@/core/practitioners";

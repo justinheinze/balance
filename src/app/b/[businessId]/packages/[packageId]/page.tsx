@@ -1,5 +1,5 @@
 import { headingTerms, loadTerms } from "@/core/business-types";
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/IntentLink";
 import { DateTime } from "luxon";
 import { notFound } from "next/navigation";
 import { clientPackage } from "@/core/liabilities";

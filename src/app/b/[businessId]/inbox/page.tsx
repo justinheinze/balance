@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/IntentLink";
 import { notFound } from "next/navigation";
 import { ArrowDownLeft, ArrowUpRight, Check, CheckCheck, CircleAlert, Sparkles, Undo2 } from "lucide-react";
 import { atOnce } from "@/core/ahead";

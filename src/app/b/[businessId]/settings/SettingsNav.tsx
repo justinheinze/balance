@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/IntentLink";
 import { usePathname } from "next/navigation";
 import { FALLBACK_ICON, SETTINGS_ICONS } from "./icons";
 import type { SettingsGroup, SettingsSection } from "./sections";

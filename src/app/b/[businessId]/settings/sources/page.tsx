@@ -1,5 +1,5 @@
 import { Fragment } from "react";
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/IntentLink";
 import { notFound } from "next/navigation";
 import { CheckCircle2, CircleDashed, FileUp, HandCoins, PlugZap, RefreshCw, TriangleAlert, Unplug } from "lucide-react";
 import { can } from "@/core/roles";

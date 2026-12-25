@@ -2,7 +2,7 @@
 // What a person sees when a page or a save fails. In production the browser
 // gets only the error's `digest`, so the one failure worth explaining (an
 // entry dated in a locked period) is recognized by it.
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/IntentLink";
 import { useParams } from "next/navigation";
 import { BOOKS_LOCKED_DIGEST } from "@/core/books-lock";
 

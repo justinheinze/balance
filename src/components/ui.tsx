@@ -1,5 +1,5 @@
 // Shared building blocks for the Balance visual system. See DESIGN.md.
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/IntentLink";
 import { formatMoney } from "@/core/money";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { adjacent, lastDay, periodOfKind, type Period, type PeriodContext } from "@/core/reports/period";
@@ -68,9 +68,9 @@ export function MonthNav({ prevHref, prevLabel, current, nextHref, nextLabel, no
 }) {
   return (
     <nav className="month-nav no-print" aria-label={noun[0]!.toUpperCase() + noun.slice(1)}>
-      <Link href={prevHref} aria-label={`Previous ${noun}, ${prevLabel}`}><ChevronLeft size={18} aria-hidden />{prevLabel}</Link>
+      <Link eager href={prevHref} aria-label={`Previous ${noun}, ${prevLabel}`}><ChevronLeft size={18} aria-hidden />{prevLabel}</Link>
       <strong aria-current="page">{current}</strong>
-      <Link href={nextHref} aria-label={`Next ${noun}, ${nextLabel}`}>{nextLabel}<ChevronRight size={18} aria-hidden /></Link>
+      <Link eager href={nextHref} aria-label={`Next ${noun}, ${nextLabel}`}>{nextLabel}<ChevronRight size={18} aria-hidden /></Link>
     </nav>
   );
 }
@@ -101,9 +101,9 @@ export function PeriodNav({ period, ctx, keep = "" }: { period: Period; ctx: Per
         ))}
       </nav>
       <nav className="month-nav" aria-label={`Change ${noun}`}>
-        <Link href={href(prev.query)} aria-label={`Previous ${noun}, ${prev.label}`}><ChevronLeft size={18} aria-hidden /><span>{prevShort}</span></Link>
+        <Link eager href={href(prev.query)} aria-label={`Previous ${noun}, ${prev.label}`}><ChevronLeft size={18} aria-hidden /><span>{prevShort}</span></Link>
         <strong aria-current="page">{period.label}</strong>
-        <Link href={href(next.query)} aria-label={`Next ${noun}, ${next.label}`}><span>{nextShort}</span><ChevronRight size={18} aria-hidden /></Link>
+        <Link eager href={href(next.query)} aria-label={`Next ${noun}, ${next.label}`}><span>{nextShort}</span><ChevronRight size={18} aria-hidden /></Link>
       </nav>
       {period.kind === "custom" && (
         <form className="period-custom" method="get">
@@ -178,5 +178,5 @@ export function BrandMark() {
 
 /** "Back to" link that sits above a detail page's header. */
 export function BackLink({ href, children }: { href: string; children: React.ReactNode }) {
-  return <Link className="back no-print" href={href}><ChevronLeft size={18} aria-hidden />{children}</Link>;
+  return <Link eager className="back no-print" href={href}><ChevronLeft size={18} aria-hidden />{children}</Link>;
 }
