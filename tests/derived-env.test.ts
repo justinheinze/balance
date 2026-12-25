@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import webpush from "web-push";
+import { setVapidDetails } from "web-push";
 import { applyDerivedEnv, derivedEnv, directUrl, ownerUrl, pooledUrl } from "../scripts/derived-env.mjs";
 
 const owner = "postgresql://neondb_owner:npg_FakePassw0rd@ep-cool-name-a1b2c3d4.us-east-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require";
@@ -27,7 +27,7 @@ describe("settings derived from the owner connection", () => {
 
   it("make a VAPID pair Web Push accepts", () => {
     const d = derivedEnv({ DATABASE_URL_OWNER: owner });
-    expect(() => webpush.setVapidDetails("mailto:test@example.com", d.VAPID_PUBLIC_KEY!, d.VAPID_PRIVATE_KEY!)).not.toThrow();
+    expect(() => setVapidDetails("mailto:test@example.com", d.VAPID_PUBLIC_KEY!, d.VAPID_PRIVATE_KEY!)).not.toThrow();
   });
 
   it("never replace a value that is already set, and need the owner connection", () => {
