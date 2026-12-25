@@ -38,16 +38,16 @@ jobs:
           else
             echo "go=yes" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: steps.have.outputs.go == 'yes'
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         if: steps.have.outputs.go == 'yes'
         with:
           version: 10
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         if: steps.have.outputs.go == 'yes'
         with:
-          node-version: 22
+          node-version: 26
           cache: pnpm
       - run: pnpm install --frozen-lockfile
         if: steps.have.outputs.go == 'yes'

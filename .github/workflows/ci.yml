@@ -25,13 +25,13 @@ jobs:
       TEST_DATABASE_URL: postgres://owner:owner@localhost:5432/scratch
       TEST_APP_DATABASE_URL: postgres://test_app_login:test@localhost:5432/scratch
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
         with:
           version: 10
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 26
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
@@ -50,3 +50,25 @@ jobs:
         run: pnpm build
         env:
           AUTH_SECRET: ci-only-not-a-secret
+
+  # The image people run on their own machine (Dockerfile, docker-compose.yml):
+  # built, started beside its database, and asked whether it is up. Nothing
+  # else here builds it, so a change to the image is otherwise unchecked.
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the image and start it with its database
+        run: docker compose up -d --build
+      - name: The app answers and its database is ready
+        run: |
+          for i in $(seq 1 40); do
+            if curl -fsS http://localhost:3000/api/health | grep -q '"database":"ready"'; then
+              curl -fsS http://localhost:3000/api/health; echo
+              exit 0
+            fi
+            sleep 3
+          done
+          docker compose logs --tail 80 app
+          exit 1
