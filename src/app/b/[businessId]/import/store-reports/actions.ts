@@ -11,7 +11,7 @@ import { importFiles, previewFiles, previewMarketplace, type DepositPreview, typ
 import { type Actor } from "@/core/ledger";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
-import { requireMembership } from "@/lib/session";
+import { requireMembership, whyNot } from "@/lib/session";
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const MAX_TOTAL_BYTES = 11 * 1024 * 1024; // the server takes 12 MB a request
@@ -56,7 +56,7 @@ function unpack(name: string, bytes: Uint8Array): UploadedFile[] {
 
 async function read(businessId: string, form: FormData) {
   const m = await requireMembership(businessId);
-  if (!can(m.role, "importCsv")) throw new UserError("Your role can't import files.");
+  if (!can(m.role, "importCsv")) throw new UserError(whyNot(m, "Your role can't import files."));
   let adapter: Adapter;
   try {
     adapter = getAdapter(String(form.get("adapterKey") ?? ""));

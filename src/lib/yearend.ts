@@ -3,7 +3,7 @@ import { logsMileage, worksFromHome } from "@/core/home-mileage";
 import type { Actor } from "@/core/ledger";
 import { buildPackage, type PackageStorage } from "@/core/yearend/build";
 import type { PackageOptions } from "@/core/yearend/reports";
-import { ledger } from "./db";
+import { exportLedger } from "./db";
 import { fileResponse, files } from "./files";
 import { planFor, PROFILE_SOURCE_COLUMNS } from "./sources";
 import { notifyPackageReady } from "./push";
@@ -28,7 +28,7 @@ export const blobStorage: PackageStorage = {
 
 /** Which reports the package holds, from the business's onboarding answers. */
 export async function packageOptions(actor: Actor): Promise<PackageOptions> {
-  return ledger.tx(actor, async (db) => {
+  return exportLedger.tx(actor, async (db) => {
     const p = (await db.query(`SELECT ${PROFILE_SOURCE_COLUMNS}, collects_sales_tax, practitioner_arrangement, work_locations FROM business_profiles WHERE business_id = $1`, [actor.businessId])).rows[0];
     return {
       salesTax: p?.collects_sales_tax !== false, practitioners: p?.practitioner_arrangement !== "owner_only", deposits: planFor(p).features.deposits,
@@ -40,7 +40,7 @@ export async function packageOptions(actor: Actor): Promise<PackageOptions> {
 /** Builds a package as the member who asked for it. Never throws: failures are recorded on the package. */
 export async function runPackageBuild(actor: Actor, packageId: string) {
   try {
-    const r = await buildPackage(ledger, actor, packageId, blobStorage, await packageOptions(actor));
+    const r = await buildPackage(exportLedger, actor, packageId, blobStorage, await packageOptions(actor));
     if (r === "ready") await notifyPackageReady(actor);
     return r;
   } catch {

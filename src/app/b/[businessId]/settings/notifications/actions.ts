@@ -4,7 +4,7 @@ import { z } from "zod";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
 import { notifyMember, pushPublicKey } from "@/lib/push";
-import { requireMembership } from "@/lib/session";
+import { requireMembership, canExport } from "@/lib/session";
 
 const Subscription = z.object({
   endpoint: z.string().url().startsWith("https://").max(1000),
@@ -38,7 +38,7 @@ export async function savePrefs(businessId: string, prefs: { inbox: boolean; yea
   await ledger.tx(m.actor, (db) => db.query(
     `INSERT INTO notification_prefs (business_id, user_id, inbox, year_end) VALUES ($1, $2, $3, $4)
      ON CONFLICT (business_id, user_id) DO UPDATE SET inbox = EXCLUDED.inbox, year_end = EXCLUDED.year_end, updated_at = now()`,
-    [businessId, m.actor.userId, prefs.inbox && can(m.role, "reviewInbox"), prefs.yearEnd && can(m.role, "exportData")],
+    [businessId, m.actor.userId, prefs.inbox && can(m.role, "reviewInbox"), prefs.yearEnd && canExport(m)],
   ));
   return { ok: true };
 }

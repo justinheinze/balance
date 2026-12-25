@@ -8,7 +8,9 @@ import type { Actor } from "@/core/ledger";
 import { keptForBusiness, keptForUser, NotKept, userTag, watched } from "./kept";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-import type { Role } from "@/core/roles";
+import { can, type Role } from "@/core/roles";
+import { READ_ONLY_MESSAGE, readOnlyRole } from "@/core/billing";
+import { billingFor, billingOn, type BillingView } from "./billing";
 
 // A screen's frame and the screen itself both ask who is signed in and which
 // businesses they belong to. Within one request the answer is worked out once.
@@ -24,6 +26,20 @@ export interface Membership {
   businessId: string;
   name: string;
   role: Role;
+}
+
+/**
+ * A membership as a screen sees it. `role` is what the person can do right
+ * now: in a business that is read-only until it's paid for, an owner or
+ * bookkeeper can only do what an accountant can. `realRole` is the role they
+ * hold, for the few things that must still work then (billing, deleting the business).
+ */
+export interface OpenMembership extends Membership {
+  actor: Actor;
+  businesses: Membership[];
+  realRole: Role;
+  /** Where the business stands on paying for a hosted copy; null when billing is off. */
+  billing: BillingView | null;
 }
 
 /** Asks the database which businesses this user belongs to (through app.my_businesses under RLS). */
@@ -44,14 +60,33 @@ export const myBusinesses = cache((userId: string): Promise<Membership[]> => kep
  * answer is kept until anything in that business changes, which includes
  * every invite, role change and removal, so a removed member is out at once.
  */
-export const requireMembership = cache(async (businessId: string): Promise<Membership & { actor: Actor; businesses: Membership[] }> => {
+export const requireMembership = cache(async (businessId: string): Promise<OpenMembership> => {
   const userId = await requireUserId();
   if (!UUID.test(businessId)) notFound();
   const businesses = await keptForBusiness(businessId, ["membership", userId], () => readBusinesses(userId), [userTag(userId)]);
   const m = businesses.find((b) => b.businessId === businessId);
   if (!m) notFound();
-  return { ...m, actor: { userId, businessId }, businesses };
+  const billing = billingOn() ? await billingFor(businessId) : null;
+  return { ...m, role: billing?.locked ? readOnlyRole(m.role) : m.role, realRole: m.role, billing, actor: { userId, businessId }, businesses };
 });
+
+/**
+ * Why a member can't do something: the business is read-only until it's paid
+ * for, or their role doesn't allow it. A form left open while a trial or
+ * subscription ended is refused with the first, not told its owner has the wrong role.
+ */
+export function whyNot(m: OpenMembership, roleMessage: string): string {
+  return m.billing?.locked && m.role !== m.realRole ? READ_ONLY_MESSAGE : roleMessage;
+}
+
+/**
+ * May this member take the books out (Export, the year-end package)? Their
+ * own role has to allow it as well as the one they have for now: a bookkeeper
+ * reads like an accountant while the business is read-only, and gains nothing by it.
+ */
+export function canExport(m: Pick<OpenMembership, "role" | "realRole">): boolean {
+  return can(m.role, "exportData") && can(m.realRole, "exportData");
+}
 
 /** Where a member lands in a business: accountants on Reports, everyone else on Today. */
 export function homeFor(m: Membership): string {

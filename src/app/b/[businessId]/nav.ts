@@ -5,7 +5,7 @@ import { businessTypeInfo, headingTerms } from "@/core/business-types";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
 import { keptForBusiness } from "@/lib/kept";
-import type { requireMembership } from "@/lib/session";
+import { canExport, type requireMembership } from "@/lib/session";
 import { planFor, PROFILE_SOURCE_COLUMNS } from "@/lib/sources";
 import { settingsSections } from "./settings/sections";
 
@@ -47,7 +47,7 @@ export async function loadMenu(m: Member, businessId: string) {
   // Invoices show when onboarding said the business bills clients, or once it has any.
   const invoices = sendsInvoices(p, Boolean(p.menu_has_invoices));
   const reports = can(r, "viewReports");
-  const settings = settingsSections(base, r);
+  const settings = settingsSections(base, r, { owner: m.realRole === "owner", billing: m.billing !== null });
   const item = (key: string, path: string, label: string): NavItem => ({ key, href: path ? `${base}/${path}` : base, label });
   const today = r === "accountant" ? null : item("today", "", "Today");
   const inbox = can(r, "reviewInbox") ? item("inbox", "inbox", "Inbox") : null;
@@ -68,7 +68,7 @@ export async function loadMenu(m: Member, businessId: string) {
   ].filter((i): i is NavItem => i !== null);
   const utility = [
     can(r, "importCsv") ? item("import", "import", "Import") : null,
-    can(r, "exportData") ? item("export", "export", "Export") : null,
+    canExport(m) ? item("export", "export", "Export") : null,
     settings.length ? item("settings", "settings", "Settings") : null,
   ].filter((i): i is NavItem => i !== null);
 

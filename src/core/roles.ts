@@ -28,6 +28,8 @@ const ABILITIES = {
   managePayees: ["owner", "bookkeeper"],
   /** Make, send and void invoices, and record or match what's paid on them. */
   manageInvoices: ["owner", "bookkeeper"],
+  /** Post a journal entry by hand (opening balances, adjustments) or void one. */
+  postJournal: ["owner", "bookkeeper"],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Ability = keyof typeof ABILITIES;

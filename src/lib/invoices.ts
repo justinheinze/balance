@@ -8,7 +8,9 @@ import { invoiceEmail, toView, type InvoiceView } from "@/core/invoice-doc";
 import { InvoiceError, invoiceDetail, markSent, recordInvoicePaymentWith, type InvoiceDetail } from "@/core/invoices";
 import { manualConnection, type Actor } from "@/core/ledger";
 import { ledger, pool } from "./db";
+import { LimitError } from "@/core/limits";
 import { emailConfigured, sendEmail } from "./email";
+import { countInvoiceEmail } from "./limits";
 
 // The parts of invoicing that go through the ledger pipeline (a new client,
 // a payment recorded from an invoice) or out of the app (email).
@@ -84,6 +86,12 @@ export async function emailInvoice(actor: Actor, invoiceId: string, to: string, 
   });
   const view = await invoiceByLink(d.linkKey, false);
   if (!view) return false;
+  // A host may limit how many invoices a business emails a month (src/core/limits.ts).
+  try {
+    await countInvoiceEmail(actor.businessId);
+  } catch (e) {
+    throw e instanceof LimitError ? new InvoiceError(e.message) : e;
+  }
   const ok = await sendEmail(to, { ...invoiceEmail(view, link, { reminder, today }), fromName: view.business, ...(replyTo ? { replyTo } : {}) });
   if (ok) await ledger.tx(actor, (db) => markSent(db, actor.businessId, invoiceId, to, reminder));
   return ok;

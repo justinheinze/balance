@@ -1,3 +1,36 @@
+// What a page may load and where it may be shown. Everything balance needs
+// comes from its own address: no outside scripts, fonts, frames or trackers.
+// Scripts and styles written into the page are allowed because the framework
+// writes its own that way; scripts from anywhere else are not.
+const dev = process.env.NODE_ENV !== "production";
+// Preview deployments carry the host's commenting toolbar, which loads from its own address.
+const preview = process.env.VERCEL_ENV === "preview" ? " https://vercel.live" : "";
+const contentSecurityPolicy = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}${preview}`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data:",
+  `connect-src 'self'${dev ? " ws: wss:" : ""}${preview}`,
+  "worker-src 'self'",
+  "manifest-src 'self'",
+  `frame-src 'self'${preview}`,
+  "object-src 'none'",
+  "base-uri 'self'",
+  // Nobody else's page may show balance inside a frame.
+  "frame-ancestors 'none'",
+].join("; ");
+const securityHeaders = [
+  { key: "Content-Security-Policy", value: contentSecurityPolicy },
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  // Browsers only act on this over HTTPS, so a copy tried on http://localhost is unaffected.
+  { key: "Strict-Transport-Security", value: "max-age=31536000" },
+  { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=(), payment=(), usb=()" },
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
+];
+
 /** @type {import('next').NextConfig} */
 const config = {
   // Names the service worker's files for this build, so a deploy replaces them (src/components/AppShell.tsx).
@@ -19,10 +52,10 @@ const config = {
       { source: "/b/:businessId/settings/assistants/:path*", destination: "/b/:businessId/settings/ai/assistants/:path*", permanent: true },
     ];
   },
-  // The assistant consent screen must not be shown inside another site's frame.
+  // Every page, the assistant consent screen included, refuses to be shown inside another site's frame.
   async headers() {
     return [
-      { source: "/oauth/:path*", headers: [{ key: "X-Frame-Options", value: "DENY" }, { key: "Content-Security-Policy", value: "frame-ancestors 'none'" }] },
+      { source: "/:path*", headers: securityHeaders },
       // The service worker is checked for updates on every visit.
       { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }] },
     ];

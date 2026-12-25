@@ -3,6 +3,7 @@ import { createHash, randomUUID } from "node:crypto";
 import type { Actor } from "@/core/ledger";
 import { ledger } from "./db";
 import { files } from "./files";
+import { needRoomToStore, roomToStore } from "./limits";
 
 import { recordChange } from "@/core/assistant-changes";
 import { MAX_RECEIPT_BYTES, RECEIPT_TYPES } from "@/core/receipt-type";
@@ -36,6 +37,8 @@ export async function attachReceipt(actor: Actor, expenseId: string, file: File)
   );
   if (!found) throw new Error("Expense not found");
   if (!files) return false;
+  // A host may limit how much each business keeps (src/core/limits.ts); throws LimitError when this wouldn't fit.
+  await needRoomToStore(actor.businessId, bytes.length);
   try {
     await files.put(pathname, bytes, { contentType: file.type });
   } catch {
@@ -58,7 +61,7 @@ export async function attachReceipt(actor: Actor, expenseId: string, file: File)
  */
 export async function attachAssistantReceipt(
   grant: { grantId: string; actor: Actor }, expenseId: string, bytes: Buffer, type: string,
-): Promise<{ receiptId: string; changeId: string } | "no_expense" | "no_storage" | "failed"> {
+): Promise<{ receiptId: string; changeId: string } | "no_expense" | "no_storage" | "full" | "failed"> {
   const { actor, grantId } = grant;
   const expense = (await ledger.tx(actor, (db) => db.query(
     `SELECT to_char(e.incurred_on, 'YYYY-MM-DD') AS date, v.display_name AS vendor
@@ -68,6 +71,7 @@ export async function attachAssistantReceipt(
   ))).rows[0];
   if (!expense) return "no_expense";
   if (!files) return "no_storage";
+  if (!(await roomToStore(actor.businessId, bytes.length))) return "full";
   const pathname = `receipts/${actor.businessId}/${expenseId}/${randomUUID()}.${RECEIPT_TYPES[type]}`;
   try {
     await files.put(pathname, bytes, { contentType: type });

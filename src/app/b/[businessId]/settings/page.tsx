@@ -11,7 +11,7 @@ import { SETTINGS_GROUP_LABELS, settingsSections, type SettingsGroup } from "./s
 export default async function Settings({ params }: { params: Promise<{ businessId: string }> }) {
   const { businessId } = await params;
   const m = await requireMembership(businessId);
-  const sections = settingsSections(`/b/${businessId}`, m.role);
+  const sections = settingsSections(`/b/${businessId}`, m.role, { owner: m.realRole === "owner", billing: m.billing !== null });
   if (sections.length === 0) notFound();
   const groups = (Object.keys(SETTINGS_GROUP_LABELS) as SettingsGroup[])
     .map((g) => ({ g, items: sections.filter((s) => s.group === g) }))

@@ -166,6 +166,42 @@ SELECT test.fails('bank description with an unmasked account number', $$
   VALUES ('a0000000-0000-0000-0000-000000000000', 'aa100000-0000-0000-0000-000000000000', '2026-11-21', 'USD', -8400,
           'TRANSFER TO 000123456789', 'csv', 'r2', 'ae200000-0000-0000-0000-000000000000') $$);
 
+-- The journal: every entry balances, and a posted entry is voided, never changed
+BEGIN;
+INSERT INTO journal_entries (id, business_id, entry_on, memo) VALUES
+  ('a6100000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-000000000000', '2026-11-30', 'Depreciation, massage table (fake)');
+INSERT INTO journal_lines (business_id, entry_id, position, category_id, system_account, debit_minor, credit_minor) VALUES
+  ('a0000000-0000-0000-0000-000000000000', 'a6100000-0000-0000-0000-000000000000', 0, 'ac300000-0000-0000-0000-000000000000', NULL, 5000, 0),
+  ('a0000000-0000-0000-0000-000000000000', 'a6100000-0000-0000-0000-000000000000', 1, NULL, 'owner', 0, 5000);
+COMMIT;
+SELECT test.ok('owner posts a balanced journal entry', (SELECT count(*) FROM journal_lines) = 2);
+SELECT test.fails('journal entry whose debits and credits differ', $$
+  INSERT INTO journal_entries (id, business_id, entry_on, memo) VALUES ('a6200000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-000000000000', '2026-11-30', 'Lopsided');
+  INSERT INTO journal_lines (business_id, entry_id, position, system_account, debit_minor, credit_minor) VALUES
+  ('a0000000-0000-0000-0000-000000000000', 'a6200000-0000-0000-0000-000000000000', 0, 'cash', 5000, 0),
+  ('a0000000-0000-0000-0000-000000000000', 'a6200000-0000-0000-0000-000000000000', 1, 'owner', 0, 4000) $$);
+SELECT test.fails('journal entry with a single line', $$
+  INSERT INTO journal_entries (id, business_id, entry_on, memo) VALUES ('a6300000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-000000000000', '2026-11-30', 'One-sided');
+  INSERT INTO journal_lines (business_id, entry_id, position, system_account, debit_minor, credit_minor) VALUES
+  ('a0000000-0000-0000-0000-000000000000', 'a6300000-0000-0000-0000-000000000000', 0, 'cash', 5000, 0) $$);
+SELECT test.fails('journal line that is both a debit and a credit', $$
+  INSERT INTO journal_entries (id, business_id, entry_on, memo) VALUES ('a6400000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-000000000000', '2026-11-30', 'Both sides');
+  INSERT INTO journal_lines (business_id, entry_id, position, system_account, debit_minor, credit_minor) VALUES
+  ('a0000000-0000-0000-0000-000000000000', 'a6400000-0000-0000-0000-000000000000', 0, 'cash', 5000, 5000),
+  ('a0000000-0000-0000-0000-000000000000', 'a6400000-0000-0000-0000-000000000000', 1, 'owner', 0, 0) $$);
+SELECT test.fails('adding a line to an entry posted earlier', $$
+  INSERT INTO journal_lines (business_id, entry_id, position, system_account, debit_minor, credit_minor) VALUES
+  ('a0000000-0000-0000-0000-000000000000', 'a6100000-0000-0000-0000-000000000000', 2, 'cash', 100, 0) $$);
+SELECT test.fails('changing a posted journal entry', $$ UPDATE journal_entries SET memo = 'Changed' $$);
+SELECT test.fails('changing a posted journal line', $$ UPDATE journal_lines SET debit_minor = 1 WHERE position = 0 $$);
+SELECT test.fails('deleting a journal entry', $$ DELETE FROM journal_entries $$);
+SELECT test.fails('journal line pointing at another business''s category', $$
+  INSERT INTO journal_entries (id, business_id, entry_on, memo) VALUES ('a6500000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-000000000000', '2026-11-30', 'Borrowed category');
+  INSERT INTO journal_lines (business_id, entry_id, position, category_id, system_account, debit_minor, credit_minor) VALUES
+  ('a0000000-0000-0000-0000-000000000000', 'a6500000-0000-0000-0000-000000000000', 0, 'bc100000-0000-0000-0000-000000000000', NULL, 100, 0),
+  ('a0000000-0000-0000-0000-000000000000', 'a6500000-0000-0000-0000-000000000000', 1, NULL, 'owner', 0, 100) $$);
+
+
 -- ---------------------------------------------------------------- staff A
 SELECT test.act_as('a2000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-000000000000');
 SELECT test.ok('staff cannot see payments entered by others', (SELECT count(*) FROM payments) = 0);
@@ -186,6 +222,15 @@ SELECT test.ok('staff cannot edit or void a payment, even their own', (SELECT co
 SELECT test.fails('staff cannot add an expense category', $$
   INSERT INTO categories (business_id, name, type, on_pnl) VALUES ('a0000000-0000-0000-0000-000000000000', 'X', 'expense', true) $$);
 
+SELECT test.ok('staff cannot see the journal', (SELECT count(*) FROM journal_entries) + (SELECT count(*) FROM journal_lines) = 0);
+SELECT test.fails('staff cannot post a journal entry', $$
+  INSERT INTO journal_entries (id, business_id, entry_on, memo) VALUES ('a6600000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-000000000000', '2026-11-30', 'Front desk');
+  INSERT INTO journal_lines (business_id, entry_id, position, system_account, debit_minor, credit_minor) VALUES
+  ('a0000000-0000-0000-0000-000000000000', 'a6600000-0000-0000-0000-000000000000', 0, 'cash', 100, 0),
+  ('a0000000-0000-0000-0000-000000000000', 'a6600000-0000-0000-0000-000000000000', 1, 'owner', 0, 100) $$);
+SELECT test.fails('staff cannot read the billing account', $$ SELECT * FROM app.billing_account('a0000000-0000-0000-0000-000000000000') $$);
+SELECT test.fails('staff cannot delete the business', $$ SELECT app.delete_business('a0000000-0000-0000-0000-000000000000', 'Willow Wellness (fake)') $$);
+
 -- ---------------------------------------------------------------- accountant A
 SELECT test.act_as('a3000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-000000000000');
 SELECT test.ok('accountant reads all payments', (SELECT count(*) FROM payments) = 2);
@@ -193,6 +238,15 @@ SELECT test.ok('accountant reads the audit log', (SELECT count(*) FROM audit_log
 SELECT test.fails('accountant cannot record a payment', $$
   INSERT INTO raw_events (business_id, source, external_id, payload, received_by) VALUES
   ('a0000000-0000-0000-0000-000000000000', 'manual', 'form-9', '{}', 'a3000000-0000-0000-0000-000000000000') $$);
+
+SELECT test.ok('accountant reads the journal', (SELECT count(*) FROM journal_entries) = 1 AND (SELECT count(*) FROM journal_lines) = 2);
+SELECT test.fails('accountant cannot post a journal entry', $$
+  INSERT INTO journal_entries (id, business_id, entry_on, memo) VALUES ('a6700000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-000000000000', '2026-11-30', 'Adjustment');
+  INSERT INTO journal_lines (business_id, entry_id, position, system_account, debit_minor, credit_minor) VALUES
+  ('a0000000-0000-0000-0000-000000000000', 'a6700000-0000-0000-0000-000000000000', 0, 'cash', 100, 0),
+  ('a0000000-0000-0000-0000-000000000000', 'a6700000-0000-0000-0000-000000000000', 1, 'owner', 0, 100) $$);
+WITH u AS (UPDATE journal_entries SET voided_at = now(), voided_by = 'a3000000-0000-0000-0000-000000000000' RETURNING 1)
+SELECT test.ok('accountant cannot void a journal entry', (SELECT count(*) FROM u) = 0);
 
 -- ---------------------------------------------------------------- owner B
 SELECT test.act_as('b1000000-0000-0000-0000-000000000000', 'b0000000-0000-0000-0000-000000000000');
@@ -209,6 +263,60 @@ SELECT test.fails('pointing at another business''s client by id', $$
   ('be100000-0000-0000-0000-000000000000', 'b0000000-0000-0000-0000-000000000000', 'manual', 'f1', '{}', 'b1000000-0000-0000-0000-000000000000');
   INSERT INTO payments (business_id, occurred_at, party_id, currency, gross_minor, source, external_id, raw_event_id)
   VALUES ('b0000000-0000-0000-0000-000000000000', now(), 'a9100000-0000-0000-0000-000000000000', 'USD', 0, 'manual', 'f1', 'be100000-0000-0000-0000-000000000000') $$);
+
+SELECT test.ok('another business sees none of A''s journal', (SELECT count(*) FROM journal_entries) + (SELECT count(*) FROM journal_lines) = 0);
+SELECT test.fails('an owner of another business cannot delete this one', $$ SELECT app.delete_business('a0000000-0000-0000-0000-000000000000', 'Willow Wellness (fake)') $$);
+
+-- ---------------------------------------------------------------- a hosted copy
+-- Paying for a hosted copy, what it has used, what went wrong and who is
+-- active are kept where the app's own login can't reach them: it asks through
+-- functions, and the database decides.
+SELECT test.act_as('a1000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-000000000000');
+SELECT test.fails('the app cannot read billing rows itself', $$ SELECT * FROM business_billing $$);
+SELECT test.fails('the app cannot give a business a longer trial itself', $$
+  INSERT INTO business_billing (business_id, trial_ends_at) VALUES ('a0000000-0000-0000-0000-000000000000', now() + interval '10 years') $$);
+SELECT test.fails('the app cannot read usage counts itself', $$ SELECT * FROM usage_counts $$);
+SELECT test.fails('the app cannot read noted failures itself', $$ SELECT * FROM app_errors $$);
+SELECT test.fails('the app cannot read last activity itself', $$ SELECT * FROM business_activity $$);
+SELECT test.ok('the first question starts the free trial and leaves the business open',
+  (SELECT NOT locked AND trial_ends_at > now() + interval '29 days' FROM app.billing_state('a0000000-0000-0000-0000-000000000000', 30)));
+SELECT test.ok('asking again does not start the trial over',
+  (SELECT trial_ends_at < now() + interval '31 days' FROM app.billing_state('a0000000-0000-0000-0000-000000000000', 90)));
+SELECT test.ok('an owner reads the billing account', (SELECT count(*) FROM app.billing_account('a0000000-0000-0000-0000-000000000000')) = 1);
+SELECT test.ok('a count stops at its limit', app.usage_take('a0000000-0000-0000-0000-000000000000', 'receipt_reads', 2) AND app.usage_take('a0000000-0000-0000-0000-000000000000', 'receipt_reads', 2) AND NOT app.usage_take('a0000000-0000-0000-0000-000000000000', 'receipt_reads', 2));
+SELECT test.fails('the wrong name does not delete a business', $$ SELECT app.delete_business('a0000000-0000-0000-0000-000000000000', 'Cedar Spa (fake)') $$);
+SELECT test.fails('a business cannot be deleted directly', $$ DELETE FROM businesses WHERE id = 'a0000000-0000-0000-0000-000000000000' $$);
+
+-- The trial runs out (set here as the migration owner; the app has no way to).
+RESET ROLE;
+UPDATE business_billing SET trial_ends_at = now() - interval '1 minute' WHERE business_id = 'a0000000-0000-0000-0000-000000000000';
+SET ROLE test_app_login;
+SELECT test.act_as('a1000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-000000000000');
+SELECT test.ok('a business whose trial has run out is read-only', (SELECT locked FROM app.billing_state('a0000000-0000-0000-0000-000000000000', 30)));
+SELECT test.fails('once the app asks, a read-only business refuses every write', $$
+  SELECT app.billing_gate('a0000000-0000-0000-0000-000000000000', 30);
+  INSERT INTO categories (business_id, name, type, on_pnl) VALUES ('a0000000-0000-0000-0000-000000000000', 'Z', 'expense', true) $$);
+BEGIN;
+DO $$ BEGIN PERFORM app.billing_gate('a0000000-0000-0000-0000-000000000000', 30); END $$;
+SELECT test.ok('and everything is still there to read', (SELECT count(*) FROM payments) = 2 AND (SELECT count(*) FROM journal_entries) = 1);
+COMMIT;
+SELECT test.ok('a paid subscription opens it again', app.billing_record('a0000000-0000-0000-0000-000000000000', 'cus_fake', 'sub_fake', 'active', now() + interval '30 days', false, 30)
+  AND (SELECT NOT locked AND subscribed FROM app.billing_state('a0000000-0000-0000-0000-000000000000', 30)));
+BEGIN;
+DO $$ BEGIN PERFORM app.billing_gate('a0000000-0000-0000-0000-000000000000', 30); END $$;
+INSERT INTO categories (business_id, name, type, on_pnl) VALUES ('a0000000-0000-0000-0000-000000000000', 'Paid again', 'expense', true);
+COMMIT;
+SELECT test.ok('and it takes entries again', (SELECT count(*) FROM categories WHERE name = 'Paid again') = 1);
+
+-- Leaving: an owner who types the name takes the business and everything in it away.
+SELECT test.act_as('b1000000-0000-0000-0000-000000000000', 'b0000000-0000-0000-0000-000000000000');
+SELECT app.delete_business('b0000000-0000-0000-0000-000000000000', ' cedar spa (FAKE) ');
+RESET ROLE;
+SELECT test.ok('an owner who types its name deletes a business and everything in it',
+  (SELECT count(*) FROM businesses WHERE id = 'b0000000-0000-0000-0000-000000000000') + (SELECT count(*) FROM categories WHERE business_id = 'b0000000-0000-0000-0000-000000000000')
+  + (SELECT count(*) FROM memberships WHERE business_id = 'b0000000-0000-0000-0000-000000000000') + (SELECT count(*) FROM audit_log WHERE business_id = 'b0000000-0000-0000-0000-000000000000') = 0);
+SELECT test.ok('and leaves the other business as it was', (SELECT count(*) FROM payments WHERE business_id = 'a0000000-0000-0000-0000-000000000000') = 2);
+SET ROLE test_app_login;
 
 -- ---------------------------------------------------------------- no context
 DO $$ BEGIN PERFORM set_config('app.user_id', '', false), set_config('app.business_id', '', false); END $$;

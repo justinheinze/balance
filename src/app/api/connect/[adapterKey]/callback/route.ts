@@ -2,7 +2,8 @@
 // the one-time state, finishes connecting, and starts the first sync in the
 // background. Errors come back to the sources page as a short message.
 import { cookies } from "next/headers";
-import { NextResponse, after, type NextRequest } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
+import { afterwards } from "@/lib/kept";
 import { getAdapter } from "@/adapters/registry";
 import { AdapterInputError } from "@/core/adapter";
 import { checkState, ConnectionError, finishConnect, syncConnection } from "@/core/connections";
@@ -36,6 +37,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ adap
     const msg = e instanceof ConnectionError || e instanceof AdapterInputError ? e.message : "Connecting didn't finish. Try again.";
     return back("error=" + encodeURIComponent(msg));
   }
-  after(() => syncConnection(feedDeps(businessId), m.actor, connectionId).catch(() => {}));
+  afterwards(() => syncConnection(feedDeps(businessId), m.actor, connectionId).catch(() => {}));
   return back(`connected=${connectionId}`);
 }

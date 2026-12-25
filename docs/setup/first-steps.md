@@ -110,6 +110,13 @@ CSV file comes in through **Import**, **Import a file**.
   last year), sales tax, a cash forecast with what's safe to spend, recurring
   costs, last week's summary and the rest. **Export** builds the year-end
   package for your tax preparer, and lets the owner lock a finished year.
+- **The books**, also under Reports, has the balance sheet, trial balance,
+  general ledger and journal. balance works these out from what you record;
+  the one thing to enter is what your accounts held when you started. See
+  [The books](../the-books.md).
+- **Settings, Your data** is where an owner downloads everything or deletes
+  the business. Your own account (sign out everywhere, delete your account)
+  is at `/account`, linked from there.
 - **Settings, Members** adds people: a bookkeeper, front desk staff, or your
   tax preparer with read-only access. They sign in with their own email.
 - **Light or dark:** choose under **Settings, Appearance** (on a phone, also

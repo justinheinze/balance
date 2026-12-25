@@ -85,6 +85,10 @@ without AI and without connecting any outside service.
   last year, or month by month), sales tax by place, payouts, balances owed,
   a **cash forecast** with what's "safe to spend", **recurring costs**, and
   a summary of **last week** that can arrive by email every Monday.
+- **Double-entry books.** A **balance sheet**, **trial balance**, **general
+  ledger** and **journal**, worked out from the same records as the profit
+  and loss, so the two can't disagree. Post opening balances and adjustments
+  by hand; see [The books](docs/the-books.md).
 - **Year end.** A package for your tax preparer with the questions balance
   saved for them, and a **lock** on a finished year so nothing changes it by
   accident.
@@ -662,6 +666,56 @@ expected over the next 30, 60 or 90 days, and keeps back sales tax collected,
 tips owed and your own tax set-aside. What is left at the lowest point is
 "safe to spend". It never guesses future sales, and the tax line is your own
 rate, not a tax calculation.
+
+### The books
+
+`src/core/journal.ts` reads every payment, refund, fee, deposit, expense,
+invoice and item as a balanced journal entry, using the same entries the
+profit and loss is built from (`pnlLedger` in `src/core/reports/pnl.ts`).
+The balance sheet, trial balance and general ledger are totals of those
+entries, so they agree with the profit and loss by construction and nothing
+is stored twice. Only what the records can't know is stored: opening
+balances and entries posted by hand (`journal_entries` and `journal_lines`,
+migration 0044). The database checks at commit that each one balances, never
+lets a posted line change, and applies the books lock by the entry's date.
+A posted entry is voided, not edited. The screens are under Reports, The
+books; [docs/the-books.md](docs/the-books.md) explains them for the people
+who use them.
+
+### Running it for paying customers
+
+Everything here is off until its settings are present, so a copy kept for
+your own books is unaffected. [Charging for a hosted copy](docs/setup/charge-for-it.md)
+is the guide; this is where the code is.
+
+- **Billing** (`src/core/billing.ts`, `src/lib/billing.ts`, migration 0046).
+  Each business gets a free trial, then needs a subscription. The database
+  decides whether a business can be written to: with billing on, every
+  transaction opens by asking `app.billing_gate`, which makes the
+  transaction read-only when the trial is over and nothing is paid. So the
+  rule holds for imports, feeds and assistants without any of them knowing
+  about it, and reading, exporting and deleting still work. The payment
+  service is behind `src/adapters/billing`; its messages are checked by
+  signature and then only name a subscription, which balance looks up for
+  itself.
+- **Fair-use limits** (`src/core/limits.ts`): receipt reads, invoice emails,
+  receipt storage and connected feeds, counted in the database.
+- **Leaving** (`src/lib/leaving.ts`, migration 0047): an owner deletes a
+  business and everything in it under Settings, Your data; a person deletes
+  their account, or signs out everywhere, at `/account`.
+- **Terms and privacy** (`/terms`, `/privacy`), published when
+  `LEGAL_OPERATOR_NAME` and `LEGAL_CONTACT_EMAIL` are set. A starting point
+  for a lawyer, not legal advice.
+- **The operator's page** (`/operator`, `OPERATOR_EMAILS`, migration 0048):
+  who uses the copy, how each business stands and what failed lately, and
+  nothing from anyone's books.
+- **Health and deploys.** `/api/health` says whether the database has every
+  migration this version needs. A production build that doesn't migrate the
+  database itself waits for it and stops the deploy if it stays behind
+  (`scripts/vercel-build.mjs`, `.github/workflows/migrate.yml`).
+- **Security headers** on every response (`next.config.mjs`), and failures
+  noted for the operator and optionally sent to a Sentry-style address
+  (`ERROR_REPORT_DSN`).
 
 ### Receipts by email
 

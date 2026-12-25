@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { checkEdit, FormatError, reimportRisk } from "@/core/import-formats";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
-import { requireMembership } from "@/lib/session";
+import { requireMembership, whyNot } from "@/lib/session";
 
 export interface SaveFormatState {
   error?: string;
@@ -17,7 +17,7 @@ const ID = /^[0-9a-f-]{36}$/;
 
 async function member(businessId: string) {
   const m = await requireMembership(businessId);
-  if (!can(m.role, "importCsv")) throw new FormatError("Your role can't change import formats.");
+  if (!can(m.role, "importCsv")) throw new FormatError(whyNot(m, "Your role can't change import formats."));
   return m;
 }
 

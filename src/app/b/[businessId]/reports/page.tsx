@@ -3,7 +3,7 @@ import { businessTypeInfo } from "@/core/business-types";
 import { notFound } from "next/navigation";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
-import { keptScreen, requireMembership } from "@/lib/session";
+import { keptScreen, requireMembership, canExport } from "@/lib/session";
 import { planFor, PROFILE_SOURCE_COLUMNS } from "@/lib/sources";
 import { LinkList, PageHeader } from "@/components/ui";
 import { canAsk } from "@/core/ask";
@@ -53,6 +53,17 @@ export default async function Reports({ params }: { params: Promise<{ businessId
         />
       </section>
       <section className="card">
+        <h2>The books</h2>
+        <LinkList
+          items={[
+            { href: `${base}/balance-sheet`, title: "Balance sheet", description: "What the business has, what it owes and what's left for the owner, at the end of any day." },
+            { href: `${base}/trial-balance`, title: "Trial balance", description: "Every account with its balance, debits beside credits, for your accountant." },
+            { href: `${base}/ledger`, title: "General ledger", description: "Each account's entries with a running balance." },
+            { href: `${base}/journal`, title: "Journal", description: "Every entry as a debit and a credit. Post opening balances and adjustments by hand." },
+          ]}
+        />
+      </section>
+      <section className="card">
         <h2>Bookkeeping checks</h2>
         <LinkList
           items={[
@@ -67,7 +78,7 @@ export default async function Reports({ params }: { params: Promise<{ businessId
           ]}
         />
       </section>
-      {can(m.role, "exportData") && (
+      {canExport(m) && (
         <section className="card">
           <h2>For your preparer</h2>
           <LinkList
@@ -108,6 +119,7 @@ export default async function Reports({ params }: { params: Promise<{ businessId
           ]}
         />
       </section>
+      <p className="hint">balance records and organizes the numbers; it doesn&apos;t give tax advice. Go through these with your preparer.</p>
     </>
   );
 }

@@ -7,7 +7,7 @@ import { AdapterInputError, type Connection } from "@/core/adapter";
 import { importFile, previewFile, type ImportOutcome, type ImportPreview } from "@/core/import";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
-import { requireMembership } from "@/lib/session";
+import { requireMembership, whyNot } from "@/lib/session";
 import { AI_ERROR_MESSAGES, AiError } from "@/core/assist";
 import { AssistanceError } from "@/core/assistance";
 import { FIELDS, type Target } from "@/core/import-fields";
@@ -36,7 +36,7 @@ interface Request {
 
 async function read(businessId: string, form: FormData) {
   const m = await requireMembership(businessId);
-  if (!can(m.role, "importCsv")) throw new UserError("Your role can't import files.");
+  if (!can(m.role, "importCsv")) throw new UserError(whyNot(m, "Your role can't import files."));
   const f = form.get("file");
   if (!(f instanceof File) || f.size === 0) throw new UserError("Choose a CSV file first.");
   if (f.size > MAX_FILE_BYTES) throw new UserError("Files can be up to 5 MB. Split a larger export by date range.");
@@ -135,7 +135,7 @@ export async function guessColumnsAction(
   input: { target: string; fieldKeys: string[]; headers: string[]; rows: Record<string, string>[] },
 ): Promise<GuessState> {
   const m = await requireMembership(businessId);
-  if (!can(m.role, "importCsv")) return { error: "Your role can't import files." };
+  if (!can(m.role, "importCsv")) return { error: whyNot(m, "Your role can't import files.") };
   if (!(input.target in FIELDS) || !Array.isArray(input.headers) || !Array.isArray(input.rows) || !Array.isArray(input.fieldKeys)) {
     return { error: "Choose what the file contains first." };
   }

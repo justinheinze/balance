@@ -1,0 +1,58 @@
+name: Migrate database
+# Brings the live database up to date when main changes, for a deployment
+# that keeps the database owner's connection out of the app's own settings
+# (so the running app never holds it). The app's build waits for this to
+# finish before it goes live (scripts/vercel-build.mjs).
+#
+# To use it, add one repository secret under Settings, Secrets and variables,
+# Actions: DATABASE_URL_OWNER, the owner's direct (unpooled) connection
+# string. Without it this workflow does nothing, which is right for a copy
+# whose host already migrates during the build.
+on:
+  push:
+    branches: [main]
+    paths: ["db/migrations/**", "scripts/db-setup.mjs", "scripts/derived-env.mjs", ".github/workflows/migrate.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One at a time, and never cut short: a migration that has started finishes.
+concurrency:
+  group: migrate-database
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Is there a database to migrate?
+        id: have
+        env:
+          OWNER: ${{ secrets.DATABASE_URL_OWNER }}
+        run: |
+          if [ -z "$OWNER" ]; then
+            echo "::notice::No DATABASE_URL_OWNER secret in this repository, so there is nothing to migrate from here."
+            echo "go=no" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=yes" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.have.outputs.go == 'yes'
+      - uses: pnpm/action-setup@v4
+        if: steps.have.outputs.go == 'yes'
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        if: steps.have.outputs.go == 'yes'
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        if: steps.have.outputs.go == 'yes'
+      - name: Apply migrations
+        if: steps.have.outputs.go == 'yes'
+        run: node scripts/db-setup.mjs --migrate-only
+        env:
+          DATABASE_URL_OWNER: ${{ secrets.DATABASE_URL_OWNER }}

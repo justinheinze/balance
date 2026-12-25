@@ -7,7 +7,7 @@ import { currentPeriod, lastDay, periodContext, yearPeriod } from "@/core/report
 import { can } from "@/core/roles";
 import { listPackages } from "@/core/yearend/build";
 import { ledger } from "@/lib/db";
-import { requireMembership, keptRead, keptCall } from "@/lib/session";
+import { requireMembership, keptRead, keptCall, canExport } from "@/lib/session";
 import { PageHeader } from "@/components/ui";
 import { buildYearEnd, lockBooks, retryYearEnd, shareYearEnd, unlockBooks, unshareYearEnd } from "./actions";
 import { AutoRefresh } from "./_yearend/AutoRefresh";
@@ -25,7 +25,7 @@ export default async function Export({ params, searchParams }: { params: Promise
   const { businessId } = await params;
   const q = await searchParams;
   const m = await requireMembership(businessId);
-  if (!can(m.role, "exportData")) notFound();
+  if (!canExport(m)) notFound();
   const { ctx, locked } = await keptRead(m, "/export#1", [await params, await searchParams], async (db) => ({ ctx: await periodContext(db, businessId), locked: await lockedThrough(db, businessId) }));
   const today = DateTime.now().setZone(ctx.timeZone);
   const packages = await keptCall(m, "listPackages", [], () => listPackages(ledger, m.actor));

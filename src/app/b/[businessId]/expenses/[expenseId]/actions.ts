@@ -2,8 +2,10 @@
 import { revalidatePath } from "next/cache";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
+import { LimitError } from "@/core/limits";
+import { countReceiptRead } from "@/lib/limits";
 import { attachReceipt, receiptFile, receiptProblem } from "@/lib/receipts";
-import { requireMembership } from "@/lib/session";
+import { requireMembership, whyNot } from "@/lib/session";
 import { AI_ERROR_MESSAGES, AiError } from "@/core/assist";
 import { AssistanceError } from "@/core/assistance";
 import { decide } from "@/core/receipt-reading";
@@ -19,13 +21,18 @@ export interface AttachState {
 
 export async function addReceipt(businessId: string, expenseId: string, prev: AttachState, form: FormData): Promise<AttachState> {
   const m = await requireMembership(businessId);
-  if (!can(m.role, "recordExpense")) return { ...prev, error: "Your role can't attach receipts." };
+  if (!can(m.role, "recordExpense")) return { ...prev, error: whyNot(m, "Your role can't attach receipts.") };
   const file = receiptFile(form.get("receipt"));
   if (!file) return { ...prev, error: "Choose a photo or PDF first." };
   const problem = receiptProblem(file);
   if (problem) return { ...prev, error: problem };
-  if (!(await attachReceipt(m.actor, expenseId, file))) {
-    return { ...prev, error: "The receipt didn't upload. Check your connection and try again." };
+  try {
+    if (!(await attachReceipt(m.actor, expenseId, file))) {
+      return { ...prev, error: "The receipt didn't upload. Check your connection and try again." };
+    }
+  } catch (e) {
+    if (!(e instanceof LimitError)) throw e;
+    return { ...prev, error: e.message };
   }
   revalidatePath(`/b/${businessId}/expenses/${expenseId}`);
   return { round: prev.round + 1, message: "Receipt attached." };
@@ -51,12 +58,13 @@ export interface CheckState {
 /** Reads a stored receipt so it can be compared with the expense. Nothing in the books changes. */
 export async function checkReceipt(businessId: string, expenseId: string, receiptId: string, _prev: CheckState): Promise<CheckState> {
   const m = await requireMembership(businessId);
-  if (!can(m.role, "recordExpense")) return { error: "Your role can't read receipts." };
+  if (!can(m.role, "recordExpense")) return { error: whyNot(m, "Your role can't read receipts.") };
   try {
+    await countReceiptRead(businessId);
     const r = await readStoredReceipt(m.actor, receiptId);
     if (!r) return { error: "That receipt couldn't be opened." };
   } catch (e) {
-    if (e instanceof AssistanceError) return { error: e.message };
+    if (e instanceof AssistanceError || e instanceof LimitError) return { error: e.message };
     if (e instanceof AiError) return { error: AI_ERROR_MESSAGES[e.code] };
     throw e;
   }

@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { addCategory, CategoryError, confirmTaxLine, setArchived, updateCategory } from "@/core/categories";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
-import { requireMembership } from "@/lib/session";
+import { requireMembership, whyNot } from "@/lib/session";
 
 export interface CategoryState {
   error?: string;
@@ -15,7 +15,7 @@ type Db = Parameters<Parameters<typeof ledger.tx>[1]>[0];
 
 async function run(businessId: string, prev: CategoryState, message: string, fn: (db: Db) => Promise<unknown>): Promise<CategoryState> {
   const m = await requireMembership(businessId);
-  if (!can(m.role, "editCategories")) return { ...prev, message: undefined, error: "Your role can't edit categories." };
+  if (!can(m.role, "editCategories")) return { ...prev, message: undefined, error: whyNot(m, "Your role can't edit categories.") };
   try {
     await ledger.tx(m.actor, fn);
   } catch (e) {

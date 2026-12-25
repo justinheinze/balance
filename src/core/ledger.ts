@@ -9,6 +9,7 @@
 // the bad row's raw event is kept so it can be replayed after a fix.
 
 import { atOnce, sendsAhead, together, type Statement } from "./ahead";
+import { asReadOnly } from "./billing";
 import { asBooksLocked } from "./books-lock";
 import type pg from "pg";
 import type { Adapter, BusinessContext, Connection, RawEvent, RawEventInput } from "./adapter";
@@ -83,12 +84,19 @@ const BURST = 64;
  * values are written into the SQL, so they must be ids and nothing else.
  */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-export function beginAs(userId: string, businessId?: string, readOnly = false): string {
+export function beginAs(userId: string, businessId?: string, readOnly = false, billingTrialDays?: number): string {
   for (const id of [userId, businessId]) if (id !== undefined && !UUID.test(id)) throw new Error("Not an id");
   const begin = readOnly ? "BEGIN READ ONLY" : "BEGIN";
-  return businessId === undefined
-    ? `${begin}; SELECT set_config('app.user_id', '${userId}', true)`
-    : `${begin}; SELECT set_config('app.user_id', '${userId}', true), set_config('app.business_id', '${businessId}', true)`;
+  if (businessId === undefined) return `${begin}; SELECT set_config('app.user_id', '${userId}', true)`;
+  // With billing on, the database is asked in the same trip whether this
+  // business is read-only for now, and makes the transaction read-only if so
+  // (app.billing_gate, migration 0046). A transaction opened read-only has nothing to gate.
+  let gate = "";
+  if (billingTrialDays !== undefined && !readOnly) {
+    if (!Number.isInteger(billingTrialDays) || billingTrialDays < 0 || billingTrialDays > 3650) throw new Error("Not a number of days");
+    gate = `, app.billing_gate('${businessId}', ${billingTrialDays})`;
+  }
+  return `${begin}; SELECT set_config('app.user_id', '${userId}', true), set_config('app.business_id', '${businessId}', true)${gate}`;
 }
 const RECORD_TABLE = {
   party: "parties", gift_card: "gift_cards", payment: "payments", refund: "refunds", fee: "fees", payout: "payouts",
@@ -99,8 +107,11 @@ export class Ledger {
   /**
    * onWrite is told the business whenever a transaction changed anything, so
    * whoever keeps answers about that business (src/lib/kept.ts) can drop them.
+   * billingTrialDays is set only by a host that charges for its copy
+   * (src/core/billing.ts): every transaction then asks the database whether
+   * the business is read-only for now.
    */
-  constructor(private readonly pool: pg.Pool, private readonly opts: { onWrite?: (businessId: string) => void } = {}) {}
+  constructor(private readonly pool: pg.Pool, private readonly opts: { onWrite?: (businessId: string) => void; billingTrialDays?: number } = {}) {}
 
   /** Runs fn in a transaction with the actor's RLS context. */
   async tx<T>(actor: Actor, fn: (db: Db) => Promise<T>): Promise<T> {
@@ -112,7 +123,7 @@ export class Ledger {
     const db = await this.pool.connect();
     try {
       // One trip to the database, not two: every screen opens several of these.
-      await db.query(beginAs(actor.userId, actor.businessId));
+      await db.query(beginAs(actor.userId, actor.businessId, false, this.opts.billingTrialDays));
       const out = await fn(db);
       // The database says whether this transaction changed anything (it only
       // hands out a transaction number on the first change), in the same trip as the commit.
@@ -130,8 +141,9 @@ export class Ledger {
       return { out, wrote };
     } catch (e) {
       await db.query("ROLLBACK").catch(() => {});
-      // An entry dated in a locked period: a named error, so screens can say so.
-      throw asBooksLocked(e);
+      // An entry dated in a locked period, or a business that is read-only
+      // until it is paid for: named errors, so screens can say so.
+      throw this.opts.billingTrialDays === undefined ? asBooksLocked(e) : asReadOnly(asBooksLocked(e));
     } finally {
       db.release();
     }

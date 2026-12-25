@@ -150,6 +150,25 @@ If the database step fails, that deployment fails and your site keeps running
 the previous version, with the database untouched. The build log (click the
 failed deployment) says what went wrong.
 
+**If you keep the database owner's connection out of Vercel.** Some people
+do, so the running site never holds it. Then the deploy can't bring the
+database up to date itself, and something else has to:
+
+1. On GitHub, open your repository's **Settings**, **Secrets and variables**,
+   **Actions**, and add a secret named `DATABASE_URL_OWNER` with the owner's
+   direct connection string from Neon.
+2. From then on the **Migrate database** workflow brings the database up to
+   date whenever a new version arrives. You can also run it by hand from the
+   **Actions** tab.
+
+The deploy waits up to seven minutes for that to finish. If the database is
+still behind, the deploy fails and the previous version stays live, so new
+code never meets an old database.
+
+Either way, `https://<your address>/api/health` answers `200` when the site
+can reach its database and the database is up to date, and `503` when it
+isn't.
+
 The update replaces balance's files in your GitHub repository with the new
 version. That's what you want unless you've changed the code yourself. Your
 books live in Neon and your settings in Vercel, and neither is affected.

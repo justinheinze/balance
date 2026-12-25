@@ -11,6 +11,7 @@
 import { businessChanged } from "@/lib/kept";
 import { NextResponse, type NextRequest } from "next/server";
 import { syncConnection } from "@/core/connections";
+import { billingLocked, reconcileBilling } from "@/lib/billing";
 import { pool } from "@/lib/db";
 import { appOrigin, feedDeps } from "@/lib/feeds";
 import { notifyInboxes } from "@/lib/push";
@@ -37,10 +38,17 @@ export async function GET(req: NextRequest) {
 }
 
 async function runSync() {
+  // On a copy that charges: first ask the payment service about any subscription it should have spoken about by now.
+  const billing = await reconcileBilling().catch(() => ({ checked: 0, failed: 0 }));
   const { rows } = await pool.query("SELECT * FROM app.connections_due_for_sync(interval '12 hours')");
   let ok = 0;
   let failed = 0;
+  let skipped = 0;
+  const readOnly = new Map<string, boolean>();
   for (const c of rows) {
+    // A business that is read-only until it's paid for takes nothing in; its feeds pick up where they left off afterwards.
+    if (!readOnly.has(c.business_id)) readOnly.set(c.business_id, await billingLocked(c.business_id).catch(() => false));
+    if (readOnly.get(c.business_id)) { skipped++; continue; }
     try {
       const r = await syncConnection(feedDeps(c.business_id), { userId: c.connected_by, businessId: c.business_id }, c.connection_id);
       if (r.ok) ok++;
@@ -66,5 +74,5 @@ async function runSync() {
   // Then the weekly summary and period reminders, for members who asked.
   const origin = await appOrigin().catch(() => null);
   const summaries = await sendSummaries(origin).catch(() => ({ checked: 0, summaries: 0, reminders: 0 }));
-  return { connections: rows.length, ok, failed, packages, notifications, summaries };
+  return { connections: rows.length, ok, failed, skipped, packages, notifications, summaries, billing };
 }

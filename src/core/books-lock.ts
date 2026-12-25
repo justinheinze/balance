@@ -13,6 +13,9 @@ export const BOOKS_LOCKED_CODE = "BK001";
 /** Marks the error for the error screen, which in production sees only `digest`. */
 export const BOOKS_LOCKED_DIGEST = "BOOKS_LOCKED";
 
+/** The same mark for a business that is read-only until it's paid for (src/core/billing.ts). Kept here so the error screen needs nothing else. */
+export const READ_ONLY_DIGEST = "BILLING_READ_ONLY";
+
 /** An entry was dated in the locked period. The message is safe to show. */
 export class BooksLockedError extends Error {
   digest = BOOKS_LOCKED_DIGEST;

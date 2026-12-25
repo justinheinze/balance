@@ -6,7 +6,7 @@ import { adjustBalance, redeemSessions, voidRedemption } from "@/core/liabilitie
 import { MoneyParseError, parseAmount } from "@/core/money";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
-import { requireMembership } from "@/lib/session";
+import { requireMembership, whyNot } from "@/lib/session";
 
 const UUID = /^[0-9a-f-]{36}$/;
 
@@ -28,7 +28,7 @@ export async function recordSessionUse(businessId: string, form: FormData) {
   const m = await requireMembership(businessId);
   const packageId = String(form.get("packageId") ?? "");
   const returnTo = String(form.get("returnTo") ?? "") === "list" ? `/b/${businessId}/packages` : `/b/${businessId}/packages/${packageId}`;
-  if (!can(m.role, "useSessions") || !UUID.test(packageId)) back(returnTo, "error", "Your role can't use sessions.");
+  if (!can(m.role, "useSessions") || !UUID.test(packageId)) back(returnTo, "error", whyNot(m, "Your role can't use sessions."));
   const sessions = Number(form.get("sessions") ?? 1);
   const practitionerId = String(form.get("practitionerId") ?? "");
   let error: string | null = null;

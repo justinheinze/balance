@@ -83,12 +83,16 @@ export default defineConfig({
           { text: "Run it on your own computer", link: "/setup/run-on-your-computer" },
           { text: "Your first steps", link: "/setup/first-steps" },
           { text: "Updating balance", link: "/setup/updating" },
+          { text: "Charging for a hosted copy", link: "/setup/charge-for-it" },
         ],
       },
       { text: "Money sources", items: sources },
       {
         text: "Reference",
-        items: [{ text: "Default categories", link: "/default-categories" }],
+        items: [
+          { text: "The books: balance sheet, ledger and journal", link: "/the-books" },
+          { text: "Default categories", link: "/default-categories" },
+        ],
       },
     ],
     search: { provider: "local" },

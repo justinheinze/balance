@@ -15,6 +15,7 @@ import { pnlReport } from "../reports/pnl";
 import { appsPnl } from "../reports/apps";
 import { itemProfit, marketplacesPnl, NOT_TIED } from "../reports/marketplaces";
 import { inventoryYear, personalSales } from "../items";
+import { BOOKS_START, journal, KIND_LABELS, postedEntries, sheetFrom, trialBalanceAt, type SheetRow } from "../journal";
 import { missingReceipts } from "../reports/receipts";
 import { NO_RATE, placeName, salesTaxReport } from "../reports/sales-tax";
 import { taxLineSummary } from "../reports/tax-lines";
@@ -352,6 +353,61 @@ export async function packageReports(
         },
       ],
       notes: ["Facts only. Whether the workspace qualifies, which method to use, what share of home costs counts and how driving is deducted are for the preparer. Home costs are kept off the profit and loss."],
+    });
+  }
+
+  // The books at year end: the balance sheet, the trial balance and whatever
+  // was posted by hand. Last, so the reports before them keep their numbers.
+  const yearEnd = lastDay(period);
+  const j = await journal(db, businessId, { from: BOOKS_START, to: period.to });
+  const sheet = sheetFrom(j, yearEnd);
+  const basisNote = sheet.basis === "accrual"
+    ? "Accrual basis: invoices count when issued, and gift cards, packages and subscriptions paid ahead are owed until they're used."
+    : "Cash basis: income counts when it's received, so unpaid invoices and unspent gift cards aren't on this sheet.";
+  const sheetRows = (rows: SheetRow[]) => rows.map((r) => [
+    r.stated && r.stated.on <= yearEnd ? `${r.name} (the bank's own figure was entered for ${r.stated.on})` : r.name,
+    money(r.amountMinor),
+    r.stated && r.stated.on <= yearEnd ? money(r.stated.amountMinor) : null,
+  ]);
+  const sheetColumns = [{ label: "Account", weight: 2 }, { label: "Amount", num: true }, { label: "Bank's own figure", num: true }];
+  add({
+    name: "Balance sheet", title: "Balance sheet", subtitle: `At the end of ${yearEnd}. ${sheet.basis === "accrual" ? "Accrual" : "Cash"} basis.`,
+    sections: [
+      { heading: KIND_LABELS.asset, columns: sheetColumns, rows: sheetRows(sheet.assets), total: ["Total assets", money(sheet.totals.assetsMinor), null] },
+      { heading: KIND_LABELS.liability, columns: sheetColumns, rows: sheetRows(sheet.liabilities), total: ["Total liabilities", money(sheet.totals.liabilitiesMinor), null] },
+      { heading: KIND_LABELS.equity, columns: sheetColumns, rows: sheetRows(sheet.equity), total: ["Total equity", money(sheet.totals.equityMinor), null] },
+      { columns: [{ label: "", weight: 2 }, { label: "", num: true }], rows: [["Total assets", money(sheet.totals.assetsMinor)]], total: ["Liabilities and equity", money(sheet.totals.liabilitiesMinor + sheet.totals.equityMinor)] },
+    ],
+    notes: [
+      ...(sheet.hasOpening ? [] : ["No opening balances have been entered, so these figures count only what is recorded in the books, starting from nothing. Bank, card and owner balances will not match statements until opening balances are posted."]),
+      ...(sheet.differenceMinor === 0 ? [] : ["Total assets and liabilities plus equity differ. That is a fault in the software, not in the books; please report it."]),
+      basisNote,
+      "Worked out from the same records as the profit and loss. It doesn't decide how anything is taxed.",
+    ],
+  });
+
+  const tb = trialBalanceAt(j, yearEnd);
+  add({
+    name: "Trial balance", title: "Trial balance", subtitle: `At the end of ${yearEnd}. Income and expenses from ${tb.yearStart}.`,
+    sections: [{
+      columns: [{ label: "Account", weight: 2 }, { label: "Type" }, { label: "Debit", num: true }, { label: "Credit", num: true }],
+      rows: tb.rows.map((r) => [r.account.name, KIND_LABELS[r.account.kind], r.debitMinor ? money(r.debitMinor) : null, r.creditMinor ? money(r.creditMinor) : null]),
+      total: ["Total", null, money(tb.debitMinor), money(tb.creditMinor)],
+    }],
+    notes: ["Balance sheet accounts show what they held at year end; income and expenses show the fiscal year only, with everything earned before it on one line."],
+  });
+
+  const posted = await postedEntries(db, businessId, range);
+  if (posted.length) {
+    add({
+      name: "Journal entries posted by hand", title: "Journal entries posted by hand", subtitle: `${through}. Opening balances and adjustments; everything else in the books comes from the records themselves.`,
+      sections: [...posted].reverse().map((e) => ({
+        heading: `${e.date}  ${e.memo}${e.opening ? " (opening balances)" : ""}${e.voided ? ` (voided ${e.voided.on}${e.voided.reason ? `: ${e.voided.reason}` : ""})` : ""}`,
+        columns: [{ label: "Account", weight: 2 }, { label: "Note", weight: 2 }, { label: "Debit", num: true }, { label: "Credit", num: true }],
+        rows: e.lines.map((l) => [l.name, l.note, l.debitMinor ? money(l.debitMinor) : null, l.creditMinor ? money(l.creditMinor) : null]),
+        total: [`Posted ${e.postedOn}${e.postedBy ? ` by ${e.postedBy}` : ""}`, null, money(e.lines.reduce((t, l) => t + l.debitMinor, 0)), money(e.lines.reduce((t, l) => t + l.creditMinor, 0))],
+      })),
+      notes: ["Voided entries are listed and marked; they are not counted in any report."],
     });
   }
 

@@ -12,8 +12,10 @@ import { readReceipt, settleReceiptSuggestion, SURE } from "@/core/receipt-readi
 import { receiptDeps } from "@/lib/receipt-reading";
 import { can } from "@/core/roles";
 import { ledger } from "@/lib/db";
+import { LimitError } from "@/core/limits";
+import { countReceiptRead } from "@/lib/limits";
 import { attachReceipt, receiptFile, receiptProblem } from "@/lib/receipts";
-import { requireMembership } from "@/lib/session";
+import { requireMembership, whyNot } from "@/lib/session";
 
 export interface ExpenseState {
   ok?: boolean;
@@ -26,7 +28,7 @@ export interface ExpenseState {
 
 export async function recordExpense(businessId: string, prev: ExpenseState, form: FormData): Promise<ExpenseState> {
   const m = await requireMembership(businessId);
-  if (!can(m.role, "recordExpense")) return { ...prev, error: "Your role can't record expenses." };
+  if (!can(m.role, "recordExpense")) return { ...prev, error: whyNot(m, "Your role can't record expenses.") };
   const next = { entryId: randomUUID() };
 
   try {
@@ -95,8 +97,13 @@ export async function recordExpense(businessId: string, prev: ExpenseState, form
       redirect(`/b/${businessId}/expenses/emailed?filed=${expenseId}`);
     }
 
-    if (file && !(await attachReceipt(m.actor, expenseId, file))) {
-      return { ...next, ok: true, expenseId, message: "Expense saved, but the receipt didn't upload. Open the expense to try again." };
+    try {
+      if (file && !(await attachReceipt(m.actor, expenseId, file))) {
+        return { ...next, ok: true, expenseId, message: "Expense saved, but the receipt didn't upload. Open the expense to try again." };
+      }
+    } catch (e) {
+      if (!(e instanceof LimitError)) throw e;
+      return { ...next, ok: true, expenseId, message: `Expense saved, without its receipt. ${e.message}` };
     }
     return { ...next, ok: true, expenseId, message: file ? "Expense and receipt saved." : "Expense saved. No receipt attached." };
   } catch (e) {
@@ -122,12 +129,13 @@ export interface ReceiptFill {
 /** Reads the chosen receipt and returns what to fill in. Nothing is saved to the books. */
 export async function fillFromReceipt(businessId: string, form: FormData): Promise<ReceiptFill> {
   const m = await requireMembership(businessId);
-  if (!can(m.role, "recordExpense")) return { error: "Your role can't record expenses." };
+  if (!can(m.role, "recordExpense")) return { error: whyNot(m, "Your role can't record expenses.") };
   const file = receiptFile(form.get("receipt"));
   if (!file) return { error: "Choose a photo or PDF first." };
   const problem = receiptProblem(file);
   if (problem) return { error: problem };
   try {
+    await countReceiptRead(businessId);
     const r = await readReceipt(receiptDeps(), m.actor, { data: Buffer.from(await file.arrayBuffer()), contentType: file.type });
     const unsure = (["total", "date", "vendor"] as const)
       .filter((f) => !r.fields[f] || (r.fields[f]!.by === "choose" && r.fields[f]!.confidence! < SURE))
@@ -141,7 +149,7 @@ export async function fillFromReceipt(businessId: string, form: FormData): Promi
       sentPhoto: r.sentPhoto,
     };
   } catch (e) {
-    if (e instanceof AssistanceError) return { error: e.message };
+    if (e instanceof AssistanceError || e instanceof LimitError) return { error: e.message };
     if (e instanceof AiError) return { error: AI_ERROR_MESSAGES[e.code] };
     throw e;
   }

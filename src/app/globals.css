@@ -1340,3 +1340,26 @@ input.switch:disabled { opacity: 0.5; cursor: not-allowed; }
   transform-origin: left; transform: scaleX(0); opacity: 0; animation: going 4s cubic-bezier(0.1, 0.7, 0.2, 1) 150ms forwards; }
 @keyframes going { 0% { transform: scaleX(0); opacity: 1; } 100% { transform: scaleX(0.92); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .going-bar { animation: none; transform: none; opacity: 0.6; } }
+
+/* ---------- Journal: credits sit in from the debits, the way a journal is written ---------- */
+td.journal-credit { padding-left: var(--space-6); }
+.period-nav + .period-kinds { margin: 0 0 var(--space-4); }
+
+/* One plain line about billing above the page: the trial is nearly over, or a payment failed. */
+.billing-line { margin: 0 0 var(--space-3); font-size: var(--text-xs); color: var(--ink-muted); }
+.billing-line strong { color: var(--ink); font-weight: var(--w-ui); }
+.billing-line a { font-weight: var(--w-ui); }
+
+/* The operator's page and the account page stand outside any business. */
+main.operator { max-width: 1180px; }
+main.operator table { font-size: var(--text-sm); }
+main.signin.picker details > summary { font-weight: var(--w-ui); color: var(--accent); min-height: 36px; }
+
+/* Terms and privacy: one readable column. */
+main.legal { max-width: 760px; }
+main.legal h2 { margin-top: var(--space-5); }
+main.legal .card > h2:first-child { margin-top: 0; }
+main.legal .card p, main.legal .card li { max-width: 68ch; }
+main.legal td { vertical-align: top; }
+main.legal .brand a { color: inherit; display: inline-flex; align-items: center; gap: inherit; text-decoration: none; }
+.legal-line { text-align: center; margin-inline: auto; }

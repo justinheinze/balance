@@ -2,7 +2,9 @@ import { createHash } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { SignedOut } from "@/components/offline/SignedOut";
+import { LegalLine } from "@/components/Legal";
 import { BrandMark } from "@/components/ui";
+import { legalConfig } from "@/core/legal";
 import { signIn } from "@/lib/auth";
 import { PENDING_COOKIE, readPending, safeNext } from "@/lib/signin-code";
 import { overLimit } from "@/lib/rate-limit";
@@ -111,6 +113,7 @@ export default async function SignIn({ searchParams }: { searchParams: Promise<{
           )}
         </>
       )}
+      <LegalLine legal={legalConfig()} />
     </main>
   );
 }
