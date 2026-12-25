@@ -29,14 +29,14 @@ export async function loadMenu(m: Member, businessId: string) {
   // until anything in the business changes (src/lib/kept.ts): the frame around
   // every screen then needs no database at all. Kept per role, since what a
   // person may see of the business differs by role.
-  const p = await keptForBusiness(businessId, ["menu", r], () => ledger.tx(m.actor, async (db) => (await db.query(
-    `SELECT ${PROFILE_SOURCE_COLUMNS}, ${MENU_PROFILE_COLUMNS}, sends_invoices,
-            EXISTS (SELECT 1 FROM demo_businesses d WHERE d.business_id = $1) AS menu_sample,
-            (SELECT b.currency FROM businesses b WHERE b.id = $1) AS menu_currency,
-            EXISTS (SELECT 1 FROM invoices i WHERE i.business_id = $1) AS menu_has_invoices
-       FROM (SELECT $1::uuid AS id) one LEFT JOIN business_profiles bp ON bp.business_id = one.id`,
-    [businessId],
-  )).rows[0]));
+  const p = await keptForBusiness(businessId, ["menu", r], async () => (await ledger.ask(m.actor, [{
+    text: `SELECT ${PROFILE_SOURCE_COLUMNS}, ${MENU_PROFILE_COLUMNS}, sends_invoices,
+                  EXISTS (SELECT 1 FROM demo_businesses d WHERE d.business_id = $1) AS menu_sample,
+                  (SELECT b.currency FROM businesses b WHERE b.id = $1) AS menu_currency,
+                  EXISTS (SELECT 1 FROM invoices i WHERE i.business_id = $1) AS menu_has_invoices
+             FROM (SELECT $1::uuid AS id) one LEFT JOIN business_profiles bp ON bp.business_id = one.id`,
+    values: [businessId],
+  }]))[0]!.rows[0]);
   // Deposits and Bank only show when the onboarding answers call for them.
   const { features } = planFor(p);
   // Which pages fit this business, from its onboarding answers (src/core/menu.ts).

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowDownLeft, ArrowUpRight, Check, CheckCheck, CircleAlert, Sparkles, Undo2 } from "lucide-react";
+import { atOnce } from "@/core/ahead";
 import { listCategories } from "@/core/categories";
 import { waitingCount } from "@/core/emailed-receipts";
 import { DISMISS_REASONS, loadInbox, recentDismissals, type InboxItem } from "@/core/inbox";
@@ -38,18 +39,21 @@ export default async function Inbox({ params, searchParams }: {
   const m = await requireMembership(businessId);
   if (!can(m.role, "viewReports")) notFound();
   const act = can(m.role, "reviewInbox");
-  const { inbox, categories, currency, dismissed, canSuggest } = await keptRead(m, "/inbox#1", [await params, await searchParams], async (db) => {
+  const { inbox, categories, currency, dismissed, canSuggest, emailed } = await keptRead(m, "/inbox#1", [await params, await searchParams], async (db) => {
     const profile = (await db.query(`SELECT ${PROFILE_SOURCE_COLUMNS} FROM business_profiles WHERE business_id = $1`, [businessId])).rows[0];
     const { features } = planFor(profile);
-    return {
-      inbox: await loadInbox(db, businessId, { bank: features.bank, deposits: features.deposits }),
-      categories: (await listCategories(db, businessId)).filter((c) => c.type === "expense"),
-      currency: (await db.query("SELECT currency FROM businesses WHERE id = $1", [businessId])).rows[0].currency as string,
-      dismissed: await recentDismissals(db, businessId),
+    // None of these needs another's answer, so they share a trip to the database (atOnce).
+    const [inbox, categories, currency, dismissed, canSuggest, emailed] = await atOnce(db, [
+      () => loadInbox(db, businessId, { bank: features.bank, deposits: features.deposits }),
+      async () => (await listCategories(db, businessId)).filter((c) => c.type === "expense"),
+      async () => (await db.query("SELECT currency FROM businesses WHERE id = $1", [businessId])).rows[0].currency as string,
+      () => recentDismissals(db, businessId),
       // Offer the category helper when it's on, has a key, and there's spending it hasn't looked at.
-      canSuggest: act && features.bank && !(await whyUnavailable(db, aiDeps().adapters, businessId, "categories", "choose"))
-        ? await linesWaitingForSuggestions(db, businessId) : 0,
-    };
+      async () => act && features.bank && !(await whyUnavailable(db, aiDeps().adapters, businessId, "categories", "choose"))
+        ? linesWaitingForSuggestions(db, businessId) : 0,
+      () => waitingCount(db, businessId),
+    ]);
+    return { inbox, categories, currency, dismissed, canSuggest, emailed };
   });
   const money = (v: number) => formatMoney(v, currency);
   const base = `/b/${businessId}`;
@@ -78,7 +82,6 @@ export default async function Inbox({ params, searchParams }: {
     ),
   }));
 
-  const emailed = can(m.role, "viewReports") ? await keptRead(m, "/inbox#2", [await params, await searchParams], (db) => waitingCount(db, businessId)) : 0;
   return (
     <>
       {q.done && <p className="notice ok" role="status">{q.done === "matches" ? `Confirmed ${q.n ?? 0} match${q.n === "1" ? "" : "es"}.`

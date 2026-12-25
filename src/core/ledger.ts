@@ -8,6 +8,7 @@
 // savepoint: one bad row is reported and skipped, the rest still import, and
 // the bad row's raw event is kept so it can be replayed after a fix.
 
+import { atOnce, sendsAhead, together, type Statement } from "./ahead";
 import { asBooksLocked } from "./books-lock";
 import type pg from "pg";
 import type { Adapter, BusinessContext, Connection, RawEvent, RawEventInput } from "./adapter";
@@ -46,11 +47,6 @@ export function manualConnection(businessId: string): Connection {
 
 type Db = pg.PoolClient;
 
-/** A statement and its values, ready to send. */
-interface Statement {
-  text: string;
-  values: unknown[];
-}
 /**
  * One step of writing a record. Most are a statement that needs no answer
  * from an earlier one. `rows` reads what the statement returned once the
@@ -79,28 +75,6 @@ const statement = (build: (v: Values) => string): Statement => {
 /** A column's value: a plain value, or a lookup made inside the statement. */
 const place = (v: Values, value: unknown): string => (typeof value === "function" ? (value as Lookup)(v) : v.add(value));
 
-/** True when this connection sends statements without waiting for each answer (pg's pipeline mode). */
-const sendsAhead = (db: Db): boolean => Boolean((db as { pipeline?: boolean }).pipeline);
-
-/**
- * Runs statements that don't depend on each other's answers, in order. On a
- * connection that sends ahead they share one trip to the database; otherwise
- * they go one at a time. Fails with the first failure, as awaiting each would,
- * and only once every answer is in, so nothing is still owed on the connection.
- */
-export async function together(db: Db, statements: Statement[]): Promise<pg.QueryResult[]> {
-  if (!sendsAhead(db)) {
-    const out: pg.QueryResult[] = [];
-    for (const s of statements) out.push(await db.query(s.text, s.values));
-    return out;
-  }
-  const answers = await Promise.allSettled(statements.map((s) => db.query(s.text, s.values)));
-  return answers.map((a) => {
-    if (a.status === "rejected") throw a.reason;
-    return a.value;
-  });
-}
-
 /** How many raw events are stored, and then written, before their answers are read. */
 const BURST = 64;
 
@@ -109,11 +83,12 @@ const BURST = 64;
  * values are written into the SQL, so they must be ids and nothing else.
  */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-export function beginAs(userId: string, businessId?: string): string {
+export function beginAs(userId: string, businessId?: string, readOnly = false): string {
   for (const id of [userId, businessId]) if (id !== undefined && !UUID.test(id)) throw new Error("Not an id");
+  const begin = readOnly ? "BEGIN READ ONLY" : "BEGIN";
   return businessId === undefined
-    ? `BEGIN; SELECT set_config('app.user_id', '${userId}', true)`
-    : `BEGIN; SELECT set_config('app.user_id', '${userId}', true), set_config('app.business_id', '${businessId}', true)`;
+    ? `${begin}; SELECT set_config('app.user_id', '${userId}', true)`
+    : `${begin}; SELECT set_config('app.user_id', '${userId}', true), set_config('app.business_id', '${businessId}', true)`;
 }
 const RECORD_TABLE = {
   party: "parties", gift_card: "gift_cards", payment: "payments", refund: "refunds", fee: "fees", payout: "payouts",
@@ -162,6 +137,42 @@ export class Ledger {
     }
   }
 
+  /**
+   * Asks the database fixed questions as the actor, in one transaction and,
+   * on a connection that sends ahead, one trip: the opening, the questions and
+   * the close all go out together. Only for plain reads that are written down
+   * before anything is sent: the transaction is opened read-only, so the
+   * database refuses anything else. Nothing here waits to hear that the
+   * transaction opened, which is safe only because a read that somehow ran
+   * outside it has no user set, so row-level security shows it nothing; the
+   * failure to open is then what is thrown. Anything that saves, or decides
+   * its next statement from an answer, belongs in tx().
+   */
+  async ask(actor: { userId: string; businessId?: string }, questions: Statement[]): Promise<pg.QueryResult[]> {
+    const db = await this.pool.connect();
+    try {
+      if (!sendsAhead(db)) {
+        await db.query(beginAs(actor.userId, actor.businessId, true));
+        const answers = await together(db, questions);
+        await db.query("COMMIT");
+        return answers;
+      }
+      const [opened, ...rest] = await Promise.allSettled([
+        db.query(beginAs(actor.userId, actor.businessId, true)),
+        ...questions.map((q) => db.query(q.text, q.values)),
+        db.query("COMMIT"),
+      ]);
+      // The first failure is the cause; what follows it only says the transaction was already lost.
+      for (const a of [opened, ...rest]) if (a.status === "rejected") throw a.reason;
+      return rest.slice(0, -1).map((a) => (a as PromiseFulfilledResult<pg.QueryResult>).value);
+    } catch (e) {
+      await db.query("ROLLBACK").catch(() => {});
+      throw e;
+    } finally {
+      db.release();
+    }
+  }
+
   async businessContext(db: Db, actor: Actor): Promise<BusinessContext> {
     const { rows } = await db.query("SELECT currency, time_zone FROM businesses WHERE id = $1", [actor.businessId]);
     if (!rows[0]) throw new Error("Business not found or not a member");
@@ -197,9 +208,9 @@ export class Ledger {
 
   /** ingest() inside a transaction the caller already opened with tx(). */
   async ingestIn(db: Db, actor: Actor, adapter: Adapter, connection: Connection, inputs: RawEventInput[]): Promise<IngestResult> {
-    const ctx = { ...(await this.businessContext(db, actor)), connection };
     const result: IngestResult = { inserted: 0, duplicates: 0, retried: 0, failed: [], records: [] };
-    for (let from = 0; from < inputs.length; ) {
+    let ctx: (BusinessContext & { connection: Connection }) | undefined;
+    for (let from = 0; from < inputs.length || !ctx; ) {
       // A batch ends before an event whose fate could hang on an earlier one
       // in it: the same record again, or one it must not replace. Each batch
       // is stored and normalized before the next is looked at, so those see
@@ -211,7 +222,10 @@ export class Ledger {
         if (inBatch.has(`${input.source}\n${input.externalId}`) || input.skipIfStored?.some((id) => inBatch.has(`${input.source}\n${id}`))) break;
         inBatch.add(`${input.source}\n${input.externalId}`);
       }
-      const raws = await this.storeRaw(db, actor, connection, inputs.slice(from, upTo), result);
+      const store = () => this.storeRaw(db, actor, connection, inputs.slice(from, upTo), result);
+      // The business's currency and time zone are asked for along with the first batch.
+      const [context, raws] = ctx ? [ctx, await store()] : await atOnce(db, [async () => ({ ...(await this.businessContext(db, actor)), connection }), store]);
+      ctx = context;
       await this.normalizeAll(db, adapter, raws, ctx, result);
       from = upTo;
     }

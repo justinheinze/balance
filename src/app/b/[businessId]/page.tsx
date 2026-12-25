@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { loadInbox, type InboxItem } from "@/core/inbox";
 import { ANSWER_ORDER, firstToAnswer, inboxSummary, questionFor } from "@/core/needs-you";
+import { atOnce } from "@/core/ahead";
 import { listCategories } from "@/core/categories";
 import { formatMoney } from "@/core/money";
 import { InboxAnswer } from "./inbox/InboxAnswer";
@@ -38,41 +39,52 @@ export default async function Today({ params, searchParams }: {
       ? (await db.query(`SELECT business_type, ${PROFILE_SOURCE_COLUMNS} FROM business_profiles WHERE business_id = $1`, [businessId])).rows[0]
       : undefined;
     const { features, steps } = planFor(p);
-    const biz = (await db.query("SELECT time_zone, currency FROM businesses WHERE id = $1", [businessId])).rows[0];
-    const timeZone: string = biz?.time_zone ?? "UTC";
-    const inbox = review ? (await loadInbox(db, businessId, { bank: features.bank, deposits: features.deposits })).items : [];
-    const owedAll = reports ? await moneyOwed(db, businessId, today) : null;
-    const owed = owedAll && owedAll.count > 0 ? owedAll : null;
+    // The rest don't need each other's answers, so they share a trip to the database (atOnce).
+    const inboxItems = async () => (review ? (await loadInbox(db, businessId, { bank: features.bank, deposits: features.deposits })).items : []);
+    const owedNow = async () => {
+      const all = reports ? await moneyOwed(db, businessId, today) : null;
+      return all && all.count > 0 ? all : null;
+    };
     // A business that sells apps opens on its month, not on today's till.
-    if (reports && p?.business_type === "software") return { app: { v: await appToday(db, businessId), inbox: inbox.length, owed } };
-    // Staff see only what they entered today (enforced by RLS); others see everyone's.
-    const rows = (
-      await db.query(
-        `SELECT p.id, p.occurred_at, p.gross_minor, p.currency, pa.display_name,
-                (SELECT array_agg(DISTINCT CASE WHEN l.kind IN ('package_sale', 'gift_card_sale') THEN l.kind::text ELSE COALESCE(ci.name, c.name, l.kind::text) END)
-                   FROM payment_lines l LEFT JOIN catalog_items ci ON ci.id = l.catalog_item_id LEFT JOIN categories c ON c.id = l.category_id
-                  WHERE l.payment_id = p.id AND l.voided_at IS NULL AND l.kind IN ('service', 'product', 'package_sale', 'gift_card_sale', 'digital_sale', 'in_app_purchase', 'subscription')) AS what,
-                EXISTS (SELECT 1 FROM payment_lines l WHERE l.payment_id = p.id AND l.voided_at IS NULL AND l.kind = 'tip') AS tip,
-                (SELECT array_agg(DISTINCT t.tender::text) FROM payment_tenders t WHERE t.payment_id = p.id AND t.voided_at IS NULL) AS tenders
-           FROM payments p LEFT JOIN parties pa ON pa.id = p.party_id
-          WHERE p.business_id = $1 AND p.voided_at IS NULL AND app.local_date($1, p.occurred_at) = app.local_date($1, now())
-          ORDER BY p.occurred_at DESC`,
-        [businessId],
-      )
-    ).rows;
-    // The same weekday last week, for one line of context. Every payment of that
-    // day is kept with its time, so "by now" can be worked out when the screen is drawn.
-    const lastWeekRows = (
-      await db.query(
-        `SELECT occurred_at, gross_minor FROM payments
-          WHERE business_id = $1 AND voided_at IS NULL AND app.local_date($1, occurred_at) = app.local_date($1, now()) - 7`,
-        [businessId],
-      )
-    ).rows as { occurred_at: Date; gross_minor: string }[];
+    if (reports && p?.business_type === "software") {
+      const [inbox, owed, v] = await atOnce(db, [inboxItems, owedNow, () => appToday(db, businessId)]);
+      return { app: { v, inbox: inbox.length, owed } };
+    }
     // Owners and bookkeepers see how much is waiting in the inbox.
     const step = review ? steps.find((x) => x.purpose === "history") : undefined;
-    // Until the first history file comes in, remind the owner they said they're bringing records over.
-    const started = step && (await db.query("SELECT 1 FROM connections WHERE business_id = $1 AND adapter_key = 'history' LIMIT 1", [businessId])).rowCount;
+    const [biz, inbox, owed, rows, lastWeekRows, started, categories] = await atOnce(db, [
+      async () => (await db.query("SELECT time_zone, currency FROM businesses WHERE id = $1", [businessId])).rows[0],
+      inboxItems,
+      owedNow,
+      // Staff see only what they entered today (enforced by RLS); others see everyone's.
+      async () => (
+        await db.query(
+          `SELECT p.id, p.occurred_at, p.gross_minor, p.currency, pa.display_name,
+                  (SELECT array_agg(DISTINCT CASE WHEN l.kind IN ('package_sale', 'gift_card_sale') THEN l.kind::text ELSE COALESCE(ci.name, c.name, l.kind::text) END)
+                     FROM payment_lines l LEFT JOIN catalog_items ci ON ci.id = l.catalog_item_id LEFT JOIN categories c ON c.id = l.category_id
+                    WHERE l.payment_id = p.id AND l.voided_at IS NULL AND l.kind IN ('service', 'product', 'package_sale', 'gift_card_sale', 'digital_sale', 'in_app_purchase', 'subscription')) AS what,
+                  EXISTS (SELECT 1 FROM payment_lines l WHERE l.payment_id = p.id AND l.voided_at IS NULL AND l.kind = 'tip') AS tip,
+                  (SELECT array_agg(DISTINCT t.tender::text) FROM payment_tenders t WHERE t.payment_id = p.id AND t.voided_at IS NULL) AS tenders
+             FROM payments p LEFT JOIN parties pa ON pa.id = p.party_id
+            WHERE p.business_id = $1 AND p.voided_at IS NULL AND app.local_date($1, p.occurred_at) = app.local_date($1, now())
+            ORDER BY p.occurred_at DESC`,
+          [businessId],
+        )
+      ).rows,
+      // The same weekday last week, for one line of context. Every payment of that
+      // day is kept with its time, so "by now" can be worked out when the screen is drawn.
+      async () => (
+        await db.query(
+          `SELECT occurred_at, gross_minor FROM payments
+            WHERE business_id = $1 AND voided_at IS NULL AND app.local_date($1, occurred_at) = app.local_date($1, now()) - 7`,
+          [businessId],
+        )
+      ).rows as { occurred_at: Date; gross_minor: string }[],
+      // Until the first history file comes in, remind the owner they said they're bringing records over.
+      async () => step && (await db.query("SELECT 1 FROM connections WHERE business_id = $1 AND adapter_key = 'history' LIMIT 1", [businessId])).rowCount,
+      async () => (review ? (await listCategories(db, businessId)).filter((c) => c.type === "expense") : []),
+    ]);
+    const timeZone: string = biz?.time_zone ?? "UTC";
     return {
       rows, timeZone, lastWeekRows, owed,
       bizCurrency: (biz?.currency as string | undefined) ?? "USD",
@@ -80,7 +92,7 @@ export default async function Today({ params, searchParams }: {
       first: firstToAnswer(inbox),
       // Every item, in the order the phone's cards offer them.
       items: ANSWER_ORDER.flatMap((k) => inbox.filter((i) => i.kind === k)),
-      categories: review ? (await listCategories(db, businessId)).filter((c) => c.type === "expense") : [],
+      categories,
       history: can(m.role, "importCsv") && step && !started ? step.label : null,
     };
   }));
