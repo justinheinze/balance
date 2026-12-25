@@ -1,6 +1,6 @@
 name: Docs site
 # Builds docs/ with VitePress and publishes it to GitHub Pages
-# (https://balance.marluni.com/). Pull requests only build it, to
+# (https://twopans.marluni.com/). Pull requests only build it, to
 # catch broken links. Copies of two pans skip publishing: turn on Pages in
 # your own repo's settings and remove the repository check below if you want
 # your own docs site.

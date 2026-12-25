@@ -1,7 +1,7 @@
 import { defineConfig } from "vitepress";
 import llmstxt from "vitepress-plugin-llms";
 
-// The site is served from GitHub Pages at https://balance.marluni.com. The domain is
+// The site is served from GitHub Pages at https://twopans.marluni.com. The domain is
 // set under the repo's Settings, Pages (a CNAME file does nothing when Pages is
 // published by a workflow). To publish a copy at <you>.github.io/<repo>/, build
 // with DOCS_BASE=/<repo>/ instead.
