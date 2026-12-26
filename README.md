@@ -163,7 +163,7 @@ add others under Settings, Members. See
 
 ## Where your money comes from
 
-The [two pans docs site](https://twopans.marluni.com/) has the setup
+The [two pans docs site](https://docs.twopans.app/) has the setup
 guides and a page for each money source (the same pages live in `docs/`).
 [Money sources](docs/sources/index.md) explains every place two pans can bring
 money in from: which ones sync by themselves, which ones need a report
@@ -806,7 +806,7 @@ transaction mode can; the tests pass through PgBouncer set up that way.
 `docs/` is a [VitePress](https://vitepress.dev) site: `cd docs && pnpm install && pnpm dev`
 to preview it. `.github/workflows/docs.yml` builds it on pull requests and
 publishes it to GitHub Pages from `main`. The build also writes
-[`llms.txt`](https://twopans.marluni.com/llms.txt) (an index for
+[`llms.txt`](https://docs.twopans.app/llms.txt) (an index for
 AI agents), `llms-full.txt` (every page in one file) and a `.md` copy of each
 page. In the app, Settings, Help and docs,
 the phone's More tab and each money source link to it; set `DOCS_URL` to
